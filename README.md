@@ -10,8 +10,6 @@ Ultra is automatic, up to 3840 × 2160 on compatible displays. The renderer redu
 
 The tour uses journey.js, controls.js and cosmos.js. The optional Portfolio.glb contains the gallery and an extra brass instrument from an earlier design. The site renders its own geometry and never downloads this export. Three.js and font licenses are bundled in hall and assets.
 
-The architectural textures hall-wall.webp, hall-vault.webp and hall-mouth.webp came from https://ryoku.dev/art/hyperion/ and are also used by the optional GLB file. Confirm usage rights before public distribution. The included PDF contains personal contact details. Check that these are intended for publication.
-
 ## Nova update
 The renderer samples frame times while travelling and targets 60 fps. Detail returns after movement stops. The eclipse uses a stylized radial lens and rotating plasma. With motion on, triple-tap the black hole or type NOVA. Tap the sound waveform to hear the changing filter and echo. The GitHub panel uses public REST endpoints with a five-minute local cache. Its counts describe recent public events and exclude private work.
 
