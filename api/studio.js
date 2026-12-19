@@ -15,7 +15,11 @@ module.exports=async(req,res)=>{
  res.setHeader('Cache-Control','private, no-store')
  res.setHeader('X-Content-Type-Options','nosniff')
  const send=(n,data)=>res.status(n).json(data)
- if(!url||!token||!password||password.length<20)return send(503,{error:'Studio setup required. See ADMIN.md in the repository.'})
+ const setup=[]
+ if(!url)setup.push('connect the Redis REST URL')
+ if(!token)setup.push('connect the Redis read/write REST token')
+ if(!password||password.length<20)setup.push('set PORTFOLIO_ADMIN_PASSWORD to at least 20 characters')
+ if(setup.length)return send(503,{error:'In Vercel Production, '+setup.join(' and ')+'. Save and redeploy.'})
  try{
  if(req.method==='GET'){
  if(op==='content')return send(200,JSON.parse(await db('GET',prefix+'content')||'null'))
