@@ -1,4 +1,4 @@
-# Kaushik DB | Ultra 4K portfolio
+# Kaushik DB 
 
 Extract the ZIP. Start a local HTTP server in this folder with `python3 -m http.server 3000` and open http://localhost:3000. For Vercel, use the Other framework preset with no build command or run `npx vercel` in this folder. The static site needs no credentials or third-party APIs.
 
