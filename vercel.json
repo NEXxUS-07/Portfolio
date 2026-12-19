@@ -1,1 +1,1 @@
-{"framework":null,"outputDirectory":"."}
+{"framework":null,"outputDirectory":".","rewrites":[{"source":"/admin","destination":"/admin/index.html"}],"headers":[{"source":"/admin(.*)","headers":[{"key":"Content-Security-Policy","value":"default-src 'self'; frame-ancestors 'none'; base-uri 'none'; object-src 'none'; form-action 'none'"},{"key":"X-Robots-Tag","value":"noindex"}]}]}

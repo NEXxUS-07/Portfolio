@@ -11,6 +11,18 @@ const pages=[
  ['awards','Recognition','Certifications & awards','I received the Best Intern award at Zephyr and scored 88% in Ethical Hacking with AI training.','View credentials'],
  ['contact','Get in touch','Puttur, Karnataka · India','I’m looking for an entry-level role in software development, machine learning or cybersecurity.','Contact me']
 ];
+if(projects){
+ pages.splice(1,4,...projects.map((x,i)=>[i?(['','nexxsnap','wifi','security'][i]||'exhibit-'+(i+1)):'projects',esc(x.title),String(i+1).padStart(2,'0')+' / '+esc(x.category),esc(x.summary),'View project']))
+ for(const [key,id] of [['experience',1],['skills',2],['awards',4]]){
+ const page=pages[projects.length+id]
+ page[2]=published[key].length+' entries'
+ page[3]=published[key].slice(0,3).map(x=>esc(x.title)).join(' · ')
+ }
+ if(!projects.length){pages[0][4]='Explore experience ↓';document.querySelectorAll('a[href="#projects"]').forEach(a=>a.hidden=true)}
+}
+const count=projects?.length??4,lastPage=pages.length-1
+const imageFor=i=>projects?projects[i-1].image:'assets/exhibit-'+i+'.webp'
+const sceneIndex=i=>i<=count?(i?1+(i-1)%4:0):i-count+4
 const pad=n=>String(n).padStart(2,'0'),templates=document.querySelectorAll('template');
 const preference=matchMedia('(prefers-reduced-motion: reduce)');
 let manual=null;
@@ -29,7 +41,7 @@ $('motion').onclick=()=>{
 };
 preference.addEventListener('change',syncMotion);
 function caseTools(i){
- enhanceCase(i,article);
+ const orig=projects?projects[i-1].orig:i;if(orig)enhanceCase(orig,article);
  const foot=document.createElement('div');foot.className='caseFoot';
  foot.innerHTML='<button>Copy project link</button><button>Next project →</button>';article.append(foot);
  const url=new URL(location.href);url.hash='case'+i;history.replaceState(null,'',url);
@@ -38,40 +50,40 @@ function caseTools(i){
  const field=document.createElement('input');field.setAttribute('aria-label','Project link');field.readOnly=true;field.value=url.href;foot.firstChild.replaceWith(field);field.select()
  }
  };
- foot.lastChild.onclick=()=>{const k=i%4+1;scrollTo({top:k*unit,behavior:'instant'});goal=scrollPos=k;schedule();show(k)}
+ foot.lastChild.onclick=()=>{const k=i%count+1;scrollTo({top:k*unit,behavior:'instant'});goal=scrollPos=k;schedule();show(k)}
 }
 function show(i){
- if(i>0&&i<5&&!reduced.matches&&!settings.save){document.body.classList.remove('jumping');void document.body.offsetWidth;document.body.classList.add('jumping');setTimeout(()=>document.body.classList.remove('jumping'),680)}
+ if(i>0&&i<=count&&!reduced.matches&&!settings.save){document.body.classList.remove('jumping');void document.body.offsetWidth;document.body.classList.add('jumping');setTimeout(()=>document.body.classList.remove('jumping'),680)}
  $('category').textContent=i?pages[i][2]:'Portfolio index';
  if(i){
- article.innerHTML=(i<=4?'<img class="print" alt="" src="assets/exhibit-'+i+'.webp">':'')+templates[i-1].innerHTML;
- if(i<=4)caseTools(i);
+ article.innerHTML=(i<=count?'<img class="print" alt="" src="'+imageFor(i)+'">':'')+templates[i-1].innerHTML;
+ if(i<=count)caseTools(i);
  if($('copy'))$('copy').onclick=async()=>{try{await navigator.clipboard.writeText('kaushikdb2004@gmail.com');$('copy').textContent='Copied ✓'}catch{$('copy').textContent='kaushikdb2004@gmail.com'}};
- }else article.innerHTML=pages.map(([id,name],k)=>'<a class="jump" href="#'+id+'">'+pad(k+1)+' &nbsp; '+name+'</a>').join('')+'<button data-activity>GitHub activity ↗</button><a href="reading.html">Recruiter view</a><a href="assets/Kaushik-DB.pdf" download>Download résumé</a>';
+ }else article.innerHTML=pages.map(([id,name],k)=>'<a class="jump" href="#'+id+'">'+pad(k+1)+' &nbsp; '+name+'</a>').join('')+'<button data-activity>GitHub activity ↗</button><a href="reading.html">Recruiter view</a><a href="'+resume+'"  download>Download résumé</a>';
  stopFX();if(!panel.open)panel.showModal();panel.scrollTop=0;$('close').focus({preventScroll:true})
 }
 $('menu').onclick=()=>show(0);$('close').onclick=()=>panel.close();
-panel.onclose=()=>{if(/^#case[1-4]$/.test(location.hash))history.replaceState(null,'','#'+pages[current][0]);schedule()};panel.onclick=e=>{if(e.target===panel||e.target.closest('.jump'))panel.close()};
+panel.onclose=()=>{if(/^#case\d+$/.test(location.hash))history.replaceState(null,'','#'+pages[current][0]);schedule()};panel.onclick=e=>{if(e.target===panel||e.target.closest('.jump'))panel.close()};
 const sections=pages.map(([id,name,meta,body,action],i)=>{
  const s=document.createElement('section');s.id=id;s.inert=true;const tag=i?'h2':'h1';
- s.innerHTML='<div class="copy"><div class="eyebrow">'+meta+'</div><'+tag+'>'+name+'</'+tag+'><p>'+body+'</p><div class="actions"><button class="primary">'+action+'</button>'+(!i||i===9?'<a download href="assets/Kaushik-DB.pdf">Résumé ↓</a>':i===2?'<a href="https://github.com/NEXxUS-07/NEXXSNAP">GitHub ↗</a>':'')+'</div></div>'+(i?'<button tabindex="-1" class="inspect" aria-label="Open '+name+'"></button>':'');
+ s.innerHTML='<div class="copy"><div class="eyebrow">'+meta+'</div><'+tag+'>'+name+'</'+tag+'><p>'+body+'</p><div class="actions"><button class="primary">'+action+'</button>'+(!i||i===lastPage?'<a download href="'+resume+'" >Résumé ↓</a>':projects?(projects[i-1]?.link||''):i===2?'<a href="https://github.com/NEXxUS-07/NEXXSNAP">GitHub ↗</a>':'')+'</div></div>'+(i?'<button tabindex="-1" class="inspect" aria-label="Open '+name+'"></button>':'');
  if(!i)s.querySelector('.copy').insertAdjacentHTML('beforeend','<div class="social"><button data-activity>GitHub ✦</button><a href="https://linkedin.com/in/kaushikdb">LinkedIn ↗</a><a href="mailto:kaushikdb2004@gmail.com">Email ↗</a></div>');
  s.querySelectorAll('button').forEach(b=>b.onclick=()=>i?show(i):go(1));
- if(i===6){
+ if(i===count+2&&!published){
  const tools=document.createElement('div');tools.className='tech';
- ['Py','JS','SQL','Git'].forEach((v,j)=>{const b=document.createElement('button');b.textContent=v;b.title=['Python','JavaScript','SQL','Git'][j];b.onclick=()=>{show(6);const row=article.querySelectorAll('.row')[j<2?0:3];row.classList.add('selected');row.scrollIntoView({block:'center'})};tools.append(b)});s.append(tools)
+ ['Py','JS','SQL','Git'].forEach((v,j)=>{const b=document.createElement('button');b.textContent=v;b.title=['Python','JavaScript','SQL','Git'][j];b.onclick=()=>{show(count+2);const row=article.querySelectorAll('.row')[j<2?0:3];row.classList.add('selected');row.scrollIntoView({block:'center'})};tools.append(b)});s.append(tools)
  }
  main.append(s);$('rail').insertAdjacentHTML('beforeend','<a href="#'+id+'" aria-label="'+name+'" title="'+name+'"></a>');return s
 });
 let skyTimer,current=-1,unit,portrait,scrollPos,goal=0,mx=0,my=0,tx=0,ty=0,pending=0,previous=0,engine;
-function go(i){i=Math.min(9,Math.max(0,i));history.replaceState(null,'','#'+pages[i][0]);scrollTo({top:i*unit,behavior:reduced.matches?'instant':'smooth'})}
+function go(i){i=Math.min(lastPage,Math.max(0,i));history.replaceState(null,'','#'+pages[i][0]);scrollTo({top:i*unit,behavior:reduced.matches?'instant':'smooth'})}
 document.addEventListener('click',e=>{const a=e.target.closest('a[href^="#"]');if(a){e.preventDefault();go(pages.findIndex(p=>p[0]===a.hash.slice(1)))}});
-$('prev').onclick=()=>go(current<=0?9:current-1);$('next').onclick=()=>go(current===9?0:current+1);
+$('prev').onclick=()=>go(current<=0?lastPage:current-1);$('next').onclick=()=>go(current===lastPage?0:current+1);
 addEventListener('keydown',e=>{if(panel.open)return;if(e.key==='ArrowRight'||e.key==='ArrowLeft'){e.preventDefault();go(current+(e.key==='ArrowRight'?1:-1))}});
 function schedule(){if(!pending)pending=requestAnimationFrame(tick)}
 function resize(){
  unit=sections[0].getBoundingClientRect().height;portrait=innerHeight>innerWidth||innerWidth<=820&&innerHeight>530;document.body.classList.toggle('stack',portrait);
- goal=scrollPos=Math.min(9,Math.max(0,scrollY/unit));engine?.resize();schedule()
+ goal=scrollPos=Math.min(lastPage,Math.max(0,scrollY/unit));engine?.resize();schedule()
 }
 function tick(t){
  pending=0;
@@ -82,7 +94,7 @@ function tick(t){
  const i=Math.round(scrollPos);
  if(scrollPos===goal&&!panel.open&&location.hash!==('#'+pages[i][0])&&Math.abs(i-goal)<.005)history.replaceState(null,'','#'+pages[i][0]);
  if(i!==current){
- current=i;mixScore(i);$('status').textContent=pad(i+1)+' / 10';
+ current=i;mixScore(sceneIndex(i));$('status').textContent=pad(i+1)+' / '+pages.length;
  sections.forEach((s,k)=>{s.inert=i!==k;$('rail').children[k].toggleAttribute('aria-current',k===i);s.style.visibility=k===i?'visible':'hidden'})
  }
  const d=scrollPos-i;
@@ -103,7 +115,7 @@ function markScroll(){
  scrolling=true;clearTimeout(settle);
  settle=setTimeout(()=>{scrolling=false;resumeFX();schedule()},180)
 }
-addEventListener('scroll',()=>{goal=Math.min(9,Math.max(0,scrollY/unit));markScroll();schedule()},{passive:true});
+addEventListener('scroll',()=>{goal=Math.min(lastPage,Math.max(0,scrollY/unit));markScroll();schedule()},{passive:true});
 addEventListener('resize',()=>{clearTimeout(resizeTimer);resizeTimer=setTimeout(resize,125)});
 function reset(){tx=ty=0;schedule()}
 document.documentElement.onpointerleave=reset;
@@ -163,16 +175,16 @@ function build(){
  }
  const walls=stone('wall',0x827870,9,1),vault=stone('vault',0x716a67,2,9);
  for(const side of [-1,1]){
- const wall=add(hall,new T.PlaneGeometry(72,4.5),walls,4*side,0,-34);
+ const wall=add(hall,new T.PlaneGeometry((72+6*(count-4)),4.5),walls,4*side,0,(-34-3*(count-4)));
  wall.rotation.y=-side*Math.PI/2;
- box(hall,brass,3.98*side,2.23,-34,.085,.068,72);
- box(hall,black,3.94*side,-2.15,-34,.16,.22,72);
- box(hall,brass,3.91*side,-2.03,-34,.14,.025,72)
+ box(hall,brass,3.98*side,2.23,(-34-3*(count-4)),.085,.068,(72+6*(count-4)));
+ box(hall,black,3.94*side,-2.15,(-34-3*(count-4)),.16,.22,(72+6*(count-4)));
+ box(hall,brass,3.91*side,-2.03,(-34-3*(count-4)),.14,.025,(72+6*(count-4)))
  }
- const roof=new T.CylinderGeometry(4,4,72,64,1,true,-Math.PI/2,Math.PI);
- roof.rotateX(-Math.PI/2);add(hall,roof,vault,0,2.25,-34);
+ const roof=new T.CylinderGeometry(4,4,(72+6*(count-4)),64,1,true,-Math.PI/2,Math.PI);
+ roof.rotateX(-Math.PI/2);add(hall,roof,vault,0,2.25,(-34-3*(count-4)));
  const ribs=new T.TorusGeometry(3.95,.065,8,64,Math.PI);
- for(let j=0;j<10;j++){
+ for(let j=0;j<pages.length;j++){
  const z=-j*6-1;add(hall,ribs,brass,0,2.25,z);
  for(const s of [-1,1]){
  box(hall,brass,s*3.95,0,z,.09,4.5,.09);
@@ -180,7 +192,7 @@ function build(){
  box(hall,brass,s*3.9,2.15,z,.19,.19,.24)
  }}
  const portalWall=stone('mouth',0x897d74,1,1);
- add(hall,new T.PlaneGeometry(8,6),portalWall,0,.75,-62);
+ add(hall,new T.PlaneGeometry(8,6),portalWall,0,.75,(-62-6*(count-4)));
  // Subtle marble grain and a brass joint around each floor tile.
  const marble=document.createElement('canvas');marble.width=marble.height=512;
  const pen=marble.getContext('2d'),pixels=pen.createImageData(512,512);
@@ -193,10 +205,10 @@ function build(){
  pen.putImageData(pixels,0,0);
  const tile=new T.CanvasTexture(marble);tile.repeat.set(4,36);tile.wrapT=tile.wrapS=T.RepeatWrapping;
  tile.anisotropy=anisotropy;tile.colorSpace=T.SRGBColorSpace;
- const floor=add(hall,new T.PlaneGeometry(8,72),basic(0xffffff,tile),0,-2.25,-34);floor.rotation.x=-Math.PI/2;
+ const floor=add(hall,new T.PlaneGeometry(8,(72+6*(count-4))),basic(0xffffff,tile),0,-2.25,(-34-3*(count-4)));floor.rotation.x=-Math.PI/2;
  const reflections=[];
  function frame(g,i){
- const texture=load('assets/exhibit-'+i+'.webp');texture.anisotropy=anisotropy;texture.magFilter=T.LinearFilter;
+ const texture=load(imageFor(i));texture.anisotropy=anisotropy;texture.magFilter=T.LinearFilter;
  const panel=new T.PlaneGeometry(3.84,2.16);
  const print=add(g,panel,basic(0xffffff,texture),0,0,.095);print.name=pages[i][1]+' · print';
  box(g,dark,0,0,0,4.06,2.38,.17);
@@ -221,20 +233,20 @@ function build(){
  }
 
  const exhibits=[null],spins=[];
- for(let i=1;i<=9;i++){
+ for(let i=1;i<=lastPage;i++){
  const g=new T.Group();scene.add(g);exhibits.push(g);
- if(i<5){frame(g,i)
- }else if(i===5){
+ if(i<=count){frame(g,i)
+ }else if(i===count+1){
  // Brass compass with cardinal marks and a two-tone needle.
  const disk=add(g,new T.CylinderGeometry(1.43,1.36,.22,64),dark);disk.rotation.x=Math.PI/2;
  ring(g,rim,1.42,.08);ring(g,gold,1.22,.036).position.z=.13;
  for(let k=0;k<32;k++){const a=k*Math.PI/16;box(g,rim,Math.sin(a)*1.08,Math.cos(a)*1.08,.15,.022,k%4?.11:.27,.026).rotation.z=-a}
  const needle=new T.Group();g.add(needle);for(const s of [-1,1]){const o=add(needle,new T.ConeGeometry(.19,1.18,4),s===1?rim:metal(0x9f3521),0,s*.56,.24);o.rotation.z=s===1?0:Math.PI}
  ball(g,rim,0,0,.31,.125);spins.push([needle,'z',1.45])
- }else if(i===6){
+ }else if(i===count+2){
  add(g,new T.IcosahedronGeometry(.54,0),blue);
  for(let k=0;k<4;k++){const orbit=new T.Group();g.add(orbit);orbit.rotation.z=k*.785;orbit.rotation.x=1.14;ring(orbit,k%2?gold:rim,1.52,.022);ball(orbit,rim,1.52,0,0,.109);spins.push([orbit,'z',k%2?1:-1])}
- }else if(i===7){
+ }else if(i===count+3){
  for(let k=0;k<4;k++){
  const book=new T.Group();g.add(book);book.position.y=(k-1.5)*.53;book.rotation.y=k*.24-.32;
  const cover=k%2?blue:dark;box(book,rim,0,0,0,2.54,.37,1.78);
@@ -243,7 +255,7 @@ function build(){
  for(const x of [-1.12,-1,.99,1.1])box(book,gold,x,0,.98,.052,.42,.04)
  box(book,gold,0,0,.98,.72,.17,.025)
  }g.rotation.x=.32
- }else if(i===8){
+ }else if(i===count+4){
  for(const s of [-1,1]){const ribbon=box(g,metal(0x822c1b),s*.43,-.89,-.12,.55,1.27,.105);ribbon.rotation.z=s*.29}
  const coin=add(g,new T.CylinderGeometry(1.08,1.08,.23,48),gold,0,.27,0);coin.rotation.x=Math.PI/2;
  ring(g,rim,.96,.046).position.set(0,.27,.135);
@@ -304,19 +316,19 @@ function build(){
  const viewHeight=9.2*Math.tan(cam.fov*Math.PI/360),viewWidth=viewHeight*cam.aspect;
  const offset=portrait?0:Math.min(2.43,viewWidth*.205);
  fill.position.set(cam.position.x+offset+x*4,1.6-y*3.6,cam.position.z-2.4);fill.intensity=p<.5?6:11;
- fill.color.set([0xffc08b,0xf0ab55,0x42eeec,0x409cff,0xff4835,0xffb159,0x47cdea,0xffde98,0xff9b45,0xffd894][Math.round(p)]);
- for(let k=1;k<=9;k++){
+ fill.color.set([0xffc08b,0xf0ab55,0x42eeec,0x409cff,0xff4835,0xffb159,0x47cdea,0xffde98,0xff9b45,0xffd894][sceneIndex(Math.round(p))]);
+ for(let k=1;k<=lastPage;k++){
  const g=exhibits[k],d=p-k;g.visible=d<(portrait?.48:.65)&&d>(portrait?-.53:-1.55)&&hall.visible;
- if(k<5)reflections[k].visible=g.visible;
+ if(k<=count)reflections[k].visible=g.visible;
  if(!g.visible)continue;
  const side=portrait?0:Math.min(2.68,viewWidth*.204);
  const out=T.MathUtils.smoothstep(d,0,.67);
  const incoming=Math.min(1,Math.max(0,-d));
  g.position.set(-.52+side+out*3.8-incoming*2.1,portrait?viewHeight*.215+out*3:0,-6*k-4.6);
- g.scale.setScalar(Math.min(1.25,viewWidth*(portrait?.215:.115),viewHeight*(portrait?.105:.195))*(k<5?.97:1));
- g.rotation.y=(portrait?-.015:-.065)+x*.29+d*.51;g.rotation.z=k>4?wave*.2:0;
- if(k!==7)g.rotation.x=y*.24+(k>4?.1:0);
- if(k<5){
+ g.scale.setScalar(Math.min(1.25,viewWidth*(portrait?.215:.115),viewHeight*(portrait?.105:.195))*(k<=count?.97:1));
+ g.rotation.y=(portrait?-.015:-.065)+x*.29+d*.51;g.rotation.z=k>count?wave*.2:0;
+ if(k!==count+3)g.rotation.x=y*.24+(k>count?.1:0);
+ if(k<=count){
  const echo=reflections[k],kScale=g.scale.x;
  echo.position.set(g.position.x,-4.5-g.position.y,g.position.z+.095);echo.rotation.set(-g.rotation.x,g.rotation.y,0);
  echo.scale.set(kScale,-kScale,kScale)
@@ -328,4 +340,4 @@ function build(){
  canvas.addEventListener('webglcontextlost',()=>location.replace('reading.html'+(location.hash==='#projects'?'#work':location.hash)));
  return {resize:size,draw}
 }
-try{engine=build();resize();const idx=pages.findIndex(a=>a[0]===location.hash.slice(1));if(idx>0){scrollTo(0,unit*idx);goal=scrollPos=idx}syncMotion();const direct=/^#case([1-4])$/.exec(location.hash);if(direct){const k=Number(direct[1]);goal=scrollPos=k;scrollTo(0,k*unit);show(k)}schedule()}catch(err){console.warn(err);location.replace('reading.html'+(location.hash==='#projects'?'#work':location.hash))}
+try{engine=build();resize();const idx=pages.findIndex(a=>a[0]===location.hash.slice(1));if(idx>0){scrollTo(0,unit*idx);goal=scrollPos=idx}syncMotion();const direct=/^#case(\d+)$/.exec(location.hash);if(direct&&+direct[1]>0&&+direct[1]<=count){const k=Number(direct[1]);goal=scrollPos=k;scrollTo(0,k*unit);show(k)}schedule()}catch(err){console.warn(err);location.replace('reading.html'+(location.hash==='#projects'?'#work':location.hash))}

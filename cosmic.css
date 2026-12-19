@@ -140,3 +140,4 @@ footer{padding-bottom:calc(16px + env(safe-area-inset-bottom))}
 @media(max-height:670px) and (orientation:portrait){.stack .copy,.stack #home .copy{top:65.5%}.stack .copy p{font-size:13px;margin:9px 0}.stack h2{font-size:6.5svh}.stack .actions{gap:12px;font-size:13px}.stack .social{margin-top:9px}}
 @media(max-height:530px) and (orientation:landscape){header,footer{padding-block:3px}.copy,#home .copy,.inside .copy{top:51%}.inside .inspect{left:51%}.eyebrow{margin-bottom:5px}.copy h1,.copy h2{font-size:10svh}}
 #activity a{display:block;overflow-wrap:anywhere;margin:12px 0;line-height:1.6}#activity p{margin-top:22px}
+@media(max-width:680px){#rail{max-width:48vw}#rail a{min-width:0;flex-shrink:1}.copy h2{overflow-wrap:anywhere}}

@@ -1,0 +1,91 @@
+{
+  "resume": "assets/Kaushik-DB.pdf",
+  "experience": [
+    {
+      "title": "May – Aug 2025 · Remote",
+      "details": "Ethical Hacking with AI Intern\nInternshala Trainings · Remote\nI scored 88% in an eight-week program covering OWASP Top 10 assessments, networking, SQL injection, cross-site scripting, security automation and vulnerability reporting."
+    },
+    {
+      "title": "Jan – Mar 2024",
+      "details": "Full Stack Development Intern\nZephyr Technologies and Solutions · Mangalore\nI helped build and improve the performance of web applications and received the Best Intern award."
+    }
+  ],
+  "skills": [
+    {
+      "title": "Development",
+      "details": "Python, Java, C, JavaScript, PHP, SQL, HTML, CSS, React, REST APIs, Node.js, FastAPI, Tailwind CSS, Electron, Capacitor"
+    },
+    {
+      "title": "AI & machine learning",
+      "details": "PyTorch, scikit-learn, Hugging Face Transformers, ONNX Runtime, CNNs, Vision Transformers, EfficientNet, DINOv2, CLIP, diffusion models, Grad-CAM, SHAP"
+    },
+    {
+      "title": "Security & testing",
+      "details": "VAPT, OWASP Top 10, packet analysis, vulnerability reporting, two-factor authentication, WebAuthn, Burp Suite, Wireshark, Nmap, Scapy, Pytest, Playwright"
+    },
+    {
+      "title": "Data & infrastructure",
+      "details": "PostgreSQL, SQLite, MySQL, MongoDB, SQL Server, Git, Docker, Linux (Kali and Arch)"
+    },
+    {
+      "title": "Languages",
+      "details": "English, Hindi, Kannada"
+    }
+  ],
+  "awards": [
+    {
+      "title": "August 2025",
+      "details": "Ethical Hacking with AI · Internshala Trainings · 88%"
+    },
+    {
+      "title": "Best Intern",
+      "details": "Full Stack Development · Zephyr Technologies and Solutions"
+    },
+    {
+      "title": "Course certificate",
+      "details": "UI/UX Design & HTML Advanced"
+    }
+  ],
+  "projects": [
+    {
+      "title": "SkinFair AI",
+      "category": "Machine learning",
+      "summary": "My skin analysis model reached 77.4% balanced accuracy on 1,503 held-out dermoscopy images.",
+      "details": "I built a skin analysis platform for web, desktop and Android. Patients can run a model offline, share photos with their care team and review results with a doctor. Grad-CAM and SHAP help show what influenced each prediction.\nOn 1,503 held-out HAM10000 images, my ensemble achieved 77.4% balanced accuracy and 73.5% melanoma recall. I also audited performance across Fitzpatrick skin types and wrote 178 back-end tests and 8 end-to-end tests with Playwright.\nFor my final-year project I connected a React interface to FastAPI, packaged it with Electron and Capacitor, and added patient history, PDF reports and real-time messaging for care teams. Two-factor sign-in, passkeys and audit logs protect access.\nThe dermoscopy ensemble combines EfficientNet, DINOv2, CLIP and PanDerm. In a class-balancing experiment, melanoma recall rose from 32.5% to 61.4%. Malignancy AUROC ranged from 0.772 to 0.901 across Fitzpatrick skin types. I generated synthetic training images using diffusion and added uncertainty checks and probability ranges to the results.\nA separate model locates the affected area and covers 24 conditions. It reached 72.2% balanced accuracy on 4,667 test photos. Retraining with SCIN raised phone-photo accuracy from 7.5% to 42.6%. The offline int8 ONNX classifier identified the photo type with 99.9% accuracy.",
+      "stack": "PyTorch · FastAPI · React · Electron · Capacitor",
+      "link": "",
+      "image": "assets/exhibit-1.webp",
+      "original": "1"
+    },
+    {
+      "title": "NEXXSNAP",
+      "category": "Chrome extension",
+      "summary": "Capture a bug, mark up the screenshot and export a report without sending data out of the browser.",
+      "details": "I built a side panel for turning screenshots into bug reports. Capture a region or tab, reorder, crop, blur, annotate and redact on an A4 canvas, then export PDF, PNG or HTML. Everything stays in the browser.",
+      "stack": "Chrome extension · PDF · PNG · HTML",
+      "link": "https://github.com/NEXxUS-07/NEXXSNAP",
+      "image": "assets/exhibit-2.webp",
+      "original": "2"
+    },
+    {
+      "title": "WiFi Monitoring",
+      "category": "Networking",
+      "summary": "A Python and Scapy toolkit for discovering devices and making sense of network traffic.",
+      "details": "I used Python and Scapy to detect network interfaces, discover devices with ARP and inspect DNS traffic for network security testing. The toolkit also includes packet analysis, a credential sniffer and a man-in-the-middle proxy module.",
+      "stack": "Python · Scapy · ARP · DNS",
+      "link": "",
+      "image": "assets/exhibit-3.webp",
+      "original": "3"
+    },
+    {
+      "title": "Steganography",
+      "category": "Web security",
+      "summary": "I combined information gathering, vulnerability scanning and testing tools in one Python project.",
+      "details": "I combined information gathering, vulnerability scanning and penetration testing utilities in a Python toolkit for ethical hacking workflows.",
+      "stack": "Python · Web security",
+      "link": "",
+      "image": "assets/exhibit-4.webp",
+      "original": "4"
+    }
+  ]
+}

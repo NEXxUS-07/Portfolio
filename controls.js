@@ -16,7 +16,7 @@ document.addEventListener('visibilitychange',()=>{if(document.hidden)track.pause
 function solarMap(){
  el('category').textContent='Solar navigation';article.innerHTML='<h2>Explore the system</h2><div class="system"><div class="sun"></div></div><div class="routes"></div>';
  pages.forEach(([id,name],i)=>{
- const a=2.4*i+.3,r=12+i*3.9;
+ const a=2.4*i+.3,r=12+i*35/(pages.length-1);
  const node=document.createElement('button');node.className='node';node.style.cssText='left:'+(50+r*Math.cos(a))+'%;top:'+(50+r*.86*Math.sin(a))+'%;--h:'+i*41;
  node.title=name;node.setAttribute('aria-label',name);node.innerText=i+1;
  const route=document.createElement('button');route.textContent=pad(i+1)+'  '+name;

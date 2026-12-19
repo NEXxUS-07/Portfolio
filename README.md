@@ -14,3 +14,7 @@ The architectural textures hall-wall.webp, hall-vault.webp and hall-mouth.webp c
 
 ## Nova update
 The renderer samples frame times while travelling and targets 60 fps. Detail returns after movement stops. The eclipse uses a stylized radial lens and rotating plasma. With motion on, triple-tap the black hole or type NOVA. Tap the sound waveform to hear the changing filter and echo. The GitHub panel uses public REST endpoints with a five-minute local cache. Its counts describe recent public events and exclude private work.
+
+## Admin dashboard
+
+See [setup and publishing instructions](ADMIN.md) for the Vercel function and Upstash Redis. Static local previews use the bundled content only.

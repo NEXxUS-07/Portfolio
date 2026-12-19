@@ -1,0 +1,16 @@
+# Portfolio studio
+
+## Activate on Vercel
+
+1. In your existing Vercel project, connect the GitHub repository and deploy main. Use the Other preset, repository root, no build command. The dashboard needs the Node function in api/studio.js.
+2. Under Storage or Marketplace, create a dedicated Upstash Redis database. Connect it to this project for Production. Choose a region near the function. Leave automatic key eviction off. Keep previews separate.
+3. Under Settings → Environment Variables confirm either KV_REST_API_URL and KV_REST_API_TOKEN or UPSTASH_REDIS_REST_URL and UPSTASH_REDIS_REST_TOKEN are set. Use the read/write REST token. Add PORTFOLIO_ADMIN_PASSWORD as a sensitive Production variable. Generate a unique random password of at least 20 characters in a password manager. Never commit credentials.
+4. Redeploy after adding variables. Visit /admin and sign in. With no variables the original portfolio remains available and the API returns 503. To revoke sessions, change the password and redeploy. Protect old deployments or remove them when rotating credentials.
+
+## Editing
+
+Content starts from admin/defaults.json. Add up to ten projects. Use short titles, concise summaries and landscape images. Original projects retain their custom walkthrough unless detached. Media accepts JPEG, PNG or WebP. Résumé accepts PDF. Each upload is limited to 3 MB and is stored immediately under a public random URL. Avoid sensitive uploads. Replacement and deletion remove references on publish. Previous files stay in Redis and original assets remain in Git. Back up Redis before removing any unreferenced files.
+
+Publish updates both views on the next load without a deployment. Drafts are in memory only. Sessions last one hour. If sign-in expires, sign back in on the same tab. Stale edits are rejected. Reload to get the current version. The bundled site acts as a fallback when storage is unavailable. Static fallback content can differ from published data.
+
+Analytics counts page loads in UTC over 30 days, including repeats. It does not identify unique visitors or filter bots. Public counters can be inflated. Check storage usage as media accumulates. Configure Vercel firewall rate limits for /api/studio if needed.

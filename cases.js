@@ -37,6 +37,7 @@ function enhanceCase(i,root){
  if(i===1){
   block.insertAdjacentHTML('beforebegin','<div class="results"><strong>Held-out dermoscopy results</strong><small>1,503 HAM10000 images</small><div>Balanced accuracy <b>77.4%</b></div><meter min="0" max="100" value="77.4" aria-label="Balanced accuracy"></meter><div>Melanoma recall <b>73.5%</b></div><meter min="0" max="100" value="73.5" aria-label="Melanoma recall"></meter></div>');
   const paragraphs=[...root.children].filter(e=>e.tagName==='P');
+  if(typeof published!=="undefined"&&published || paragraphs.length<2)return;
   paragraphs[1].textContent='I audited performance across Fitzpatrick skin types and wrote 178 back-end tests and eight end-to-end tests with Playwright.';
   paragraphs[1].insertAdjacentHTML('beforebegin','<h3>Testing and fairness</h3>');
   paragraphs.at(-1).insertAdjacentHTML('beforebegin','<h3>Performance on phone photos</h3>')
