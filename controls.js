@@ -104,7 +104,7 @@ let effectsLoop=0,scrolling=false;
 function animatePointer(t){
  effectsLoop=0;
  paintFX(t);
- if(!scrolling&&!settings.save&&!reduced.matches&&!document.hidden&&!panel.open)effectsLoop=requestAnimationFrame(animatePointer)
+ if(!scrolling&&!settings.save&&!reduced.matches&&!document.hidden&&!document.querySelector('dialog[open]'))effectsLoop=requestAnimationFrame(animatePointer)
 }
 function resumeFX(){if(!effectsLoop)effectsLoop=requestAnimationFrame(animatePointer)}
 addEventListener('load',()=>{dims();resumeFX()});

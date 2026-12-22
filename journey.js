@@ -79,7 +79,7 @@ let skyTimer,current=-1,unit,portrait,scrollPos,goal=0,mx=0,my=0,tx=0,ty=0,pendi
 function go(i){i=Math.min(lastPage,Math.max(0,i));history.replaceState(null,'','#'+pages[i][0]);scrollTo({top:i*unit,behavior:reduced.matches?'instant':'smooth'})}
 document.addEventListener('click',e=>{const a=e.target.closest('a[href^="#"]');if(a){e.preventDefault();go(pages.findIndex(p=>p[0]===a.hash.slice(1)))}});
 $('prev').onclick=()=>go(current<=0?lastPage:current-1);$('next').onclick=()=>go(current===lastPage?0:current+1);
-addEventListener('keydown',e=>{if(panel.open)return;if(e.key==='ArrowRight'||e.key==='ArrowLeft'){e.preventDefault();go(current+(e.key==='ArrowRight'?1:-1))}});
+addEventListener('keydown',e=>{if(document.querySelector("dialog[open]"))return;if(e.key==='ArrowRight'||e.key==='ArrowLeft'){e.preventDefault();go(current+(e.key==='ArrowRight'?1:-1))}});
 function schedule(){if(!pending)pending=requestAnimationFrame(tick)}
 function resize(){
  unit=sections[0].getBoundingClientRect().height;portrait=innerHeight>innerWidth||innerWidth<=820&&innerHeight>530;document.body.classList.toggle('stack',portrait);
@@ -102,7 +102,7 @@ function tick(t){
  copy.style.opacity=reduced.matches?1:Math.max(.14,Math.min(1,(.58-Math.abs(d))*3.25));
  copy.style.transform='translate3d(0,calc(-50% + '+(reduced.matches?0:-d*85)+'px),0)';
  engine.draw(reduced.matches?i:scrollPos,mx,my,dt);
- if(!reduced.matches&&!panel.open&&!document.hidden&&scrollPos===0&&!scrolling){
+ if(!reduced.matches&&!document.querySelector('dialog[open]')&&!document.hidden&&scrollPos===0&&!scrolling){
  if(document.body.dataset.renderer==='cpu'){
    clearTimeout(skyTimer)
    if(novaEnd>t)skyTimer=setTimeout(schedule,350)

@@ -45,15 +45,30 @@ function palace(T,scene,hall,load,basic,metal,last,soft){
      piece(g,arc,m,c,y,z,r*f,h*f,r)
    }
  }
- const porch=group(scene),portal=group(porch),left=group(porch)
- // Portal width = two local units. Columns stay round at all aspect ratios.
- for(const x of [-1,1])pillar(portal,x,-1.46,.33,0,.061)
- vault(portal,0,.33,0,1,.83)
- piece(portal,cube,stone,0,-1.47,0,2,.18,.24)
- piece(portal,cube,gold,0,-1.38,0,2,.018,.25)
- piece(left,cube,stone,-1,0,-.11,2,5,.15)
- pillar(left,-1.32,-1.6,.33,0,.056)
- batch(left);batch(portal)
+ // A relief mesh with a cutout through to the separate solar layer.
+ const gate=load('palace/gate.webp')
+ const u={wall:{value:gate},span:{value:new T.Vector2()},center:{value:new T.Vector2()},look:{value:new T.Vector2()}}
+ const porch=new T.Mesh(new T.PlaneGeometry(1,1,soft?64:192,soft?64:192),new T.ShaderMaterial({
+   uniforms:u,depthTest:false,depthWrite:false,transparent:true,
+   vertexShader:`
+    varying vec2 v;uniform vec2 center,span,look;uniform sampler2D wall;
+    void main(){
+      v=uv;
+      float relief=texture2D(wall,uv).g;
+      vec2 q=position.xy*(1.+relief*.036)+look*(.15+relief);
+      gl_Position=vec4((center+q*span)*2.-1.,0.,1.);
+    }`,
+   fragmentShader:`
+    varying vec2 v;uniform sampler2D wall;
+    void main(){
+      vec3 c=pow(texture2D(wall,v).rgb,vec3(.455));
+      float hole=1.-smoothstep(.218,.262,length(v-vec2(.5,.415)));
+      float cut=hole*(1.-smoothstep(.012,.076,max(max(c.r,c.g),c.b)));
+      float edge=max(abs(v.x-.5),abs(v.y-.5));
+      gl_FragColor=vec4(c*(1.-smoothstep(.36,.49,edge))+.016,1.-cut);
+    }`
+ }))
+ porch.frustumCulled=false;scene.add(porch)
  const bay=new T.Group()
  for(const side of [-1,1]){
    pillar(bay,side*3.28,-2.19,1.04,0,.19)
@@ -108,13 +123,11 @@ function palace(T,scene,hall,load,basic,metal,last,soft){
  function update(p,cam,portrait,x,y,fast){
    porch.visible=p<=.45
    if(porch.visible){
-     const h=10*Math.tan(cam.fov*Math.PI/360),w=h*cam.aspect
-     const k=w*(portrait?.46:.29)
-     porch.scale.setScalar(k)
-     porch.position.set(-.52+(portrait?0:.169*w), (portrait?-.3+.225*h:0),-5)
-     left.visible=!portrait;left.position.x=-1
-     portal.scale.y=portrait?1.03:h*.301/k
-     left.scale.y=portal.scale.y
+     const a=cam.aspect
+     const size=(portrait?Math.min(.59,a*1.15):Math.min(1.19,a*.78))*(1+p*p*10)
+     u.span.value.set(size/a,size)
+     u.center.value.set(portrait?.5:.681,portrait?.722:.5)
+     u.look.value.set(x*.029,y*-.029)
      return
    }
    const base=Math.floor(p)
