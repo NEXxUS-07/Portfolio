@@ -19,9 +19,9 @@ function makeEclipse(T,scene,load){
    return vec3(1.,.64,.23)*(.58*line+exp(-d*21.)+.72*(1.-smoothstep(.032,.042,d)))+vec3(1.,.87,.68)*exp(-length(u+vec2(.014,-.012))*92.);
  }
  void main(){
-   vec2 center=mix(vec2(.681,.404),vec2(.5,.677),small);
+   vec2 center=mix(vec2(.679,.36),vec2(.5,.65),small);
    vec2 offset=(v-center)*vec2(ratio,1.)-shift;
-   float radius=mix(min(.158,ratio*.104),min(.079,ratio*.152),small);
+   float radius=mix(min(.128,ratio*.091),min(.079,ratio*.152),small);
    vec2 p=offset/(radius*zoom);
    float r=length(p);
    vec2 uv=vec2(.51+offset.x*mix(.655/ratio,.84,small),.576+offset.y*mix(.965,1.65,small));
@@ -34,11 +34,11 @@ function makeEclipse(T,scene,load){
    float edge=abs(r-1.);
    col+=vec3(1.,.16,.025)*fire*(1.05*exp(-edge*3.9)+.34*exp(-edge*.94));
    col+=vec3(1.,.25,.035)*exp(-edge*(13.-7.*gas))*fire;
-   col+=orbit(p,.22,2.13,.77,clock*.084+2.6)+orbit(p,-.24,2.65,.78,clock*.054+.63)+orbit(p,.49,1.71,.93,-clock*.09+4.);
+   col+=.27*orbit(p,.22,2.13,.77,clock*.084+2.6)+.27*orbit(p,-.24,2.65,.78,clock*.054+.63)+.27*orbit(p,.49,1.71,.93,-clock*.09+4.);
    col=mix(vec3(.041,.008,.006)+vec3(.22,.019,.003)*pow(min(r,1.),6.),col,smoothstep(.988,1.006,r));
    col+=vec3(1.,.29,.045)*exp(-edge*29.)+vec3(1.,.89,.49)*exp(-edge*112.);
    col=mix(col,col.bgr,burst);
-   col=mix(col,vec3(.019,.014,.023),smoothstep(1.52,1.85,r));
+   col=mix(col,vec3(.019,.014,.023),smoothstep(2.02,2.38,r));
    vec2 m=p*vec2(1.09,1.967)+.5;
    float logo=texture2D(mark,m).a*step(max(abs(m.x-.5),abs(m.y-.5)),.5);
    gl_FragColor=vec4(mix(col,vec3(1.,.98,.93),logo),1.);

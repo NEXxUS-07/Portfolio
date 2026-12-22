@@ -3,8 +3,8 @@ const pages=[
  ['home','Kaushik DB','Puttur, India · Class of 2027','I build AI tools and full-stack apps with a focus on security.','Explore projects ↓'],
  ['projects','SkinFair AI','01 / Machine learning','My skin analysis model reached 77.4% balanced accuracy on 1,503 held-out dermoscopy images.','Explore the results'],
  ['nexxsnap','NEXXSNAP','02 / Chrome extension','Capture a bug, mark up the screenshot and export a report without sending data out of the browser.','Explore the extension'],
- ['wifi','WiFi Monitoring','03 / Networking','A Python and Scapy toolkit for discovering devices and making sense of network traffic.','Explore the toolkit'],
- ['security','Steganography','04 / Web security','I combined information gathering, vulnerability scanning and testing tools in one Python project.','View project'],
+ ['wifi','WiFi Monitoring','03 / Networking · README preview','A Python and Scapy toolkit for discovering devices and making sense of network traffic.','Explore the toolkit'],
+ ['security','Steganography','04 / Related repository · NWExX','I combined information gathering, vulnerability scanning and testing tools in one Python project.','View project'],
  ['experience','Experience','2024 – 2025 · Internships','From building web applications at Zephyr to assessing web vulnerabilities with Internshala Trainings.','View internships'],
  ['skills','Technical skills','Engineering · AI · Security','I work across the stack, from training models in PyTorch to testing applications with Playwright.','Browse skills'],
  ['education','Education','2024 – 2027 · Nitte','I’m pursuing a B.Tech in Information Science and Engineering at NMAM Institute of Technology.','View education'],
@@ -21,7 +21,7 @@ if(projects){
  if(!projects.length){pages[0][4]='Explore experience ↓';document.querySelectorAll('a[href="#projects"]').forEach(a=>a.hidden=true)}
 }
 const count=projects?.length??4,lastPage=pages.length-1
-const imageFor=i=>projects?projects[i-1].image:'assets/exhibit-'+i+'.webp'
+const imageFor=i=>projects?projects[i-1].image:'archive/'+i+'.jpg'
 const sceneIndex=i=>i<=count?(i?1+(i-1)%4:0):i-count+4
 const pad=n=>String(n).padStart(2,'0'),templates=document.querySelectorAll('template');
 const preference=matchMedia('(prefers-reduced-motion: reduce)');
@@ -57,7 +57,17 @@ function show(i){
  $('category').textContent=i?pages[i][2]:'Portfolio index';
  if(i){
  article.innerHTML=(i<=count?'<img class="print" alt="" src="'+imageFor(i)+'">':'')+templates[i-1].innerHTML;
- if(i<=count)caseTools(i);
+ if(i<=count){
+  caseTools(i)
+  if(!projects&&i>=3){
+   const note=document.createElement('p')
+   note.textContent=i===3?'This preview shows the NetVision README.':'The preview shows the related NWExX Stego Linker README. The assessment work below is described separately.'
+   article.querySelector('img').after(note)
+  }
+  const bookLink=document.createElement('button');bookLink.textContent='Read in portfolio book →'
+  bookLink.onclick=()=>{panel.close();window.openArchive(i)}
+  article.append(bookLink)
+ }
  if($('copy'))$('copy').onclick=async()=>{try{await navigator.clipboard.writeText('kaushikdb2004@gmail.com');$('copy').textContent='Copied ✓'}catch{$('copy').textContent='kaushikdb2004@gmail.com'}};
  }else article.innerHTML=pages.map(([id,name],k)=>'<a class="jump" href="#'+id+'">'+pad(k+1)+' &nbsp; '+name+'</a>').join('')+'<button data-activity>GitHub activity ↗</button><a href="reading.html">Recruiter view</a><a href="'+resume+'"  download>Download résumé</a>';
  stopFX();if(!panel.open)panel.showModal();panel.scrollTop=0;$('close').focus({preventScroll:true})
@@ -69,9 +79,17 @@ const sections=pages.map(([id,name,meta,body,action],i)=>{
  s.innerHTML='<div class="copy"><div class="eyebrow">'+meta+'</div><'+tag+'>'+name+'</'+tag+'><p>'+body+'</p><div class="actions"><button class="primary">'+action+'</button>'+(!i||i===lastPage?'<a download href="'+resume+'" >Résumé ↓</a>':projects?(projects[i-1]?.link||''):i===2?'<a href="https://github.com/NEXxUS-07/NEXXSNAP">GitHub ↗</a>':'')+'</div></div>'+(i?'<button tabindex="-1" class="inspect" aria-label="Open '+name+'"></button>':'');
  if(!i)s.querySelector('.copy').insertAdjacentHTML('beforeend','<div class="social"><button data-activity>GitHub ✦</button><a href="https://linkedin.com/in/kaushikdb">LinkedIn ↗</a><a href="mailto:kaushikdb2004@gmail.com">Email ↗</a></div>');
  s.querySelectorAll('button').forEach(b=>b.onclick=()=>i?show(i):go(1));
+ if(i===lastPage){
+ const inspect=s.querySelector('.inspect');inspect.onclick=()=>window.openArchive?.();inspect.setAttribute('aria-label','Open portfolio book')
+ const b=document.createElement('button');b.textContent='Open book';b.onclick=inspect.onclick;s.querySelector('.actions').prepend(b)
+ }
  if(i===count+2&&!published){
  const tools=document.createElement('div');tools.className='tech';
  ['Py','JS','SQL','Git'].forEach((v,j)=>{const b=document.createElement('button');b.textContent=v;b.title=['Python','JavaScript','SQL','Git'][j];b.onclick=()=>{show(count+2);const row=article.querySelectorAll('.row')[j<2?0:3];row.classList.add('selected');row.scrollIntoView({block:'center'})};tools.append(b)});s.append(tools)
+ }
+ if(i===1&&!projects){
+  s.querySelector('.copy p').textContent='Skin analysis across web, desktop and Android.'
+  s.querySelector('.actions').insertAdjacentHTML('beforebegin','<div class="metrics"><div>77.4%<small>Balanced accuracy</small></div><div>1,503<small>Test images</small></div></div>')
  }
  main.append(s);$('rail').insertAdjacentHTML('beforeend','<a href="#'+id+'" aria-label="'+name+'" title="'+name+'"></a>');return s
 });
@@ -190,27 +208,56 @@ function build(){
  const floor=add(hall,new T.PlaneGeometry(8,(72+6*(count-4))),basic(0xffffff,tile),0,-2.25,(-34-3*(count-4)));floor.rotation.x=-Math.PI/2;
  const reflections=[];
  function frame(g,i){
- details.push(room.decorate(g));
- const texture=load(imageFor(i));texture.anisotropy=anisotropy;texture.magFilter=T.LinearFilter;
- const panel=new T.PlaneGeometry(3.84,2.16);
- const print=add(g,panel,basic(0xffffff,texture),0,0,.095);print.name=pages[i][1]+' · print';
- box(g,dark,0,0,0,4.06,2.38,.17);
- for(const side of [-1,1]){
- box(g,gold,0,side*1.126,.09,4.045,.074,.077);
- box(g,gold,side*1.968,0,.09,.074,2.32,.077);
- box(g,edge,0,side*1.087,.122,3.86,.012,.01);
- box(g,edge,side*1.928,0,.122,.012,2.17,.01);
- box(g,brass,0,side*1.18,.095,4.06,.021,.025);
- box(g,brass,side*2.017,0,.095,.021,2.36,.025);
- // The suspension links share geometry and a single draw call.
- const links=new T.InstancedMesh(new T.TorusGeometry(.014,.0038,4,9),brass,132);
- const tr=new T.Matrix4();
- for(let k=0;k<132;k++){
- tr.makeRotationY(k%2?.89:0);tr.scale(new T.Vector3(1,1.65,1));tr.setPosition(side*1.47,1.19+k*.038,0);links.setMatrixAt(k,tr)
+ const texture=load(imageFor(i));texture.anisotropy=anisotropy
+ const steel=metal(0x706658),glass=basic(0x090a0b),ivory=basic(0xedd493)
+ const group=(parent,x,y,z)=>{const o=new T.Group();parent.add(o);o.position.set(x,y,z);return o}
+ function slab(parent,mat,x,y,z,w,h,d,r){
+  const path=new T.Shape()
+  path.moveTo(r,0);path.lineTo(w-r,0);path.quadraticCurveTo(w,0,w,r);path.lineTo(w,h-r);path.quadraticCurveTo(w,h,w-r,h);path.lineTo(r,h);path.quadraticCurveTo(0,h,0,h-r);path.lineTo(0,r);path.quadraticCurveTo(0,0,r,0)
+  const geo=new T.ExtrudeGeometry(path,{depth:d,bevelThickness:.006,bevelSize:.006,bevelSegments:2,curveSegments:5})
+  geo.translate(-w/2,-h/2,-d/2);return add(parent,geo,mat,x,y,z)
  }
- links.name='Brass suspension';g.add(links);
- for(const s of [-1,1])ball(g,rim,side*1.965,s*1.129,.139,.03)
+ const laptop=group(g,i===1?-.295:0,-.732,-.19)
+ laptop.rotation.y=.16;laptop.rotation.x=.088
+ const lid=group(laptop,0,0,0);lid.rotation.x=-.12
+ const high=i===1?1.59:1.434
+ slab(lid,steel,0,high/2+.066,0,2.72,high+.125,.052,.07)
+ slab(lid,glass,0,high/2+.066,.031,2.70,high+.105,.012,.065)
+ add(lid,new T.PlaneGeometry(2.56,high),basic(0xffffff,texture),0,high/2+.064,.046)
+ ball(lid,blue,0,high+.096,.047,.012)
+ slab(laptop,steel,0,-.041,.734,2.77,1.55,.072,.088).rotation.x=-Math.PI/2
+ for(let row=0;row<6;row++)for(let k=0;k<14;k++){
+  if(row===5&&k>3&&k<10)continue
+  box(laptop,glass,(k-6.5)*.155,.003,.177+.129*row,.142,.024,.115)
  }
+ box(laptop,glass,-.077,.003,.82,.9,.024,.115)
+ box(laptop,dark,0,-.003,1.18,.804,.009,.44)
+ box(laptop,steel,0,.001,1.18,.79,.005,.425)
+ room.batch(laptop)
+ if(i===1&&!projects){
+  const phone=group(g,1.452,-.271,.42);phone.rotation.y=-.26;phone.rotation.x=-.086
+  slab(phone,gold,0,0,0,.663,1.33,.084,.09)
+  slab(phone,glass,0,0,.044,.646,1.319,.009,.089)
+  add(phone,new T.PlaneGeometry(.595,1.186),basic(0xffffff,load('archive/phone.jpg')),0,-.008,.059)
+  slab(phone,glass,0,.609,.061,.157,.03,.011,.013)
+  box(phone,gold,-.342,.191,0,.014,.179,.028)
+  box(phone,gold,0,-.708,0,.77,.14,.37)
+ }
+ const base=group(g,0,-1.195,.16)
+ for(const [m,y,r,h] of [[room.stone,-.58,1.89,1.11],[gold,.019,2.025,.046],[room.stone,.123,2.045,.164],[rim,.194,2.054,.015],[basic(0x83ad94,load("palace/tile0.webp")),.209,2.02,.018]]){
+  const band=add(base,new T.CylinderGeometry(r,r,h,80),m,0,y,0);band.scale.z=.746
+ }
+ for(let j=-8;j<=8;j++){
+  const a=j*.176
+  const detail=box(base,room.carved,1.886*Math.sin(a),-.36,1.413*Math.cos(a),.29,.549,.047)
+  detail.rotation.y=a
+ }
+ room.batch(base)
+ const globe=group(g,-1.92,1.18,-1.55)
+ for(let k=0;k<5;k++){const hoop=ring(globe,gold,.53+k*.028,.014);hoop.rotation.set(k*.46,.25*k,.68)}
+ ball(globe,rim,0,0,0,.107)
+ box(globe,gold,0,1.3,0,.023,1.56,.023)
+ spins.push([globe,'y',1.1])
  const reflected=add(hall,new T.PlaneGeometry(3.84,2.16),new T.MeshBasicMaterial({map:texture,transparent:true,opacity:.24,side:T.DoubleSide,depthWrite:false,blending:T.AdditiveBlending}));
  reflected.name='Reflected image';reflections[i]=reflected
  }
@@ -255,11 +302,21 @@ function build(){
  for(let k=0;k<8;k++){const a=k*Math.PI/4;let ray=add(g,new T.ConeGeometry(.235,.77,4),rim,.36*Math.sin(a),.27+.36*Math.cos(a),.16);ray.rotation.z=-a}
  ball(g,blue,0,.27,.32,.18);logo(g,.51,.27,.52)
  }else{
- box(g,room.carved,0,0,0,3.07,1.93,.16);
- box(g,room.stone,0,0,.09,2.99,1.85,.04);
- for(const s of [-1,1])box(g,gold,s*.744,.32,.13,1.91,.038,.05).rotation.z=s*.677;
- const seal=add(g,new T.CylinderGeometry(.31,.32,.105,32),metal(0x8a2117),0,-.18,.185);seal.rotation.x=Math.PI/2;
- logo(g,.32,-.18,.27);ring(g,rim,.235,.012).position.set(0,-.18,.247)
+ box(g,room.stone,0,-1.44,0,1.34,.8,.94)
+ box(g,gold,0,-1.105,0,2.46,.055,1.17)
+ box(g,room.stone,0,-1.044,0,2.6,.095,1.17)
+ const leather=basic(0x803613,load('palace/tile2.webp'))
+ box(g,leather,0,0,0,1.66,2.01,.47)
+ box(g,edge,.084,0,.014,1.56,1.88,.334)
+ box(g,leather,0,0,.226,1.74,2.02,.095)
+ for(const d of [-1,1]){
+ box(g,gold,d*.779,0,.285,.025,1.876,.017)
+ box(g,gold,0,d*.928,.285,1.56,.025,.017)
+ }
+ box(g,gold,-.64,0,.289,.031,2.02,.013)
+ ring(g,rim,.393,.024).position.set(.06,.045,.306)
+ logo(g,.535,.05,.345)
+
  }
  }
 
@@ -267,6 +324,11 @@ function build(){
  const updateSpace=makeEclipse(T,scene,load);
  const linksLOD=[];
  scene.traverse(o=>{if(o.name==='Brass suspension')linksLOD.push(o)});
+ let kTurn=0
+ main.addEventListener('pointermove',e=>{
+ if(e.pointerType!=='mouse'||current<1||current>count)return
+ kTurn=e.target.classList.contains('inspect')&&!reduced.matches?(e.clientX/innerWidth-.68)*1.4:0
+ })
  let full,travel,moving=null,lastScene=-1;
  function size(){
  const w=innerWidth,h=innerHeight;
@@ -317,7 +379,7 @@ function build(){
  canvas.style.opacity=String(1-veil);
  
  scene.fog.near=6;scene.fog.far=22;
- document.body.classList.toggle('inside',hall.visible);
+ document.body.classList.toggle('inside',p>.45);
  const wave=Math.sin(p*Math.PI)*(portrait?.32:1);
  cam.position.set(-.52+.26*wave+x*.24,(portrait?-.3:0)-y*.2,-6*p);
  cam.rotation.z=wave*.071;cam.rotation.y=wave*.062;
@@ -326,16 +388,16 @@ function build(){
  fill.position.set(cam.position.x+offset+x*4,1.6-y*3.6,cam.position.z-2.4);fill.intensity=p<.5?6:11;
  fill.color.set([0xffc08b,0xf0ab55,0x42eeec,0x409cff,0xff4835,0xffb159,0x47cdea,0xffde98,0xff9b45,0xffd894][sceneIndex(Math.round(p))]);
  for(let k=1;k<=lastPage;k++){
- const g=exhibits[k],d=p-k;g.visible=d<(portrait?.48:.65)&&d>(portrait?-.53:-.89)&&hall.visible;
- if(k<=count)reflections[k].visible=g.visible;
+ const g=exhibits[k],d=p-k;g.visible=d<(portrait?.48:.65)&&d>(portrait?-.53:-.89)&&p>.45;
+ if(k<=count)reflections[k].visible=false;
  if(!g.visible)continue;
  const side=portrait?0:viewWidth*.196;
  const out=T.MathUtils.smoothstep(d,0,.67);
  const incoming=Math.min(1,Math.max(0,-d));
- g.position.set(-.52+side+out*3.8-incoming*2.1,portrait?viewHeight*.195+out*3:0,-6*k-4.6);
+ g.position.set(-.52+side+out*3.8-incoming*2.1,portrait?viewHeight*.195+out*3:k<=count?-.025*viewHeight:0,-6*k-4.6);
  g.scale.setScalar(T.MathUtils.smoothstep(d,portrait?-.53:-.89,portrait?-.22:-.43)*(1-T.MathUtils.smoothstep(d,.27,portrait?.48:.65))*Math.min(viewWidth*(portrait?.211:.106),viewHeight*(portrait?.099:.191))*(k<=count?.97:(k===count+1?.89:.96)));
  g.rotation.y=(portrait?-.027:-.112)+x*.29+d*.51;g.rotation.z=k>count?wave*.2:0;
- if(k!==count+3)g.rotation.x=y*.24+(k>count?.1:0);
+ if(k!==count+3)g.rotation.x=y*.24+(k>count?.1:portrait?Math.atan(viewHeight*.195/4.6)+.10:.025);
  if(k<=count){
  const echo=reflections[k],kScale=g.scale.x;
  echo.position.set(g.position.x,-4.5-g.position.y,g.position.z+.095);echo.rotation.set(-g.rotation.x,g.rotation.y,0);
@@ -343,6 +405,9 @@ function build(){
  }
  }
  for(const [object,axis,v] of spins)object.rotation[axis]=(v===1.45?.68:object.id*.74)+(p-Math.round(p))*v+x*.6;
+ const zone=sceneIndex(Math.round(p))
+ scene.fog.color.set([0x040508,0x332017,0x072327,0x0a182c,0x2d0a12,0x322314,0x102634,0x1d1511,0x342314,0x492d1b][zone])
+ if(kTurn&&exhibits[current]&&current<=count)exhibits[current].rotation.y+=kTurn
  updateSpace(p,cam,x,y);render(dt)
  }
  canvas.addEventListener('webglcontextlost',()=>location.replace('reading.html'+(location.hash==='#projects'?'#work':location.hash)));

@@ -46,29 +46,45 @@ function palace(T,scene,hall,load,basic,metal,last,soft){
    }
  }
  // A relief mesh with a cutout through to the separate solar layer.
- const gate=load('palace/gate.webp')
- const u={wall:{value:gate},span:{value:new T.Vector2()},center:{value:new T.Vector2()},look:{value:new T.Vector2()}}
- const porch=new T.Mesh(new T.PlaneGeometry(1,1,soft?64:192,soft?64:192),new T.ShaderMaterial({
-   uniforms:u,depthTest:false,depthWrite:false,transparent:true,
-   vertexShader:`
-    varying vec2 v;uniform vec2 center,span,look;uniform sampler2D wall;
-    void main(){
-      v=uv;
-      float relief=texture2D(wall,uv).g;
-      vec2 q=position.xy*(1.+relief*.036)+look*(.15+relief);
-      gl_Position=vec4((center+q*span)*2.-1.,0.,1.);
-    }`,
-   fragmentShader:`
-    varying vec2 v;uniform sampler2D wall;
-    void main(){
-      vec3 c=pow(texture2D(wall,v).rgb,vec3(.455));
-      float hole=1.-smoothstep(.218,.262,length(v-vec2(.5,.415)));
-      float cut=hole*(1.-smoothstep(.012,.076,max(max(c.r,c.g),c.b)));
-      float edge=max(abs(v.x-.5),abs(v.y-.5));
-      gl_FragColor=vec4(c*(1.-smoothstep(.36,.49,edge))+.016,1.-cut);
-    }`
+ const gate=load('archive/lion.webp')
+ const face=new T.PlaneGeometry(1,1,soft?124:296,soft?124:296)
+ // Sculpt the muzzle, orbital sockets, brow and rim independently of the stone grain.
+ const pos=face.attributes.position
+ for(let i=0;i<pos.count;i++){
+  const x=pos.getX(i),y=pos.getY(i)
+  const bump=(a,b,w,h)=>Math.exp(-(((Math.abs(x)-a)/w)**2+((y-b)/h)**2))
+  const rim=Math.hypot(x,y+.12)
+  pos.setZ(i,.038+.134*bump(0,.181,.117,.084)+.09*bump(.148,.15,.13,.071)+.062*bump(.204,.315,.17,.073)-.039*bump(.189,.242,.062,.047)+.072*Math.exp(-(((rim-.259)/.065)**2)))
+ }
+ face.computeVertexNormals()
+ const u={wall:{value:gate},look:{value:new T.Vector2()}}
+ const porch=new T.Mesh(face,new T.ShaderMaterial({
+  uniforms:u,side:T.DoubleSide,
+  vertexShader:`
+   varying vec2 v; varying vec3 n; uniform sampler2D wall;
+   void main(){
+    v=uv; n=normal;
+    vec3 q=position;q.z+=.011*texture2D(wall,v).g;
+    gl_Position=projectionMatrix*modelViewMatrix*vec4(q,1.);
+   }`,
+  fragmentShader:`
+   varying vec2 v; varying vec3 n;uniform sampler2D wall;uniform vec2 look;
+   void main(){
+    vec3 c=pow(texture2D(wall,v).rgb,vec3(.455));
+    if(length(v-vec2(.5,.38))<.25 && max(max(c.r,c.g),c.b)<.058)discard;
+    float edge=max(abs(v.x-.5),abs(v.y-.5));
+    float light=dot(normalize(n),normalize(vec3(look.x-.38,.6-look.y,1.)));
+    gl_FragColor=vec4(c*(.79+.28*light)*(1.-smoothstep(.405,.5,edge))+.012,1.);
+   }`
  }))
- porch.frustumCulled=false;scene.add(porch)
+ scene.add(porch)
+ const museum=group(scene)
+ const panorama=load('archive/hall.webp')
+ const backdrop=new T.Mesh(new T.PlaneGeometry(1,1),basic(0xffffff,panorama))
+ backdrop.material.fog=false;museum.add(backdrop)
+ for(const side of [-1,1])pillar(museum,side*5.42,-3.7,2.46,0,.28)
+ vault(museum,0,2.46,0,5.42,2.7)
+ batch(museum)
  const bay=new T.Group()
  for(const side of [-1,1]){
    pillar(bay,side*3.28,-2.19,1.04,0,.19)
@@ -122,13 +138,24 @@ function palace(T,scene,hall,load,basic,metal,last,soft){
  }
  function update(p,cam,portrait,x,y,fast){
    porch.visible=p<=.45
+   const h=10*Math.tan(cam.fov*Math.PI/360),w=h*cam.aspect
+   museum.visible=!porch.visible&&p<count+.55
+   hall.visible=!porch.visible&&!museum.visible
    if(porch.visible){
-     const a=cam.aspect
-     const size=(portrait?Math.min(.59,a*1.15):Math.min(1.19,a*.78))*(1+p*p*10)
-     u.span.value.set(size/a,size)
-     u.center.value.set(portrait?.5:.681,portrait?.722:.5)
-     u.look.value.set(x*.029,y*-.029)
+     const size=(portrait?Math.min(h*.58,w*1.12):Math.min(1.15*h,.768*w))
+     porch.scale.set(size,size,size*.42)
+     porch.position.set(-.52+(portrait?0:w*.169),(portrait?-.30+h*.217:0),-5)
+     porch.rotation.y=x*.052;porch.rotation.x=-y*.043
+     u.look.value.set(x,y)
      return
+   }
+   if(museum.visible){
+    museum.position.set(-.52,0,-6*p-7.2)
+    backdrop.position.set(0,0,-2)
+    const height=Math.max(h*2.28,w*1.18)
+    backdrop.scale.set(height*1.78,height,1)
+    backdrop.material.color.set([0xfff1d6,0xfff2d5,0xa9dbcd,0xa2c8ff,0xffad8b][sceneIndex(Math.round(p))]||0xffffff)
+    return
    }
    const base=Math.floor(p)
    bays.forEach((o,i)=>{
