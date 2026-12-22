@@ -39,8 +39,8 @@ async function boot(){
  }
  }catch{}
  if(tour){
- for(const src of ['controls.js','cosmos.js','palace.js','journey.js','legion.js','sentinel.js','archive.js']){
- const s=document.createElement('script');s.async=false;s.src=src+'?v=centurion';document.body.append(s)
+ for(const src of ['controls.js','cosmos.js','palace.js','journey.js','sentinel.js']){
+ const s=document.createElement('script');s.async=false;s.src=src+'?v=sentinel';document.body.append(s)
  }
  }else{
  document.querySelectorAll('details').forEach((el,i)=>{
