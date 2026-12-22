@@ -3,8 +3,8 @@ const pages=[
  ['home','Kaushik DB','Puttur, India · Class of 2027','I build AI tools and full-stack apps with a focus on security.','Explore projects ↓'],
  ['projects','SkinFair AI','01 / Machine learning','My skin analysis model reached 77.4% balanced accuracy on 1,503 held-out dermoscopy images.','Explore the results'],
  ['nexxsnap','NEXXSNAP','02 / Chrome extension','Capture a bug, mark up the screenshot and export a report without sending data out of the browser.','Explore the extension'],
- ['wifi','WiFi Monitoring','03 / Networking','A Python and Scapy toolkit for discovering devices and making sense of network traffic.','Explore the toolkit'],
- ['security','Steganography','04 / Web security','I combined information gathering, vulnerability scanning and testing tools in one Python project.','View project'],
+ ['wifi','WiFi Monitoring','03 / Networking · README preview','A Python and Scapy toolkit for discovering devices and making sense of network traffic.','Explore the toolkit'],
+ ['security','Steganography','04 / Related repository · NWExX','I combined information gathering, vulnerability scanning and testing tools in one Python project.','View project'],
  ['experience','Experience','2024 – 2025 · Internships','From building web applications at Zephyr to assessing web vulnerabilities with Internshala Trainings.','View internships'],
  ['skills','Technical skills','Engineering · AI · Security','I work across the stack, from training models in PyTorch to testing applications with Playwright.','Browse skills'],
  ['education','Education','2024 – 2027 · Nitte','I’m pursuing a B.Tech in Information Science and Engineering at NMAM Institute of Technology.','View education'],
@@ -21,7 +21,7 @@ if(projects){
  if(!projects.length){pages[0][4]='Explore experience ↓';document.querySelectorAll('a[href="#projects"]').forEach(a=>a.hidden=true)}
 }
 const count=projects?.length??4,lastPage=pages.length-1
-const imageFor=i=>projects?projects[i-1].image:'assets/exhibit-'+i+'.webp'
+const imageFor=i=>projects?projects[i-1].image:'archive/'+i+'.jpg'
 const sceneIndex=i=>i<=count?(i?1+(i-1)%4:0):i-count+4
 const pad=n=>String(n).padStart(2,'0'),templates=document.querySelectorAll('template');
 const preference=matchMedia('(prefers-reduced-motion: reduce)');
@@ -57,7 +57,17 @@ function show(i){
  $('category').textContent=i?pages[i][2]:'Portfolio index';
  if(i){
  article.innerHTML=(i<=count?'<img class="print" alt="" src="'+imageFor(i)+'">':'')+templates[i-1].innerHTML;
- if(i<=count)caseTools(i);
+ if(i<=count){
+  caseTools(i)
+  if(!projects&&i>=3){
+   const note=document.createElement('p')
+   note.textContent=i===3?'This preview shows the NetVision README.':'The preview shows the related NWExX Stego Linker README. The assessment work below is described separately.'
+   article.querySelector('img').after(note)
+  }
+  const bookLink=document.createElement('button');bookLink.textContent='Read in portfolio book →'
+  bookLink.onclick=()=>{panel.close();window.openArchive(i)}
+  article.append(bookLink)
+ }
  if($('copy'))$('copy').onclick=async()=>{try{await navigator.clipboard.writeText('kaushikdb2004@gmail.com');$('copy').textContent='Copied ✓'}catch{$('copy').textContent='kaushikdb2004@gmail.com'}};
  }else article.innerHTML=pages.map(([id,name],k)=>'<a class="jump" href="#'+id+'">'+pad(k+1)+' &nbsp; '+name+'</a>').join('')+'<button data-activity>GitHub activity ↗</button><a href="reading.html">Recruiter view</a><a href="'+resume+'"  download>Download résumé</a>';
  stopFX();if(!panel.open)panel.showModal();panel.scrollTop=0;$('close').focus({preventScroll:true})
@@ -69,6 +79,10 @@ const sections=pages.map(([id,name,meta,body,action],i)=>{
  s.innerHTML='<div class="copy"><div class="eyebrow">'+meta+'</div><'+tag+'>'+name+'</'+tag+'><p>'+body+'</p><div class="actions"><button class="primary">'+action+'</button>'+(!i||i===lastPage?'<a download href="'+resume+'" >Résumé ↓</a>':projects?(projects[i-1]?.link||''):i===2?'<a href="https://github.com/NEXxUS-07/NEXXSNAP">GitHub ↗</a>':'')+'</div></div>'+(i?'<button tabindex="-1" class="inspect" aria-label="Open '+name+'"></button>':'');
  if(!i)s.querySelector('.copy').insertAdjacentHTML('beforeend','<div class="social"><button data-activity>GitHub ✦</button><a href="https://linkedin.com/in/kaushikdb">LinkedIn ↗</a><a href="mailto:kaushikdb2004@gmail.com">Email ↗</a></div>');
  s.querySelectorAll('button').forEach(b=>b.onclick=()=>i?show(i):go(1));
+ if(i===lastPage){
+ const inspect=s.querySelector('.inspect');inspect.onclick=()=>window.openArchive?.();inspect.setAttribute('aria-label','Open portfolio book')
+ const b=document.createElement('button');b.textContent='Open book';b.onclick=inspect.onclick;s.querySelector('.actions').prepend(b)
+ }
  if(i===count+2&&!published){
  const tools=document.createElement('div');tools.className='tech';
  ['Py','JS','SQL','Git'].forEach((v,j)=>{const b=document.createElement('button');b.textContent=v;b.title=['Python','JavaScript','SQL','Git'][j];b.onclick=()=>{show(count+2);const row=article.querySelectorAll('.row')[j<2?0:3];row.classList.add('selected');row.scrollIntoView({block:'center'})};tools.append(b)});s.append(tools)
@@ -94,7 +108,7 @@ function tick(t){
  const i=Math.round(scrollPos);
  if(scrollPos===goal&&!panel.open&&location.hash!==('#'+pages[i][0])&&Math.abs(i-goal)<.005)history.replaceState(null,'','#'+pages[i][0]);
  if(i!==current){
- current=i;mixScore(sceneIndex(i));$('status').textContent=pad(i+1)+' / '+pages.length;
+ current=i;window.followChapter?.(i);mixScore(sceneIndex(i));$('status').textContent=pad(i+1)+' / '+pages.length;
  sections.forEach((s,k)=>{s.inert=i!==k;$('rail').children[k].toggleAttribute('aria-current',k===i);s.style.visibility=k===i?'visible':'hidden'})
  }
  const d=scrollPos-i;
@@ -255,11 +269,21 @@ function build(){
  for(let k=0;k<8;k++){const a=k*Math.PI/4;let ray=add(g,new T.ConeGeometry(.235,.77,4),rim,.36*Math.sin(a),.27+.36*Math.cos(a),.16);ray.rotation.z=-a}
  ball(g,blue,0,.27,.32,.18);logo(g,.51,.27,.52)
  }else{
- box(g,room.carved,0,0,0,3.07,1.93,.16);
- box(g,room.stone,0,0,.09,2.99,1.85,.04);
- for(const s of [-1,1])box(g,gold,s*.744,.32,.13,1.91,.038,.05).rotation.z=s*.677;
- const seal=add(g,new T.CylinderGeometry(.31,.32,.105,32),metal(0x8a2117),0,-.18,.185);seal.rotation.x=Math.PI/2;
- logo(g,.32,-.18,.27);ring(g,rim,.235,.012).position.set(0,-.18,.247)
+ box(g,room.stone,0,-1.44,0,1.34,.8,.94)
+ box(g,gold,0,-1.105,0,2.46,.055,1.17)
+ box(g,room.stone,0,-1.044,0,2.6,.095,1.17)
+ const leather=basic(0x803613,load('palace/tile2.webp'))
+ box(g,leather,0,0,0,1.66,2.01,.47)
+ box(g,edge,.084,0,.014,1.56,1.88,.334)
+ box(g,leather,0,0,.226,1.74,2.02,.095)
+ for(const d of [-1,1]){
+ box(g,gold,d*.779,0,.285,.025,1.876,.017)
+ box(g,gold,0,d*.928,.285,1.56,.025,.017)
+ }
+ box(g,gold,-.64,0,.289,.031,2.02,.013)
+ ring(g,rim,.393,.024).position.set(.06,.045,.306)
+ logo(g,.535,.05,.345)
+
  }
  }
 
@@ -267,6 +291,11 @@ function build(){
  const updateSpace=makeEclipse(T,scene,load);
  const linksLOD=[];
  scene.traverse(o=>{if(o.name==='Brass suspension')linksLOD.push(o)});
+ let kTurn=0
+ main.addEventListener('pointermove',e=>{
+ if(e.pointerType!=='mouse'||current<1||current>count)return
+ kTurn=e.target.classList.contains('inspect')&&!reduced.matches?(e.clientX/innerWidth-.68)*1.4:0
+ })
  let full,travel,moving=null,lastScene=-1;
  function size(){
  const w=innerWidth,h=innerHeight;
@@ -343,6 +372,9 @@ function build(){
  }
  }
  for(const [object,axis,v] of spins)object.rotation[axis]=(v===1.45?.68:object.id*.74)+(p-Math.round(p))*v+x*.6;
+ const zone=sceneIndex(Math.round(p))
+ scene.fog.color.set([0x040508,0x332017,0x072327,0x0a182c,0x2d0a12,0x322314,0x102634,0x1d1511,0x342314,0x492d1b][zone])
+ if(kTurn&&exhibits[current]&&current<=count)exhibits[current].rotation.y+=kTurn
  updateSpace(p,cam,x,y);render(dt)
  }
  canvas.addEventListener('webglcontextlost',()=>location.replace('reading.html'+(location.hash==='#projects'?'#work':location.hash)));

@@ -68,10 +68,11 @@
    body.querySelector('.active')?.classList.remove('active');p.classList.add('active')
    body.scrollTop=p.offsetTop-body.firstElementChild.offsetTop
    const say=new SpeechSynthesisUtterance(text)
+   if(guided){caption.textContent=text;labelGuide()}
    say.lang='en-IN';say.rate=.96;say.pitch=.86
    say.voice=speech.getVoices().find(v=>/^en/i.test(v.lang)&&/Daniel|David|Rishi|George|Ravi|Ryan|Alex\b/.test(v.name))||speech.getVoices().find(v=>/^en/i.test(v.lang))||null
    say.onend=()=>read(n+1)
-   say.onerror=()=>{if(id===token){stop();body.querySelector('output').textContent='Voice unavailable on this device. The full transcript is below.'}}
+   say.onerror=()=>{if(id===token){stop();if(guided){guided=false;labelGuide();$('tales').click()}body.querySelector('output').textContent='Voice unavailable on this device. The full transcript is below.'}}
    speech.speak(say)
   }
   read(0)
@@ -100,83 +101,118 @@
   if(published&&(!speech||!window.SpeechSynthesisUtterance)){listen.disabled=true;listen.textContent='Text only'}
   else if(restart)play()
  }
- $('tales').onclick=()=>{render(Math.max(0,current));box.showModal();stopFX();listen.focus()}
+ $('tales').onclick=()=>{if(chapter!==current||!body.children.length)render(Math.max(0,current));box.showModal();stopFX();listen.focus()}
  listen.onclick=play
  $('dismiss').onclick=()=>box.close()
  $('backStory').onclick=()=>render(chapter-1)
  $('forthStory').onclick=()=>chapter===lastPage?box.close():render(chapter+1)
- box.onclose=()=>{stop();resumeFX();if(engine)schedule();if(chapter!==current)go(chapter)}
+ box.onclose=()=>{if(!guided)stop();labelGuide();resumeFX();if(engine)schedule();if(chapter!==current)go(chapter)}
  box.onkeydown=e=>e.stopPropagation()
+ let guided=false,delay=0
+ document.body.insertAdjacentHTML('beforeend','<aside id="escort"><canvas aria-hidden="true"></canvas><button id="guideVoice" aria-pressed="false">▶ Narrate</button></aside><div id="captions" hidden></div>')
+ const caption=$('captions'),voice=$('guideVoice')
+ function labelGuide(){
+  voice.textContent=guided?'■ Mute':'▶ Narrate'
+  voice.setAttribute('aria-pressed',String(guided))
+  caption.hidden=!guided||box.open||!playing
+ }
+ window.stopGuide=()=>{clearTimeout(delay);guided=false;stop();labelGuide()}
+ voice.onclick=()=>{
+  guided=!guided
+  stop();clearTimeout(delay)
+  if(guided){render(Math.max(0,current));caption.textContent=body.querySelector('p').textContent;play()}
+  labelGuide()
+ }
+ window.followChapter=i=>{
+  document.body.dataset.stop=i
+  if(!guided||box.open)return
+  clearTimeout(delay);stop();labelGuide()
+  delay=setTimeout(()=>{
+   if(!guided||current!==i||box.open)return
+   render(i);caption.textContent=body.querySelector('p').textContent;play();labelGuide()
+  },340)
+ }
+ recording.addEventListener('timeupdate',()=>{
+  if(!guided||!playing)return
+  const marks=timings[chapter];if(!marks)return
+  const index=Math.max(0,marks.filter(v=>v<=recording.currentTime).length-1)
+  const row=body.querySelectorAll('p')[index]
+  if(!row)return
+  const parts=row.innerText.match(/.{1,86}(?:\s|$)/g)||[row.innerText]
+  const f=(recording.currentTime-marks[index])/((marks[index+1]||recording.duration)-marks[index])
+  caption.textContent=parts[Math.min(parts.length-1,Math.max(0,Math.floor(f*parts.length)))]||row.textContent
+  labelGuide()
+ })
+ recording.addEventListener('ended',labelGuide)
+ window.centurionSpeaking=()=>playing
  addEventListener('pagehide',stop)
 })()
 
 ;(()=>{
- if(reduced.matches||settings.save||location.hash&&location.hash!=='#home'||scrollY>1)return
+ const L=legion(THREE),canvas=$('escort').querySelector('canvas'),soft=document.body.dataset.renderer==='cpu'
+ let stage
+ try{stage=L.stage(canvas)}catch{canvas.hidden=true;return}
+ const {scene,r,cam,size}=stage
+ const actor=L.knight(scene)
+ cam.position.set(0,1.17,5.33);cam.lookAt(0,1.17,0)
+ let poseKey=''
+ function fit(){size(canvas.clientWidth||150,canvas.clientHeight||300,soft?1.2:2);poseKey=''}
+ fit();addEventListener('resize',fit)
+ let aim=0,step=0,walkUntil=0,last=0,greet=0
+ window.saluteBook=()=>{greet=performance.now()+720}
+ addEventListener('pointermove',e=>aim=(e.clientX/innerWidth-.46)*.97,{passive:true})
+ addEventListener('scroll',()=>{walkUntil=performance.now()+325;step=scrollY/innerHeight*12},{passive:true})
+ function animate(now){
+  requestAnimationFrame(animate)
+  const walk=reduced.matches?0:Math.max(0,Math.min(1,(walkUntil-now)/220))
+  const talking=!reduced.matches&&window.centurionSpeaking()
+  if(document.hidden||now-last<(soft?140:33)||document.querySelector('dialog[open]'))return
+  const state=[current,Math.round(aim*30),step,now<greet,reduced.matches].join('/')
+  if(!walk&&!talking&&poseKey===state)return
+  poseKey=walk||talking?'':state
+  last=now
+  const point=now<greet?1.25:current>0?(current===lastPage?.94:.69):.16
+  actor.root.rotation.y=.34+walk*.57
+  actor.root.position.x=reduced.matches?0:(now<greet?.18:0)+.10*Math.sin(step*.51)
+  actor.pose(reduced.matches?0:step,walk,talking?Math.abs(Math.sin(now*.016)):0,point+(talking?.12*Math.sin(now*.004):0),reduced.matches?0:aim)
+  r.render(scene,cam)
+ }
+ requestAnimationFrame(animate)
+ if(reduced.matches||scrollY>1||location.hash&&location.hash!=='#home')return
  const intro=document.createElement('dialog')
  intro.id='procession'
- intro.innerHTML='<b>Kaushik DB</b><small>The Centurion’s Archive</small><div id="car"><img src="palace/ride.webp" alt="A centurion rides past the gate"><i></i></div><button>Skip intro →</button>'
+ intro.innerHTML='<div class="horizon"></div><div class="brandFire"><img src="assets/mark.svg" alt=""><b>Kaushik DB</b><small>The Centurion’s Archive</small></div><div id="car"></div><button class="warSound">Sound off</button><button id="skipCharge">Skip intro →</button>'
  document.body.append(intro)
- const car=$('car'),img=car.firstChild
- let r,raf,timer,disposed=false
- const end=()=>{
-  if(disposed)return
-  disposed=true;clearTimeout(timer);cancelAnimationFrame(raf)
-  intro.close();intro.remove();resumeFX();if(engine)schedule();r?.dispose();r?.forceContextLoss()
+ for(let i=0;i<42;i++){
+  const spark=document.createElement('i');spark.className='ember';spark.style.cssText='left:'+Math.random()*100+'%;animation-delay:-'+Math.random()*3+'s'
+  intro.append(spark)
  }
- intro.oncancel=end;intro.querySelector('button').onclick=end
+ const march=new Audio("archive/charge.mp3"),soundButton=intro.querySelector(".warSound")
+ soundButton.onclick=()=>{if(march.paused){march.play().catch(()=>soundButton.textContent="Sound off");soundButton.textContent="Sound on"}else{march.pause();soundButton.textContent="Sound off"}}
+ let timer,frame,ride
+ function end(){
+  march.pause();clearTimeout(timer);cancelAnimationFrame(frame);intro.close();intro.remove();ride?.dispose();resumeFX();schedule()
+ }
+ intro.oncancel=end;intro.querySelector("#skipCharge").onclick=end;intro.onwheel=end;intro.ontouchmove=end
  intro.onkeydown=e=>e.stopPropagation()
- intro.onwheel=end;intro.ontouchmove=end
- intro.onanimationend=e=>{if(e.animationName==='depart')end()}
- function ride(){
-  if(disposed||scrollY>1||panel.open||$('bard').open||reduced.matches){end();return}
-  intro.showModal();timer=setTimeout(end,3900)
-  if(document.body.dataset.renderer==='cpu')return
-  try{
-   const T=THREE,scene=new T.Scene(),camera=new T.PerspectiveCamera(29,1.5,.1,20)
-   camera.position.z=4.52
-   r=new T.WebGLRenderer({alpha:true,antialias:true})
-   const w=Math.min(3840,Math.ceil(car.clientWidth*Math.max(2,devicePixelRatio)))
-   r.setSize(w,Math.round(w/1.5),false)
-   const paint=document.createElement("canvas");paint.width=img.naturalWidth;paint.height=img.naturalHeight;paint.getContext("2d").drawImage(img,0,0);
-   const tex=new T.CanvasTexture(paint);tex.colorSpace=T.SRGBColorSpace;tex.needsUpdate=true
-   const rig=new T.Group();scene.add(rig)
-   // Separate sculpted reliefs for the team, the driver and the carriage.
-   const panels=[[0,0,.556,1],[.556,.54,1,1],[.556,0,1,.54]]
-   for(const [x0,y0,x1,y1] of panels){
-    const geo=new T.PlaneGeometry(3*(x1-x0),2*(y1-y0),42,30)
-    const {position,uv}=geo.attributes
-    for(let i=0;i<uv.count;i++){
-     const a=uv.getX(i),b=uv.getY(i)
-     uv.setXY(i,x0+a*(x1-x0),y0+b*(y1-y0))
-     position.setZ(i,.094*Math.sin(a*Math.PI)*Math.sin(b*Math.PI))
-    }
-    const layer=new T.Mesh(geo,new T.MeshBasicMaterial({map:tex,alphaTest:.3,side:T.DoubleSide}))
-    layer.position.set(1.5*(x0+x1-1),y0+y1-1,0);rig.add(layer)
-   }
-   const wheel=new T.Group();rig.add(wheel);wheel.position.set(.98,-.526,.17)
-   const gold=new T.MeshStandardMaterial({color:0xf2ad39,metalness:.55,roughness:.34})
-   wheel.add(new T.Mesh(new T.TorusGeometry(.349,.026,12,72),gold))
-   wheel.add(new T.Mesh(new T.SphereGeometry(.08,24,16),gold))
-   for(let i=0;i<6;i++){
-    const spoke=new T.Mesh(new T.CylinderGeometry(.015,.015,.665,8),gold)
-    spoke.rotation.z=i*Math.PI/6;wheel.add(spoke)
-   }
-   const face=new T.Mesh(new T.CircleGeometry(.333,72),new T.MeshBasicMaterial({map:tex.clone()}))
-   face.material.map.repeat.set(.215,.33);face.material.map.offset.set(.721,.071);face.material.map.needsUpdate=true
-   face.position.z=-.012;wheel.add(face)
-   const light=new T.DirectionalLight(0xffe7bb,3);light.position.set(-3,4,4)
-   scene.add(light,new T.AmbientLight(0xffebd7,1.1))
-   const start=performance.now()
-   function frame(now){
-    const t=(now-start)/1000
-    rig.rotation.y=.28*Math.cos(t*.93);rig.rotation.x=.055
-    rig.position.y=.021*Math.sin(t*17)
-    wheel.rotation.z=t*9
-    r.render(scene,camera);raf=requestAnimationFrame(frame)
-   }
-   frame(start);car.replaceChildren(r.domElement)
-  }catch{r?.dispose()}
- }
- timer=setTimeout(end,6000)
- img.decode().then(()=>{clearTimeout(timer);ride()}).catch(end)
+ intro.showModal()
+ const car=$('car'),screen=document.createElement('canvas')
+ car.append(screen)
+ try{
+  ride=L.stage(screen);ride.size(car.clientWidth,car.clientHeight,soft?.82:2)
+  const update=L.chariot(ride.scene)
+  const start=performance.now()
+  let previous=-100
+  function draw(now){
+   if(now-previous<(soft?85:16)){frame=requestAnimationFrame(draw);return}
+   previous=now
+   const t=(now-start)/1000
+   update(t)
+   ride.cam.position.set(0,1.21,6.32-.42*Math.min(3,t));ride.cam.lookAt(0,1.2,0)
+   ride.r.render(ride.scene,ride.cam)
+   frame=requestAnimationFrame(draw)
+  }
+  draw(start)
+ }catch{car.innerHTML='<img src="palace/ride.webp" alt="Centurion">'}
+ timer=setTimeout(end,5450)
 })()

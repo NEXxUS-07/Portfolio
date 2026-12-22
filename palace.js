@@ -87,6 +87,42 @@ function palace(T,scene,hall,load,basic,metal,last,soft){
  ceiling.rotateX(-Math.PI/2);piece(bay,ceiling,stone,0,2.23,-3,1,1,1)
  batch(bay)
  const bays=Array.from({length:4},()=>{const o=bay.clone();hall.add(o);return o})
+ // Four decorated bays share the original colonnade.
+ const accents=[0xefd5a2,0x84ead6,0xe8a655,0x77b6ed,0xe67453,0xcbbd84,0x86abeb,0xc09766,0xffb438,0xd37130]
+ const wings=accents.map((color,n)=>{
+  const g=group(hall),ink=basic(color)
+  const wall=basic(color,n===7?library.map:n===9?windowMat.map:n===4?leaf:marble)
+  for(const side of [-1,1]){
+   if(n!==7)piece(g,cube,wall,side*3.56,0,-3,.08,4.4,6)
+   if(n===7)continue
+   for(const z of [-1.5,-4.5]){
+    const plaque=group(g)
+    plaque.position.set(side*3.49,0,z);plaque.rotation.y=-side*Math.PI*.5
+    for(const x of [-1.32,1.32])piece(plaque,cube,gold,x,0,0,.043,4.4,.07)
+    if(n===9)continue
+    const hoop=(r,m=gold)=>piece(plaque,new T.TorusGeometry(r,.029,6,42),m,0,0,.045,1,1,1)
+    if(n===1){
+     for(let j=-9;j<=9;j++){
+      const x=.67*Math.cos(j*.42),y=j*.18
+      piece(plaque,cube,gold,0,y,.09,2*Math.abs(x),.024,.026)
+      for(const u of [-1,1])piece(plaque,orb,u===1?ink:glint,x*u,y,.125+.11*u*Math.sin(j*.42),.066,.066,.066)
+     }
+    }else if(n===2){
+     for(const r of [1.07,.99,.72,.49])hoop(r)
+     piece(plaque,orb,basic(0x106a6c),0,0,0,.73,.73,.14)
+     for(let j=0;j<9;j++){let a=j*.698;piece(plaque,cube,gold,.86*Math.sin(a),.86*Math.cos(a),.082,.046,.37,.035,-a+.54)}
+    }else if(n===3||n===6){
+     for(let j=1;j<=4;j++)hoop(j*.27,ink)
+     for(let j=0;j<6;j++)piece(plaque,orb,glint,Math.sin(j*6.9)*j*.18,Math.cos(j*6.9)*j*.18,.078,.071,.071,.071)
+    }else{
+     hoop(.96);hoop(.31,ink)
+     for(let j=0;j<8;j++){let a=j*.7854;piece(plaque,cube,gold,.61*Math.sin(a),.61*Math.cos(a),.081,.057,.63,.087,-a)}
+    }
+    batch(plaque)
+   }
+  }
+  return g
+ })
  const end=group(hall)
  piece(end,cube,stone,0,.82,-.1,8,6.2,.2)
  piece(end,cube,windowMat,0,.38,.01,5.7,5.32,.12)
@@ -131,6 +167,18 @@ function palace(T,scene,hall,load,basic,metal,last,soft){
      return
    }
    const base=Math.floor(p)
+   for(let j=0;j<wings.length;j++)wings[j].visible=false
+   for(let j=0;j<3;j++){
+    const n=base+j
+    if(n<1||n>last)continue
+    const wing=wings[sceneIndex(n)]
+    wing.visible=true
+    wing.position.z=-6*n-1.75
+   }
+   const zone=sceneIndex(Math.max(1,Math.round(p)))
+   windowMat.color.set(accents[zone])
+   pool.material.color.set(accents[zone])
+   library.color.set(accents[zone])
    bays.forEach((o,i)=>{
      o.visible=i<(fast?3:4)
      o.position.z=-6*(base+i)-1.75

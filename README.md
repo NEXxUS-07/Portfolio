@@ -6,9 +6,9 @@ Extract the ZIP. Start a local HTTP server in this folder with `python3 -m http.
 
 The architectural scene in palace.js uses repeated meshes and local textures from palace/. On software WebGL, scrolling scales and dims the previous view until the camera settles. Hardware WebGL moves through the gallery in real time.
 
-The tour opens with a skippable illustrated chariot ride. Reduced motion and direct chapter links bypass the ride. The guardian uses a textured relief mesh over the animated eclipse. Scroll, swipe, use the arrows or press M for the map. Select a frame to open the project. Tap the waveform in the header to play or pause the original 64-second stereo score. Motion can be paused independently. Recruiter view works without WebGL.
+The tour opens with a skippable 3D chariot ride. Reduced motion and direct chapter links bypass the ride. The guardian uses a textured relief mesh over the animated eclipse. Scroll, swipe, use the arrows or press M for the map. Select a frame to open the project. Tap the waveform in the header to play or pause the original 64-second stereo score. Motion can be paused independently. Recruiter view works without WebGL.
 
-Ultra is automatic, up to 3840 × 2160 on compatible displays. The renderer reduces pixel count and fine geometry during movement and restores detail when scrolling stops. Actual frame rates depend on the device. The four project illustrations are 1672 × 941 textures.
+Ultra is automatic, up to 3840 × 2160 on compatible displays. The renderer reduces pixel count and fine geometry during movement and restores detail when scrolling stops. Actual frame rates depend on the device. The original concept illustrations are available by typing VAULT outside a dialog.
 
 The tour uses journey.js, controls.js and cosmos.js. The optional Portfolio.glb contains the gallery and an extra brass instrument from an earlier design. The site renders its own geometry and never downloads this export. Three.js and font licenses are bundled in hall and assets.
 
@@ -23,4 +23,12 @@ See [setup and publishing instructions](ADMIN.md) for the Vercel function and Up
 
 Stories opens a ten-chapter reader. Listen uses local MP3s generated with Piper and the en_US Bryce medium model (public-domain dataset, https://huggingface.co/rhasspy/piper-voices/tree/main/en/en_US/bryce/medium). Paragraph starts are recorded in voice/timing.json. Audio loads on demand. Keep these files in sync with the default templates and cases.js when changing the static content. On sites with published Studio data the reader uses browser speech synthesis for the new text. Devices without a voice can still show the transcript.
 
-The chariot uses illustrated relief layers and a modeled wheel. Software WebGL uses a lighter moving illustration. On capable displays the main canvas supports up to 3840 × 2160. Source illustrations are smaller than the canvas.
+The intro uses the articulated soldier, two horses and a chariot built in legion.js against a generated battlefield plate. The figures are stylized. The short instrumental and hoofbeat track is opt-in. The on-screen soldier's Narrate button follows the current scroll stop. Narration restarts when changing stops. Captions use paragraph timing and estimated phrase boundaries. The animated jaw follows speaking state, without phoneme recognition.
+
+Portfolio book opens the collection at the current project. The last room has a book on a pedestal. The volume contains an interactive workflow per project and a local screenshot-annotation example. Select Print / PDF to save all chapters. The screenshots have their original resolution and the rendered canvas supports up to 3840 × 2160 on compatible devices.
+
+## Image sources
+
+- SkinFair dashboard from https://github.com/NEXxUS-07/SkinFair/blob/main/SkinFair-9.5.0-source/docs/screenshots/dash_dark.jpg
+- NEXXSNAP workspace rendered from the public dist/workspace.html in https://github.com/NEXxUS-07/NEXXSNAP
+- NetVision and NWExX previews are typeset excerpts from NEXxUS-07/NEXXUS-WIFI-TOOLS and NEXxUS-07/NWExX-SETGO documentation. These are not application screenshots. The latter repository documents media linking and web generation. The portfolio's security assessment description is separate.
