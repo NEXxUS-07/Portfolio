@@ -1,56 +1,54 @@
-// One analytic eclipse, rendered at display resolution. Only the noise field is sampled.
+// Eclipse and orbital paths behind the open portico. All coordinates are in solar radii.
 function makeEclipse(T,scene,load){
- const field=load('assets/turbulence.webp');field.colorSpace=T.NoColorSpace;field.wrapS=field.wrapT=T.RepeatWrapping;
- const uniforms={clock:{value:0},burst:{value:0},zoom:{value:1},tex:{value:field},ratio:{value:1},small:{value:0},shift:{value:new T.Vector2()}};
- const material=new T.ShaderMaterial({uniforms,depthWrite:false,depthTest:false,
- vertexShader:'varying vec2 uv0;void main(){uv0=uv;gl_Position=vec4(position.xy,1.,1.);}',
+ const noise=load('assets/turbulence.webp');noise.colorSpace=T.NoColorSpace;noise.wrapS=noise.wrapT=T.RepeatWrapping;
+ const uniforms={noise:{value:noise},land:{value:load('palace/dusk.webp')},mark:{value:load('assets/mark.svg')},clock:{value:0},burst:{value:0},zoom:{value:1},ratio:{value:1},small:{value:0},shift:{value:new T.Vector2()}};
+ const mat=new T.ShaderMaterial({uniforms,depthWrite:false,depthTest:false,
+ vertexShader:'varying vec2 v;void main(){v=uv;gl_Position=vec4(position.xy,1.,1.);}',
  fragmentShader:`
- varying vec2 uv0;uniform sampler2D tex;uniform float ratio,small,clock,burst,zoom;uniform vec2 shift;
+ varying vec2 v;
+ uniform sampler2D noise,land,mark;
+ uniform float ratio,small,clock,zoom,burst;
+ uniform vec2 shift;
+ vec2 rotate2(vec2 p,float a){return mat2(cos(a),sin(a),-sin(a),cos(a))*p;}
+ vec3 orbit(vec2 p,float tilt,float w,float h,float t){
+   vec2 q=rotate2(p,tilt);
+   float edge=length(q/vec2(w,h))-1.;
+   float line=1.-smoothstep(0.,max(fwidth(edge)*1.3,.002),abs(edge));
+   vec2 u=q-vec2(cos(t)*w,sin(t)*h);
+   float d=length(u);
+   return vec3(1.,.64,.23)*(.58*line+exp(-d*21.)+.72*(1.-smoothstep(.032,.042,d)))+vec3(1.,.87,.68)*exp(-length(u+vec2(.014,-.012))*92.);
+ }
  void main(){
- vec2 center=mix(vec2(.696,.53),vec2(.5,.717),small);
- vec2 p=(uv0-center)*vec2(ratio,1.)-shift;
- float radius=mix(min(.17,ratio*.145),min(.149,ratio*.213),small);
- vec2 h=p/(radius*zoom);
- float d=length(h);
- vec2 q=mat2(.94,-.34,.34,.94)*h;
- vec2 uv=.12*q*(1.-.74/max(d*d,.7))+vec2(.46,.61);
- vec3 a=texture2D(tex,uv).rgb;
- vec3 b=texture2D(tex,uv*1.67+.1*a.xy).rgb;
- float gas=.52*a.r+.26*b.g+.22*a.b;
- float cloud=pow(gas,2.)+.18;
- float band=exp(-.61*abs(q.y+.35*(gas-.45)));
- float disc=length(q*vec2(1.,5.4));
- float ring=abs(d-1.);
- vec3 col=vec3(.038,.021,.078);
- col+=vec3(.94,.012,.044)*band*cloud*1.85;
- col+=vec3(.94,.02,.055)*exp(-abs(q.y)*.83-abs(q.x)*.1)*.65;
- col+=vec3(.79,.12,.02)*exp(-.86*d);
- col+=vec3(.52,.12,.015)*exp(-abs(disc-1.57)*3.)*(.25+gas);
- col=mix(vec3(.047,.001,.006),col,smoothstep(.82,1.02,d));
- col+=vec3(1.,.17,.04)*(.62*exp(-ring*8.)+.5*exp(-ring*3.2));
- col+=vec3(1.,.87,.36)*exp(-ring*28.)+vec3(.98,.97,.79)*exp(-ring*79.);
- // Project a rotating, differentially sheared disk through a radial lens.
- float bend=1.-.92/max(d*d,.95);
- vec2 plane=vec2(q.x,q.y*5.6)*bend;
- float r=length(plane);
- float phase=clock*.76/(.45+r)+r*.8;
- vec2 flow=mat2(cos(phase),sin(phase),-sin(phase),cos(phase))*plane;
- float plasma=texture2D(tex,.19*flow+.5).r;
- float filaments=.55+.32*sin(35.*r+plasma*12.)+.13*sin(79.*r+plasma*21.);
- float energy=exp(-abs(r-1.7)*1.14)*smoothstep(.99,1.15,d);
- col+=vec3(1.,.54,.19)*energy*(.22+filaments*plasma*2.4)*clamp(1.+q.x*.23,.35,1.7);
- col+=vec3(1.,.37,.15)*exp(-abs(d-1.1)*24.)*plasma;
- col=mix(col,col.bgr,burst);
- col*=1.-.23*smoothstep(2.7,5.,d);
- gl_FragColor=vec4(col,1.);
+   vec2 center=mix(vec2(.668,.55),vec2(.5,.728),small);
+   vec2 offset=(v-center)*vec2(ratio,1.)-shift;
+   float radius=mix(min(.181,ratio*.124),min(.138,ratio*.185),small);
+   vec2 p=offset/(radius*zoom);
+   float r=length(p);
+   vec2 uv=vec2(.51+offset.x*mix(.655/ratio,.84,small),.576+offset.y*mix(.965,1.65,small));
+   uv-=normalize(p+.00001)*.019/max(r,1.);
+   vec3 col=pow(texture2D(land,uv).rgb,vec3(.455));
+   vec2 f=rotate2(p,clock*.047+1.4/max(1.,r));
+   vec3 dust=texture2D(noise,.26*f+.11).rgb;
+   float gas=texture2D(noise,.69*f+vec2(.05*clock,.0)+dust.xy*.1).g;
+   float fire=.18+.67*dust.r+.4*gas;
+   float edge=abs(r-1.);
+   col+=vec3(1.,.16,.025)*fire*(1.05*exp(-edge*3.9)+.34*exp(-edge*.94));
+   col+=vec3(1.,.25,.035)*exp(-edge*(13.-7.*gas))*fire;
+   col+=orbit(p,.22,2.13,.77,clock*.084+2.6)+orbit(p,-.24,2.65,.78,clock*.054+.63)+orbit(p,.49,1.71,.93,-clock*.09+4.);
+   col=mix(vec3(.041,.008,.006)+vec3(.22,.019,.003)*pow(min(r,1.),6.),col,smoothstep(.988,1.006,r));
+   col+=vec3(1.,.29,.045)*exp(-edge*29.)+vec3(1.,.89,.49)*exp(-edge*112.);
+   col=mix(col,col.bgr,burst);
+   vec2 m=p*vec2(1.09,1.967)+.5;
+   float logo=texture2D(mark,m).a*step(max(abs(m.x-.5),abs(m.y-.5)),.5);
+   gl_FragColor=vec4(mix(col,vec3(1.,.98,.93),logo),1.);
  }`});
- const sky=new T.Mesh(new T.PlaneGeometry(2,2),material);sky.frustumCulled=false;sky.renderOrder=-100;scene.add(sky);
- return function(p,cam,x,y){
- uniforms.clock.value=reduced.matches?0:performance.now()/1000;
- uniforms.burst.value=Math.min(1,Math.max(0,(novaEnd-performance.now())/1200));
- uniforms.zoom.value=1.+p*p*12.;
- sky.visible=p<=.45;uniforms.ratio.value=cam.aspect;
- uniforms.small.value=portrait?1:0;
- uniforms.shift.value.set(x*.014,y*.014);
+ const sky=new T.Mesh(new T.PlaneGeometry(2,2),mat);sky.frustumCulled=false;sky.renderOrder=-100;scene.add(sky);
+ return (p,cam,x,y)=>{
+   sky.visible=p<=.45;
+   uniforms.clock.value=reduced.matches?0:performance.now()/1000;
+   uniforms.burst.value=Math.min(1,Math.max(0,(novaEnd-performance.now())/1200));
+   uniforms.zoom.value=1+p*p*11;
+   uniforms.ratio.value=cam.aspect;uniforms.small.value=portrait?1:0;
+   uniforms.shift.value.set(x*.02,y*.02)
  }
 }

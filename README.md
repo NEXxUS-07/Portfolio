@@ -2,7 +2,9 @@
 
 Extract the ZIP. Start a local HTTP server in this folder with `python3 -m http.server 3000` and open http://localhost:3000. For Vercel, use the Other framework preset with no build command or run `npx vercel` in this folder. The static site needs no credentials or third-party APIs.
 
-## Red Eclipse
+## Hyperion gallery
+
+The architectural scene in palace.js uses repeated meshes and local textures from palace/. On software WebGL, scrolling scales and dims the previous view until the camera settles. Hardware WebGL moves through the gallery in real time.
 
 The tour opens directly on the eclipse. Scroll, swipe, use the arrows or press M for the map. Select a frame to open the project. Tap the waveform in the header to play or pause the original 64-second stereo score. Motion can be paused independently. Recruiter view works without WebGL.
 

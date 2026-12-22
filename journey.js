@@ -1,6 +1,6 @@
 const $=id=>document.getElementById(id),main=document.querySelector('main'),panel=$('panel'),article=panel.querySelector('article');
 const pages=[
- ['home','Kaushik DB','Puttur, India · Class of 2027','I build AI tools and full-stack apps with a focus on security. I’m looking for my first engineering role.','Explore projects ↓'],
+ ['home','Kaushik DB','Puttur, India · Class of 2027','I build AI tools and full-stack apps with a focus on security.','Explore projects ↓'],
  ['projects','SkinFair AI','01 / Machine learning','My skin analysis model reached 77.4% balanced accuracy on 1,503 held-out dermoscopy images.','Explore the results'],
  ['nexxsnap','NEXXSNAP','02 / Chrome extension','Capture a bug, mark up the screenshot and export a report without sending data out of the browser.','Explore the extension'],
  ['wifi','WiFi Monitoring','03 / Networking','A Python and Scapy toolkit for discovering devices and making sense of network traffic.','Explore the toolkit'],
@@ -103,7 +103,10 @@ function tick(t){
  copy.style.transform='translate3d(0,calc(-50% + '+(reduced.matches?0:-d*85)+'px),0)';
  engine.draw(reduced.matches?i:scrollPos,mx,my,dt);
  if(!reduced.matches&&!panel.open&&!document.hidden&&scrollPos===0&&!scrolling){
- if(document.body.dataset.renderer==='cpu'){clearTimeout(skyTimer);skyTimer=setTimeout(()=>{if(goal===0&&!reduced.matches&&!panel.open&&!document.hidden)schedule()},100);}
+ if(document.body.dataset.renderer==='cpu'){
+   clearTimeout(skyTimer)
+   if(novaEnd>t)skyTimer=setTimeout(schedule,350)
+ }
  else schedule()
  }
 
@@ -130,7 +133,7 @@ function build(){
  const scene=new T.Scene(),cam=new T.PerspectiveCamera(54,1,.08,32);
  scene.fog=new T.Fog(0x050404,5.8,20);scene.background=new T.Color(0x050404);
  const tex=new T.TextureLoader(),textures={};
- function loaded(){if(!scrolling)schedule()}
+ function loaded(){lastScene=-1;if(!scrolling)schedule()}
 
  function load(path){if(!textures[path]){const m=tex.load(path,loaded,undefined,loaded);m.colorSpace=T.SRGBColorSpace;textures[path]=m}return textures[path]}
  const basic=(color,map)=>new T.MeshBasicMaterial({color,map:map||null,side:T.DoubleSide});
@@ -168,31 +171,10 @@ function build(){
  const soft=gpu&&/swiftshader|llvmpipe|software/i.test(gl.getParameter(gpu.UNMASKED_RENDERER_WEBGL));
  document.body.dataset.renderer=soft?'cpu':'gpu';
  const anisotropy=soft?1:Math.min(16,r.capabilities.getMaxAnisotropy());
- function stone(name,tint,u,v){
- const texture=load('hall/hall-'+name+'.webp');texture.wrapT=texture.wrapS=T.RepeatWrapping;
- texture.repeat.set(u,v);texture.anisotropy=anisotropy;
- return basic(tint,texture)
- }
- const walls=stone('wall',0x827870,9,1),vault=stone('vault',0x716a67,2,9);
- for(const side of [-1,1]){
- const wall=add(hall,new T.PlaneGeometry((72+6*(count-4)),4.5),walls,4*side,0,(-34-3*(count-4)));
- wall.rotation.y=-side*Math.PI/2;
- box(hall,brass,3.98*side,2.23,(-34-3*(count-4)),.085,.068,(72+6*(count-4)));
- box(hall,black,3.94*side,-2.15,(-34-3*(count-4)),.16,.22,(72+6*(count-4)));
- box(hall,brass,3.91*side,-2.03,(-34-3*(count-4)),.14,.025,(72+6*(count-4)))
- }
- const roof=new T.CylinderGeometry(4,4,(72+6*(count-4)),64,1,true,-Math.PI/2,Math.PI);
- roof.rotateX(-Math.PI/2);add(hall,roof,vault,0,2.25,(-34-3*(count-4)));
- const ribs=new T.TorusGeometry(3.95,.065,8,64,Math.PI);
- for(let j=0;j<pages.length;j++){
- const z=-j*6-1;add(hall,ribs,brass,0,2.25,z);
- for(const s of [-1,1]){
- box(hall,brass,s*3.95,0,z,.09,4.5,.09);
- box(hall,black,s*3.99,0,z,.13,4.5,.24);
- box(hall,brass,s*3.9,2.15,z,.19,.19,.24)
- }}
- const portalWall=stone('mouth',0x897d74,1,1);
- add(hall,new T.PlaneGeometry(8,6),portalWall,0,.75,(-62-6*(count-4)));
+ const room=palace(T,scene,hall,load,basic,metal,lastPage,soft)
+ const details=[]
+ const emblem=new T.MeshBasicMaterial({map:load('assets/mark.svg'),transparent:true,depthWrite:false})
+ function logo(g,width,y,z){add(g,new T.PlaneGeometry(width,width*.555),emblem,0,y,z)}
  // Subtle marble grain and a brass joint around each floor tile.
  const marble=document.createElement('canvas');marble.width=marble.height=512;
  const pen=marble.getContext('2d'),pixels=pen.createImageData(512,512);
@@ -208,6 +190,7 @@ function build(){
  const floor=add(hall,new T.PlaneGeometry(8,(72+6*(count-4))),basic(0xffffff,tile),0,-2.25,(-34-3*(count-4)));floor.rotation.x=-Math.PI/2;
  const reflections=[];
  function frame(g,i){
+ details.push(room.decorate(g));
  const texture=load(imageFor(i));texture.anisotropy=anisotropy;texture.magFilter=T.LinearFilter;
  const panel=new T.PlaneGeometry(3.84,2.16);
  const print=add(g,panel,basic(0xffffff,texture),0,0,.095);print.name=pages[i][1]+' · print';
@@ -238,9 +221,19 @@ function build(){
  if(i<=count){frame(g,i)
  }else if(i===count+1){
  // Brass compass with cardinal marks and a two-tone needle.
- const disk=add(g,new T.CylinderGeometry(1.43,1.36,.22,64),dark);disk.rotation.x=Math.PI/2;
+ const dial=document.createElement('canvas');dial.width=dial.height=1024
+ const c=dial.getContext('2d');c.translate(512,512);c.fillStyle='#100c0a';c.fillRect(-512,-512,1024,1024)
+ c.strokeStyle=c.fillStyle='#efbf76';c.lineWidth=4
+ for(const r of [229,237,317,410,430,488]){c.beginPath();c.arc(0,0,r,0,7);c.stroke()}
+ for(let a=0;a<120;a++){c.rotate(Math.PI/60);c.fillRect(-2,436,4,a%5?24:47)}
+ c.font='bold 72px Georgia';c.textAlign='center';c.textBaseline='middle';
+ for(const [i,v] of [...'NESW'].entries())c.fillText(v,Math.sin(i*Math.PI/2)*363,-Math.cos(i*Math.PI/2)*363)
+ for(let a=0;a<16;a++){c.rotate(Math.PI/8);c.beginPath();c.moveTo(-42,50);c.lineTo(0,a%2?192:285);c.lineTo(42,50);c.stroke()}
+ const face=new T.CanvasTexture(dial);face.colorSpace=T.SRGBColorSpace;
+ add(g,new T.CircleGeometry(1.36,96),basic(0xffffff,face),0,0,.125)
+ ring(g,gold,.22,.046).position.y=1.67
+ const disk=add(g,new T.CylinderGeometry(1.43,1.36,.22,64),gold);disk.rotation.x=Math.PI/2;
  ring(g,rim,1.42,.08);ring(g,gold,1.22,.036).position.z=.13;
- for(let k=0;k<32;k++){const a=k*Math.PI/16;box(g,rim,Math.sin(a)*1.08,Math.cos(a)*1.08,.15,.022,k%4?.11:.27,.026).rotation.z=-a}
  const needle=new T.Group();g.add(needle);for(const s of [-1,1]){const o=add(needle,new T.ConeGeometry(.19,1.18,4),s===1?rim:metal(0x9f3521),0,s*.56,.24);o.rotation.z=s===1?0:Math.PI}
  ball(g,rim,0,0,.31,.125);spins.push([needle,'z',1.45])
  }else if(i===count+2){
@@ -253,33 +246,36 @@ function build(){
  for(const s of [-1,1])box(book,cover,0,s*.212,0,2.68,.066,1.86);
  box(book,cover,0,0,.91,2.67,.46,.12);
  for(const x of [-1.12,-1,.99,1.1])box(book,gold,x,0,.98,.052,.42,.04)
- box(book,gold,0,0,.98,.72,.17,.025)
+ box(book,room.carved,0,0,.98,.72,.17,.025)
  }g.rotation.x=.32
  }else if(i===count+4){
  for(const s of [-1,1]){const ribbon=box(g,metal(0x822c1b),s*.43,-.89,-.12,.55,1.27,.105);ribbon.rotation.z=s*.29}
  const coin=add(g,new T.CylinderGeometry(1.08,1.08,.23,48),gold,0,.27,0);coin.rotation.x=Math.PI/2;
  ring(g,rim,.96,.046).position.set(0,.27,.135);
  for(let k=0;k<8;k++){const a=k*Math.PI/4;let ray=add(g,new T.ConeGeometry(.235,.77,4),rim,.36*Math.sin(a),.27+.36*Math.cos(a),.16);ray.rotation.z=-a}
- ball(g,blue,0,.27,.32,.18)
+ ball(g,blue,0,.27,.32,.18);logo(g,.51,.27,.52)
  }else{
- box(g,gold,0,0,0,3.07,1.93,.16);
- box(g,metal(0xd6b887),0,0,.09,2.99,1.85,.04);
- for(const s of [-1,1])box(g,dark,s*.744,.32,.13,1.91,.038,.05).rotation.z=s*.677;
+ box(g,room.carved,0,0,0,3.07,1.93,.16);
+ box(g,room.stone,0,0,.09,2.99,1.85,.04);
+ for(const s of [-1,1])box(g,gold,s*.744,.32,.13,1.91,.038,.05).rotation.z=s*.677;
  const seal=add(g,new T.CylinderGeometry(.31,.32,.105,32),metal(0x8a2117),0,-.18,.185);seal.rotation.x=Math.PI/2;
- ring(g,rim,.235,.012).position.set(0,-.18,.247)
+ logo(g,.32,-.18,.27);ring(g,rim,.235,.012).position.set(0,-.18,.247)
  }
  }
 
+ for(const item of exhibits.slice(1))room.batch(item);
  const updateSpace=makeEclipse(T,scene,load);
  const linksLOD=[];
- hall.traverse(o=>{if(o.name==='Brass suspension')linksLOD.push(o)});
- let full,travel,moving=null;
+ scene.traverse(o=>{if(o.name==='Brass suspension')linksLOD.push(o)});
+ let full,travel,moving=null,lastScene=-1;
  function size(){
  const w=innerWidth,h=innerHeight;
  cam.aspect=w/h;cam.fov=portrait?Math.max(60,Math.atan(2.57/(4.6*cam.aspect))*360/Math.PI):54;
  cam.updateProjectionMatrix();
  full=Math.min(Math.max(devicePixelRatio,Math.min(2,3840/Math.max(w,h))),3840/Math.max(w,h),Math.sqrt(8294400/(w*h)),limit/Math.max(w,h));
- travel=Math.min(full,Math.sqrt((soft?126000:portrait?900000:1660000)/(w*h)));
+ // Avoid supersampling on CPU-backed WebGL. Keep native resolution for UHD displays.
+ if(soft)full=Math.min(full,Math.max(1,Math.min(devicePixelRatio,Math.sqrt(860000/(w*h)))));
+ travel=Math.min(full,Math.sqrt((soft?109000:portrait?900000:1660000)/(w*h)));
  moving=null
  }
  let quality=1,frames=0,total=0;
@@ -297,36 +293,48 @@ function build(){
  if(moving!==fast){
  moving=fast;
  for(const links of linksLOD)links.visible=!fast;
- cam.far=fast?15:32;cam.updateProjectionMatrix();
+ for(const trim of details)trim.visible=!fast||!soft;
+ cam.far=fast?19:32;cam.updateProjectionMatrix();
  const ratio=moving?travel*quality:full;
  r.setSize(Math.floor(innerWidth*ratio),Math.floor(innerHeight*ratio),false);
  }
  r.render(scene,cam)
  }
  function draw(p,x,y,dt){
+ // Software WebGL composites the last view between stops instead of queuing expensive redraws.
+ if(soft && scrolling && !reduced.matches && moving!==null && lastScene>=0){
+   const delta=Math.min(1,Math.abs(p-lastScene));
+   canvas.style.transform='scale('+(1+delta*.095)+')';
+   canvas.style.opacity=String(1-.83*delta);
+   return
+ }
+ if(soft)canvas.style.transform='';
+ if((reduced.matches||soft)&&moving!==null&&p===lastScene&&moving===false&&canvas.style.opacity==='1'&&novaEnd<performance.now())return
+ lastScene=p
  hall.visible=p>.45;
+ room.update(p,cam,portrait,x,y,scrolling&&!reduced.matches);
  const veil=1-T.MathUtils.smoothstep(Math.abs(p-.45),0,.14);
  canvas.style.opacity=String(1-veil);
  
- scene.fog.near=5.7;scene.fog.far=18;
+ scene.fog.near=6;scene.fog.far=22;
  document.body.classList.toggle('inside',hall.visible);
  const wave=Math.sin(p*Math.PI)*(portrait?.32:1);
  cam.position.set(-.52+.26*wave+x*.24,(portrait?-.3:0)-y*.2,-6*p);
  cam.rotation.z=wave*.071;cam.rotation.y=wave*.062;
  const viewHeight=9.2*Math.tan(cam.fov*Math.PI/360),viewWidth=viewHeight*cam.aspect;
- const offset=portrait?0:Math.min(2.43,viewWidth*.205);
+ const offset=portrait?0:viewWidth*.196;
  fill.position.set(cam.position.x+offset+x*4,1.6-y*3.6,cam.position.z-2.4);fill.intensity=p<.5?6:11;
  fill.color.set([0xffc08b,0xf0ab55,0x42eeec,0x409cff,0xff4835,0xffb159,0x47cdea,0xffde98,0xff9b45,0xffd894][sceneIndex(Math.round(p))]);
  for(let k=1;k<=lastPage;k++){
- const g=exhibits[k],d=p-k;g.visible=d<(portrait?.48:.65)&&d>(portrait?-.53:-1.55)&&hall.visible;
+ const g=exhibits[k],d=p-k;g.visible=d<(portrait?.48:.65)&&d>(portrait?-.53:-.89)&&hall.visible;
  if(k<=count)reflections[k].visible=g.visible;
  if(!g.visible)continue;
- const side=portrait?0:Math.min(2.68,viewWidth*.204);
+ const side=portrait?0:viewWidth*.196;
  const out=T.MathUtils.smoothstep(d,0,.67);
  const incoming=Math.min(1,Math.max(0,-d));
- g.position.set(-.52+side+out*3.8-incoming*2.1,portrait?viewHeight*.215+out*3:0,-6*k-4.6);
- g.scale.setScalar(Math.min(1.25,viewWidth*(portrait?.215:.115),viewHeight*(portrait?.105:.195))*(k<=count?.97:1));
- g.rotation.y=(portrait?-.015:-.065)+x*.29+d*.51;g.rotation.z=k>count?wave*.2:0;
+ g.position.set(-.52+side+out*3.8-incoming*2.1,portrait?viewHeight*.195+out*3:0,-6*k-4.6);
+ g.scale.setScalar(T.MathUtils.smoothstep(d,portrait?-.53:-.89,portrait?-.22:-.43)*(1-T.MathUtils.smoothstep(d,.27,portrait?.48:.65))*Math.min(viewWidth*(portrait?.211:.106),viewHeight*(portrait?.099:.191))*(k<=count?.97:(k===count+1?.89:.96)));
+ g.rotation.y=(portrait?-.027:-.112)+x*.29+d*.51;g.rotation.z=k>count?wave*.2:0;
  if(k!==count+3)g.rotation.x=y*.24+(k>count?.1:0);
  if(k<=count){
  const echo=reflections[k],kScale=g.scale.x;
@@ -334,7 +342,7 @@ function build(){
  echo.scale.set(kScale,-kScale,kScale)
  }
  }
- for(const [object,axis,v] of spins)object.rotation[axis]=object.id*.74+p*v+x*.6;
+ for(const [object,axis,v] of spins)object.rotation[axis]=(v===1.45?.68:object.id*.74)+(p-Math.round(p))*v+x*.6;
  updateSpace(p,cam,x,y);render(dt)
  }
  canvas.addEventListener('webglcontextlost',()=>location.replace('reading.html'+(location.hash==='#projects'?'#work':location.hash)));

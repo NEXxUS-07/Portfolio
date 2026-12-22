@@ -21,3 +21,5 @@ article{max-width:720px;margin:0 auto 35px}
 .row p{margin:0}
 @media(max-width:700px){.intro{padding:16px 0 32px}summary{grid-template-columns:1fr auto;gap:12px}.art{grid-column:1/-1}.row{grid-template-columns:1fr;gap:8px}nav{justify-content:flex-start;gap:10px 18px}}
 @media print{body{background:white;color:black;font-size:11pt}strong,small,.row span{color:black}nav,aside a:not(:first-child),header,footer,.art,summary:after{display:none}.row,summary{break-inside:avoid;display:block;padding:7px 0}section,.intro{padding:8px 0}h2{font-size:24pt}h1{font-size:34pt}}
+header img{vertical-align:middle}
+@media screen{header{border-bottom:1px solid #9b7546}h1,h2{color:#f3ce8e}body{background:radial-gradient(ellipse at top right,#351208,transparent 52vh),#090806}}

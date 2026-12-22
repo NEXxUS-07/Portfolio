@@ -39,8 +39,8 @@ async function boot(){
  }
  }catch{}
  if(tour){
- for(const src of ['controls.js','cosmos.js','journey.js']){
- const s=document.createElement('script');s.async=false;s.src=src+'?studio=1';document.body.append(s)
+ for(const src of ['controls.js','cosmos.js','palace.js','journey.js']){
+ const s=document.createElement('script');s.async=false;s.src=src+'?v=palace';document.body.append(s)
  }
  }else{
  document.querySelectorAll('details').forEach((el,i)=>{

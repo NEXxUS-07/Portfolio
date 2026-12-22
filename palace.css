@@ -1,0 +1,46 @@
+:root{--honey:#f5ca7c;--pad:5vw}
+header,footer{background:#070503ed;color:#ffefda;border-color:#b7803c;gap:1.5vw}
+header{border-bottom:1px solid #bb8446;padding-block:max(5px,1vh)}
+footer{border-top:1px solid #bb8446;padding-block:.65vh}
+.brand img{width:clamp(32px,3vw,76px);height:auto}
+header:before,header:after,footer:before,footer:after{content:"";position:absolute;pointer-events:none;width:min(3vw,46px);aspect-ratio:1;background:url(assets/flourish.svg) center/contain no-repeat;left:.6vw;top:5px}
+header:after,footer:after{left:auto;right:.6vw;transform:scaleX(-1)}
+footer:before{top:auto;bottom:5px;transform:scaleY(-1)}
+footer:after{top:auto;bottom:5px;transform:rotate(180deg)}
+#world{background:#0d0705}
+#shade{background:linear-gradient(90deg,#0703014d,transparent 47%),linear-gradient(#1207003d,transparent 22% 81%,#090403bb)}
+.inside #shade{background:linear-gradient(90deg,#040201f5 0,#040201bc 19%,#0604027a 32%,transparent 50%),linear-gradient(#0007,transparent 29% 78%,#0604025c)}
+body:not(.stack) .copy{left:6.1vw;width:30vw}
+body:not(.stack) .copy h1{font-size:min(6.74vw,15vh)}
+body:not(.stack) .copy h2{font-size:min(5.45vw,13vh);overflow-wrap:anywhere}
+.copy h1,.copy h2{font-weight:600;line-height:1.02;letter-spacing:-.026em;background:linear-gradient(116deg,#f6d383 4%,#fff2c4 25%,#ce8c37 44%,#fcdc92 54%,#ffe9ad 76%,#cb933f);background-clip:text;color:transparent;padding:.05em 0 .12em;animation:none;filter:drop-shadow(0 3px 5px #0009)}
+.copy p{margin:1.3vw 0;color:#fff1db;font-size:clamp(16px,1.38vw,32px);line-height:1.45;text-shadow:0 2px 5px #000}
+.copy p:before{content:"✧";display:block;width:63%;color:var(--honey);text-align:center;line-height:1;margin:0 0 1.3vw;background:linear-gradient(to right,transparent,#d89e48 22% 42%,transparent 45% 55%,#d89e48 58% 78%,transparent) center/100% 1px no-repeat}
+.actions{gap:1.2vw;font-size:clamp(14px,1.05vw,28px)}
+.primary,.actions a[download]{padding:.7em 1.15em;clip-path:polygon(9px 0,calc(100% - 9px) 0,100% 9px,100% calc(100% - 9px),calc(100% - 9px) 100%,9px 100%,0 calc(100% - 9px),0 9px)}
+.primary{background:linear-gradient(113deg,#c28b32,#ffe399 50%,#efba57 78%,#fed880);box-shadow:inset 0 0 0 2px #ffe4a0,inset 0 0 0 4px #a47128;color:#1c1004;font-weight:600}
+.primary:hover{background:#ffebbb;color:#251102}
+.actions a[download]{color:#ffdf91;background:#dfb667;isolation:isolate;position:relative}
+.actions a[download]:before{content:"";position:absolute;inset:1px;background:#090704;clip-path:inherit;z-index:-1}
+.social{color:#fff1d4;gap:1vw}
+.social a{border-left:1px solid #ae7e43;padding-left:1vw}
+.eyebrow{color:#ffe7bb;margin-bottom:1vw}
+#rail a:before{background:none;border:1px solid #d7b471;width:7px;height:7px;box-shadow:none;border-radius:50%}
+#rail [aria-current]:before{background:#ffc467;box-shadow:0 0 10px #ff963a}
+#motion:before{color:#ffcb73}
+@media(min-width:1000px){#prev{margin-left:auto}#status{margin-left:auto}#motion{margin-left:0}}
+.stack header,.stack footer{padding-block:max(5px,env(safe-area-inset-top));background:#070503eb}
+.stack footer{padding-block:4px max(4px,env(safe-area-inset-bottom))}
+.stack #shade,.stack.inside #shade{background:linear-gradient(#0006,transparent 14% 37%,#080502ad 50%,#0a0604f2 61%,#050302fa 100%)}
+.stack .copy,.stack #home .copy{top:69%;width:88vw;left:6vw}
+.stack .copy p:before{display:none}
+.stack .actions,.stack .social{gap:14px}
+.stack .social a{padding-left:14px}
+.stack .brand img{width:29px}
+.stack .eyebrow{margin-bottom:1.5svh}
+@media(max-width:1000px){header:before,header:after,footer:before,footer:after{display:none}body:not(.stack) .copy{width:34vw;left:4vw}}
+@media(max-height:560px){.copy p{font-size:14px;margin:10px 0}.copy p:before{display:none}.primary,.actions a[download]{padding:.55em .82em}.eyebrow{margin-bottom:5px}.social{margin-top:10px}.stack .copy,.stack #home .copy{top:66%}}
+body:not(.stack) .copy h1{font-size:min(6.42vw,14vh)}
+@media(min-width:821px) and (max-width:1010px){nav{gap:14px}header{font-size:13px}}
+@media(max-height:560px) and (orientation:landscape){header,footer{padding-block:0}header{height:40px}footer{height:36px}.brand img{width:25px}.copy .actions{font-size:13px}.copy p{line-height:1.25}body:not(.stack) .copy{width:34vw}body:not(.stack) .copy h2{font-size:min(5vw,11vh)}.social{font-size:12px}}
+dialog,.inside .tech button{background:linear-gradient(120deg,#201408,#080605);border-color:#a97b43}
