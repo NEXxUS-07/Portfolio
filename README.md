@@ -60,7 +60,7 @@ Hold anywhere for the thumb stick: slide sideways to turn, pull down to go back.
 ## Smooth on every device
 
 - **Two graphics settings**, as in folio-2025, under Menu → Options: High (computers) and Low (phones). The sharpness follows the frame rate.
-- **No freezes while riding:** everything is drawn once behind the loading screen, so no shader is left to build on the road (`folio/sources/Game/Warmup.js`).
+- **No long freezes while riding:** everything is drawn once behind the loading screen, so almost no shader is left to build on the road (`folio/sources/Game/Warmup.js`).
 - **Lighter bike and rider on phones** (`folio/scripts/bike-lite.mjs`), and only what the camera can see is drawn.
 - **Check a device:** open [kaushiknexx.vercel.app/#fps](https://kaushiknexx.vercel.app/#fps) to see its real frame rate, freezes and resolution.
 
@@ -90,7 +90,7 @@ npm run dev
 | `admin/`, `api/` | Owner dashboard: place signs, traps and objects on the world map, remove whispers and lap times, edit the museum and quick-read page ([setup](docs/admin.md)) |
 | `assets/` | Resume, project images and fonts |
 
-`folio/scripts/` rebuilds the terrain and map (`terrain.py`), the sounds (`sounds.py`, `engine.py`) the bike (`bike.py`) and the rider (`rider.py`).
+`folio/scripts/` rebuilds the terrain and map (`terrain.py`), the sounds (`sounds.py`, `engine.py`), the bike (`bike.py`) and the rider (`rider.py`).
 
 Whispers and lap times are stored in Redis through `api/studio.js`. Cookies, coins and achievements stay in each visitor's own browser.
 
