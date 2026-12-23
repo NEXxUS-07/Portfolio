@@ -4,9 +4,13 @@ Extract the ZIP. Start a local HTTP server in this folder with `python3 -m http.
 
 ## Dirt bike world
 
-The homepage is a 3D island explored on a dirt bike. `ride/ride.js` builds the terrain, roads, stops, bike and physics with Three.js (`hall/three.min.js`) and cannon-es. Projects, experience, skills, awards and the résumé come from the admin studio, with `admin/defaults.json` as the fallback. The About text and education are constants at the top of `ride/ride.js`.
+The homepage is based on [Bruno Simon's folio-2025](https://github.com/brunosimon/folio-2025) (MIT, see `folio/license.md`), with a dirt bike in place of the car and Kaushik's content. Music by Kounine, CC0.
 
-W A S D or arrows ride, Space jumps (hold it in the air to backflip), Shift boosts, M opens the map, R resets, and the wheel zooms. Phones get a joystick. Links such as `/#projects` and `/#case2` open that stop. Without WebGL the site opens `reading.html`. Add `?debug` to expose `window.ride` for testing.
+- `folio/` is the source. `world/` holds the models, sounds, images and built bundles. `index.html` is built.
+- Content: `folio/sources/data/` (projects, skills in `lab.js`, links in `social.js`), the menu text in `folio/sources/index.html`, and career labels in `folio/scripts/images.cjs`. The admin studio edits the museum and the recruiter view, not this world.
+- The bike is `folio/sources/Game/World/BikeModel.js`. The name letters, timeline and link sculptures are written into `world/areas/areas-compressed.glb` by `folio/scripts/areas.mjs`.
+- Build: `cd folio && npm install --force && npm run build`, then commit `index.html` and `world/`. Vercel needs no build step.
+- Whispers, lap times, cookies and the altar are stored in the visitor's browser (`folio/sources/Game/Server.js`). The original's private multiplayer server was never published.
 
 The earlier 3D museum lives at `/museum.html`. The sections below describe it.
 
