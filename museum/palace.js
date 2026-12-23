@@ -1,10 +1,10 @@
 // Bake repeating details per architectural bay, preserving geometry and depth.
 function palace(T,scene,hall,load,basic,metal,last,soft){
- const marble=load('palace/tile0.webp'),leaf=load('palace/tile2.webp')
+ const marble=load('museum/palace/tile0.webp'),leaf=load('museum/palace/tile2.webp')
  const stone=basic(0x927969,marble),shaft=new T.MeshPhongMaterial({map:marble,shininess:22,specular:0x533217})
  const carved=basic(0xf4d6b0,leaf),gold=metal(0xb07532),glint=basic(0xf9cf89)
- const library=basic(0xe7c7ac,load('palace/tile1.webp')),wood=basic(0x281509)
- const windowMat=basic(0xffebcf,load('palace/tile3.webp'));windowMat.fog=false
+ const library=basic(0xe7c7ac,load('museum/palace/tile1.webp')),wood=basic(0x281509)
+ const windowMat=basic(0xffebcf,load('museum/palace/tile3.webp'));windowMat.fog=false
  const cube=new T.BoxGeometry(),cylinder=new T.CylinderGeometry(1,1,1,24)
  const arc=new T.TorusGeometry(1,.021,6,54,Math.PI)
  const orb=new T.SphereGeometry(1,10,6)
@@ -46,7 +46,7 @@ function palace(T,scene,hall,load,basic,metal,last,soft){
    }
  }
  // A relief mesh with a cutout through to the separate solar layer.
- const gate=load('archive/lion.webp')
+ const gate=load('museum/archive/lion.webp')
  const face=new T.PlaneGeometry(1,1,soft?124:296,soft?124:296)
  // Sculpt the muzzle, orbital sockets, brow and rim independently of the stone grain.
  const pos=face.attributes.position
@@ -79,7 +79,7 @@ function palace(T,scene,hall,load,basic,metal,last,soft){
  }))
  scene.add(porch)
  const museum=group(scene)
- const panorama=load('archive/hall.webp')
+ const panorama=load('museum/archive/hall.webp')
  const backdrop=new T.Mesh(new T.PlaneGeometry(1,1),basic(0xffffff,panorama))
  backdrop.material.fog=false;museum.add(backdrop)
  for(const side of [-1,1])pillar(museum,side*5.42,-3.7,2.46,0,.28)

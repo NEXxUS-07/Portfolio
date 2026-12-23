@@ -23,7 +23,7 @@
   seek.max=recording.duration;seek.hidden=false
  }
  let timings=[]
- if(!published)fetch('voice/timing.json').then(r=>r.json()).then(v=>timings=v).catch(()=>{})
+ if(!published)fetch('museum/voice/timing.json').then(r=>r.json()).then(v=>timings=v).catch(()=>{})
  recording.ontimeupdate=()=>{
   if(!seek.hidden)seek.value=recording.currentTime
   if(!playing||!timings[chapter])return
@@ -52,7 +52,7 @@
   playing=true;listen.textContent='■ Stop';track.volume=.11
   if(!published){
    listen.textContent='Pause'
-   if(seek.hidden)recording.src='voice/'+chapter+'.mp3'
+   if(seek.hidden)recording.src='museum/voice/'+chapter+'.mp3'
    recording.play().catch(()=>{
     if(token!==id)return
     seek.hidden=true;listen.textContent='■ Stop'

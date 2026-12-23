@@ -21,7 +21,7 @@ if(projects){
  if(!projects.length){pages[0][4]='Explore experience ↓';document.querySelectorAll('a[href="#projects"]').forEach(a=>a.hidden=true)}
 }
 const count=projects?.length??4,lastPage=pages.length-1
-const imageFor=i=>projects?projects[i-1].image:'archive/'+i+'.jpg'
+const imageFor=i=>projects?projects[i-1].image:'museum/archive/'+i+'.jpg'
 const sceneIndex=i=>i<=count?(i?1+(i-1)%4:0):i-count+4
 const pad=n=>String(n).padStart(2,'0'),templates=document.querySelectorAll('template');
 const preference=matchMedia('(prefers-reduced-motion: reduce)');
@@ -238,13 +238,13 @@ function build(){
   const phone=group(g,1.452,-.271,.42);phone.rotation.y=-.26;phone.rotation.x=-.086
   slab(phone,gold,0,0,0,.663,1.33,.084,.09)
   slab(phone,glass,0,0,.044,.646,1.319,.009,.089)
-  add(phone,new T.PlaneGeometry(.595,1.186),basic(0xffffff,load('archive/phone.jpg')),0,-.008,.059)
+  add(phone,new T.PlaneGeometry(.595,1.186),basic(0xffffff,load('museum/archive/phone.jpg')),0,-.008,.059)
   slab(phone,glass,0,.609,.061,.157,.03,.011,.013)
   box(phone,gold,-.342,.191,0,.014,.179,.028)
   box(phone,gold,0,-.708,0,.77,.14,.37)
  }
  const base=group(g,0,-1.195,.16)
- for(const [m,y,r,h] of [[room.stone,-.58,1.89,1.11],[gold,.019,2.025,.046],[room.stone,.123,2.045,.164],[rim,.194,2.054,.015],[basic(0x83ad94,load("palace/tile0.webp")),.209,2.02,.018]]){
+ for(const [m,y,r,h] of [[room.stone,-.58,1.89,1.11],[gold,.019,2.025,.046],[room.stone,.123,2.045,.164],[rim,.194,2.054,.015],[basic(0x83ad94,load("museum/palace/tile0.webp")),.209,2.02,.018]]){
   const band=add(base,new T.CylinderGeometry(r,r,h,80),m,0,y,0);band.scale.z=.746
  }
  for(let j=-8;j<=8;j++){
@@ -305,7 +305,7 @@ function build(){
  box(g,room.stone,0,-1.44,0,1.34,.8,.94)
  box(g,gold,0,-1.105,0,2.46,.055,1.17)
  box(g,room.stone,0,-1.044,0,2.6,.095,1.17)
- const leather=basic(0x803613,load('palace/tile2.webp'))
+ const leather=basic(0x803613,load('museum/palace/tile2.webp'))
  box(g,leather,0,0,0,1.66,2.01,.47)
  box(g,edge,.084,0,.014,1.56,1.88,.334)
  box(g,leather,0,0,.226,1.74,2.02,.095)

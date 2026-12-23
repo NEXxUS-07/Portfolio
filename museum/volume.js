@@ -149,8 +149,8 @@ function createVolume(){
    try{r=new T.WebGLRenderer({canvas,alpha:true,antialias:true})}
    catch{book.removeAttribute('aria-busy');book.classList.add('zoom');$('scalePage').hidden=true;return}
   }
-  const src=i>0&&i<=count?(projects?imageFor(i):'assets/exhibit-'+i+'.webp'):!i?'archive/hall.webp':null
-  const [paper,art]=await Promise.all([image('archive/paper.webp'),src?image(src):null,document.fonts.ready])
+  const src=i>0&&i<=count?(projects?imageFor(i):'assets/exhibit-'+i+'.webp'):!i?'museum/archive/hall.webp':null
+  const [paper,art]=await Promise.all([image('museum/archive/paper.webp'),src?image(src):null,document.fonts.ready])
   if(id!==version)return
   finish()
   const old=[left.material.map,right.material.map],forward=i>last

@@ -1,7 +1,7 @@
 // Eclipse and orbital paths behind the open portico. All coordinates are in solar radii.
 function makeEclipse(T,scene,load){
  const noise=load('assets/turbulence.webp');noise.colorSpace=T.NoColorSpace;noise.wrapS=noise.wrapT=T.RepeatWrapping;
- const uniforms={noise:{value:noise},land:{value:load('palace/dusk.webp')},mark:{value:load('assets/mark.svg')},clock:{value:0},burst:{value:0},zoom:{value:1},ratio:{value:1},small:{value:0},shift:{value:new T.Vector2()}};
+ const uniforms={noise:{value:noise},land:{value:load('museum/palace/dusk.webp')},mark:{value:load('assets/mark.svg')},clock:{value:0},burst:{value:0},zoom:{value:1},ratio:{value:1},small:{value:0},shift:{value:new T.Vector2()}};
  const mat=new T.ShaderMaterial({uniforms,depthWrite:false,depthTest:false,
  vertexShader:'varying vec2 v;void main(){v=uv;gl_Position=vec4(position.xy,1.,1.);}',
  fragmentShader:`

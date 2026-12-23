@@ -24,7 +24,7 @@ function build(){
   const a=el.firstChild,b=el.lastChild
   select.add(new Option(a.querySelector('h2').textContent,i))
   if(!i){
-   a.insertAdjacentHTML('beforeend','<img src="archive/hall.webp" alt="The entrance to the archive">')
+   a.insertAdjacentHTML('beforeend','<img src="museum/archive/hall.webp" alt="The entrance to the archive">')
    b.innerHTML='<h2>Contents</h2>'
    pages.slice(1).forEach((p,n)=>{const link=document.createElement('button');link.innerHTML=pad(n+2)+' · '+p[1];link.onclick=()=>display(n+1);b.append(link,document.createElement('br'))})
   }else{

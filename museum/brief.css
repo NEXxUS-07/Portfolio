@@ -1,5 +1,5 @@
-@font-face{font-family:g;src:url(assets/grenze.woff2);font-display:swap}
-@font-face{font-family:s;src:url(assets/geologica.woff2);font-display:swap}
+@font-face{font-family:g;src:url(../assets/grenze.woff2);font-display:swap}
+@font-face{font-family:s;src:url(../assets/geologica.woff2);font-display:swap}
 *{box-sizing:border-box}
 body{background:#090806;color:#ded5c8;max-width:1080px;padding:0 5vw;margin:auto;font:16px/1.6 s,system-ui}
 header,footer,nav,.intro{display:flex;justify-content:space-between;align-items:center;gap:18px;flex-wrap:wrap}

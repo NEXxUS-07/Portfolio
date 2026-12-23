@@ -1,0 +1,30 @@
+# The museum
+
+The earlier 3D portfolio, at `/museum.html`. Its code and images are in `museum/`.
+
+## Hyperion gallery
+
+The architectural scene in palace.js uses repeated meshes and local textures from museum/palace/. On software WebGL, scrolling scales and dims the previous view until the camera settles. Hardware WebGL moves through the gallery in real time.
+
+The tour opens at the guardian. The guardian uses a textured relief mesh over the animated eclipse. Scroll, swipe, use the arrows or press M for the map. Select a device to open the project. Tap the waveform in the header to play or pause the original 64-second stereo score. Motion can be paused independently. Recruiter view works without WebGL.
+
+Ultra is automatic, up to 3840 × 2160 on compatible displays. The renderer reduces pixel count and fine geometry during movement and restores detail when scrolling stops. Actual frame rates depend on the device. The four project illustrations are 1672 × 941 textures.
+
+The tour uses journey.js, controls.js and cosmos.js. Three.js and font licenses are bundled in museum/hall and assets.
+
+## Nova update
+The renderer samples frame times while travelling and targets 60 fps. Detail returns after movement stops. The eclipse uses a stylized radial lens and rotating plasma. With motion on, triple-tap the black hole or type NOVA. Tap the sound waveform to hear the changing filter and echo. The GitHub panel uses public REST endpoints with a five-minute local cache. Its counts describe recent public events and exclude private work.
+
+## The museum book
+
+Stories opens a ten-chapter reader. Listen uses local MP3s generated with Piper and the en_US Bryce medium model (public-domain dataset, https://huggingface.co/rhasspy/piper-voices/tree/main/en/en_US/bryce/medium). Paragraph starts are recorded in museum/voice/timing.json. Audio loads on demand. Keep these files in sync with the default templates and cases.js when changing the static content. On sites with published Studio data the reader uses browser speech synthesis for the new text. Devices without a voice can still show the transcript.
+
+Open Portfolio book for a curved, two-page model with a flexible turning leaf. On narrow screens, switch between the left and right page using the button at the top. Read & zoom opens the full HTML chapter, including the original images and accessible text. Print / PDF exports every chapter. Type VAULT outside a dialog for the engraving collection.
+
+The gallery combines a textured backdrop with 3D columns, arches, brass rings, devices and a marble pedestal. The guardian is a sculpted relief with a separate animated sky. The illustrations are independent of the editable text. The render buffer can reach UHD even when individual textures and screenshots are smaller.
+
+## Sources
+
+- SkinFair dashboard and phone screenshots from the [project documentation](https://github.com/NEXxUS-07/SkinFair/tree/main/SkinFair-9.5.0-source/docs/screenshots).
+- NEXXSNAP workspace captured from the [extension build](https://github.com/NEXxUS-07/NEXXSNAP).
+- NetVision and NWExX previews are rendered README excerpts. NWExX documents web generation and media linking. It is distinct from the assessment work in the fourth project description.

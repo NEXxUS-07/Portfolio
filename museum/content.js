@@ -39,7 +39,7 @@ async function boot(){
  }
  }catch{}
  if(tour){
- for(const src of ['controls.js','cosmos.js','palace.js','journey.js','sentinel.js','volume.js','archive.js']){
+ for(const src of ['museum/controls.js','museum/cosmos.js','museum/palace.js','museum/journey.js','museum/sentinel.js','museum/volume.js','museum/archive.js']){
  const s=document.createElement('script');s.async=false;s.src=src+'?v=temple';document.body.append(s)
  }
  }else{
