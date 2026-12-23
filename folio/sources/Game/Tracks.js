@@ -81,7 +81,6 @@ export class Tracks
         // Render
         const rendererState = THREE.RendererUtils.resetRendererState(this.game.rendering.renderer)
 
-        this.game.rendering.renderer.setPixelRatio(1)
         this.game.rendering.renderer.setRenderTarget(this.renderTarget)
         this.game.rendering.renderer.render(this.scene, this.camera)
         this.game.rendering.renderer.setRenderTarget(null)

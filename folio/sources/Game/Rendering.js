@@ -78,27 +78,14 @@ export class Rendering
             .init()
     }
 
-    // Phones with a 120 Hz screen would draw twice as much, get hot, then slow down.
-    // They get 60 even images, and 30 when 60 is out of reach.
+    // A phone that can't reach more than about 30 images gets them at an even rhythm
     isTooSoon(time)
     {
-        const { quality } = this.game
-        if(!quality.isMobile)
+        if(!this.game.quality.isSteady)
             return false
-
-        const rhythm = this.rhythm ??= { last: time, drawn: - Infinity, gaps: [], period: 1000 / 60 }
-        rhythm.gaps.push(time - rhythm.last)
-        rhythm.last = time
-        if(rhythm.gaps.length >= 40)
-        {
-            rhythm.period = Math.max(4, rhythm.gaps.sort((a, b) => a - b)[8])
-            rhythm.gaps.length = 0
-        }
-
-        const wanted = quality.isSteady ? 1000 / 30 : rhythm.period < 9.5 ? 1000 / 60 : 0
-        if(time - rhythm.drawn < wanted - 3)
+        if(time - (this.lastDrawn ?? 0) < 1000 / 30 - 3)
             return true
-        rhythm.drawn = time
+        this.lastDrawn = time
         return false
     }
 
@@ -124,7 +111,8 @@ export class Rendering
             () =>
             {
                 const node = scenePassColor.add(this.bloomPass)
-                return fxaa(renderOutput(node, this.renderer.toneMapping, this.renderer.outputColorSpace))
+                // The small pixels of phones don't need it
+                return this.game.quality.isMobile ? node : fxaa(renderOutput(node, this.renderer.toneMapping, this.renderer.outputColorSpace))
             },
             () => this.focusPass.add(this.bloomPass)
         ]
@@ -136,7 +124,7 @@ export class Rendering
             if(node === this.postProcessing.outputNode)
                 return
             this.postProcessing.outputNode = node
-            this.postProcessing.outputColorTransform = tier === 1
+            this.postProcessing.outputColorTransform = tier === 1 || this.game.quality.isMobile
             this.postProcessing.needsUpdate = true
         }
         update()

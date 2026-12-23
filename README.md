@@ -51,7 +51,7 @@ Final-year B.Tech Information Science student from Puttur, India, graduating in 
 | Map | `M` |
 | Respawn | `R` |
 
-Graphics have the two settings of folio-2025 under Menu → Options: High (computers) and Low (phones). The sharpness follows the frame rate. Phones also get a lighter bike and rider (`folio/scripts/bike-lite.mjs`), an even 60 images per second, and are asked to turn sideways to ride in full screen.
+Graphics have the two settings of folio-2025 under Menu → Options: High (computers) and Low (phones). The sharpness follows the frame rate. Phones also get a lighter bike and rider (`folio/scripts/bike-lite.mjs`), an even 60 images per second, and are asked to turn sideways to ride in full screen. Add `#fps` to the address to see the real frame rate of a device.
 
 On a phone, hold anywhere for the thumb stick: slide sideways to turn, pull down to go back. Boost, brake and jump are on the right. Gamepads work too. The full list is in the in-game menu.
 

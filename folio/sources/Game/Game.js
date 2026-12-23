@@ -44,6 +44,8 @@ import { KonamiCode } from './KonamiCode.js'
 import { Achievements } from './Achievements.js'
 import { Notifications } from './Notifications.js'
 import { Quality } from './Quality.js'
+import { Readout } from './Readout.js'
+import { Warmup } from './Warmup.js'
 import { TurnPhone } from './TurnPhone.js'
 import { Menu } from './Menu.js'
 import { Title } from './Title.js'
@@ -188,7 +190,7 @@ export class Game
             ],
             (toLoad, total) =>
             {
-                this.world.intro.updateProgress(1 - toLoad / total)
+                this.world.intro.updateProgress((1 - toLoad / total) * 0.75)
             }
         )
 
@@ -218,6 +220,11 @@ export class Game
         // Pre-render if quality high
         if(this.quality.level === 0 && this.rendering.renderer.backend.isWebGPUBackend)
             PreRenderer.render()
+
+        this.readout = new Readout()
+
+        // Everything ready to draw before the visitor can start
+        await new Warmup().run((progress) => { this.world.intro.updateProgress(0.75 + progress * 0.25) })
 
         this.ticker.wait(3, () =>
         {

@@ -462,7 +462,6 @@ export class Snow
             // Render
             const rendererState = THREE.RendererUtils.resetRendererState(this.game.rendering.renderer)
 
-            this.game.rendering.renderer.setPixelRatio(1)
             this.game.rendering.renderer.setRenderTarget(this.snowElevation.renderTarget)
             this.snowElevation.quadMesh.render(this.game.rendering.renderer)
             this.game.rendering.renderer.setRenderTarget(null)

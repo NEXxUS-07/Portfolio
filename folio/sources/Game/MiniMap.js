@@ -30,6 +30,15 @@ export class MiniMap
 
         this.image = new Image()
         this.image.decoding = 'async'
+        this.image.addEventListener('load', () =>
+        {
+            // A small copy: the full map is 1536 pixels wide, the disc about 150
+            const small = document.createElement('canvas')
+            small.width = small.height = 768
+            small.getContext('2d').drawImage(this.image, 0, 0, 768, 768)
+            this.picture = small
+        })
+        this.game.viewport.events.on('change', () => { this.size = 0 })
 
         this.trigger.addEventListener('click', () => { this.game.modals.open('map') })
         this.camera.addEventListener('click', () => { this.game.view.chase.toggle() })
@@ -100,7 +109,8 @@ export class MiniMap
         this.places ??= this.map.getPlaces()
         this.setPlace(player)
 
-        const css = canvas.clientWidth
+        // Reading the size makes the browser lay out the page: only when it can have changed
+        const css = this.size ||= canvas.clientWidth
         if(!css)
             return
         const density = Math.min(this.game.quality.level === 1 ? 1.5 : 2, window.devicePixelRatio || 1)
@@ -127,14 +137,14 @@ export class MiniMap
         const { image } = this
         if(!image.src)
             image.src = TEXTURE
-        if(image.complete && image.naturalWidth)
+        if(this.picture)
         {
             const { terrain } = this.game
             const extent = terrain.size * scale
             context.save()
             context.translate(half, half)
             context.rotate(theta)
-            context.drawImage(image, (terrain.center.x - terrain.size / 2 - player.x) * scale, (terrain.center.z - terrain.size / 2 - player.z) * scale, extent, extent)
+            context.drawImage(this.picture, (terrain.center.x - terrain.size / 2 - player.x) * scale, (terrain.center.z - terrain.size / 2 - player.z) * scale, extent, extent)
             context.restore()
 
             // Softer at night, still easy to read

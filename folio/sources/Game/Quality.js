@@ -104,7 +104,7 @@ export class Quality
     // Still too slow for every image of the screen: an even rhythm looks smoother than a changing one
     setSteady(frame)
     {
-        if(this.isMobile && frame > 1 / 42)
+        if(this.isMobile && frame > 1 / 34)
             this.isSteady = true
     }
 
