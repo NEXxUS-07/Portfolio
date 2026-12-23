@@ -4,7 +4,7 @@
 
 **A portfolio you ride through on a dirt bike.**
 
-[![Riding through the portfolio on a dirt bike](docs/preview.gif)](https://kaushiknexx.vercel.app)
+[![Riding through the portfolio on a dirt bike](docs/preview.webp)](https://kaushiknexx.vercel.app)
 
 ### [▶ Ride it live: kaushiknexx.vercel.app](https://kaushiknexx.vercel.app)
 
@@ -16,13 +16,13 @@ Final-year B.Tech Information Science student from Puttur, India, graduating in 
 
 ## What's in the world
 
-| Start | Career | Circuit |
+| Start | Career | Drone view |
 | :---: | :---: | :---: |
-| ![Name letters and the dirt bike](docs/start.jpg) | ![The career road](docs/career.jpg) | ![The race circuit](docs/circuit.jpg) |
+| ![Name letters and the dirt bike](docs/start.jpg) | ![Riding along the career road](docs/career.jpg) | ![The home island from the drone](docs/drone.jpg) |
 
-| Fire canyon |
-| :---: |
-| ![Race start with rows of fire in the desert canyon](docs/desert.jpg) |
+| Circuit | Fire canyon race | Traps |
+| :---: | :---: | :---: |
+| ![The start line of the race circuit](docs/circuit.jpg) | ![Boosting between rows of fire](docs/desert.jpg) | ![A boulder rolling towards the bike](docs/traps.jpg) |
 
 - **Career:** education and internships light up along a road from 2017 to 2027.
 - **Projects:** SkinFair AI, NEXXSNAP, a WiFi security toolkit and a steganography toolkit.
@@ -51,9 +51,18 @@ Final-year B.Tech Information Science student from Puttur, India, graduating in 
 | Map | `M` |
 | Respawn | `R` |
 
-Graphics have the two settings of folio-2025 under Menu → Options: High (computers) and Low (phones). The sharpness follows the frame rate. Phones also get a lighter bike and rider (`folio/scripts/bike-lite.mjs`), an even 60 images per second, and are asked to turn sideways to ride in full screen. Add `#fps` to the address to see the real frame rate of a device.
+Gamepads work too. The full list is in the in-game menu.
 
-On a phone, hold anywhere for the thumb stick: slide sideways to turn, pull down to go back. Boost, brake and jump are on the right. Gamepads work too. The full list is in the in-game menu.
+## On a phone
+
+Hold anywhere for the thumb stick: slide sideways to turn, pull down to go back. Boost, brake and jump are on the right. The site asks you to turn the phone sideways and then goes full screen. iPhones allow that only from the Home Screen: Share → Add to Home Screen.
+
+## Smooth on every device
+
+- **Two graphics settings**, as in folio-2025, under Menu → Options: High (computers) and Low (phones). The sharpness follows the frame rate.
+- **No freezes while riding:** everything is drawn once behind the loading screen, so no shader is left to build on the road (`folio/sources/Game/Warmup.js`).
+- **Lighter bike and rider on phones** (`folio/scripts/bike-lite.mjs`), and only what the camera can see is drawn.
+- **Check a device:** open [kaushiknexx.vercel.app/#fps](https://kaushiknexx.vercel.app/#fps) to see its real frame rate, freezes and resolution.
 
 ## Built with
 
@@ -81,10 +90,10 @@ npm run dev
 | `admin/`, `api/` | Owner dashboard: place signs, traps and objects on the world map, remove whispers and lap times, edit the museum and quick-read page ([setup](docs/admin.md)) |
 | `assets/` | Resume, project images and fonts |
 
-`folio/scripts/` rebuilds the terrain and map (`terrain.py`), the sounds (`sounds.py`, `engine.py`) and the bike (`bike.py`).
+`folio/scripts/` rebuilds the terrain and map (`terrain.py`), the sounds (`sounds.py`, `engine.py`) the bike (`bike.py`) and the rider (`rider.py`).
 
 Whispers and lap times are stored in Redis through `api/studio.js`. Cookies, coins and achievements stay in each visitor's own browser.
 
 ## Credits
 
-The world is based on [folio-2025](https://github.com/brunosimon/folio-2025) by [Bruno Simon](https://bruno-simon.com), used under the [MIT license](folio/license.md). The two lands and their games, the NEXXUS29 bike and the content are Kaushik's version. Music by Kounine, CC0. Engine recordings by [martian](https://freesound.org/s/148868/) and [craigsmith](https://freesound.org/s/675214/), CC0.
+The world is based on [folio-2025](https://github.com/brunosimon/folio-2025) by [Bruno Simon](https://bruno-simon.com), used under the [MIT license](folio/license.md). The fire canyon and its games, the NEXXUS29 bike and the content are Kaushik's version. Music by Kounine, CC0. Engine recordings by [martian](https://freesound.org/s/148868/) and [craigsmith](https://freesound.org/s/675214/), CC0.
