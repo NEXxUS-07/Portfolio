@@ -2,6 +2,14 @@
 
 Extract the ZIP. Start a local HTTP server in this folder with `python3 -m http.server 3000` and open http://localhost:3000. For Vercel, use the Other framework preset with no build command or run `npx vercel` in this folder. The static site needs no credentials or third-party APIs.
 
+## Dirt bike world
+
+The homepage is a 3D island explored on a dirt bike. `ride/ride.js` builds the terrain, roads, stops, bike and physics with Three.js (`hall/three.min.js`) and cannon-es. Projects, experience, skills, awards and the résumé come from the admin studio, with `admin/defaults.json` as the fallback. The About text and education are constants at the top of `ride/ride.js`.
+
+W A S D or arrows ride, Space jumps (hold it in the air to backflip), Shift boosts, M opens the map, R resets, and the wheel zooms. Phones get a joystick. Links such as `/#projects` and `/#case2` open that stop. Without WebGL the site opens `reading.html`. Add `?debug` to expose `window.ride` for testing.
+
+The earlier 3D museum lives at `/museum.html`. The sections below describe it.
+
 ## Hyperion gallery
 
 The architectural scene in palace.js uses repeated meshes and local textures from palace/. On software WebGL, scrolling scales and dims the previous view until the camera settles. Hardware WebGL moves through the gallery in real time.
