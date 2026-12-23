@@ -31,7 +31,7 @@ Final-year B.Tech Information Science student from Puttur, India, graduating in 
 - **Fire canyon:** a volcano that throws lava, mines, TNT, spikes, rolling boulders, cannons and a bomber plane.
 - **Ice ring:** a fast road around a frozen lake, with ice spikes, giant snowballs, ski jumps, gift bombs and a helicopter.
 - **Three games in each land:** race three computer riders, survive 45 seconds of bombs, or blow up the crates before time runs out. Collect bombs to drop behind you, and ride over a rocket pad to shoot the aircraft down.
-- **The bike:** NEXXUS29, with working suspension, steering, unlockable paints and a two-stroke engine sound that changes gear.
+- **The bike:** NEXXUS29, with working suspension, steering, unlockable paints and the recorded sound of a real two-stroke, with gears.
 - **Shared by everyone:** whispers left around the map, and the ten best lap times.
 - **To find:** a race circuit, bowling, achievements, bike paints, whispers, weather, day and night, and secrets.
 
@@ -77,10 +77,10 @@ npm run dev
 | `admin/`, `api/` | Owner dashboard: place signs, traps and objects on the world map, remove whispers and lap times, edit the museum and quick-read page ([setup](docs/admin.md)) |
 | `assets/` | Resume, project images and fonts |
 
-`folio/scripts/` rebuilds the terrain and map (`terrain.py`), the sounds (`sounds.py`) and the bike (`bike.py`).
+`folio/scripts/` rebuilds the terrain and map (`terrain.py`), the sounds (`sounds.py`, `engine.py`) and the bike (`bike.py`).
 
 Whispers and lap times are stored in Redis through `api/studio.js`. Cookies, coins and achievements stay in each visitor's own browser.
 
 ## Credits
 
-The world is based on [folio-2025](https://github.com/brunosimon/folio-2025) by [Bruno Simon](https://bruno-simon.com), used under the [MIT license](folio/license.md). The two lands and their games, the NEXXUS29 bike and the content are Kaushik's version. Music by Kounine, CC0.
+The world is based on [folio-2025](https://github.com/brunosimon/folio-2025) by [Bruno Simon](https://bruno-simon.com), used under the [MIT license](folio/license.md). The two lands and their games, the NEXXUS29 bike and the content are Kaushik's version. Music by Kounine, CC0. Engine recordings by [martian](https://freesound.org/s/148868/) and [craigsmith](https://freesound.org/s/675214/), CC0.

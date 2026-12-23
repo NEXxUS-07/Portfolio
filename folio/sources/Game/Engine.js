@@ -4,7 +4,7 @@ import { clamp, remapClamp } from './utilities/maths.js'
 // Sound of the two-stroke: engine speed follows the throttle, the road speed and the gear.
 export class Engine
 {
-    static LOOPS = [ 1900, 3600, 5800, 8200, 10600 ]    // rpm of each recording, see scripts/sounds.py
+    static LOOPS = [ 3100, 3850, 5400, 6650, 8850 ]     // rpm of each recording, see scripts/engine.py
     static GEARS = [ 3.6, 6.5, 10, 14.5, 23 ]           // Speed at the top of each gear
 
     constructor()

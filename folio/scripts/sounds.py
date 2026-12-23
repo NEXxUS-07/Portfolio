@@ -30,37 +30,15 @@ save('loopWinter', loop(band(13, 350, 1300) * gust(13, 4) ** 2), .6)
 g = band(5, 700, 4500) * (np.abs(band(5, 12, 40)) ** .7 + .08); save('loopSnowRide', loop(g, SR // 2), .7)
 save('loopSandRide', loop(band(5, 900, 6000) * (.7 + .3 * band(5, 3, 9)), SR // 2), .7)
 
-# Two-stroke engine. One combustion per turn sends a pressure pulse through the expansion
-# chamber and the silencer. Loops at five engine speeds, crossfaded in Engine.js.
+# Pops of the exhaust. The engine itself is recorded, see engine.py
 OUT = os.path.join(OUT, '../engine'); os.makedirs(OUT, exist_ok=True)
 from scipy.signal import fftconvolve, butter, sosfilt
 def ring(freqs, d=.09):
     t = T(d); return sum(a * np.exp(-t * k) * np.sin(2 * np.pi * f * t + p) for f, a, k, p in freqs)
 # Pipe, body and air box
 PIPE = ring([(150, .7, 55, 0), (235, 1, 60, .4), (410, .9, 75, 1.1), (640, .75, 95, .2), (1050, .55, 130, 2), (1720, .42, 180, .7), (2650, .3, 240, 1.4), (4100, .17, 330, .3)])
-def engine(rpm, load, cycles_s=2.6, seed=0):
-    r = np.random.default_rng(seed); f = rpm / 60; n = int(round(cycles_s * f / 4) * 4); L = int(round(n / f * SR)); y = np.zeros(L); hiss = np.zeros(L)
-    drift = np.cumsum(r.normal(0, 1, n)); drift -= np.linspace(drift[0], drift[-1], n); drift = drift / (np.abs(drift).max() + 1e-9) * .10
-    rough = np.interp(rpm, (1800, 5000, 11000), (.30, .13, .05)) * (1.3 - .5 * load)
-    for i in range(n):
-        at = (i + drift[i] + r.normal(0, .02 * (rough / .13))) / n * L; a = 1 + r.normal(0, rough)
-        if load < .5 and i % 2: a *= .55                    # Fires better every other turn when idling
-        if r.random() < .06 * (1 - load): a *= 1.7
-        w = int(SR * np.interp(rpm, (1800, 11000), (.0030, .0011))); t = np.arange(w) / w
-        pulse = a * (np.exp(-t * 5) * np.sin(np.pi * np.minimum(t * 6, 1) / 2) - .28 * np.sin(np.pi * t) ** 2)
-        k = (int(at) + np.arange(w)) % L; y[k] += pulse
-        hw = int(min(SR / f * .6, SR * .012)); k = (int(at) + np.arange(hw)) % L; hiss[k] += a * np.exp(-np.arange(hw) / hw * 5)
-    wrap = lambda a, h: (lambda c: c[:L] + np.pad(c[L:L * 2], (0, max(0, L - len(c[L:L * 2])))))(fftconvolve(a, h))   # keeps the loop seamless
-    noise = r.standard_normal(L); N = np.fft.rfft(noise); q = np.fft.rfftfreq(L, 1 / SR); N *= (q / 1800) / (1 + (q / 1800) ** 2) * (q < 9000); noise = np.fft.irfft(N, L); noise /= np.abs(noise).max()
-    body = wrap(y, PIPE); body /= np.abs(body).max()
-    ph = np.arange(L) / L * n
-    whine = sum(np.sin(2 * np.pi * ph * m) * a for m, a in ((14, .5), (21, .3))) * .012 * rpm / 10000
-    out = np.tanh(body * (1.6 + 2.2 * load)) + noise * hiss / hiss.max() * (.35 + .35 * load) + whine
-    F = np.fft.rfft(out); F *= (1 + (q / 1300) ** 2) ** .5 * (q / 70) ** 2 / (1 + (q / 70) ** 2) / np.sqrt(1 + (q / np.interp(rpm, (1800, 11000), (5200, 9500))) ** 4); return np.fft.irfft(F, L)
 def wave(name, y, peak, rate='96k'):
     subprocess.run(['ffmpeg', '-v', 'error', '-y', '-f', 's16le', '-ar', str(SR), '-ac', '1', '-i', '-', '-c:a', 'libmp3lame', '-b:a', rate, f'{OUT}/{name}.mp3'], input=(y / np.abs(y).max() * peak * 32767).astype('<i2').tobytes(), check=True)
-for i, (rpm, load) in enumerate(((1900, 0), (3600, .5), (5800, .8), (8200, 1), (10600, 1))):
-    y = engine(rpm, load, seed=i); reps = int(np.ceil(5.2 / (len(y) / SR))); wave(f'rpm{i}', np.tile(y, reps), .85)
 for i in range(3):   # Unburnt fuel lighting up in the pipe
     r = np.random.default_rng(40 + i); y = np.zeros(int(SR * .5))
     for k, a in ((0, 1), (.06 + .03 * i, .7), (.16 + .02 * i, .35)):
