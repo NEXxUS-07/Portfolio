@@ -143,7 +143,7 @@ for name, points in (('desert', DESERT_ROAD), ('winter', WINTER_ROAD)):
             for j in range(5 - row): on('block%d%s' % ((row + j) % 2, '@%d' % row), L * .97, (j - (4 - row) / 2) * 1.25, radius=1)
         coins(L * .47, 6, 2); coins(L * .87, 6, 2)
         for f in np.arange(.03, 1, .09): on('torch', L * f, 6.3 if int(f * 100) % 2 else -6.3, radius=1)
-        on('arch', L * .125, radius=5); on('arch', L * .52, radius=5)
+        on('arch', L * .19, radius=5); on('arch', L * .52, radius=5)
         for f in np.arange(.0, 1, .034):                 # canyon walls, on the side away from the camera
             X2, Z2, _ = min((R.at(L * f, 12.5), R.at(L * f, -12.5)), key=lambda q: q[0] + q[1])
             if at(roads, X2, Z2) > 11 and at(b, X2, Z2) < .02 and abs(f - .14) > .03 and abs(f - .46) > .03: put('mesa', X2, Z2, f * 40, .95 + (int(f * 100) % 3) * .22, 4)
