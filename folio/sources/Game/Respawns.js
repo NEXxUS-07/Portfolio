@@ -37,7 +37,7 @@ export class Respawns
             this.items.set(name, item)
         }
 
-        // Desert and winter
+        // Desert
         for(const [ name, x, z, rotation ] of respawns)
             this.items.set(name, { name, position: new THREE.Vector3(x, 5.5, z), rotation })
     }

@@ -1,4 +1,4 @@
-"""Makes the desert, winter and interactive sounds in world/sounds/ride/.   python3 folio/scripts/sounds.py   (numpy, ffmpeg)"""
+"""Makes the desert and interactive sounds in world/sounds/ride/.   python3 folio/scripts/sounds.py   (numpy, ffmpeg)"""
 import os, subprocess
 import numpy as np
 OUT = os.path.join(os.path.dirname(os.path.abspath(__file__)), '../../world/sounds/ride'); os.makedirs(OUT, exist_ok=True)
@@ -26,8 +26,6 @@ def loop(y, k=SR):  # crossfade the ends
 def gust(d, seed):
     g = np.interp(np.linspace(0, 1, int(SR * d)), np.linspace(0, 1, 14), np.random.default_rng(seed).uniform(.35, 1, 14)); return np.convolve(g, np.ones(8000) / 8000, 'same')
 save('loopDesert', loop(band(13, 180, 900) * gust(13, 1) + .25 * band(13, 2500, 8000) * gust(13, 2)), .6)
-save('loopWinter', loop(band(13, 350, 1300) * gust(13, 4) ** 2), .6)
-g = band(5, 700, 4500) * (np.abs(band(5, 12, 40)) ** .7 + .08); save('loopSnowRide', loop(g, SR // 2), .7)
 save('loopSandRide', loop(band(5, 900, 6000) * (.7 + .3 * band(5, 3, 9)), SR // 2), .7)
 
 # Pops of the exhaust. The engine itself is recorded, see engine.py
@@ -52,7 +50,7 @@ def turning(f, chop, tone, seconds=4, seed=60):
     N = np.fft.rfft(r.standard_normal(L)); q = np.fft.rfftfreq(L, 1 / SR); N *= (q / tone) / (1 + (q / tone) ** 3); n = np.fft.irfft(N, L); n /= np.abs(n).max()
     beat = np.abs(np.sin(np.pi * f * t)) ** chop
     return np.tanh((n * beat * 1.6 + sum(np.sin(2 * np.pi * f * k * t + k) / k ** .8 for k in range(1, 9)) * .22) * 1.5)
-wave('plane', turning(62, 1.5, 500), .8); wave('heli', turning(11, 5, 260), .85)
+wave('plane', turning(62, 1.5, 500), .8)
 t = T(1.3); wave('whistle', np.sin(2 * np.pi * np.cumsum(1900 - 1050 * (t / 1.3) ** 1.4) / SR) * np.minimum(t * 5, 1) * np.minimum((1.3 - t) * 20, 1), .5)
 t = T(.32); wave('alarm', np.sign(np.sin(2 * np.pi * 1250 * t)) * ((t % .16) < .09) * .5 + 0, .35)
 t = T(.9); r = np.random.default_rng(70); wave('rocket', r.standard_normal(len(t)) * np.minimum(t * 12, 1) * np.exp(-t * 2.5), .6)

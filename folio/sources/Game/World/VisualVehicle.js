@@ -90,7 +90,8 @@ export class VisualVehicle
             if(child.isMesh)
             {
                 child.receiveShadow = true
-                child.castShadow = true
+                // On phones only the big parts, the small ones are lost in the shadow anyway
+                child.castShadow = this.game.quality.level === 0 || /^(frame|rear|front|rider)/.test(child.name)
                 child.material.shadowSide = THREE.BackSide
             }
 

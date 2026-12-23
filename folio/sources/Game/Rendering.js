@@ -2,6 +2,7 @@ import * as THREE from 'three/webgpu'
 import { pass, mrt, output, emissive, renderOutput, vec4 } from 'three/tsl'
 import { bloom } from 'three/addons/tsl/display/BloomNode.js'
 import { Game } from './Game.js'
+import { cheapDOF } from './Passes/cheapDOF.js'
 import { fxaa } from 'three/addons/tsl/display/FXAANode.js'
 import { Inspector } from 'three/addons/inspector/Inspector.js'
 
@@ -67,10 +68,38 @@ export class Rendering
         }
 
         // Make the renderer control the ticker
-        this.renderer.setAnimationLoop((elapsedTime) => { this.game.ticker.update(elapsedTime) })
+        this.renderer.setAnimationLoop((elapsedTime) =>
+        {
+            if(!this.isTooSoon(elapsedTime))
+                this.game.ticker.update(elapsedTime)
+        })
 
         return this.renderer
             .init()
+    }
+
+    // Phones with a 120 Hz screen would draw twice as much, get hot, then slow down.
+    // They get 60 even images, and 30 when 60 is out of reach.
+    isTooSoon(time)
+    {
+        const { quality } = this.game
+        if(!quality.isMobile)
+            return false
+
+        const rhythm = this.rhythm ??= { last: time, drawn: - Infinity, gaps: [], period: 1000 / 60 }
+        rhythm.gaps.push(time - rhythm.last)
+        rhythm.last = time
+        if(rhythm.gaps.length >= 40)
+        {
+            rhythm.period = Math.max(4, rhythm.gaps.sort((a, b) => a - b)[8])
+            rhythm.gaps.length = 0
+        }
+
+        const wanted = quality.isSteady ? 1000 / 30 : rhythm.period < 9.5 ? 1000 / 60 : 0
+        if(time - rhythm.drawn < wanted - 3)
+            return true
+        rhythm.drawn = time
+        return false
     }
 
     setPostprocessing()
@@ -81,29 +110,34 @@ export class Rendering
         const scenePassColor = scenePass.getTextureNode('output')
 
         this.bloomPass = bloom(scenePassColor)
-        this.bloomPass._nMips = this.game.quality.level === 0 ? 5 : 3
+        this.bloomPass._nMips = this.game.quality.level === 0 ? 5 : 2
         this.bloomPass.threshold.value = 1
         this.bloomPass.strength.value = 0.25
         this.bloomPass.smoothWidth.value = 1
 
-        // Edges are smoothed by the scene itself, or by one cheap pass
-        const finish = (node) =>
-        {
-            if(this.game.quality.samples > 0)
-                return node
-            this.postProcessing.outputColorTransform = false
-            return fxaa(renderOutput(node, this.renderer.toneMapping, this.renderer.outputColorSpace))
-        }
-        const outputs = {}
+        // High: soft top and bottom, like a small model seen through a camera
+        this.focusPass = cheapDOF(renderOutput(scenePass))
+        this.focus = this.focusPass.amount.value
+
+        // Low: edges smoothed by one cheap pass
+        const outputs = [
+            () =>
+            {
+                const node = scenePassColor.add(this.bloomPass)
+                return fxaa(renderOutput(node, this.renderer.toneMapping, this.renderer.outputColorSpace))
+            },
+            () => this.focusPass.add(this.bloomPass)
+        ]
+        const nodes = []
         const update = () =>
         {
-            const hasBloom = this.game.quality.settings.bloom
-            const output = outputs[hasBloom] ??= finish(hasBloom ? scenePassColor.add(this.bloomPass) : scenePassColor)
-            if(output !== this.postProcessing.outputNode)
-            {
-                this.postProcessing.outputNode = output
-                this.postProcessing.needsUpdate = true
-            }
+            const { tier } = this.game.quality
+            const node = nodes[tier] ??= outputs[tier]()
+            if(node === this.postProcessing.outputNode)
+                return
+            this.postProcessing.outputNode = node
+            this.postProcessing.outputColorTransform = tier === 1
+            this.postProcessing.needsUpdate = true
         }
         update()
         this.game.quality.events.on('tier', update)
@@ -165,7 +199,8 @@ export class Rendering
             const now = performance.now()
             const delta = (now - last) / 1000
             last = now
-            if(!document.hidden && this.game.reveal?.step === 2)
+            const { filters } = this.game.inputs
+            if(!document.hidden && this.game.reveal?.step === 2 && !filters.has('menu') && !filters.has('modal'))
                 this.game.quality.follow(delta)
         }, 0)
     }
@@ -174,10 +209,23 @@ export class Rendering
     {
         this.renderer.setSize(this.game.viewport.width, this.game.viewport.height)
         this.renderer.setPixelRatio(this.game.viewport.pixelRatio)
+        this.isResized = true
     }
 
     async render()
     {
+        // Behind a menu the world moves slowly on phones, the menu gets the time
+        const { filters } = this.game.inputs
+        this.skipped = (this.skipped ?? 0) + 1
+        if(this.game.quality.isMobile && !this.isResized && this.skipped < 4 && (filters.has('menu') || filters.has('modal')))
+            return
+        this.skipped = 0
+        this.isResized = false
+
+        // Behind the bike the road ahead stays sharp
+        const { amount } = this.focusPass
+        amount.value += ((this.game.view.chase.active ? 0 : this.focus) - amount.value) * 0.1
+
         // this.renderer.render(this.game.scene, this.game.view.camera)
         this.postProcessing.render()
 

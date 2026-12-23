@@ -1,10 +1,9 @@
 import { Game } from './Game.js'
 
-const TEXTURE = 'ui/map/map-day.webp?cb=3'
+const TEXTURE = 'ui/map/map-day.webp?cb=4'
 const THEMES = {
     home: { title: 'Home island', accent: '#ffb98f' },
-    desert: { title: 'Fire canyon', accent: '#ff7a3c' },
-    winter: { title: 'Ice ring', accent: '#8fd0ff' }
+    desert: { title: 'Fire canyon', accent: '#ff7a3c' }
 }
 
 /**
@@ -46,7 +45,7 @@ export class MiniMap
     update()
     {
         const now = this.game.ticker.elapsed
-        if(this.game.reveal.step !== 2 || now - this.lastDraw < 0.045)
+        if(this.game.reveal.step !== 2 || now - this.lastDraw < (this.game.quality.level === 1 ? 0.075 : 0.045))
             return
         this.lastDraw = now
 
@@ -68,7 +67,7 @@ export class MiniMap
     setPlace(player)
     {
         const biome = this.game.terrain.getBiome(player.x, player.z)
-        const name = biome.desert > 0.5 ? 'desert' : biome.winter > 0.5 ? 'winter' : 'home'
+        const name = biome.desert > 0.5 ? 'desert' : 'home'
         if(this.theme !== name)
         {
             this.theme = name
@@ -104,7 +103,7 @@ export class MiniMap
         const css = canvas.clientWidth
         if(!css)
             return
-        const density = Math.min(2, window.devicePixelRatio || 1)
+        const density = Math.min(this.game.quality.level === 1 ? 1.5 : 2, window.devicePixelRatio || 1)
         const size = Math.round(css * density)
         if(canvas.width !== size)
             canvas.width = canvas.height = size

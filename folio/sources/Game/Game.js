@@ -44,6 +44,7 @@ import { KonamiCode } from './KonamiCode.js'
 import { Achievements } from './Achievements.js'
 import { Notifications } from './Notifications.js'
 import { Quality } from './Quality.js'
+import { TurnPhone } from './TurnPhone.js'
 import { Menu } from './Menu.js'
 import { Title } from './Title.js'
 import { PreRenderer } from './PreRenderer.js'
@@ -94,6 +95,7 @@ export class Game
         this.viewport = new Viewport(this.domElement)
         this.modals = new Modals()
         this.menu = new Menu()
+        this.turnPhone = new TurnPhone()
         this.rendering = new Rendering()
         await this.rendering.setRenderer()
 
@@ -148,14 +150,14 @@ export class Game
                 [ 'benchesModel',                          `benches/benches${compressedModelSuffix}.glb${cb}`,                                   'gltf' ],
                 [ 'explosiveCratesModel',                  `explosiveCrates/explosiveCrates${compressedModelSuffix}.glb${cb}`,                   'gltf' ],
                 [ 'lanternsModel',                         `lanterns/lanterns${compressedModelSuffix}.glb${cb}`,                                 'gltf' ],
-                [ 'bikeModel', 'bike/bike.glb?cb=2', 'gltf' ],
-                [ 'riderModel', 'bike/rider.glb', 'gltf' ],
+                [ 'bikeModel', this.quality.level === 1 ? 'bike/bike-lite.glb' : 'bike/bike.glb?cb=2', 'gltf' ],
+                [ 'riderModel', this.quality.level === 1 ? 'bike/rider-lite.glb' : 'bike/rider.glb', 'gltf' ],
                 [ 'rivalModel', 'bike/rival.glb', 'gltf' ],
                 [ 'riderTexture', 'bike/rider.webp', 'texture', (resource) => { resource.flipY = false; resource.colorSpace = THREE.SRGBColorSpace; resource.anisotropy = 4 } ],
                 [ 'bikeColorTexture', 'bike/color.webp?cb=1', 'texture', (resource) => { resource.flipY = false; resource.colorSpace = THREE.SRGBColorSpace; resource.anisotropy = 8 } ],
                 [ 'bikeSurfaceTexture', 'bike/orm.webp?cb=1', 'texture', (resource) => { resource.flipY = false; resource.anisotropy = 4 } ],
                 [ 'bikeDecalsTexture', 'bike/decals.webp?cb=1', 'texture', (resource) => { resource.flipY = false; resource.colorSpace = THREE.SRGBColorSpace; resource.anisotropy = 16 } ],
-                [ 'terrainTexture', 'terrain/terrain-large.png?cb=3', 'texture', (resource) => { resource.flipY = false; resource.minFilter = THREE.LinearFilter; resource.magFilter = THREE.LinearFilter; resource.generateMipmaps = false } ],
+                [ 'terrainTexture', 'terrain/terrain-large.png?cb=4', 'texture', (resource) => { resource.flipY = false; resource.minFilter = THREE.LinearFilter; resource.magFilter = THREE.LinearFilter; resource.generateMipmaps = false } ],
                 [ 'floorSlabsTexture',                     `floor/slabs.${compressedTextureExtension}`,                                     compressedTextureFormat, (resource) => { resource.wrapS = THREE.RepeatWrapping; resource.wrapT = THREE.RepeatWrapping; resource.minFilter = THREE.LinearFilter; resource.magFilter = THREE.LinearFilter; resource.generateMipmaps = false } ],
                 [ 'birchTreesVisualModel',                 `birchTrees/birchTreesVisual${compressedModelSuffix}.glb${cb}`,                       'gltf' ],
                 [ 'birchTreesReferencesModel',             `birchTrees/birchTreesReferences${compressedModelSuffix}.glb${cb}`,                   'gltf' ],
@@ -190,7 +192,7 @@ export class Game
             }
         )
 
-        const heightsPromise = fetch('terrain/heights.bin?cb=3').then(response => response.arrayBuffer())
+        const heightsPromise = fetch('terrain/heights.bin?cb=4').then(response => response.arrayBuffer())
         const [ newResources, RAPIER, terrainHeights ] = await Promise.all([ resourcesPromise, rapierPromise, heightsPromise ])
         this.RAPIER = RAPIER
         this.resources = { ...newResources, ...this.resources, terrainHeights }

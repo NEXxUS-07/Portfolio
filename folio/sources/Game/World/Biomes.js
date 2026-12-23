@@ -74,9 +74,7 @@ export class Biomes
         const riding = () => this.game.physicalVehicle.wheels.inContactCount > 0 ? remapClamp(this.game.physicalVehicle.xzSpeed, 1, 18, 0, 1) : 0
         const biome = (name) => this.game.weather.biomes[name].strength
         loop('loopDesert', () => biome('desert') * 0.35)
-        loop('loopWinter', () => biome('winter') * 0.4)
         loop('loopSandRide', () => biome('desert') * riding() * 0.3)
-        loop('loopSnowRide', () => biome('winter') * riding() * 0.45)
     }
 
     // Items are { type, x, z, rotation, scale, title, text, link, image }
@@ -89,8 +87,7 @@ export class Biomes
             const prop = props[type]
             if(!prop)
                 continue
-            const biome = source.z > 0 ? 'desert' : 'winter'
-            const key = `${type}${source.x > 100 ? biome : 'home'}`
+            const key = `${type}${source.x > 100 ? 'desert' : 'home'}`
             if(!byGroup.has(key))
                 byGroup.set(key, { type, prop, items: [] })
             const scale = source.scale || 1
@@ -494,7 +491,7 @@ export class Biomes
 
         // Say hello on arrival
         const biome = this.game.terrain.getBiome(player.x, player.z)
-        const name = biome.desert > 0.5 ? 'Fire canyon' : biome.winter > 0.5 ? 'Ice ring' : null
+        const name = biome.desert > 0.5 ? 'Fire canyon' : null
         if(name && name !== this.lastBiome && this.game.reveal.step === 2)
             this.notify(name, `biome${name}`)
         this.lastBiome = name

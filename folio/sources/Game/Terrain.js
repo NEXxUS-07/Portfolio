@@ -67,9 +67,7 @@ export class Terrain
     // 0 to 1. Same edges as biomeNode
     getBiome(x, z)
     {
-        const east = smoothstep(x, 92, 106)
-        const south = smoothstep(z, -8, 8)
-        return { desert: east * south, winter: east * (1 - south) }
+        return { desert: smoothstep(x, 92, 106) }
     }
 
     setGradient()
@@ -162,36 +160,32 @@ export class Terrain
             return vec3(x, shift * 2, z).normalize()
         })
 
-        // x: desert, y: winter
+        // How much desert
         this.biomeNode = Fn(([position]) =>
         {
             const wobble = texture(this.game.noises.perlin, position.mul(0.03)).r.sub(0.5).mul(6)
-            const east = smoothstepNode(92, 106, position.x.add(wobble))
-            const south = smoothstepNode(-8, 8, position.y.add(wobble))
-            return vec2(east.mul(south), east.mul(south.oneMinus()))
+            return smoothstepNode(92, 106, position.x.add(wobble))
         })
 
         this.desertColorUniform = uniform(color('#e0734a'))
         this.desertRippleUniform = uniform(color('#ffa65c'))
         this.desertGrassUniform = uniform(color('#a8a02c'))
-        this.winterColorUniform = uniform(color('#9fc4f5'))
 
         this.colorNode = Fn(([terrainData, position]) =>
         {
             // Dirt and water
             const baseColor = texture(this.gradientTexture, vec2(0, terrainData.b.oneMinus())).toVar()
 
-            // Desert and winter ground, fading out in the water
-            const biome = this.biomeNode(position)
+            // Desert ground, fading out in the water
+            const desert = this.biomeNode(position)
             const dry = terrainData.b.mul(5).oneMinus().clamp(0, 1)
             const warp = texture(this.game.noises.perlin, position.mul(0.02)).r.mul(24)
             const ripple = sin(position.x.mul(0.8).add(position.y.mul(1.7)).add(warp)).smoothstep(0.3, 1).mul(0.4)
             const sand = mix(this.desertColorUniform, this.desertRippleUniform, ripple)
-            baseColor.rgb.assign(mix(baseColor.rgb, sand, biome.x.mul(dry)))
-            baseColor.rgb.assign(mix(baseColor.rgb, this.winterColorUniform, biome.y.mul(dry)))
+            baseColor.rgb.assign(mix(baseColor.rgb, sand, desert.mul(dry)))
 
             // Grass
-            baseColor.rgb.assign(mix(baseColor.rgb, mix(this.grassColorUniform, this.desertGrassUniform, biome.x), terrainData.g))
+            baseColor.rgb.assign(mix(baseColor.rgb, mix(this.grassColorUniform, this.desertGrassUniform, desert), terrainData.g))
 
             return baseColor.rgb
         })

@@ -9,14 +9,13 @@ import { clamp, remapClamp, safeMod } from '../utilities/maths.js'
 const up = new THREE.Vector3(0, 1, 0)
 const random = (low, high) => low + Math.random() * (high - low)
 
-// What fights back in the two lands: rival riders, a plane, a helicopter, bombs, traps, and three games
+// What fights back in the desert: rival riders, a plane, bombs, traps, and three games
 export class Arena
 {
     static STORAGE_KEY = 'ride-arena'
 
     static LANDS = {
-        desert: { craft: 'plane', craftName: 'Plane', shell: 'lava', roller: 'boulder', laps: 2, rivals: [ [ 'Blaze', '#ffb02c', '#2a2433' ], [ 'Venom', '#8fdc4f', '#2a2433' ], [ 'Magma', '#d45cff', '#ffe14a' ] ] },
-        winter: { craft: 'heli', craftName: 'Helicopter', shell: 'ice', roller: 'snowBoulder', laps: 3, rivals: [ [ 'Frost', '#3cb4ff', '#ffffff' ], [ 'Yeti', '#ffffff', '#35405e' ], [ 'Comet', '#ff5a7a', '#25304a' ] ] }
+        desert: { craft: 'plane', craftName: 'Plane', shell: 'lava', roller: 'boulder', laps: 2, rivals: [ [ 'Blaze', '#ffb02c', '#2a2433' ], [ 'Venom', '#8fdc4f', '#2a2433' ], [ 'Magma', '#d45cff', '#ffe14a' ] ] }
     }
 
     constructor()
@@ -69,7 +68,6 @@ export class Arena
             return craft && craft.kind === name && craft.state !== 'gone' ? remapClamp(craft.mesh.position.distanceTo(this.game.player.position), 8, 48, 0.5, 0.03) : 0
         }
         follow('planeLoop', 'sounds/ride/plane.mp3', craftVolume('plane'))
-        follow('heliLoop', 'sounds/ride/heli.mp3', craftVolume('heli'))
         follow('rivalLoop', 'sounds/engine/rpm2.mp3', () => this.rivalDistance ? remapClamp(this.rivalDistance, 2, 26, 0.3, 0) : 0, () => this.rivalRate || 1)
     }
 
@@ -83,14 +81,14 @@ export class Arena
         return mesh
     }
 
-    // Bombs, lava and ice, each with a mark on the ground where it lands
+    // Bombs and lava, each with a mark on the ground where it lands
     setProjectiles()
     {
         const markGeometry = new THREE.RingGeometry(0.72, 1, 24)
         markGeometry.rotateX(- Math.PI / 2)
         const markMaterial = new THREE.MeshBasicNodeMaterial({ color: new THREE.Color('#ff2a2a').multiplyScalar(1.6), side: THREE.DoubleSide })
         this.projectiles = []
-        for(const kind of [ 'bomb', 'lava', 'ice' ])
+        for(const kind of [ 'bomb', 'lava' ])
         {
             const geometry = buildMachine(kind)
             for(let i = 0; i < 10; i++)
@@ -126,7 +124,7 @@ export class Arena
 
             const mesh = this.makeMesh(buildMachine(settings.craft))
             const rotor = new THREE.Mesh(buildMachine(`${settings.craft}Rotor`), this.biomes.material)
-            settings.craft === 'plane' ? rotor.position.set(2.5, 0, 0) : rotor.position.set(0.2, 1.5, 0)
+            rotor.position.set(2.5, 0, 0)
             mesh.rotation.reorder('YZX')
             mesh.add(rotor)
             land.craft = { kind: settings.craft, mesh, rotor, state: 'gone', timer: 6, heading: 0, bank: 0, load: 0, bombTimer: 0, attack: 0 }
@@ -256,7 +254,7 @@ export class Arena
         {
             const { ball, craft, craftName } = this.lands[this.land]
             if(ball.visible && ball.position.distanceTo(player) < 14)
-                this.warn('ball', this.land === 'winter' ? 'Giant snowball!' : 'Rolling boulder!', 1.5, 8)
+                this.warn('ball', 'Rolling boulder!', 1.5, 8)
             if(craft.state === 'flying' && !craft.isLeaving && craft.attack <= 0)
             {
                 const distance = Math.hypot(craft.mesh.position.x - player.x, craft.mesh.position.z - player.z)
@@ -424,7 +422,7 @@ export class Arena
             item.mesh.position.lerpVectors(item.from, item.to, k)
             item.mesh.position.y = item.arc ? item.mesh.position.y + Math.sin(k * Math.PI) * item.arc : item.from.y + (item.to.y - item.from.y) * k * k
             item.mesh.rotation.set(item.time * 5, item.time * 3, 0)
-            const trail = { lava: 'flame', ice: 'snow', bomb: 'smoke' }[item.kind]
+            const trail = { lava: 'flame', bomb: 'smoke' }[item.kind]
             if(Math.random() < delta * 30)
                 this.game.world.effects.emit(trail, item.mesh.position.x, item.mesh.position.y, item.mesh.position.z, random(- 0.5, 0.5), random(- 0.5, 0.5), random(- 0.5, 0.5), item.kind === 'lava' ? 1 : 0.6)
             item.mark.scale.setScalar(0.6 + k * 1.8 + Math.sin(item.time * 26) * 0.12)
@@ -536,7 +534,7 @@ export class Arena
 
     updateRoller(record, distance)
     {
-        const land = this.lands[record.type === 'avalanche' ? 'winter' : 'desert']
+        const land = this.lands.desert
         const roll = record.roll ??= { time: random(0, 3) }
         if(land.rollerOwner !== record)
         {
@@ -568,7 +566,7 @@ export class Arena
         {
             record.hitTime = this.time
             this.pushPlayer(Math.sin(rotation) * side * 9, 6, Math.cos(rotation) * side * 9)
-            this.game.audio.groups.get(record.type === 'avalanche' ? 'snowHit' : 'hitBrick')?.playRandomNext(16, ball.position)
+            this.game.audio.groups.get('hitBrick')?.playRandomNext(16, ball.position)
             this.hurt()
         }
         if(ball.visible)
@@ -635,7 +633,7 @@ export class Arena
     }
 
     /**
-     * Plane and helicopter
+     * Plane
      */
     updateCraft(land, delta)
     {
@@ -912,7 +910,7 @@ export class Arena
             if(now !== before && now > 0 && now <= 3 && mode.countdown < 2.99)
             {
                 this.hud.say(`${now}`, 0.9)
-                this.game.world.effects.count(ahead, mode.land.name === 'winter')
+                this.game.world.effects.count(ahead)
                 sounds?.countdown1.play()
             }
             if(mode.countdown <= 0)
@@ -921,7 +919,7 @@ export class Arena
                 this.game.player.state = Player.STATE_DEFAULT
                 this.hud.say('Go!')
                 this.hud.message.classList.add('is-go')
-                this.game.world.effects.launch(ahead, mode.land.name === 'winter')
+                this.game.world.effects.launch(ahead)
                 if(mode.name === 'race')
                     this.game.world.ghosts.begin(mode.land.name, () => mode.elapsed)
                 this.game.audio.groups.get('rocket')?.play()
@@ -1067,11 +1065,11 @@ export class Arena
         this.time += delta
         this.safe -= delta
 
-        this.jumps ??= Object.fromEntries(Object.keys(this.lands).map(name => [ name, this.biomes.groups.flatMap(group => group.items).filter(item => /^(ramp|skiJump|spikes|iceSpikes|block)/.test(item.type) && (item.z > 0) === (name === 'desert')) ]))
+        this.jumps ??= Object.fromEntries(Object.keys(this.lands).map(name => [ name, this.biomes.groups.flatMap(group => group.items).filter(item => /^(ramp|skiJump|spikes|iceSpikes|block)/.test(item.type)) ]))
 
         const biome = this.game.terrain.getBiome(player.x, player.z)
         const isPlaying = this.mode && player.x > 60
-        const name = this.game.reveal.step !== 2 ? null : isPlaying ? this.mode.land.name : biome.desert > 0.5 ? 'desert' : biome.winter > 0.5 ? 'winter' : null
+        const name = this.game.reveal.step !== 2 ? null : isPlaying ? this.mode.land.name : biome.desert > 0.5 ? 'desert' : null
         if(name !== this.land)
             this.enter(name)
 

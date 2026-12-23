@@ -20,17 +20,16 @@ Final-year B.Tech Information Science student from Puttur, India, graduating in 
 | :---: | :---: | :---: |
 | ![Name letters and the dirt bike](docs/start.jpg) | ![The career road](docs/career.jpg) | ![The race circuit](docs/circuit.jpg) |
 
-| Fire canyon | Ice ring |
-| :---: | :---: |
-| ![Race start with rows of fire in the desert canyon](docs/desert.jpg) | ![Waiting for the start on the ice road while snow falls](docs/snow.jpg) |
+| Fire canyon |
+| :---: |
+| ![Race start with rows of fire in the desert canyon](docs/desert.jpg) |
 
 - **Career:** education and internships light up along a road from 2017 to 2027.
 - **Projects:** SkinFair AI, NEXXSNAP, a WiFi security toolkit and a steganography toolkit.
 - **Lab:** skills, certificates and awards.
 - **Social:** links to the resume, GitHub, LinkedIn, email and more.
 - **Fire canyon:** a volcano that throws lava, mines, TNT, spikes, rolling boulders, cannons and a bomber plane.
-- **Ice ring:** a fast road around a frozen lake, with ice spikes, giant snowballs, ski jumps, gift bombs and a helicopter.
-- **Three games in each land:** race three computer riders, survive 45 seconds of bombs, or blow up the crates before time runs out. Collect bombs to drop behind you, and ride over a rocket pad to shoot the aircraft down.
+- **Three games in the canyon:** race three computer riders, survive 45 seconds of bombs, or blow up the crates before time runs out. Collect bombs to drop behind you, and ride over a rocket pad to shoot the aircraft down.
 - **The bike:** NEXXUS29, with working suspension, steering, unlockable paints and the recorded sound of a real two-stroke, with gears.
 - **A real rider:** sculpted for this bike, with moving joints. Hands stay on the bars, the body leans over the bike, the inside foot comes out in tight turns. [Picture](docs/rider.jpg)
 - **Ghost racing:** a see-through replay of your best ride in every race, and of the fastest visitor on the circuit, with the time gap live.
@@ -52,7 +51,7 @@ Final-year B.Tech Information Science student from Puttur, India, graduating in 
 | Map | `M` |
 | Respawn | `R` |
 
-Graphics are set to Auto: they start from a guess about your device, follow the frame rate, and remember what ran well. Choose Low, Medium, High or 4K yourself under Menu → Options, or add `#4k` to the address.
+Graphics have the two settings of folio-2025 under Menu → Options: High (computers) and Low (phones). The sharpness follows the frame rate. Phones also get a lighter bike and rider (`folio/scripts/bike-lite.mjs`), an even 60 images per second, and are asked to turn sideways to ride in full screen.
 
 On a phone, hold anywhere for the thumb stick: slide sideways to turn, pull down to go back. Boost, brake and jump are on the right. Gamepads work too. The full list is in the in-game menu.
 

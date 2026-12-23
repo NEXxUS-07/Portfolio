@@ -3,7 +3,7 @@
 <head>
     <base href="/world/">
     <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
     <title>Kaushik DB</title>
 
     <meta name="description" content="Ride a dirt bike through a 3D world to explore Kaushik DB's projects, internships, education and skills in software, AI and cybersecurity.">
@@ -33,6 +33,10 @@
     <link rel="icon" type="image/svg+xml" href="/world/favicons/favicon.svg" loading="lazy" />
     <link rel="shortcut icon" href="/world/favicons/favicon.ico" />
     <link rel="apple-touch-icon" sizes="180x180" href="/world/favicons/apple-touch-icon.png" />
+    <meta name="mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+    <meta name="theme-color" content="#251f2b" />
     <meta name="apple-mobile-web-app-title" content="Kaushik DB" />
     <link rel="manifest" href="/world/favicons/site.webmanifest" />
 
@@ -42,9 +46,9 @@
     <link rel="preload" href="/world/palette.ktx" as="fetch" crossorigin>
     
     <link rel="canonical" href="https://kaushiknexx.vercel.app/">
-  <script type="module" crossorigin src="./assets/index-DF8Y_hhC.js"></script>
+  <script type="module" crossorigin src="./assets/index-Bjsi8NMj.js"></script>
   <link rel="modulepreload" crossorigin href="./assets/dist-BiW6BJVu.js">
-  <link rel="stylesheet" crossorigin href="./assets/index-CjiJVRNr.css">
+  <link rel="stylesheet" crossorigin href="./assets/index-3UPfyOvY.css">
 </head>
 <body>
 
@@ -133,6 +137,20 @@
                 </div>
             </div>
         </button>
+
+        <!-- Full screen -->
+        <button class="js-screen-trigger screen-trigger" aria-label="Full screen">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 9V4h5M15 4h5v5M20 15v5h-5M9 20H4v-5"/></svg>
+        </button>
+
+        <!-- Turn the phone -->
+        <div class="js-turn turn" role="dialog" aria-label="Turn your phone">
+            <div class="phone" aria-hidden="true"><i></i></div>
+            <div class="js-turn-title turn-title">Turn your phone sideways</div>
+            <p class="js-turn-text">You see more of the road, and it fills the whole screen.</p>
+            <button class="js-turn-go go">Turn and go full screen</button>
+            <button class="js-turn-stay stay">Keep it upright</button>
+        </div>
 
         <!-- Menu -->
         <div class="js-menu menu">
@@ -293,7 +311,7 @@
                                             </td>
                                             <td>
                                                 <button class="js-quality-toggle quality-toggle button is-small has-tooltip">
-                                                    <div class="tooltip">Auto follows your device. Click to choose</div>
+                                                    <div class="tooltip">Low is smoother, High is sharper</div>
                                                     <span>Low</span>
                                                 </button>
                                             </td>

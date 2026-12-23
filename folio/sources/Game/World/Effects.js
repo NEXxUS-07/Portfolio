@@ -7,7 +7,6 @@ const random = (min, max) => min + Math.random() * (max - min)
 // Colours above 1 glow
 const KINDS = {
     flame: { from: [ 1.9, 0.78, 0.07 ], to: [ 1.2, 0.07, 0.02 ], life: [ 0.35, 0.75 ], size: [ 0.18, 0.42 ], gravity: 5, drag: 2 },
-    iceFlame: { from: [ 0.35, 1.05, 1.8 ], to: [ 0.03, 0.12, 1.3 ], life: [ 0.35, 0.75 ], size: [ 0.18, 0.42 ], gravity: 5, drag: 2 },
     smoke: { from: [ 0.2, 0.15, 0.19 ], to: [ 0.07, 0.06, 0.09 ], life: [ 0.5, 1.1 ], size: [ 0.25, 0.5 ], gravity: 2, drag: 1.6, grows: true },
     spark: { from: [ 4, 2.6, 0.8 ], to: [ 3, 0.6, 0.1 ], life: [ 0.5, 1 ], size: [ 0.07, 0.14 ], gravity: - 14, drag: 0.4 },
     snow: { from: [ 0.95, 1, 1.05 ], to: [ 0.75, 0.88, 1.05 ], life: [ 0.35, 0.7 ], size: [ 0.1, 0.24 ], gravity: - 9, drag: 1 },
@@ -38,7 +37,7 @@ export class Effects
 
     setAmount()
     {
-        this.amount = [ 0.45, 0.7, 1, 1 ][this.game.quality.tier] ?? 1
+        this.amount = [ 0.6, 1 ][this.game.quality.tier] ?? 1
         this.air.mesh.geometry.instanceCount = Math.floor(this.air.count * this.amount)
     }
 
@@ -127,28 +126,28 @@ export class Effects
         this.burst('smoke', position, 9, 5 * power, 6 * power, 2)
     }
 
-    jet(x, z, { delay = 0, duration = 0.6, power = 1, isCold = false } = {})
+    jet(x, z, { delay = 0, duration = 0.6, power = 1 } = {})
     {
-        this.jets.push({ x, z, y: this.game.terrain.getHeight(x, z), delay, duration, power, kind: isCold ? 'iceFlame' : 'flame' })
+        this.jets.push({ x, z, y: this.game.terrain.getHeight(x, z), delay, duration, power, kind: 'flame' })
     }
 
     // Two rows of fire. "at" gives the place at some metres along the road and aside
-    count(at, isCold)
+    count(at)
     {
         for(const side of [ - 1, 1 ])
         {
             const { x, z } = at(7, side * 5)
-            this.jet(x, z, { duration: 0.35, power: 0.75, isCold })
+            this.jet(x, z, { duration: 0.35, power: 0.75 })
         }
     }
 
-    launch(at, isCold)
+    launch(at)
     {
         for(let i = 0; i < 9; i++)
             for(const side of [ - 1, 1 ])
             {
                 const { x, z } = at(4 + i * 6, side * 5)
-                this.jet(x, z, { delay: i * 0.13, duration: 0.8, power: 1.35, isCold })
+                this.jet(x, z, { delay: i * 0.13, duration: 0.8, power: 1.35 })
             }
         this.burn = 2.2
         this.burst('spark', this.game.player.position, 26, 9, 9)
@@ -189,7 +188,7 @@ export class Effects
 
         if(isPushing && player.boosting || this.burn > 0)
         {
-            const kind = this.game.world.arena?.land === 'winter' ? 'iceFlame' : 'flame'
+            const kind = 'flame'
             const [ x, z ] = back(1.25, 0.12)
             this.emit(kind, x, position.y + 0.1, z, - forward.x * 4 + random(- 0.6, 0.6), random(0, 1.4), - forward.z * 4 + random(- 0.6, 0.6), 0.5)
         }
@@ -205,7 +204,7 @@ export class Effects
         if(land && speed > 6)
         {
             const [ x, z ] = back(0.9, random(- 0.15, 0.15))
-            this.emit(land === 'winter' ? 'snow' : 'dust', x, position.y - 0.45, z, - forward.x * speed * 0.15 + random(- 1.5, 1.5), random(1.5, 4), - forward.z * speed * 0.15 + random(- 1.5, 1.5), Math.min(1.3, speed / 14))
+            this.emit('dust', x, position.y - 0.45, z, - forward.x * speed * 0.15 + random(- 1.5, 1.5), random(1.5, 4), - forward.z * speed * 0.15 + random(- 1.5, 1.5), Math.min(1.3, speed / 14))
         }
     }
 
@@ -213,20 +212,19 @@ export class Effects
     {
         const { air, game } = this
         const biome = game.terrain.getBiome(game.player.position.x, game.player.position.z)
-        const wanted = Math.max(biome.winter, biome.desert)
-        air.land = wanted > 0.5 ? biome.winter > 0.5 ? 'winter' : 'desert' : null
-        const isSnow = biome.winter >= biome.desert
-        air.strength += (wanted * (isSnow ? 1 : 0.22) - air.strength) * Math.min(1, delta * 1.5)
+        const wanted = biome.desert
+        air.land = wanted > 0.5 ? 'desert' : null
+        air.strength += (wanted * 0.22 - air.strength) * Math.min(1, delta * 1.5)
         air.amount.value = air.strength
         air.mesh.visible = air.strength > 0.01
         if(!air.mesh.visible)
             return
         const wind = game.weather.wind.value
-        air.color.value.setRGB(...(isSnow ? [ 1.15, 1.2, 1.3 ] : [ 3, 0.9, 0.15 ]))
-        air.scale.value = isSnow ? 0.085 : 0.045
+        air.color.value.setRGB(3, 0.9, 0.15)
+        air.scale.value = 0.045
         air.time.value += delta
         air.travel.value.x += delta * (1 + wind * 3)
-        air.travel.value.y += delta * (isSnow ? - 3.2 : 1.5)
+        air.travel.value.y += delta * 1.5
         air.travel.value.z += delta * (0.5 + wind * 2)
 
         const { camera, optimalArea, chase, focusPoint } = game.view

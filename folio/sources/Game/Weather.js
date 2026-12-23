@@ -19,8 +19,7 @@ export class Weather
 
         this.properties = []
         this.biomes = {
-            desert: { strength: 0, values: { temperature: 38, humidity: 0.1, clouds: -0.6, wind: 0.45, rain: 0, snow: -1, electricField: 0 } },
-            winter: { strength: 0, values: { temperature: -9, humidity: 0.7, clouds: 0.3, wind: 0.35, rain: 0.42, snow: 1, electricField: 0 } }
+            desert: { strength: 0, values: { temperature: 38, humidity: 0.1, clouds: -0.6, wind: 0.45, rain: 0, snow: -1, electricField: 0 } }
         }
         this.setOverride()
 

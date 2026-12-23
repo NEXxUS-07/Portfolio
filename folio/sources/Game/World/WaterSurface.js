@@ -134,17 +134,12 @@ export class WaterSurface
 
         const iceNode = Fn(([terrainData]) =>
         {
-            // Small plates by the shore, large ones in the snow land
-            const winter = this.game.terrain.biomeNode(positionWorld.xz).y
-            const iceVoronoi = mix(
-                texture(this.game.noises.voronoi, positionWorld.xz.mul(iceNoiseFrequency)).g,
-                texture(this.game.noises.voronoi, positionWorld.xz.mul(0.06)).g,
-                winter
-            )
+            const iceVoronoi = texture(
+                this.game.noises.voronoi,
+                positionWorld.xz.mul(iceNoiseFrequency)
+            ).g
 
-            // Deep water freezes too in the snow land, leaving a few cracks
-            const depth = min(terrainData.b, mix(float(1), float(0.05), winter))
-            const ice = depth.div(this.iceRatio.max(0.0001)).clamp(0, 1).toVar()
+            const ice = terrainData.b.div(this.iceRatio.max(0.0001)).clamp(0, 1).toVar()
             ice.assign(iceVoronoi.step(ice))
 
             return ice.mul(step(0.0001, this.iceRatio))
@@ -327,7 +322,7 @@ export class WaterSurface
         // Quality
         const update = () =>
         {
-            const output = this.game.quality.settings.blur ? blurredOutput : baseOutput
+            const output = this.game.quality.settings.focus ? blurredOutput : baseOutput
             if(output === material.outputNode)
                 return
             material.outputNode = output
@@ -377,8 +372,7 @@ export class WaterSurface
         this.mesh.scale.setScalar(halfExtent * 2)
 
         this.mesh.position.y = this.game.water.surfaceElevation
-        this.mesh.castShadow = this.game.quality.settings.details
-        this.game.quality.events.on('tier', () => { this.mesh.castShadow = this.game.quality.settings.details })
+        this.mesh.castShadow = this.game.quality.level === 0
         this.mesh.receiveShadow = true
         // this.mesh.renderOrder = -1
         this.game.scene.children.unshift(this.mesh)

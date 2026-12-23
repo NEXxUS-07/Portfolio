@@ -1,5 +1,4 @@
 import { Game } from './Game.js'
-import { Quality } from './Quality.js'
 import { Ghosts } from './World/Ghosts.js'
 
 export class Options
@@ -32,16 +31,11 @@ export class Options
         const quality = this.game.quality
         const update = () =>
         {
-            text.textContent = quality.isAuto ? `Auto (${quality.settings.name})` : quality.settings.name
+            text.textContent = quality.settings.name
         }
         update()
 
-        // Auto, Low, Medium, High, 4K
-        element.addEventListener('click', () =>
-        {
-            const next = quality.isAuto ? 0 : quality.tier + 1
-            quality.choose(next === Quality.TIERS.length ? null : next)
-        })
+        element.addEventListener('click', () => { quality.choose(1 - quality.tier) })
         quality.events.on('change', update)
     }
 

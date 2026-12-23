@@ -712,6 +712,11 @@ export class Audio
     update()
     {
         this.globalRate = this.game.time.scale / this.game.time.defaultScale
+
+        // Places are heard a few times per second: moving a sound is slow on phones
+        const isMoving = this.game.ticker.elapsed - (this.lastMove ?? 0) > 0.06
+        if(isMoving)
+            this.lastMove = this.game.ticker.elapsed
         this.groups.forEach((group) =>
         {
             for(const item of group.items)
@@ -740,28 +745,35 @@ export class Audio
                         }
                     }
 
-                    const cameraRelativePosition = closestPosition.clone()
-                    cameraRelativePosition.applyMatrix4(this.game.view.camera.matrixWorldInverse)
-                    cameraRelativePosition.normalize()
-                    cameraRelativePosition.z *= 0.1
-
                     if(item.distanceFade)
                     {
                         distanceFadeMultiplier = remapClamp(closestDistance, 0, item.distanceFade, 1, 0)
                     }
 
-                    if(distanceFadeMultiplier > 0)
+                    if(distanceFadeMultiplier > 0 && (isMoving || !item.isPlaced))
+                    {
+                        item.isPlaced = true
+                        const cameraRelativePosition = closestPosition.clone()
+                        cameraRelativePosition.applyMatrix4(this.game.view.camera.matrixWorldInverse)
+                        cameraRelativePosition.normalize()
+                        cameraRelativePosition.z *= 0.1
                         item.howl.pos(cameraRelativePosition.x, cameraRelativePosition.y, cameraRelativePosition.z)
+                    }
                 }
 
                 // Rate (apply global too)
-                item.howl.rate(clamp(item.rate * this.globalRate, 0.5, 4))
+                // Only what changed: every call goes through all the voices of the sound
+                const rate = clamp(item.rate * this.globalRate, 0.5, 4)
+                if(!(Math.abs(rate - item.lastRate) < 0.004))
+                    item.howl.rate(item.lastRate = rate)
 
                 // Volume
                 const volume = item.volume * distanceFadeMultiplier
-                item.howl.volume(item.volume * distanceFadeMultiplier)
-
-                item.howl.mute(volume < 0.01)
+                const isMuted = volume < 0.01
+                if(!(Math.abs(volume - item.lastVolume) < 0.004) || isMuted !== item.isMuted)
+                    item.howl.volume(item.lastVolume = volume)
+                if(isMuted !== item.isMuted)
+                    item.howl.mute(item.isMuted = isMuted)
             }
         })
     }

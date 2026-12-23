@@ -17,6 +17,7 @@ export class Pointer
         this.isDown = false
         this.mode = Pointer.MODE_MOUSE
         this.upcomingDown = false
+        this.wasPressed = false
         this.hasMoved = false
         this.upcomingTouches = []
         this.touches = []
@@ -44,7 +45,7 @@ export class Pointer
 
             this.mode = Pointer.MODE_MOUSE
 
-            this.upcomingDown = true
+            this.upcomingDown = this.wasPressed = true
 
             this.current.x = _event.clientX
             this.current.y = _event.clientY
@@ -87,7 +88,7 @@ export class Pointer
             // _event.preventDefault()
 
             this.mode = Pointer.MODE_TOUCH
-            this.upcomingDown = true
+            this.upcomingDown = this.wasPressed = true
             this.upcomingTouches = [ ..._event.touches ]
 
             // Calculate average
@@ -180,9 +181,12 @@ export class Pointer
         // Define what has changed and trigger events
         this.hasMoved = this.delta.x !== 0 || this.delta.y !== 0
         
-        if(this.upcomingDown !== this.isDown)
+        // A tap shorter than a frame still counts: down now, up on the next one
+        const isDown = this.upcomingDown || this.wasPressed
+        this.wasPressed = false
+        if(isDown !== this.isDown)
         {
-            this.isDown = this.upcomingDown
+            this.isDown = isDown
 
             if(this.isDown)
                 this.events.trigger('down')

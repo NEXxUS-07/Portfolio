@@ -9,7 +9,7 @@ export class Grass
     {
         this.game = Game.getInstance()
 
-        this.subdivisions = this.game.quality.level === 0 ? 280 : 200
+        this.subdivisions = 280
         const halfExtent = this.game.view.optimalArea.radius
         this.size = halfExtent * 2
         this.count = this.subdivisions * this.subdivisions
@@ -23,7 +23,7 @@ export class Grass
         this.setMaterial()
         this.setMesh()
         this.setDensity()
-        this.game.quality.events.on('tier', () => { this.setDensity() })
+        this.game.quality.events.on('change', () => { this.setDensity() })
 
         this.game.ticker.events.on('tick', () =>
         {
@@ -100,9 +100,11 @@ export class Grass
         this.setDensity()
     }
 
+    // Full, or fewer and wider blades on a phone that is already at its limit
     setDensity()
     {
-        const density = this.game.quality.settings.grass
+        const { isMobile, scale } = this.game.quality
+        const density = isMobile && scale < 0.65 ? 0.5 : 1
         this.geometry.setDrawRange(0, Math.floor(this.count * density) * 3)
         if(this.bladeWidth)
             this.bladeWidth.value = 0.1 * (1 + this.surfaceOverflow * 0.4) / Math.sqrt(density)

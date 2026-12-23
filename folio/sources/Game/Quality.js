@@ -2,17 +2,16 @@ import { Events } from './Events.js'
 import { Game } from './Game.js'
 
 // How much the graphics cost. Each step has a budget of pixels, and the picture is
-// scaled inside that budget. "Auto" starts from a guess about the device, then follows
-// the measured frame rate and remembers what worked for the next visit.
+// scaled inside that budget. It starts from a guess about the device, then follows the
+// measured frame rate and remembers what worked for the next visit.
 export class Quality
 {
     static STORAGE_KEY = 'ride-graphics'
 
+    // The two settings of folio-2025: High on computers, Low on phones
     static TIERS = [
-        { name: 'Low',    ratio: 1,   mobileRatio: 1.25, pixels: 0.95e6, shadows: 512,  grass: 0.45, bloom: false, details: false, blur: false },
-        { name: 'Medium', ratio: 1,   mobileRatio: 1.35, pixels: 1.7e6,  shadows: 1024, grass: 0.7,  bloom: true,  details: false, blur: false },
-        { name: 'High',   ratio: 1.5, mobileRatio: 2,    pixels: 3.7e6,  shadows: 2048, grass: 1,    bloom: true,  details: true,  blur: false },
-        { name: '4K',     ratio: 4,   mobileRatio: 4,    pixels: 3840 * 2160, shadows: 3072, grass: 1, bloom: true, details: true, blur: true, supersample: true }
+        { name: 'Low',  ratio: 2, pixels: 2.1e6, shadows: 512, focus: false },
+        { name: 'High', ratio: 2, pixels: 8.3e6, shadows: 2048, focus: true }
     ]
 
     constructor()
@@ -30,23 +29,18 @@ export class Quality
         try { saved = JSON.parse(localStorage.getItem(Quality.STORAGE_KEY)) || {} } catch(error) {}
         const isTier = (value) => Number.isInteger(value) && value >= 0 && value < Quality.TIERS.length
 
+        // Choices of older versions had other steps
+        if(saved.version !== 3)
+            saved = {}
+
+        // Low or High picked by the visitor stays. Until then it follows the device. Sharpness always follows the frame rate
         this.isAuto = !isTier(saved.choice)
-        this.scale = 1
-        this.tier = this.isAuto ? this.guess() : saved.choice
-        this.best = this.isMobile ? 1 : 2           // Auto never goes above
-        if(this.isAuto && isTier(saved.learned))
-        {
-            this.tier = Math.min(saved.learned, this.best)
-            this.scale = saved.scale >= 0.6 && saved.scale <= 1 ? saved.scale : 1
-        }
-        if(/4k/i.test(location.hash))
-        {
-            this.isAuto = false
-            this.tier = 3
-        }
+        this.tier = this.isAuto ? (isTier(saved.learned) ? saved.learned : this.guess()) : saved.choice
+        this.scale = saved.scale >= 0.45 && saved.scale <= 1 ? saved.scale : this.isMobile ? 0.75 : 1     // Phones start light and get sharper
+        this.best = this.isMobile ? 0 : 1           // Never goes above by itself
 
         // Smooth edges are chosen once: changing them rebuilds every shader
-        this.samples = this.tier >= 2 ? 4 : 0
+        this.samples = this.tier === 1 && !this.isMobile && window.devicePixelRatio < 1.5 ? 4 : 0
     }
 
     get settings()
@@ -57,9 +51,8 @@ export class Quality
     guess()
     {
         const cores = navigator.hardwareConcurrency || 4
-        const memory = navigator.deviceMemory || 8
         if(this.isMobile)
-            return cores <= 4 && memory <= 4 && !/iPhone|iPad|Macintosh/.test(navigator.userAgent) ? 0 : 1
+            return 0
 
         let name = ''
         try
@@ -73,24 +66,22 @@ export class Quality
 
         if(/swiftshader|llvmpipe|basic render|software/i.test(name) || cores <= 2)
             return 0
-        return /nvidia|geforce|rtx|quadro|radeon (rx|pro)|apple m\d/i.test(name) ? 2 : 1
+        return 1
     }
 
     getPixelRatio(width, height)
     {
-        const { ratio, mobileRatio, pixels, supersample } = this.settings
-        const screen = supersample ? 4 : window.devicePixelRatio
-        const max = Math.min(screen, this.isMobile ? mobileRatio : ratio, Math.sqrt(pixels / Math.max(1, width * height)))
+        const { ratio, pixels } = this.settings
+        const max = Math.min(window.devicePixelRatio, ratio, Math.sqrt(pixels / Math.max(1, width * height)))
         return Math.max(0.45, max * this.scale)
     }
 
-    // null for auto
     choose(tier)
     {
-        this.isAuto = tier === null
-        this.scale = 1
-        this.set(this.isAuto ? this.guess() : tier, 1)
-        this.save()
+        this.isAuto = false
+        this.isSteady = false
+        this.state = null
+        this.set(tier, 1)
     }
 
     set(tier, scale = 1)
@@ -102,19 +93,25 @@ export class Quality
             this.events.trigger('tier', [ tier ])
         this.game.viewport.refresh()
         this.events.trigger('change')
-        if(this.isAuto)
-            this.save()
+        this.save()
     }
 
     save()
     {
-        try { localStorage.setItem(Quality.STORAGE_KEY, JSON.stringify(this.isAuto ? { learned: this.tier, scale: this.scale } : { choice: this.tier })) } catch(error) {}
+        try { localStorage.setItem(Quality.STORAGE_KEY, JSON.stringify({ [this.isAuto ? 'learned' : 'choice']: this.tier, scale: this.scale, version: 3 })) } catch(error) {}
+    }
+
+    // Still too slow for every image of the screen: an even rhythm looks smoother than a changing one
+    setSteady(frame)
+    {
+        if(this.isMobile && frame > 1 / 42)
+            this.isSteady = true
     }
 
     // Called every frame with the real time between two frames
     follow(delta)
     {
-        if(!this.isAuto)
+        if(this.isSteady)
             return
         const state = this.state ??= { deltas: [], wait: 1.5, calm: 0, tried: null, failures: 0, stuck: 0 }
 
@@ -157,15 +154,23 @@ export class Quality
             if(state.before)
                 state.stuck = frame > state.before * 0.93 ? state.stuck + 1 : 0
             if(state.stuck >= 2)
+            {
+                // Fewer pixels didn't help, so they can come back
+                this.setSteady(frame)
+                if(this.isSteady)
+                    this.set(this.tier, Math.max(this.scale, 0.7))
                 return
+            }
 
             const strong = frame > 1 / 32
             if(this.scale > 0.75 && !strong)
-                change(this.tier, Math.max(0.7, this.scale - 0.15))
-            else if(this.tier > 0)
+                change(this.tier, Math.max(0.6, this.scale - 0.15))
+            else if(this.isAuto && this.tier > 0)
                 change(this.tier - 1, 1)
-            else if(this.scale > 0.6)
-                change(0, Math.max(0.6, this.scale - 0.2))
+            else if(this.scale > 0.45)
+                change(this.tier, Math.max(0.45, this.scale - 0.15))
+            else
+                this.setSteady(frame)
             return
         }
 
@@ -182,7 +187,7 @@ export class Quality
             const now = { tier: this.tier, scale: this.scale }
             if(this.scale < 1)
                 change(this.tier, Math.min(1, this.scale + 0.15))
-            else if(this.tier < this.best && state.failures === 0)
+            else if(this.isAuto && this.tier < this.best && state.failures === 0)
                 change(this.tier + 1, 0.85)
             else
                 return

@@ -60,7 +60,7 @@ export class Snow
         
         this.elevationNode = Fn(([position]) =>
         {
-            const elevation = max(this.elevation, this.game.terrain.biomeNode(position.xy).y.mul(1.2).sub(1)).toVar()
+            const elevation = float(this.elevation).toVar()
 
             // Terrain
             // const terrainUv = this.game.terrain.worldPositionToUvNode(position.xy)
@@ -424,10 +424,8 @@ export class Snow
     {
         this.elevationBinding.update()
 
-        const area = this.game.view.optimalArea
-        const winterInView = this.game.terrain.getBiome(area.position.x + area.radius, area.position.z - area.radius).winter > 0
-
-        if((this.elevation.value > -0.9 && this.game.weather.biomes.desert.strength < 0.5) || winterInView)
+        // Snow only falls on the first island, in cold weather. Too heavy for phones
+        if(this.game.quality.level === 0 && this.elevation.value > -0.9 && this.game.weather.biomes.desert.strength < 0.5)
         {
             // Apply weather
             this.mesh.visible = true

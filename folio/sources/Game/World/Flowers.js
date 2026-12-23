@@ -153,8 +153,7 @@ export class Flowers
     {
         this.mesh = new THREE.Mesh(this.geometry, this.material)
         // this.mesh.position.y = - 0.5
-        this.mesh.castShadow = this.game.quality.settings.details
-        this.game.quality.events.on('tier', () => { this.mesh.castShadow = this.game.quality.settings.details })
+        this.mesh.castShadow = this.game.quality.level === 0
         this.mesh.receiveShadow = true
         this.mesh.count = this.transformMatrices.length
         this.mesh.frustumCulled = false

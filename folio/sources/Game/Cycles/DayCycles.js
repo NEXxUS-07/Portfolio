@@ -8,10 +8,9 @@ const presets = {
     dawn:  { revealColor: new THREE.Color('#ff9d9d'), revealIntensity: 4.85, electricField: 0.25, temperature: 0, lightColor: new THREE.Color('#ffa882'), lightIntensity: 1.2, shadowColor: new THREE.Color('#db004f'), fogColorA: new THREE.Color('#f885ff'), fogColorB: new THREE.Color('#ff7d24'), fogNearRatio: 0.3, fogFarRatio: 1.25 },
 }
 
-// Light of the two lands, mixed over the time of day
+// Light of the desert, mixed over the time of day
 const lands = {
-    desert: { strength: 0.5, lightColor: new THREE.Color('#ffc08a'), shadowColor: new THREE.Color('#b0244a'), fogColorA: new THREE.Color('#ffb45e'), fogColorB: new THREE.Color('#ff5a4a') },
-    winter: { strength: 0.7, lightColor: new THREE.Color('#8fb4ff'), lightIntensity: 1.5, shadowColor: new THREE.Color('#1c2fd0'), fogColorA: new THREE.Color('#123a9c'), fogColorB: new THREE.Color('#2fe0c4') }
+    desert: { strength: 0.5, lightColor: new THREE.Color('#ffc08a'), shadowColor: new THREE.Color('#b0244a'), fogColorA: new THREE.Color('#ffb45e'), fogColorB: new THREE.Color('#ff5a4a') }
 }
 
 export class DayCycles extends Cycles
