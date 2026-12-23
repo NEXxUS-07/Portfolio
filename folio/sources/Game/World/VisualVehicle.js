@@ -2,7 +2,7 @@ import * as THREE from 'three/webgpu'
 import { Game } from '../Game.js'
 import { Track } from '../Tracks.js'
 import { Trails } from '../Trails.js'
-import { remapClamp } from '../utilities/maths.js'
+import { lerp, remapClamp } from '../utilities/maths.js'
 import { cameraPosition, color, Fn, min, mix, normalWorld, positionViewDirection, positionWorld, screenCoordinate, texture, uniform, uv, vec2, vec3, vec4 } from 'three/tsl'
 import { clamp } from 'three/src/math/MathUtils.js'
 import gsap from 'gsap'
@@ -17,6 +17,7 @@ export class VisualVehicle
         
         this.model = model
         this.isBike = !!model.userData.isBike
+        this.bikeRider = model.userData.rider
 
         this.setParts()
         this.setMainGroundTrack()
@@ -312,7 +313,6 @@ export class VisualVehicle
 
         this.bike.groundY = - 0.87
         this.bike.leanAngle = 0
-        this.bike.pitch = 0
         this.bike.frontY = - 0.42
         this.bike.rearY = - 0.42
         this.bike.contactPoint = new THREE.Vector3()
@@ -359,25 +359,30 @@ export class VisualVehicle
         }
 
         // Lean into the corner
-        const speedRatio = clamp(physicalVehicle.xzSpeed / 12, 0, 1)
+        const speedRatio = clamp(physicalVehicle.xzSpeed / 8, 0, 1)
         const inAir = physicalVehicle.wheels.inContactCount === 0
-        const leanTarget = - this.wheels.steering * (inAir ? 0.4 : speedRatio * 1.15)
-        bike.leanAngle += (leanTarget - bike.leanAngle) * Math.min(1, delta * 7)
+        const leanTarget = - this.wheels.steering / physicalVehicle.steeringAmplitude * (inAir ? 0.25 : speedRatio * 0.72)
+        bike.leanAngle += (leanTarget - bike.leanAngle) * Math.min(1, delta * 6)
         bike.lean.rotation.x = bike.leanAngle
-
-        // Rider moves back when accelerating, forward when braking
-        const pitchTarget = this.game.player.braking ? - 0.12 : this.game.player.accelerating * (this.game.player.boosting ? 0.1 : 0.05)
-        bike.pitch += (pitchTarget - bike.pitch) * Math.min(1, delta * 5)
-        bike.rider.rotation.z = bike.pitch * 0.5
-        bike.rider.rotation.x = - bike.leanAngle * 0.25
 
         // Fork: the axle sits at the bottom, the tubes stay on the frame
         const frontX = FRONT_X
         const rideY = RIDE_Y
         bike.fork.position.set(frontX, rideY - bike.groundY, 0)
         bike.fork.rotation.z = FORK_ANGLE
-        bike.steering.rotation.y = this.wheels.steering * 0.75
+        bike.steering.rotation.y = this.wheels.steering * lerp(0.75, 0.3, speedRatio)
         bike.slider.position.y = clamp((bike.frontY - rideY) / Math.cos(FORK_ANGLE), - 0.26, 0.2)
+
+        this.bikeRider.update(this.game.ticker.delta, {
+            steering: bike.steering.rotation.y,
+            lean: bike.leanAngle,
+            speed: physicalVehicle.xzSpeed,
+            accelerating: this.game.player.accelerating,
+            boosting: this.game.player.boosting && this.game.player.accelerating > 0,
+            braking: this.game.player.braking,
+            inAir,
+            verticalSpeed: physicalVehicle.velocity.y / this.game.ticker.deltaScaled
+        })
 
         // Rear wheel turns around the swingarm pivot
         const armLength = SWING_ARM

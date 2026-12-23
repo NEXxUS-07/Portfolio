@@ -124,12 +124,8 @@ NOTES.forEach((color, i) =>
 })
 
 
-const wheels = (x, r = 0.42) => [ - x, x ].flatMap(px => [ tube(r, r, 0.2, 12, '#1c1822', [ px, r, 0 ], [ Math.PI / 2, 0, 0 ]), tube(r * 0.55, r * 0.55, 0.22, 8, '#cfd3dc', [ px, r, 0 ], [ Math.PI / 2, 0, 0 ]) ])
 export const machines = {
     // Rival on a dirt bike, forward is +x
-    rival: (main, second) => [ ...wheels(0.78),
-        box(1.1, 0.22, 0.24, main, [ 0.05, 0.98, 0 ], [ 0, 0, 0.06 ]), box(0.5, 0.4, 0.3, '#3a3644', [ 0, 0.62, 0 ]), box(0.75, 0.08, 0.26, main, [ - 0.85, 1.12, 0 ], [ 0, 0, - 0.3 ]), box(0.55, 0.07, 0.24, main, [ 0.95, 1.0, 0 ], [ 0, 0, - 0.15 ]), box(0.08, 0.95, 0.22, '#cfd3dc', [ 0.65, 0.85, 0 ], [ 0, 0, 0.35 ]), box(0.1, 0.08, 0.95, '#1c1822', [ 0.45, 1.36, 0 ]), box(0.06, 0.34, 0.3, second, [ 0.62, 1.28, 0 ], [ 0, 0, 0.3 ]),
-        box(0.42, 0.72, 0.44, second, [ - 0.2, 1.6, 0 ], [ 0, 0, - 0.35 ]), ball(0.27, main, [ 0.1, 2.12, 0 ]), box(0.12, 0.16, 0.34, '#15121c', [ 0.33, 2.12, 0 ]), box(0.3, 0.05, 0.3, second, [ 0.3, 2.32, 0 ]), ...[ - 1, 1 ].flatMap(s => [ box(0.62, 0.14, 0.14, main, [ 0.18, 1.6, s * 0.34 ], [ 0, 0, - 0.55 ]), box(0.2, 0.75, 0.2, '#2a2433', [ 0.02, 0.98, s * 0.27 ], [ 0, 0, 0.3 ]) ]) ],
     plane: () => [ tube(0.55, 0.28, 4.2, 9, '#e0342c', [ - 0.2, 0, 0 ], [ 0, 0, - Math.PI / 2 ]), tube(0.6, 0.56, 0.7, 9, '#ffe14a', [ 2.1, 0, 0 ], [ 0, 0, - Math.PI / 2 ]), ...[ - 0.35, 0.95 ].map(y => box(1.15, 0.09, 6.6, y > 0 ? '#ffe9c9' : '#e0342c', [ 0.7, y, 0 ])), ...[ - 2.2, - 1, 1, 2.2 ].map(z => box(0.08, 1.3, 0.08, '#5a3320', [ 0.7, 0.3, z ])), box(0.8, 0.08, 2.4, '#ffe9c9', [ - 2.1, 0.1, 0 ]), box(0.8, 0.95, 0.09, '#e0342c', [ - 2.15, 0.55, 0 ]), ball(0.3, '#5a3320', [ - 0.2, 0.62, 0 ]), ...[ - 1, 1 ].map(s => tube(0.26, 0.26, 0.14, 9, '#1c1822', [ 1, - 0.95, s * 0.7 ], [ Math.PI / 2, 0, 0 ])), ...[ - 2.4, 2.4 ].map(z => box(0.6, 0.02, 0.6, '#2a2433', [ 0.7, 1.01, z ])) ],
     planeRotor: () => [ box(0.08, 2.4, 0.2, '#5a3320'), box(0.08, 0.2, 2.4, '#5a3320'), ball(0.18, '#ffe14a') ],
     heli: () => [ ball(1.05, '#2b6cff', [ 0.4, 0, 0 ], [ 0, 0, 0 ], [ 1.35, 1, 0.95 ]), ball(0.8, '#bfeaff', [ 1.05, 0.1, 0 ], [ 0, 0, 0 ], [ 1.05, 0.85, 0.95 ]), tube(0.28, 0.14, 3.2, 7, '#2b6cff', [ - 2.2, 0.2, 0 ], [ 0, 0, Math.PI / 2 ]), box(0.6, 1.1, 0.1, '#ffffff', [ - 3.6, 0.55, 0 ]), box(0.4, 0.08, 1.3, '#ffffff', [ - 3.2, 0.25, 0 ]), tube(0.1, 0.1, 0.6, 6, '#35405e', [ 0.2, 1.2, 0 ]), ...[ - 1, 1 ].flatMap(s => [ box(2.8, 0.1, 0.14, '#ffffff', [ 0.3, - 1.35, s * 0.8 ]), box(0.08, 0.6, 0.08, '#35405e', [ 0.9, - 1.05, s * 0.7 ]), box(0.08, 0.6, 0.08, '#35405e', [ - 0.3, - 1.05, s * 0.7 ]) ]) ],
@@ -145,6 +141,29 @@ export const buildMachine = (name, ...options) =>
 {
     const geometry = mergeGeometries(machines[name](...options))
     geometry.setAttribute('tint', new THREE.Float32BufferAttribute(new Float32Array(geometry.attributes.position.count * 3).fill(name === 'lava' ? 2.5 : 1.1), 3))
+    return geometry
+}
+
+// Bike and rider of the others (world/bike/rival.glb), in their colors
+export const buildRival = (model, main, second) =>
+{
+    let geometry = null
+    model.scene.traverse((child) => { if(child.isMesh) geometry = child.geometry.clone() })
+    const { color, _mask: mask, position } = geometry.attributes
+    const colors = new Float32Array(position.count * 3)
+    const base = new THREE.Color(), primary = new THREE.Color(main), secondary = new THREE.Color(second)
+    for(let i = 0; i < position.count; i++)
+    {
+        base.fromBufferAttribute(color, i)
+        const amount = mask.getX(i)
+        if(amount > 0.05)
+            base.lerp(primary.clone().multiplyScalar(Math.min(1.1, amount)), Math.min(1, amount * 3))
+        base.lerp(secondary, Math.min(1, mask.getY(i)))
+        base.toArray(colors, i * 3)
+    }
+    geometry.deleteAttribute('_mask')
+    geometry.setAttribute('color', new THREE.BufferAttribute(colors, 3))
+    geometry.setAttribute('tint', new THREE.BufferAttribute(new Float32Array(position.count * 3).fill(1.1), 3))
     return geometry
 }
 

@@ -32,6 +32,7 @@ Final-year B.Tech Information Science student from Puttur, India, graduating in 
 - **Ice ring:** a fast road around a frozen lake, with ice spikes, giant snowballs, ski jumps, gift bombs and a helicopter.
 - **Three games in each land:** race three computer riders, survive 45 seconds of bombs, or blow up the crates before time runs out. Collect bombs to drop behind you, and ride over a rocket pad to shoot the aircraft down.
 - **The bike:** NEXXUS29, with working suspension, steering, unlockable paints and the recorded sound of a real two-stroke, with gears.
+- **A real rider:** sculpted for this bike, with moving joints. Hands stay on the bars, the body leans over the bike, the inside foot comes out in tight turns. [Picture](docs/rider.jpg)
 - **Ghost racing:** a see-through replay of your best ride in every race, and of the fastest visitor on the circuit, with the time gap live.
 - **Three cameras and a live map:** behind the bike, from above or a drone, with a mini-map that turns with the screen.
 - **Shared by everyone:** whispers left around the map, and the ten best lap times.

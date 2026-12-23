@@ -1,7 +1,7 @@
 import * as THREE from 'three/webgpu'
 import { cameraPosition, color, mix, normalWorld, positionWorld, uniform } from 'three/tsl'
 import { Game } from '../Game.js'
-import { buildMachine } from './Props.js'
+import { buildRival } from './Props.js'
 import { clamp } from '../utilities/maths.js'
 
 const STEP = 0.1                // Seconds between two samples
@@ -46,7 +46,7 @@ export class Ghosts
 
     getRider(tint)
     {
-        this.geometry ??= buildMachine('rival', '#ffffff', '#ffffff')
+        this.geometry ??= buildRival(this.game.resources.rivalModel, '#ffffff', '#ffffff')
         const group = new THREE.Group()
         group.visible = false
 

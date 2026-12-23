@@ -3,7 +3,7 @@ import gsap from 'gsap'
 import { Game } from '../Game.js'
 import { Player } from '../Player.js'
 import { roads } from '../../data/biomes.js'
-import { buildMachine } from './Props.js'
+import { buildMachine, buildRival } from './Props.js'
 import { clamp, remapClamp, safeMod } from '../utilities/maths.js'
 
 const up = new THREE.Vector3(0, 1, 0)
@@ -119,7 +119,7 @@ export class Arena
             land.riders = settings.rivals.map(([ title, main, second ], index) =>
             ({
                 title, index, color: main,
-                mesh: this.makeMesh(buildMachine('rival', main, second)),
+                mesh: this.makeMesh(buildRival(this.game.resources.rivalModel, main, second)),
                 progress: land.length * (0.2 + index * 0.27), lane: (index - 1) * 1.6, wantedLane: (index - 1) * 1.6,
                 speed: 8, y: null, velocityY: 0, stun: 0, spin: 0
             }))

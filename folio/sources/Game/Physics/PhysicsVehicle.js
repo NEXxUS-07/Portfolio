@@ -491,6 +491,14 @@ export class PhysicsVehicle
 
         // A rider keeps the balance in the turns, and leans forward when the front wheel goes up
         const { items } = this.wheels
+        if(this.upward.y > 0 && this.wheels.inContactCount < 4)
+        {
+            const { body } = this.chassis.physical
+            const delta = this.game.ticker.deltaScaled
+            const angular = this.angular.copy(body.angvel())
+            angular.addScaledVector(this.forward, this.sideward.y * delta * this.balance * 2.5 - angular.dot(this.forward) * Math.min(1, delta * 4))
+            body.setAngvel(angular, true)
+        }
         if(this.wheels.inContactCount > 1 && this.upward.y > 0.3)
         {
             const { body } = this.chassis.physical
