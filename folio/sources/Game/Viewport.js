@@ -21,8 +21,14 @@ export class Viewport
         this.ratio = this.width / this.height
 
         this.pixelRatioPure = window.devicePixelRatio
-        this.pixelRatioMax = 2
-        this.pixelRatio = Math.min(this.pixelRatioPure, this.pixelRatioMax)
+
+        // Start at the screen's own resolution. Rendering moves it between these limits, 4K at most.
+        this.isMobile = /Mobi|Android|iPhone|iPad|iPod/i.test(navigator.userAgent)
+        const fit = Math.sqrt(3840 * 2160 / Math.max(1, this.width * this.height))
+        this.pixelRatioMax = this.isMobile ? Math.min(this.pixelRatioPure, 2) : Math.min(fit, 4)
+        this.pixelRatioMin = Math.min(0.6, this.pixelRatioMax)
+        this.pixelRatioBase = Math.min(this.pixelRatioPure, this.pixelRatioMax, this.isMobile ? 1.5 : 2)
+        this.pixelRatio = Math.min(this.pixelRatioMax, Math.max(this.pixelRatioMin, this.pixelRatioBase * (this.pixelRatioScale ?? 1)))
     }
 
     setResize()

@@ -18,6 +18,10 @@ export class Weather
         }
 
         this.properties = []
+        this.biomes = {
+            desert: { strength: 0, values: { temperature: 38, humidity: 0.1, clouds: -0.6, wind: 0.45, rain: 0, snow: -1, electricField: 0 } },
+            winter: { strength: 0, values: { temperature: -9, humidity: 0.7, clouds: 0.3, wind: 0.35, rain: 0.42, snow: 1, electricField: 0 } }
+        }
         this.setOverride()
 
         // Temperature
@@ -145,6 +149,7 @@ export class Weather
         property.max = max
 
         property.value = get()
+        property.baseValue = property.value
         property.overrideValue = null
 
         // Debug
@@ -156,6 +161,15 @@ export class Weather
             () =>
             {
                 let value = get()
+                property.baseValue = value
+
+                // Each region has its own weather
+                for(const name in this.biomes)
+                {
+                    const target = this.biomes[name].values[property.name]
+                    if(typeof target !== 'undefined')
+                        value = lerp(value, target, this.biomes[name].strength)
+                }
                 
                 if(this.override.strength > 0 && property.overrideValue !== null)
                 {
@@ -224,6 +238,19 @@ export class Weather
 
     update()
     {
+        // Follow the rider from one region to the next
+        if(this.game.terrain && this.game.player)
+        {
+            const biome = this.game.terrain.getBiome(this.game.player.position.x, this.game.player.position.z)
+            const { x, z } = this.game.player.position
+            // At once when the rider has just been moved by the map or a respawn
+            const jumped = !this.lastPlace || Math.hypot(x - this.lastPlace.x, z - this.lastPlace.z) > 15
+            const easing = jumped ? 1 : Math.min(1, this.game.ticker.delta * 1.2)
+            this.lastPlace = { x, z }
+            for(const name in this.biomes)
+                this.biomes[name].strength += (biome[name] - this.biomes[name].strength) * easing
+        }
+
         for(const property of this.properties)
             property.binding.update()
     }

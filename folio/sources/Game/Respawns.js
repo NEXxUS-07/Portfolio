@@ -1,5 +1,6 @@
 import * as THREE from 'three/webgpu'
 import { Game } from './Game.js'
+import { respawns } from '../data/biomes.js'
 
 export class Respawns
 {
@@ -35,6 +36,10 @@ export class Respawns
 
             this.items.set(name, item)
         }
+
+        // Desert and winter
+        for(const [ name, x, z, rotation ] of respawns)
+            this.items.set(name, { name, position: new THREE.Vector3(x, 5.5, z), rotation })
     }
 
     getByName(name)

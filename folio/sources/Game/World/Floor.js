@@ -1,6 +1,6 @@
 import * as THREE from 'three/webgpu'
 import { Game } from '../Game.js'
-import { color, float, Fn, materialNormal, min, mix, mul, normalWorld, positionLocal, positionWorld, texture, uniform, uv, vec3, vec4 } from 'three/tsl'
+import { color, float, Fn, materialNormal, min, mix, mul, normalWorld, positionLocal, positionWorld, texture, uniform, uv, varying, vec3, vec4 } from 'three/tsl'
 import { MeshDefaultMaterial } from '../Materials/MeshDefaultMaterial.js'
 
 export class Floor
@@ -17,8 +17,6 @@ export class Floor
                 expanded: false,
             })
         }
-        this.geometry = this.game.resources.terrainModel.scene.children[0].geometry
-        this.subdivision = this.game.terrain.subdivision
 
         this.setVisual()
         this.setPhysical()
@@ -32,15 +30,18 @@ export class Floor
 
     setVisual()
     {
-        this.size = Math.round(this.game.view.optimalArea.radius * 2) + 1
-        this.halfSize = this.size * 0.5
+        // Cells line up with the physical ground
         this.cellSize = 1.5
-        this.subdivisions = this.size / this.cellSize
-
-        // Geometry
-        let geometry = new THREE.PlaneGeometry(this.size, this.size, this.subdivisions, this.subdivisions)
-        geometry.rotateX(-Math.PI * 0.5)
-        geometry.deleteAttribute('normal')
+        const createGeometry = () =>
+        {
+            this.subdivisions = Math.ceil((this.game.view.optimalArea.radius * 2 + 1) / this.cellSize / 2) * 2
+            this.size = this.subdivisions * this.cellSize
+            const geometry = new THREE.PlaneGeometry(this.size, this.size, this.subdivisions, this.subdivisions)
+            geometry.rotateX(-Math.PI * 0.5)
+            geometry.deleteAttribute('normal')
+            return geometry
+        }
+        let geometry = createGeometry()
 
         // Terrain data
         const terrainData = this.game.terrain.terrainNode(positionWorld.xz)
@@ -50,7 +51,7 @@ export class Floor
         const slabNoiseFrequency = uniform(0.03)
         const colorNode = Fn(() =>
         {
-            const baseColor = this.game.terrain.colorNode(terrainData)
+            const baseColor = this.game.terrain.colorNode(terrainData, positionWorld.xz)
             
             const slabTerrain = terrainData.r
             const slabNoiseUv = positionWorld.xz.mul(slabNoiseFrequency)
@@ -69,7 +70,7 @@ export class Floor
         // Material
         const material = new MeshDefaultMaterial({
             colorNode: colorNode,
-            normalNode: vec3(0, 1, 0),
+            normalNode: varying(this.game.terrain.normalNode(positionWorld.xz)).normalize(),
             shadowNode: terrainData.g,
             hasWater: false,
             hasLightBounce: false,
@@ -81,7 +82,7 @@ export class Floor
             const uvDim = min(min(uv().x, uv().y).mul(20), 1)
 
             const newPosition = positionLocal
-            newPosition.y.addAssign(terrainData.b.mul(-1.5).mul(uvDim))
+            newPosition.y.addAssign(terrainData.b.mul(-1.5).add(this.game.terrain.heightNode(positionWorld.xz)).mul(uvDim))
 
             return newPosition
         })()
@@ -95,16 +96,8 @@ export class Floor
         // Resize
         this.game.viewport.events.on('throttleChange', () =>
         {
-            this.size = Math.round(this.game.view.optimalArea.radius * 2) + 1
-            this.halfSize = this.size * 0.5
-            this.subdivisions = this.size
-            
             geometry.dispose()
-            
-            geometry = new THREE.PlaneGeometry(this.size, this.size, this.subdivisions, this.subdivisions)
-            geometry.rotateX(-Math.PI * 0.5)
-            geometry.deleteAttribute('normal')
-
+            geometry = createGeometry()
             this.mesh.geometry = geometry
         }, 2)
 
@@ -119,24 +112,14 @@ export class Floor
 
     setPhysical()
     {
-        // Extract heights from geometry
-        const positionAttribute = this.geometry.attributes.position
-        const totalCount = positionAttribute.count
-        const rowsCount = Math.sqrt(totalCount)
-        const heights = new Float32Array(totalCount)
-        const halfExtent = this.game.terrain.size / 2
+        const terrain = this.game.terrain
+        const rowsCount = terrain.rows
+        const heights = new Float32Array(rowsCount * rowsCount)
 
-        for(let i = 0; i < totalCount; i++)
-        {
-            const x = positionAttribute.array[i * 3 + 0]
-            const y = positionAttribute.array[i * 3 + 1]
-            const z = positionAttribute.array[i * 3 + 2]
-            const indexX = Math.round(((x / (halfExtent * 2)) + 0.5) * (rowsCount - 1))
-            const indexZ = Math.round(((z / (halfExtent * 2)) + 0.5) * (rowsCount - 1))
-            const index = indexZ + indexX * rowsCount
-
-            heights[index] = y
-        }
+        // Rapier wants columns first
+        for(let i = 0; i < rowsCount; i++)
+            for(let j = 0; j < rowsCount; j++)
+                heights[j + i * rowsCount] = terrain.heights[j * rowsCount + i]
 
         const object = this.game.objects.add(
             null,
@@ -145,7 +128,7 @@ export class Floor
                 friction: 0.2,
                 restitution: 0.15,
                 colliders: [
-                    { shape: 'heightfield', parameters: [ rowsCount - 1, rowsCount - 1, heights, { x: this.game.terrain.size, y: 1, z: this.game.terrain.size } ], category: 'floor' }
+                    { shape: 'heightfield', parameters: [ rowsCount - 1, rowsCount - 1, heights, { x: terrain.size, y: 1, z: terrain.size } ], position: { x: terrain.center.x, y: 0, z: terrain.center.z }, category: 'floor' }
                 ]
             }
         )
@@ -180,8 +163,8 @@ export class Floor
 
         // Bedrock
         if(
-            Math.abs(this.game.player.position.x) > this.game.terrain.size / 2 - this.bedRock.halfWidth ||
-            Math.abs(this.game.player.position.z) > this.game.terrain.size / 2 - this.bedRock.halfWidth
+            Math.abs(this.game.player.position.x - this.game.terrain.center.x) > this.game.terrain.size / 2 - this.bedRock.halfWidth ||
+            Math.abs(this.game.player.position.z - this.game.terrain.center.z) > this.game.terrain.size / 2 - this.bedRock.halfWidth
         )
         {
             if(!this.bedRock.enabled)

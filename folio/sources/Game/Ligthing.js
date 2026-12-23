@@ -20,7 +20,7 @@ export class Lighting
         this.colorUniform = uniform(color('#ffffff'))
         this.intensityUniform = uniform(1)
         this.count = 1
-        this.mapSize = this.game.quality.level === 0 ? 2048 : 512
+        this.mapSize = this.game.quality.level === 0 ? 3072 : 1024
         this.shadowAmplitude = this.game.view.optimalArea.radius
         this.depth = this.game.view.optimalArea.radius * 2
         this.shadowBias = -0.001
@@ -167,7 +167,7 @@ export class Lighting
 
         this.game.quality.events.on('change', () =>
         {
-            this.mapSize = this.game.quality.level === 0 ? 2048 : 512
+            this.mapSize = this.game.quality.level === 0 ? 3072 : 1024
             this.light.shadow.mapSize.set(this.mapSize, this.mapSize)
         })
     }

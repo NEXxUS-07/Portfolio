@@ -458,10 +458,9 @@ export class Audio
             volume: 0,
             onPlaying: (item) =>
             {
-                const distanceToSide = Math.min(
-                    this.game.terrain.size / 2 - Math.abs(this.game.player.position.x),
-                    this.game.terrain.size / 2 - Math.abs(this.game.player.position.z)
-                )
+                const { x, z } = this.game.player.position
+                const depth = Math.min(...[ [ 24, 0 ], [ - 24, 0 ], [ 0, 24 ], [ 0, - 24 ] ].map(([ a, b ]) => this.game.terrain.getHeight(x + a, z + b)))
+                const distanceToSide = remapClamp(depth, - 1.5, 0, 4, 40)
                 item.volume = Math.pow(remapClamp(distanceToSide, 0, 40, 1, 0.1), 2) * 0.7
             }
         })

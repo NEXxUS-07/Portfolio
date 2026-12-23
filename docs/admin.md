@@ -7,6 +7,14 @@
 3. Under Settings → Environment Variables confirm either KV_REST_API_URL and KV_REST_API_TOKEN or UPSTASH_REDIS_REST_URL and UPSTASH_REDIS_REST_TOKEN are set. Use the read/write REST token. Add PORTFOLIO_ADMIN_PASSWORD as a sensitive Production variable. Generate a unique random password of at least 20 characters in a password manager. Never commit credentials.
 4. Redeploy after adding variables. Visit /admin and sign in. With no variables the original portfolio remains available and the API returns 503. To revoke sessions, change the password and redeploy. Protect old deployments or remove them when rotating credentials.
 
+## World map
+
+Open /admin and choose World map. Pick a thing, tap the map to place it, drag its pin to move it. Tap a pin to set its type, title, details, link, image, turn and size, or to duplicate or delete it. A thing with a title and details, a link or an image gets a marker that riders can open. Titles show on signs, images on picture boards. The map holds 200 things. Press Publish changes, then reload the portfolio. No deployment is needed.
+
+## Whispers and lap times
+
+Visitors share the latest 30 whispers and the best lap times (the top ten show in the game, 100 are kept). Whispers are limited to 30 characters, with links and common offensive words refused, and each connection is rate limited. Lap times come from the visitor's browser, so a determined visitor can send a false one. Delete either from the Whispers & times tab.
+
 ## Editing
 
 Content starts from admin/defaults.json. Add up to ten projects. Use short titles, concise summaries and landscape images. Original projects retain their custom walkthrough unless detached. Media accepts JPEG, PNG or WebP. Résumé accepts PDF. Each upload is limited to 3 MB and is stored immediately under a public random URL. Avoid sensitive uploads. Replacement and deletion remove references on publish. Previous files stay in Redis and original assets remain in Git. Back up Redis before removing any unreferenced files.

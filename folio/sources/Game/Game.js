@@ -143,8 +143,11 @@ export class Game
                 [ 'benchesModel',                          `benches/benches${compressedModelSuffix}.glb${cb}`,                                   'gltf' ],
                 [ 'explosiveCratesModel',                  `explosiveCrates/explosiveCrates${compressedModelSuffix}.glb${cb}`,                   'gltf' ],
                 [ 'lanternsModel',                         `lanterns/lanterns${compressedModelSuffix}.glb${cb}`,                                 'gltf' ],
-                [ 'terrainTexture',                        `terrain/terrain.${compressedTextureExtension}${cb}`,                                 compressedTextureFormat, (resource) => { resource.flipY = false; } ],
-                [ 'terrainModel',                          `terrain/terrain${compressedModelSuffix}.glb${cb}`,                                   'gltf' ],
+                [ 'bikeModel', 'bike/bike.glb?cb=2', 'gltf' ],
+                [ 'bikeColorTexture', 'bike/color.webp?cb=1', 'texture', (resource) => { resource.flipY = false; resource.colorSpace = THREE.SRGBColorSpace; resource.anisotropy = 8 } ],
+                [ 'bikeSurfaceTexture', 'bike/orm.webp?cb=1', 'texture', (resource) => { resource.flipY = false; resource.anisotropy = 4 } ],
+                [ 'bikeDecalsTexture', 'bike/decals.webp?cb=1', 'texture', (resource) => { resource.flipY = false; resource.colorSpace = THREE.SRGBColorSpace; resource.anisotropy = 16 } ],
+                [ 'terrainTexture', 'terrain/terrain-large.png?cb=1', 'texture', (resource) => { resource.flipY = false; resource.minFilter = THREE.LinearFilter; resource.magFilter = THREE.LinearFilter; resource.generateMipmaps = false } ],
                 [ 'floorSlabsTexture',                     `floor/slabs.${compressedTextureExtension}`,                                     compressedTextureFormat, (resource) => { resource.wrapS = THREE.RepeatWrapping; resource.wrapT = THREE.RepeatWrapping; resource.minFilter = THREE.LinearFilter; resource.magFilter = THREE.LinearFilter; resource.generateMipmaps = false } ],
                 [ 'birchTreesVisualModel',                 `birchTrees/birchTreesVisual${compressedModelSuffix}.glb${cb}`,                       'gltf' ],
                 [ 'birchTreesReferencesModel',             `birchTrees/birchTreesReferences${compressedModelSuffix}.glb${cb}`,                   'gltf' ],
@@ -179,9 +182,10 @@ export class Game
             }
         )
 
-        const [ newResources, RAPIER ] = await Promise.all([ resourcesPromise, rapierPromise ])
+        const heightsPromise = fetch('terrain/heights.bin?cb=1').then(response => response.arrayBuffer())
+        const [ newResources, RAPIER, terrainHeights ] = await Promise.all([ resourcesPromise, rapierPromise, heightsPromise ])
         this.RAPIER = RAPIER
-        this.resources = { ...newResources, ...this.resources }
+        this.resources = { ...newResources, ...this.resources, terrainHeights }
 
         this.terrain = new Terrain()
         this.physics = new Physics()
@@ -259,6 +263,9 @@ export class Game
                 this.world.fences.instancedGroup.needsUpdate = true
             
             // Bricks
+            if(this.world.biomes)
+                this.world.biomes.reset()
+
             if(this.world.bricks)
                 this.world.bricks.instancedGroup.needsUpdate = true
             

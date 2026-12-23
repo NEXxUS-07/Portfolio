@@ -244,6 +244,10 @@ export class Physics
     
         for(const physical of this.physicals)
         {
+            // Nothing to damp
+            if(physical.type === 'fixed' || physical.body.isSleeping())
+                continue
+
             const waterDepth = Math.max(- physical.body.translation(this.tempPosition).y, this.game.water.surfaceElevation)
             // physical.body.setGravityScale(1 + waterDepth * physical.waterGravityMultiplier)
 

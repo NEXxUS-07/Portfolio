@@ -33,6 +33,8 @@ export class Rendering
         {
             this.resize()
         })
+
+        this.setResolution()
     }
 
     async setRenderer()
@@ -85,6 +87,8 @@ export class Rendering
         this.bloomPass.smoothWidth.value = 1
 
         this.cheapDOFPass = cheapDOF(renderOutput(scenePass))
+        this.cheapDOFPass.start.value = 0.36
+        this.cheapDOFPass.amount.value = 0.0012
 
         // Quality
         const qualityChange = (level) =>
@@ -160,6 +164,73 @@ export class Rendering
                 debugPanel.addBinding(this.stats.feed, feedName, { readonly: true })
             }
         }
+    }
+
+    // Sharpest picture the device can keep smooth: up to 4K, down to 60% on slow devices
+    setResolution()
+    {
+        const viewport = this.game.viewport
+        const fixed = location.hash.match(/4k/i)
+        let slow = 0, smooth = 0, wait = 3, ceiling = Infinity, average = 1 / 60, drop = null, locked = false
+
+        const apply = (ratio) =>
+        {
+            ratio = Math.min(viewport.pixelRatioMax, Math.max(viewport.pixelRatioMin, ratio))
+            if(Math.abs(ratio - viewport.pixelRatio) < 0.02)
+                return
+            viewport.pixelRatioScale = ratio / viewport.pixelRatioBase
+            viewport.pixelRatio = ratio
+            viewport.events.trigger('change')
+            wait = 2
+        }
+
+        if(fixed)
+        {
+            apply(viewport.pixelRatioMax)
+            return
+        }
+
+        let last = performance.now()
+        this.game.ticker.events.on('tick', () =>
+        {
+            const now = performance.now()
+            const delta = (now - last) / 1000
+            last = now
+
+            // Loading, or coming back to the tab
+            if(locked || delta > 1 || document.hidden || this.game.reveal?.step !== 2)
+                return
+            wait -= delta
+            if(wait > 0)
+                return
+
+            average = average * 0.97 + delta * 0.03
+            slow = slow * 0.97 + (delta > 1 / 46 ? 0.03 : 0)
+            smooth = delta < 1 / 52 ? smooth + delta : Math.max(0, smooth - delta * 3)
+
+            if(slow > 0.45)
+            {
+                slow = smooth = 0
+
+                // Fewer pixels changed nothing (battery saver, 30 Hz screen): keep the sharp picture
+                if(drop && average > drop.average * 0.93)
+                {
+                    locked = true
+                    apply(drop.ratio)
+                    return
+                }
+                if(viewport.pixelRatio <= viewport.pixelRatioMin)
+                    return
+                drop = { average, ratio: viewport.pixelRatio }
+                ceiling = viewport.pixelRatio * 0.98
+                apply(viewport.pixelRatio * 0.8)
+            }
+            else if(smooth > 5 && viewport.pixelRatio * 1.25 < ceiling && this.game.quality.level === 0)
+            {
+                apply(viewport.pixelRatio * 1.25)
+                slow = smooth = 0
+            }
+        }, 999)
     }
 
     resize()

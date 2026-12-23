@@ -319,6 +319,9 @@ export class Objects
         }
         this.list.forEach((_object) =>
         {
+            if(_object.physical?.type === 'fixed' && !_object.needsUpdate)
+                return
+
             const position = _object.physical ? _object.physical.body.translation(this.tempPosition) : null
 
             // Apply physical to visual

@@ -6,7 +6,7 @@ import { remapClamp } from '../utilities/maths.js'
 import { cameraPosition, color, Fn, min, mix, normalWorld, positionViewDirection, positionWorld, screenCoordinate, texture, uniform, uv, vec2, vec3, vec4 } from 'three/tsl'
 import { clamp } from 'three/src/math/MathUtils.js'
 import gsap from 'gsap'
-import { FORK_ANGLE, WHEEL_RADIUS } from './BikeModel.js'
+import { FORK_ANGLE, FRONT_X, RIDE_Y, SWING_ARM, SWING_REST, WHEEL_RADIUS } from './BikeModel.js'
 import { MeshDefaultMaterial } from '../Materials/MeshDefaultMaterial.js'
 
 export class VisualVehicle
@@ -135,7 +135,7 @@ export class VisualVehicle
         this.paints = {}
 
         this.paints.choices = {}
-        this.paints.choices.red = this.game.materials.getFromName('redGradient')
+        this.paints.choices.red = this.game.materials.getFromName(this.isBike ? 'greenGradient' : 'redGradient')
         this.paints.choices.orange = this.game.materials.createGradient('orangeGradient', '#ff940d', '#af0071', this.game.materials.debugPanel?.addFolder({ title: 'orangeGradient' }))
         this.paints.choices.white = this.game.materials.createGradient('whiteGradient', '#ffffff', '#b5b5b5', this.game.materials.debugPanel?.addFolder({ title: 'whiteGradient' }))
         this.paints.choices.black = this.game.materials.createGradient('blackGradient', '#626262', '#262526', this.game.materials.debugPanel?.addFolder({ title: 'blackGradient' }))
@@ -232,7 +232,10 @@ export class VisualVehicle
             if(!material)
                 return false
 
-            this.parts.bodyPainted.material = material
+            if(this.isBike)
+                this.game.materials.bikePaint(name)
+            else
+                this.parts.bodyPainted.material = material
 
             for(const wheel of this.wheels.items)
             {
@@ -369,18 +372,18 @@ export class VisualVehicle
         bike.rider.rotation.x = - bike.leanAngle * 0.25
 
         // Fork: the axle sits at the bottom, the tubes stay on the frame
-        const frontX = 0.92
-        const rideY = - 0.35
+        const frontX = FRONT_X
+        const rideY = RIDE_Y
         bike.fork.position.set(frontX, rideY - bike.groundY, 0)
         bike.fork.rotation.z = FORK_ANGLE
         bike.steering.rotation.y = this.wheels.steering * 0.75
-        bike.slider.position.y = clamp((bike.frontY - rideY) / Math.cos(FORK_ANGLE), - 0.32, 0.22)
+        bike.slider.position.y = clamp((bike.frontY - rideY) / Math.cos(FORK_ANGLE), - 0.26, 0.2)
 
         // Rear wheel turns around the swingarm pivot
-        const armLength = 0.82
-        const armY = clamp(bike.rearY - (bike.swingarm.position.y + bike.groundY), - 0.6, 0.35)
+        const armLength = SWING_ARM
+        const armY = clamp(bike.rearY - (bike.swingarm.position.y + bike.groundY), - 0.55, 0.15)
         const armAngle = Math.asin(armY / armLength)
-        bike.swingarm.rotation.z = - armAngle
+        bike.swingarm.rotation.z = Math.asin(SWING_REST / armLength) - armAngle
         bike.rearWheel.position.set(bike.swingarm.position.x - Math.cos(armAngle) * armLength, bike.swingarm.position.y + armY, 0)
 
         // Ground tracks
@@ -480,14 +483,14 @@ export class VisualVehicle
         this.boostTrails.instance = new Trails()
 
         this.boostTrails.leftReference = new THREE.Object3D()
-        this.boostTrails.leftReference.position.set(-1.28, 0.1, this.isBike ? -0.12 : -0.55)
+        this.boostTrails.leftReference.position.set(-1.28, this.isBike ? 0.26 : 0.1, this.isBike ? -0.06 : -0.55)
         this.parts.chassis.add(this.boostTrails.leftReference)
 
         this.boostTrails.left = this.boostTrails.instance.create()
         this.boostTrails.leftReference.getWorldPosition(this.boostTrails.left.position)
     
         this.boostTrails.rightReference = new THREE.Object3D()
-        this.boostTrails.rightReference.position.set(-1.28, 0.1, this.isBike ? 0.12 : 0.55)
+        this.boostTrails.rightReference.position.set(-1.28, this.isBike ? 0.26 : 0.1, this.isBike ? 0.06 : 0.55)
         this.parts.chassis.add(this.boostTrails.rightReference)
 
         this.boostTrails.right = this.boostTrails.instance.create()

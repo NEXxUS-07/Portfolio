@@ -3,14 +3,16 @@ import { Events } from './Events.js'
 import { Game } from './Game.js'
 
 // The original folio talks to a private server that was never published.
-// This one answers the same messages from the visitor's own browser, so whispers,
-// lap times, cookies and the altar all work and are remembered on this device.
+// Whispers and lap times are shared by every visitor through /api/studio. Cookies and the
+// altar are answered from the visitor's own browser, and so is everything else when the
+// site's storage can't be reached.
 export class Server
 {
     static STORAGE_KEY = 'ride-world'
     static DAY = 24 * 60 * 60 * 1000
     static CATACLYSM_GOAL = 10
     static CATACLYSM_DURATION = 60 * 1000
+    static POLL = 20 * 1000
 
     constructor()
     {
@@ -40,10 +42,90 @@ export class Server
         catch(error) {}
 
         this.cataclysmRunning = false
+        this.shared = null
     }
 
-    start()
+    async request(op, body = null)
     {
+        const response = await fetch(`/api/studio?op=${op}`, {
+            ...(body ? { method: 'POST', headers: { 'Content-Type': 'application/json', 'X-Studio': '1' }, body: JSON.stringify(body) } : {}),
+            signal: AbortSignal.timeout(6000)
+        })
+        const data = await response.json()
+        if(!response.ok)
+        {
+            const error = new Error(data.error || '')
+            error.isRefused = response.status === 400 || response.status === 429
+            throw error
+        }
+        if(!Array.isArray(data.whispers) || !Array.isArray(data.scores))
+            throw new Error('Unexpected answer')
+        return data
+    }
+
+    // Tell the world what changed since the last answer
+    apply(state)
+    {
+        const previous = this.shared ?? this.data
+        this.shared = state
+        const ids = (list) => new Set(list.map(whisper => whisper.id))
+        const before = ids(previous.whispers), after = ids(state.whispers)
+        const removed = previous.whispers.filter(whisper => !after.has(whisper.id))
+        const added = state.whispers.filter(whisper => !before.has(whisper.id))
+        if(removed.length)
+            this.receive({ type: 'whispersDelete', whispers: removed })
+        if(added.length)
+            this.receive({ type: 'whispersInsert', whispers: added })
+        if(JSON.stringify(previous.scores) !== JSON.stringify(state.scores))
+            this.receive({ type: 'circuitUpdate', circuitLeaderboard: this.getLeaderboard() })
+    }
+
+    setPolling()
+    {
+        let last = Date.now()
+        const poll = async () =>
+        {
+            if(document.hidden || this.sending || Date.now() - last < Server.POLL - 500)
+                return
+            last = Date.now()
+            try
+            {
+                const state = await this.request('world')
+                if(!this.sending)
+                    this.apply(state)
+            }
+            catch(error) {}
+        }
+        setInterval(poll, Server.POLL)
+        document.addEventListener('visibilitychange', poll)
+    }
+
+    // Shared with everyone, or kept here when the storage is away
+    async share(op, body, keepLocally)
+    {
+        if(!this.shared)
+            return keepLocally()
+
+        this.sending = true
+        try
+        {
+            this.apply(await this.request(op, body))
+        }
+        catch(error)
+        {
+            const message = error.isRefused ? error.message : 'Could not reach the server. Please try again.'
+            const element = document.createElement('div')
+            element.textContent = message
+            this.game.notifications.show(`<div class="top"><div class="title">${element.innerHTML}</div></div>`, 'song', 5, null, 'server')
+        }
+        this.sending = false
+    }
+
+    async start()
+    {
+        try { this.shared = await this.request('world') } catch(error) {}
+        this.setPolling()
+
         this.connected = true
         document.documentElement.classList.remove('is-server-offline')
         document.documentElement.classList.add('is-server-online')
@@ -51,7 +133,7 @@ export class Server
 
         this.receive({
             type: 'init',
-            whispers: this.data.whispers,
+            whispers: (this.shared ?? this.data).whispers,
             circuitLeaderboard: this.getLeaderboard(),
             circuitResetTime: 0,
             cookiesCount: this.data.cookiesCount,
@@ -61,7 +143,7 @@ export class Server
 
     getLeaderboard()
     {
-        return this.data.scores.map(score => [ score.tag, score.countryCode, score.duration ])
+        return (this.shared ?? this.data).scores.slice(0, 10).map(score => [ score.tag, score.countryCode, score.duration ])
     }
 
     getCataclysm()
@@ -97,28 +179,29 @@ export class Server
 
         if(message.type === 'whispersInsert')
         {
-            const whisper = {
-                id: uuidv4(),
-                message: message.message,
-                countrycode: message.countryCode,
-                x: message.x,
-                y: message.y,
-                z: message.z
-            }
-            this.data.whispers.push(whisper)
+            const { countryCode, x, y, z } = message
+            this.share('whisper', { message: message.message, countryCode, x, y, z }, () =>
+            {
+                const whisper = { id: uuidv4(), message: message.message, countrycode: countryCode, x, y, z }
+                this.data.whispers.push(whisper)
 
-            // New whispers remove old ones
-            const removed = this.data.whispers.splice(0, Math.max(0, this.data.whispers.length - 30))
-            if(removed.length)
-                this.receive({ type: 'whispersDelete', whispers: removed })
-            this.receive({ type: 'whispersInsert', whispers: [ whisper ] })
+                // New whispers remove old ones
+                const removed = this.data.whispers.splice(0, Math.max(0, this.data.whispers.length - 30))
+                if(removed.length)
+                    this.receive({ type: 'whispersDelete', whispers: removed })
+                this.receive({ type: 'whispersInsert', whispers: [ whisper ] })
+            })
         }
         else if(message.type === 'circuitInsert')
         {
-            this.data.scores.push({ tag: message.tag, countryCode: message.countryCode, duration: message.duration })
-            this.data.scores.sort((a, b) => a.duration - b.duration)
-            this.data.scores.length = Math.min(this.data.scores.length, 10)
-            this.receive({ type: 'circuitUpdate', circuitLeaderboard: this.getLeaderboard() })
+            const score = { tag: message.tag, countryCode: message.countryCode, duration: Math.round(message.duration) }
+            this.share('score', score, () =>
+            {
+                this.data.scores.push(score)
+                this.data.scores.sort((a, b) => a.duration - b.duration)
+                this.data.scores.length = Math.min(this.data.scores.length, 10)
+                this.receive({ type: 'circuitUpdate', circuitLeaderboard: this.getLeaderboard() })
+            })
         }
         else if(message.type === 'cookiesInsert')
         {

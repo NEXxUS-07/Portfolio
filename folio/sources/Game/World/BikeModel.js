@@ -1,7 +1,10 @@
-import * as THREE from 'three'
+import * as THREE from 'three/webgpu'
+import { attribute, cameraPosition, color, Fn, max, mix, normalWorld, positionWorld, screenCoordinate, texture, uniform, uv, vec2, vec3, vec4 } from 'three/tsl'
+import { Game } from '../Game.js'
+import { MeshDefaultMaterial } from '../Materials/MeshDefaultMaterial.js'
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'
 
-// Dirt bike and rider, built from primitives. Forward is +x, up is +y, right is +z.
+// The NEXXUS29 dirt bike (world/bike, made by scripts/bike.py) and its rider, built from primitives.
 // Origin is the physical chassis center. Materials are picked by name in Materials.js.
 
 // Horizontal positions in the palette texture
@@ -13,9 +16,15 @@ const BLACK = 0.691
 const GOLD = 0.254
 const ORANGE = 0.473
 
-export const WHEEL_RADIUS = 0.52
-export const FORK_ANGLE = 0.4
-const SWING_PIVOT = [ - 0.12, - 0.2, 0 ]
+// In step with scripts/bike.py
+const K = 2.75
+export const WHEEL_RADIUS = 0.156 * K
+export const FORK_ANGLE = 0.473
+export const FRONT_X = 0.34 * K
+export const RIDE_Y = - 0.168 * K
+export const SWING_ARM = Math.hypot(0.252, 0.08) * K
+export const SWING_REST = - 0.08 * K
+const SWING_PIVOT = [ - 0.095 * K, - 0.093 * K, 0 ]
 
 const vec = (p) => new THREE.Vector3(...p)
 
@@ -69,20 +78,6 @@ const plate = (points, thickness, z = 0, bevel = 0.02) =>
     return g
 }
 
-// Curved mudguard: arc of a tube flattened along its radius
-const fender = (radius, width, start, length) =>
-{
-    const outer = new THREE.CylinderGeometry(radius, radius, width, 14, 1, true, start, length)
-    const inner = new THREE.CylinderGeometry(radius - 0.035, radius - 0.035, width, 14, 1, true, start, length)
-    const index = inner.index.array
-    for(let i = 0; i < index.length; i += 3)
-        [ index[i], index[i + 2] ] = [ index[i + 2], index[i] ]
-    inner.computeVertexNormals()
-    const g = mergeGeometries([ outer.toNonIndexed(), inner.toNonIndexed() ])
-    g.rotateX(Math.PI / 2)
-    return g
-}
-
 const mirror = (create) => [ create(1), create(-1) ]
 
 const paletteMesh = (name, list) =>
@@ -115,55 +110,79 @@ const emissiveMesh = (name, material, g) =>
     return mesh
 }
 
-const createWheel = (width) =>
+// Bodywork is the green part of the texture, so it can be repainted
+const createMaterials = (game) =>
 {
-    const wheel = new THREE.Group()
-    const parts = []
+    if(game.materials.list.has('bike'))
+        return
+    const { bikeColorTexture, bikeSurfaceTexture, bikeDecalsTexture } = game.resources
+    const paint = { color: uniform(color('#ffffff')), mix: uniform(0), flames: uniform(0), stars: uniform(0) }
 
-    // Tyre
-    const tyre = new THREE.TorusGeometry(WHEEL_RADIUS - width, width, 8, 28)
-    parts.push([ tyre, BLACK ])
+    const map = texture(bikeColorTexture, uv()).rgb
+    const surface = texture(bikeSurfaceTexture, uv())
+    const body = map.g.sub(max(map.r, map.b)).smoothstep(0.03, 0.12)
+    const painted = paint.color.mul(map.g.mul(2.6).clamp(0.4, 1.2))
+    const material = new MeshDefaultMaterial({ colorNode: mix(map.mul(1.3), painted, body.mul(paint.mix)), hasWater: false })
 
-    // Knobs
-    for(let i = 0; i < 22; i++)
+    // Highlights from the sun, sharper on metal
+    const shine = (roughness, metal) => Fn(() =>
     {
-        const angle = i / 22 * Math.PI * 2
-        for(const side of i % 2 ? [ 0 ] : [ - 1, 1 ])
-        {
-            const knob = new THREE.BoxGeometry(0.06, 0.075, side === 0 ? width : width * 0.62)
-            knob.translate(0, WHEEL_RADIUS - 0.015 - Math.abs(side) * 0.025, side * width * 0.62)
-            knob.rotateZ(angle)
-            parts.push([ knob, DARK ])
-        }
-    }
+        const view = cameraPosition.sub(positionWorld).normalize()
+        const half = game.lighting.directionUniform.add(view).normalize()
+        const gloss = roughness.oneMinus().clamp(0.05, 1)
+        const spot = normalWorld.dot(half).max(0).pow(gloss.mul(90).add(6)).mul(gloss).mul(metal.mul(0.7).add(0.35))
+        const rim = view.dot(normalWorld).max(0).oneMinus().pow(4).mul(0.14)
+        return game.lighting.colorUniform.mul(spot.add(rim))
+    })()
 
-    // Spokes
-    for(let i = 0; i < 12; i++)
+    const output = material.outputNode
+    material.outputNode = Fn(() =>
     {
-        const angle = i / 12 * Math.PI * 2
-        const r = WHEEL_RADIUS - width * 1.7
-        parts.push([ tube([ 0, 0, i % 2 ? 0.05 : - 0.05 ], [ Math.cos(angle) * r, Math.sin(angle) * r, 0 ], 0.011, 0.011, 4), LIGHT ])
+        const result = output.toVar()
+        result.rgb.addAssign(shine(surface.g, surface.b))
+
+        // Unlockable paints
+        const flow = positionWorld.xy.add(vec2(positionWorld.z, game.ticker.elapsedScaledUniform.mul(- 0.35))).mul(0.45)
+        const flame = texture(game.noises.voronoi, flow).r.smoothstep(0.42, 0.3)
+        result.rgb.assign(mix(result.rgb, mix(color('#ff2a00'), color('#ff9c20'), flame).mul(3), flame.mul(body).mul(paint.flames)))
+        const stars = texture(game.resources.behindTheSceneStarsTexture, screenCoordinate.div(256).fract()).rgb.pow(2).mul(10)
+        const glow = cameraPosition.sub(positionWorld).normalize().dot(normalWorld).remapClamp(0.45, 0, 0, 1)
+        result.rgb.assign(mix(result.rgb, mix(stars, color('#6053ff').mul(6), glow), body.mul(paint.stars)))
+        return result
+    })()
+    game.materials.save('bike', material)
+
+    const rect = attribute('_rect', 'vec4')
+    const decal = texture(bikeDecalsTexture, uv())
+    const decalMaterial = new MeshDefaultMaterial({ colorNode: decal.rgb, alphaNode: decal.a, transparent: true, depthWrite: false, hasWater: false, alphaTest: 0.02 })
+    const decalOutput = decalMaterial.outputNode
+    decalMaterial.outputNode = Fn(() =>
+    {
+        uv().x.lessThan(rect.x).or(uv().y.lessThan(rect.y)).or(uv().x.greaterThan(rect.z)).or(uv().y.greaterThan(rect.w)).discard()
+        return vec4(decalOutput.rgb.add(shine(vec3(0.45).x, vec3(0).x)), decalOutput.a)
+    })()
+    decalMaterial.polygonOffset = true
+    decalMaterial.polygonOffsetFactor = - 2
+    decalMaterial.polygonOffsetUnits = - 2
+    game.materials.save('decal', decalMaterial)
+
+    game.materials.createGradient('greenGradient', '#7fe04c', '#12683a')
+    game.materials.bikePaint = (name) =>
+    {
+        const choice = { orange: '#ff8a1c', white: '#ffffff', black: '#3a3a40', flames: '#c81408', abyssal: '#0b0a2a' }[name]
+        paint.mix.value = choice ? 1 : 0
+        if(choice)
+            paint.color.value.set(choice)
+        paint.flames.value = name === 'flames' ? 1 : 0
+        paint.stars.value = name === 'abyssal' ? 1 : 0
     }
-
-    // Hub and discs
-    const hub = new THREE.CylinderGeometry(0.07, 0.07, 0.17, 10)
-    hub.rotateX(Math.PI / 2)
-    parts.push([ hub, METAL ])
-    const disc = new THREE.CylinderGeometry(0.17, 0.17, 0.015, 16)
-    disc.rotateX(Math.PI / 2)
-    disc.translate(0, 0, - 0.09)
-    parts.push([ disc, LIGHT ])
-
-    // Rim
-    const rim = new THREE.TorusGeometry(WHEEL_RADIUS - width * 1.85, 0.03, 6, 28)
-    parts.push([ rim, GOLD ])
-
-    wheel.add(paletteMesh('wheel', parts))
-    return wheel
 }
 
 export function createBike()
 {
+    const game = Game.getInstance()
+    createMaterials(game)
+
     const model = new THREE.Group()
     model.userData.isBike = true
 
@@ -171,184 +190,92 @@ export function createBike()
     chassis.name = 'chassis'
     model.add(chassis)
 
+    const group = (name, parent, ...position) =>
+    {
+        const object = new THREE.Group()
+        object.name = name
+        object.position.set(...(position.length ? position : [ 0, 0, 0 ]))
+        parent.add(object)
+        return object
+    }
+    const add = (name, parent, rename = `${name}Mesh`) =>
+    {
+        const source = game.resources.bikeModel.scene.getObjectByName(name)
+        const mesh = new THREE.Mesh(source.geometry, new THREE.MeshStandardMaterial({ name: source.material.name }))
+        mesh.name = rename
+        if(name.startsWith('decal'))
+            mesh.renderOrder = 2
+        parent.add(mesh)
+    }
+
     // Everything that leans, pivoting on the ground
-    const lean = new THREE.Group()
-    lean.name = 'lean'
-    chassis.add(lean)
+    const lean = group('lean', chassis)
+    add('body', lean, 'frameMesh')
+    add('decalBody', lean)
+    add('energy', lean, 'energy')
+    lean.add(emissiveMesh('stopLights', 'emissiveOrangeRadialGradient', box([ 0.03, 0.05, 0.12 ], [ - 1.27, 0.43, 0 ])))
 
-    /**
-     * Frame, engine, seat
-     */
-    lean.add(paletteMesh('common', [
-        // Frame
-        [ tube([ 0.5, 0.42, 0 ], [ 0.36, - 0.12, 0 ], 0.045), LIGHT ],
-        [ tube([ 0.5, 0.45, 0 ], [ - 0.12, 0.2, 0 ], 0.045), LIGHT ],
-        ...mirror(s => [ tube([ 0.36, - 0.1, 0 ], [ 0.2, - 0.44, s * 0.13 ], 0.03), LIGHT ]),
-        ...mirror(s => [ tube([ 0.2, - 0.44, s * 0.13 ], [ - 0.2, - 0.42, s * 0.13 ], 0.03), LIGHT ]),
-        ...mirror(s => [ tube([ - 0.2, - 0.42, s * 0.13 ], [ - 0.12, 0.22, s * 0.11 ], 0.035), LIGHT ]),
-        ...mirror(s => [ tube([ - 0.12, 0.2, s * 0.1 ], [ - 0.82, 0.33, s * 0.07 ], 0.025), LIGHT ]),
-        ...mirror(s => [ tube([ - 0.16, - 0.1, s * 0.12 ], [ - 0.72, 0.28, s * 0.07 ], 0.022), LIGHT ]),
+    // Follows the rear wheel
+    add('swingarm', group('swingarm', lean, ...SWING_PIVOT))
+    add('rear', group('rearWheel', lean))
 
-        // Engine
-        [ box([ 0.46, 0.3, 0.27 ], [ 0.02, - 0.24, 0 ]), METAL ],
-        ...mirror(s => [ place(new THREE.CylinderGeometry(0.14, 0.14, 0.06, 14), [ - 0.02, - 0.24, s * 0.16 ], [ Math.PI / 2, 0, 0 ]), DARK ]),
-        ...mirror(s => [ place(new THREE.CylinderGeometry(0.09, 0.09, 0.05, 12), [ 0.15, - 0.2, s * 0.16 ], [ Math.PI / 2, 0, 0 ]), LIGHT ]),
-        ...[ 0, 1, 2, 3 ].map(i => [ box([ 0.24, 0.025, 0.25 ], [ 0.14 + i * 0.018, - 0.06 + i * 0.05, 0 ], [ 0, 0, - 0.3 ]), i % 2 ? METAL : LIGHT ]),
-        [ box([ 0.17, 0.26, 0.17 ], [ 0.165, 0.02, 0 ], [ 0, 0, - 0.3 ]), DARK ],
-        [ box([ 0.44, 0.04, 0.3 ], [ 0.02, - 0.45, 0 ]), ORANGE ],
-
-        // Exhaust
-        [ tube([ 0.28, 0.02, 0.04 ], [ 0.4, - 0.16, 0.13 ], 0.035), LIGHT ],
-        [ tube([ 0.4, - 0.16, 0.13 ], [ 0.16, - 0.34, 0.2 ], 0.035), LIGHT ],
-        [ tube([ 0.16, - 0.34, 0.2 ], [ - 0.2, - 0.1, 0.2 ], 0.035), LIGHT ],
-        [ tube([ - 0.2, - 0.1, 0.2 ], [ - 0.36, 0.05, 0.19 ], 0.035, 0.055), LIGHT ],
-
-        // Shock
-        [ tube([ - 0.2, - 0.16, 0 ], [ - 0.13, 0.18, 0 ], 0.03), LIGHT ],
-        [ tube([ - 0.19, - 0.1, 0 ], [ - 0.14, 0.13, 0 ], 0.06), GOLD ],
-
-        // Seat
-        [ plate([ [ 0.2, 0.44 ], [ - 0.1, 0.4 ], [ - 0.45, 0.42 ], [ - 0.8, 0.5 ], [ - 0.8, 0.43 ], [ - 0.4, 0.28 ], [ 0.12, 0.3 ] ], 0.2, 0, 0.03), BLACK ],
-
-        // Pegs
-        [ box([ 0.08, 0.03, 0.62 ], [ - 0.1, - 0.36, 0 ]), METAL ],
-        [ box([ 0.03, 0.16, 0.03 ], [ 0.2, - 0.3, - 0.22 ]), LIGHT ]
-    ]))
-
-    /**
-     * Bodywork
-     */
-    lean.add(paintedMesh('bodyPainted', [
-        // Tank
-        plate([ [ 0.5, 0.5 ], [ 0.42, 0.62 ], [ 0.2, 0.6 ], [ 0.05, 0.46 ], [ 0.1, 0.3 ], [ 0.42, 0.32 ] ], 0.26, 0, 0.05),
-        // Shrouds
-        ...mirror(s => place(plate([ [ 0.62, 0.52 ], [ 0.3, 0.54 ], [ 0.02, 0.34 ], [ 0.2, 0.22 ], [ 0.34, - 0.02 ], [ 0.46, 0.08 ], [ 0.68, 0.36 ] ], 0.05, 0, 0.012), [ 0, 0, s * 0.18 ], [ 0, s * - 0.1, 0 ])),
-        // Side plates
-        ...mirror(s => plate([ [ - 0.18, 0.3 ], [ - 0.72, 0.4 ], [ - 0.66, 0.26 ], [ - 0.34, 0.06 ], [ - 0.2, 0.1 ] ], 0.04, s * 0.13, 0.01)),
-        // Tail
-        plate([ [ - 0.6, 0.44 ], [ - 0.84, 0.5 ], [ - 1.26, 0.6 ], [ - 1.24, 0.55 ], [ - 0.86, 0.38 ], [ - 0.6, 0.32 ] ], 0.2, 0, 0.015)
-    ], 0.62, - 0.05))
-
-    // Rear lights
-    lean.add(emissiveMesh('stopLights', 'emissiveOrangeRadialGradient', box([ 0.03, 0.06, 0.15 ], [ - 1.25, 0.55, 0 ])))
-    lean.add(emissiveMesh('backLights', 'emissiveOrangeRadialGradient', box([ 0.03, 0.04, 0.1 ], [ - 0.92, 0.36, 0 ])))
-    lean.add(emissiveMesh('blinkerLeft', 'emissiveOrangeRadialGradient', ball([ - 1.0, 0.46, - 0.17 ], [ 0.05, 0.035, 0.035 ], 8)))
-    lean.add(emissiveMesh('blinkerRight', 'emissiveOrangeRadialGradient', ball([ - 1.0, 0.46, 0.17 ], [ 0.05, 0.035, 0.035 ], 8)))
-
-    // Muffler, glows while boosting
-    const energy = paletteMesh('energy', [
-        [ tube([ - 0.36, 0.05, 0.19 ], [ - 0.92, 0.27, 0.19 ], 0.07, 0.085, 10), LIGHT ],
-        [ tube([ - 0.92, 0.27, 0.19 ], [ - 0.97, 0.29, 0.19 ], 0.05, 0.045, 10), DARK ]
-    ])
-    lean.add(energy)
-
-    /**
-     * Swingarm. Rotates around its pivot to follow the rear wheel
-     */
-    const swingarm = new THREE.Group()
-    swingarm.name = 'swingarm'
-    swingarm.position.set(...SWING_PIVOT)
-    swingarm.add(paletteMesh('swingarmMesh', [
-        ...mirror(s => [ tube([ 0, 0, s * 0.1 ], [ - 0.82, 0, s * 0.14 ], 0.045, 0.035, 6), LIGHT ]),
-        [ box([ 0.09, 0.09, 0.22 ], [ - 0.12, 0, 0 ]), METAL ],
-        [ box([ 0.8, 0.02, 0.03 ], [ - 0.42, 0.08, - 0.15 ]), DARK ],
-        [ box([ 0.8, 0.02, 0.03 ], [ - 0.42, - 0.06, - 0.15 ]), DARK ]
-    ]))
-    lean.add(swingarm)
-
-    /**
-     * Fork. Tilted, then turned around its own axis
-     */
-    const fork = new THREE.Group()
-    fork.name = 'fork'
-    fork.rotation.z = FORK_ANGLE
-    lean.add(fork)
-
-    const steering = new THREE.Group()
-    steering.name = 'steering'
-    fork.add(steering)
-
-    steering.add(paletteMesh('forkUpper', [
-        ...mirror(s => [ tube([ 0, 0.55, s * 0.13 ], [ 0, 1.1, s * 0.13 ], 0.04), GOLD ]),
-        [ box([ 0.13, 0.05, 0.34 ], [ 0, 1.08, 0 ]), METAL ],
-        [ box([ 0.13, 0.05, 0.34 ], [ 0, 0.86, 0 ]), METAL ],
-        // Handlebar
-        ...mirror(s => [ tube([ - 0.04, 1.12, 0 ], [ - 0.02, 1.24, s * 0.18 ], 0.02), LIGHT ]),
-        ...mirror(s => [ tube([ - 0.02, 1.24, s * 0.18 ], [ - 0.12, 1.28, s * 0.36 ], 0.02), LIGHT ]),
-        ...mirror(s => [ tube([ - 0.12, 1.28, s * 0.36 ], [ - 0.15, 1.28, s * 0.5 ], 0.032), BLACK ]),
-        ...mirror(s => [ box([ 0.03, 0.1, 0.17 ], [ - 0.02, 1.28, s * 0.44 ]), WHITE ]),
-        [ tube([ - 0.02, 1.24, - 0.17 ], [ - 0.02, 1.24, 0.17 ], 0.035), ORANGE ]
-    ]))
-
-    // Number plate with the headlight
-    const plateMesh = paintedMesh('wheelPainted', [
-        place(new THREE.BoxGeometry(0.05, 0.3, 0.28), [ 0.12, 1.06, 0 ], [ 0, 0, - 0.12 ])
-    ])
-    steering.add(plateMesh)
-    steering.add(emissiveMesh('headlights', 'emissiveOrangeRadialGradient', place(new THREE.BoxGeometry(0.03, 0.1, 0.18), [ 0.155, 1.03, 0 ], [ 0, 0, - 0.12 ])))
-
-    // Sliders, fender and wheel move together along the fork
-    const slider = new THREE.Group()
-    slider.name = 'slider'
-    steering.add(slider)
-    slider.add(paletteMesh('forkLower', [
-        ...mirror(s => [ tube([ 0, 0, s * 0.13 ], [ 0, 0.62, s * 0.13 ], 0.05, 0.05), METAL ]),
-        ...mirror(s => [ box([ 0.1, 0.12, 0.05 ], [ 0, 0, s * 0.13 ]), METAL ]),
-        [ box([ 0.1, 0.05, 0.24 ], [ 0, 0.62, 0 ]), DARK ]
-    ]))
-    const frontFender = paintedMesh('wheelPainted', [ place(plate([ [ - 0.3, 0.6 ], [ 0, 0.69 ], [ 0.3, 0.64 ], [ 0.62, 0.44 ], [ 0.58, 0.44 ], [ 0.28, 0.6 ], [ 0, 0.645 ], [ - 0.28, 0.56 ] ], 0.22, 0, 0.012)) ])
-    slider.add(frontFender)
-
-    const frontWheel = createWheel(0.095)
-    frontWheel.name = 'frontWheel'
-    slider.add(frontWheel)
-
-    const rearWheel = createWheel(0.115)
-    rearWheel.name = 'rearWheel'
-    lean.add(rearWheel)
+    // Fork: tilted, then turned around its own axis. The lower part slides with the wheel.
+    const steering = group('steering', group('fork', lean))
+    add('steering', steering)
+    add('decalPlate', steering)
+    steering.add(paletteMesh('tubes', mirror(s => [ tube([ - 0.03, 0.1, s * 0.137 ], [ - 0.03, 0.7, s * 0.137 ], 0.034, 0.034, 12), LIGHT ])))
+    const slider = group('slider', steering)
+    add('slider', slider)
+    add('front', group('frontWheel', group('axle', slider)))
 
     /**
      * Rider, standing on the pegs
      */
     const rider = new THREE.Group()
     rider.name = 'rider'
-    rider.position.set(- 0.1, - 0.34, 0)
+    rider.position.set(- 0.08, - 0.27, 0)
     lean.add(rider)
 
     const riderParts = new THREE.Group()
-    riderParts.position.set(0.1, 0.34, 0)
+    riderParts.position.set(0.08, 0.27, 0)
     rider.add(riderParts)
 
-    const hip = [ - 0.42, 0.66, 0 ]
-    const neck = [ - 0.02, 1.2, 0 ]
+    const hip = [ - 0.5, 0.68, 0 ]
+    const neck = [ - 0.14, 1.24, 0 ]
+    const dx = - 0.12, dy = 0.05
+
     riderParts.add(paletteMesh('riderBody', [
         // Boots
-        ...mirror(s => [ box([ 0.3, 0.1, 0.12 ], [ - 0.04, - 0.3, s * 0.27 ]), BLACK ]),
-        ...mirror(s => [ tube([ - 0.12, - 0.3, s * 0.27 ], [ - 0.06, 0.06, s * 0.27 ], 0.075, 0.09), BLACK ]),
+        ...mirror(s => [ box([ 0.32, 0.1, 0.12 ], [ - 0.04, - 0.22, s * 0.35 ]), BLACK ]),
+        ...mirror(s => [ tube([ - 0.13, - 0.22, s * 0.35 ], [ - 0.08, 0.12, s * 0.345 ], 0.075, 0.092, 16), BLACK ]),
+        ...mirror(s => [ box([ 0.03, 0.05, 0.15 ], [ - 0.02, - 0.05, s * 0.35 ]), WHITE ]),
+
         // Legs
-        ...mirror(s => [ tube([ - 0.06, 0.02, s * 0.27 ], [ 0.02, 0.34, s * 0.27 ], 0.085, 0.09), WHITE ]),
-        ...mirror(s => [ ball([ 0.03, 0.35, s * 0.27 ], [ 0.105, 0.1, 0.095 ], 8), ORANGE ]),
-        ...mirror(s => [ tube([ 0.02, 0.35, s * 0.26 ], [ hip[0], hip[1], s * 0.12 ], 0.095, 0.12), WHITE ]),
-        [ ball(hip, [ 0.17, 0.15, 0.2 ], 10), WHITE ],
+        ...mirror(s => [ tube([ - 0.08, 0.08, s * 0.345 ], [ 0.0, 0.42, s * 0.34 ], 0.088, 0.093, 16), WHITE ]),
+        ...mirror(s => [ ball([ 0.01, 0.43, s * 0.34 ], [ 0.108, 0.105, 0.098 ], 16), BLACK ]),
+        ...mirror(s => [ tube([ 0.0, 0.43, s * 0.335 ], [ hip[0], hip[1], s * 0.13 ], 0.098, 0.125, 16), WHITE ]),
+        [ ball(hip, [ 0.17, 0.15, 0.21 ], 18), WHITE ],
+
         // Gloves
-        ...mirror(s => [ ball([ 0.36, 0.86, s * 0.42 ], [ 0.07, 0.06, 0.08 ], 8), BLACK ]),
+        ...mirror(s => [ ball([ 0.17, 0.86, s * 0.47 ], [ 0.075, 0.065, 0.085 ], 14), BLACK ]),
+
         // Helmet opening, goggles, chin and peak
-        [ ball([ 0.1, 1.38, 0 ], [ 0.17, 0.09, 0.155 ], 10), BLACK ],
-        [ plate([ [ 0.02, 1.52 ], [ 0.36, 1.6 ], [ 0.36, 1.575 ], [ 0.06, 1.46 ] ], 0.26, 0, 0.01), WHITE ],
-        [ plate([ [ 0.02, 1.3 ], [ 0.27, 1.27 ], [ 0.27, 1.21 ], [ 0.02, 1.2 ] ], 0.17, 0, 0.02), WHITE ]
+        [ ball([ 0.1 + dx, 1.38 + dy, 0 ], [ 0.17, 0.09, 0.155 ], 18), BLACK ],
+        [ plate([ [ 0.02, 1.52 ], [ 0.36, 1.6 ], [ 0.36, 1.575 ], [ 0.06, 1.46 ] ].map(([ a, b ]) => [ a + dx, b + dy ]), 0.26, 0, 0.01), WHITE ],
+        [ plate([ [ 0.02, 1.3 ], [ 0.27, 1.27 ], [ 0.27, 1.21 ], [ 0.02, 1.2 ] ].map(([ a, b ]) => [ a + dx, b + dy ]), 0.17, 0, 0.02), WHITE ]
     ]))
 
     const riderPainted = paintedMesh('wheelPainted', [
         // Torso
-        tube(hip, neck, 0.17, 0.2, 10),
-        ball([ neck[0], neck[1] - 0.05, 0 ], [ 0.17, 0.13, 0.24 ], 10),
+        tube(hip, neck, 0.17, 0.2, 20),
+        ball([ neck[0], neck[1] - 0.05, 0 ], [ 0.17, 0.13, 0.24 ], 18),
         // Arms
-        ...mirror(s => tube([ - 0.02, 1.14, s * 0.22 ], [ 0.12, 0.92, s * 0.46 ], 0.085, 0.07)),
-        ...mirror(s => ball([ 0.12, 0.92, s * 0.46 ], [ 0.075, 0.075, 0.075 ], 8)),
-        ...mirror(s => tube([ 0.12, 0.92, s * 0.46 ], [ 0.33, 0.86, s * 0.42 ], 0.07, 0.055)),
+        ...mirror(s => tube([ neck[0], 1.18, s * 0.22 ], [ - 0.08, 0.95, s * 0.5 ], 0.085, 0.07, 14)),
+        ...mirror(s => ball([ - 0.08, 0.95, s * 0.5 ], [ 0.075, 0.075, 0.075 ], 14)),
+        ...mirror(s => tube([ - 0.08, 0.95, s * 0.5 ], [ 0.14, 0.87, s * 0.47 ], 0.07, 0.055, 14)),
         // Helmet
-        ball([ 0.02, 1.4, 0 ], [ 0.2, 0.19, 0.175 ], 14)
-    ], 1.6, 0.6)
+        ball([ 0.02 + dx, 1.4 + dy, 0 ], [ 0.2, 0.19, 0.175 ], 26)
+    ], 1.65, 0.6)
     riderParts.add(riderPainted)
 
     return model

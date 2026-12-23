@@ -1,5 +1,5 @@
 const $=id=>document.getElementById(id),editor=$('editor'),statusLine=$('status')
-const tabs={projects:'Projects',experience:'Experience',skills:'Skills',awards:'Certifications',media:'Media',resume:'Résumé',stats:'Analytics'}
+const tabs={world:'World map',community:'Whispers & times',projects:'Projects',experience:'Experience',skills:'Skills',awards:'Certifications',media:'Media',resume:'Résumé',stats:'Analytics'}
 let content,revision,stats,dirty=false,busy=false
 function msg(text){statusLine.textContent=text}
 async function api(op,data={}){
@@ -22,15 +22,17 @@ function node(parent,tag,text){
  parent.append(el);return el
 }
 function edited(){dirty=true;msg('Unpublished changes · Keep this tab open')}
-function upload(parent,obj,key){
+function upload(parent,obj,key,label){
  const pdf=key==='resume'
  const preview=node(parent,pdf?'a':'img')
  function update(){
+ preview.hidden=!obj[key]
+ if(!obj[key])return
  const path='/'+obj[key].replace(/^\//,'')
  if(pdf){preview.href=path;preview.textContent='Download current PDF ↓'}else{preview.src=path;preview.alt=obj.title}
  }
  update()
- const input=node(node(parent,'label',pdf?'Upload PDF · 3 MB maximum':'Replace image · 16:9 recommended · 3 MB maximum'),'input')
+ const input=node(node(parent,'label',pdf?'Upload PDF · 3 MB maximum':label||'Replace image · 16:9 recommended · 3 MB maximum'),'input')
  input.type='file';input.accept=pdf?'application/pdf':'image/webp,image/jpeg,image/png'
  input.onchange=()=>run(async()=>{
  const file=input.files[0];if(!file)return
@@ -53,6 +55,8 @@ function draw(key){
  for(const row of [['Date','3D tour','Recruiter'],...stats]){const tr=node(table,'tr');row.forEach(v=>node(tr,'td',v))}
  return
  }
+ if(key==='world'){drawWorld();return}
+ if(key==='community'){drawCommunity();return}
  if(key==='resume'){upload(editor,content,'resume');return}
  const media=key==='media',list=media?content.projects:content[key]
  if(!media){
@@ -90,12 +94,13 @@ async function openStudio(){
  revision=state?.revision||''
  content=state?.content||await (await fetch('/admin/defaults.json')).json()
  }
- $('login').hidden=true;$('studio').hidden=false;$('logout').hidden=false;msg(dirty?'Unpublished changes':'');draw('projects')
+ $('login').hidden=true;$('studio').hidden=false;$('logout').hidden=false;msg(dirty?'Unpublished changes':'');draw('world')
 }
 for(const [k,name] of Object.entries(tabs))node(document.querySelector('nav'),'button',name).onclick=()=>draw(k)
 $('login').onsubmit=e=>{e.preventDefault();run(async()=>{const password=e.target.password.value;e.target.reset();await api('login',{password});await openStudio()})}
 $('publish').onclick=()=>run(async()=>{
  if(content.projects.some(p=>p.link&&!/^https:\/\//i.test(p.link)))throw Error('Project links must start with https://')
+ if((content.world||[]).some(i=>i.link&&!/^https:\/\//i.test(i.link)))throw Error('Map links must start with https://')
  if(!confirm('Publish these changes to both portfolio views?'))return
  $('studio').inert=true
  try{const result=await api('publish',{content,revision});revision=result.revision;dirty=false;msg('Published · Reload the portfolio to see changes.')}finally{$('studio').inert=false}

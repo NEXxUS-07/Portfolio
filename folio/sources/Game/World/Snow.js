@@ -1,6 +1,6 @@
 import * as THREE from 'three/webgpu'
 import { Game } from '../Game.js'
-import { attribute, cameraNormalMatrix, color, cross, dot, float, Fn, hash, If, materialNormal, min, mix, modelNormalMatrix, modelViewMatrix, normalWorld, PI, PI2, positionGeometry, positionLocal, positionWorld, rotateUV, step, texture, time, uniform, uv, uvec4, varying, vec2, vec3, vec4, viewportSize } from 'three/tsl'
+import { attribute, cameraNormalMatrix, color, cross, dot, float, Fn, hash, If, materialNormal, max, min, mix, modelNormalMatrix, modelViewMatrix, normalWorld, PI, PI2, positionGeometry, positionLocal, positionWorld, rotateUV, step, texture, time, uniform, uv, uvec4, varying, vec2, vec3, vec4, viewportSize } from 'three/tsl'
 import { clamp, remapClamp } from '../utilities/maths.js'
 import { MeshDefaultMaterial } from '../Materials/MeshDefaultMaterial.js'
 
@@ -13,7 +13,7 @@ export class Snow
         this.achievementAchieved = this.game.achievements.groups.get('weatherSnow')?.items[0].achieved
         this.size = this.game.view.optimalArea.radius * 2
         this.halfSize = this.size * 0.5
-        this.subdivisions = 256
+        this.subdivisions = this.game.quality.level === 0 ? 256 : 160
         // this.size = 10
         // this.subdivisions = 3
         
@@ -60,7 +60,7 @@ export class Snow
         
         this.elevationNode = Fn(([position]) =>
         {
-            const elevation = this.elevation.toVar()
+            const elevation = max(this.elevation, this.game.terrain.biomeNode(position.xy).y.mul(1.2).sub(1)).toVar()
 
             // Terrain
             // const terrainUv = this.game.terrain.worldPositionToUvNode(position.xy)
@@ -99,7 +99,7 @@ export class Snow
             { label: 'elevation', min: -1, max: 1, step: 0.001 },
             () =>
             {
-                const elevationStrength = this.game.weather.snow.value * Math.max(this.game.dayCycles.progressDelta, 0) * 10
+                const elevationStrength = this.game.weather.snow.baseValue * Math.max(this.game.dayCycles.progressDelta, 0) * 10
 
                 let newElevation = this.elevation.value + elevationStrength
                 newElevation = clamp(newElevation, -1, 0.5)
@@ -267,7 +267,7 @@ export class Snow
 
             const furnitureTexture = this.game.terrain.terrainNode(position).r
 
-            return snowTextureElevation.sub(furnitureTexture.mul(2))
+            return snowTextureElevation.sub(furnitureTexture.mul(2)).add(this.game.terrain.heightNode(position))
         })
 
         this.material = new MeshDefaultMaterial({
@@ -324,7 +324,7 @@ export class Snow
             // Terrain data
             // const terrainUv = this.game.terrain.worldPositionToUvNode(positionA.xz)
             const terrainData = this.game.terrain.terrainNode(positionA.xz)
-            const terrainColor = this.game.terrain.colorNode(terrainData)
+            const terrainColor = this.game.terrain.colorNode(terrainData, positionA.xz)
 
             // Normal
             const newNormal = cross(positionA.sub(positionB), positionA.sub(positionC)).normalize()
@@ -335,7 +335,7 @@ export class Snow
             positionA.y.addAssign(waterDrop)
 
             // Delta to floor
-            deltaY.assign(positionA.y.sub(terrainData.b.mul(-2)))
+            deltaY.assign(positionA.y.sub(terrainData.b.mul(-2)).sub(this.game.terrain.heightNode(positionA.xz)))
 
             // World UV
             worldUv.assign(positionA.xz)
@@ -424,7 +424,10 @@ export class Snow
     {
         this.elevationBinding.update()
 
-        if(this.elevation.value > -0.9)
+        const area = this.game.view.optimalArea
+        const winterInView = this.game.terrain.getBiome(area.position.x + area.radius, area.position.z - area.radius).winter > 0
+
+        if(this.elevation.value > -0.9 || winterInView)
         {
             // Apply weather
             this.mesh.visible = true

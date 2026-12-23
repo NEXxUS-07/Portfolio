@@ -1061,7 +1061,7 @@ export class CircuitArea extends Area
             {
                 this.resetTime.lastTimeDrawn = formatedTime
 
-                this.resetTime.finalFormatedTime = 'your top 10'
+                this.resetTime.finalFormatedTime = 'all riders'
                 this.resetTime.draw(this.resetTime.finalFormatedTime)
 
                 if(this.menu.instance.isOpen)

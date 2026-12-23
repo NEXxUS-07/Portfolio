@@ -640,8 +640,9 @@ export class Player
         }
 
         // Sea achievement
-        const distanceToCenter = this.position2.length()
-        if(distanceToCenter > 120)
+        const terrain = this.game.terrain
+        const outside = Math.max(Math.abs(this.position.x - terrain.center.x), Math.abs(this.position.z - terrain.center.z)) - terrain.size / 2
+        if(outside > 8)
             this.game.achievements.setProgress('sea', 1)
 
         // Go high achievements

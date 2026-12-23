@@ -1,7 +1,8 @@
 import * as THREE from 'three/webgpu'
 import { Game } from './Game.js'
 import MeshGridMaterial, { MeshGridMaterialLine } from './Materials/MeshGridMaterial.js'
-import { color, Fn, mix, round, smoothstep, texture, uniform, uv, vec2 } from 'three/tsl'
+import { color, Fn, mix, sin, smoothstep as smoothstepNode, texture, uniform, vec2, vec3 } from 'three/tsl'
+import { clamp, lerp, smoothstep } from './utilities/maths.js'
 
 export class Terrain
 {
@@ -9,8 +10,11 @@ export class Terrain
     {
         this.game = Game.getInstance()
 
-        this.subdivision = 128
-        this.size = 192
+        // World square. Bruno's island is the 192 x 192 part around 0, 0.
+        this.size = 384
+        this.center = { x: 96, z: 0 }
+        this.rows = 257
+        this.maxHeight = 6
 
         if(this.game.debug.active)
         {
@@ -20,6 +24,7 @@ export class Terrain
             })
         }
 
+        this.setHeights()
         this.setGradient()
         this.setNodes()
 
@@ -27,6 +32,44 @@ export class Terrain
         {
             this.update()
         }, 10)
+    }
+
+    setHeights()
+    {
+        const count = this.rows * this.rows
+        const source = new Uint16Array(this.game.resources.terrainHeights)
+        this.heights = new Float32Array(count)      // Ground, with the sea floor
+        const hills = new Uint16Array(count)        // Hills only, for the shaders
+
+        for(let i = 0; i < count; i++)
+        {
+            const hill = source[i] / 10000
+            this.heights[i] = hill - source[count + i] / 10000 * 1.5
+            hills[i] = THREE.DataUtils.toHalfFloat(hill)
+        }
+
+        this.heightTexture = new THREE.DataTexture(hills, this.rows, this.rows, THREE.RedFormat, THREE.HalfFloatType)
+        this.heightTexture.minFilter = THREE.LinearFilter
+        this.heightTexture.magFilter = THREE.LinearFilter
+        this.heightTexture.needsUpdate = true
+    }
+
+    getHeight(x, z)
+    {
+        const cell = this.size / (this.rows - 1)
+        const u = clamp((x - this.center.x + this.size / 2) / cell, 0, this.rows - 1.001)
+        const v = clamp((z - this.center.z + this.size / 2) / cell, 0, this.rows - 1.001)
+        const i = Math.floor(u), j = Math.floor(v)
+        const at = (a, b) => this.heights[b * this.rows + a]
+        return lerp(lerp(at(i, j), at(i + 1, j), u - i), lerp(at(i, j + 1), at(i + 1, j + 1), u - i), v - j)
+    }
+
+    // 0 to 1. Same edges as biomeNode
+    getBiome(x, z)
+    {
+        const east = smoothstep(x, 92, 106)
+        const south = smoothstep(z, -8, 8)
+        return { desert: east * south, winter: east * (1 - south) }
     }
 
     setGradient()
@@ -87,7 +130,7 @@ export class Terrain
 
         const worldPositionToUvNode = Fn(([position]) =>
         {
-            return position.div(this.subdivision).div(1.5).add(0.5)
+            return position.sub(vec2(this.center.x, this.center.z)).div(this.size).add(0.5)
         })
 
         this.terrainNode = Fn(([position]) =>
@@ -105,13 +148,50 @@ export class Terrain
             return data
         })
         
-        this.colorNode = Fn(([terrainData]) =>
+        this.heightNode = Fn(([position]) =>
+        {
+            const cells = position.sub(vec2(this.center.x, this.center.z)).div(this.size).add(0.5).mul(this.rows - 1)
+            return texture(this.heightTexture, cells.add(0.5).div(this.rows)).level(0).r
+        })
+
+        this.normalNode = Fn(([position]) =>
+        {
+            const shift = 1.5
+            const x = this.heightNode(position.sub(vec2(shift, 0))).sub(this.heightNode(position.add(vec2(shift, 0))))
+            const z = this.heightNode(position.sub(vec2(0, shift))).sub(this.heightNode(position.add(vec2(0, shift))))
+            return vec3(x, shift * 2, z).normalize()
+        })
+
+        // x: desert, y: winter
+        this.biomeNode = Fn(([position]) =>
+        {
+            const wobble = texture(this.game.noises.perlin, position.mul(0.03)).r.sub(0.5).mul(6)
+            const east = smoothstepNode(92, 106, position.x.add(wobble))
+            const south = smoothstepNode(-8, 8, position.y.add(wobble))
+            return vec2(east.mul(south), east.mul(south.oneMinus()))
+        })
+
+        this.desertColorUniform = uniform(color('#f28c5c'))
+        this.desertRippleUniform = uniform(color('#ffbe7d'))
+        this.desertGrassUniform = uniform(color('#8fb32e'))
+        this.winterColorUniform = uniform(color('#bcd9f5'))
+
+        this.colorNode = Fn(([terrainData, position]) =>
         {
             // Dirt and water
-            const baseColor = texture(this.gradientTexture, vec2(0, terrainData.b.oneMinus()))
+            const baseColor = texture(this.gradientTexture, vec2(0, terrainData.b.oneMinus())).toVar()
+
+            // Desert and winter ground, fading out in the water
+            const biome = this.biomeNode(position)
+            const dry = terrainData.b.mul(5).oneMinus().clamp(0, 1)
+            const warp = texture(this.game.noises.perlin, position.mul(0.02)).r.mul(24)
+            const ripple = sin(position.x.mul(0.8).add(position.y.mul(1.7)).add(warp)).smoothstep(0.3, 1).mul(0.4)
+            const sand = mix(this.desertColorUniform, this.desertRippleUniform, ripple)
+            baseColor.rgb.assign(mix(baseColor.rgb, sand, biome.x.mul(dry)))
+            baseColor.rgb.assign(mix(baseColor.rgb, this.winterColorUniform, biome.y.mul(dry)))
 
             // Grass
-            baseColor.assign(mix(baseColor, this.grassColorUniform, terrainData.g))
+            baseColor.rgb.assign(mix(baseColor.rgb, mix(this.grassColorUniform, this.desertGrassUniform, biome.x), terrainData.g))
 
             return baseColor.rgb
         })

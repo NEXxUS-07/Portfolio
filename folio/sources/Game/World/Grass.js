@@ -9,7 +9,7 @@ export class Grass
     {
         this.game = Game.getInstance()
 
-        this.subdivisions = 280
+        this.subdivisions = this.game.quality.level === 0 ? 280 : 200
         const halfExtent = this.game.view.optimalArea.radius
         this.size = halfExtent * 2
         this.count = this.subdivisions * this.subdivisions
@@ -129,7 +129,7 @@ export class Grass
         const tipnessShadowMix = tipness.oneMinus().mul(terrainDataGrass)
 
         this.material = new MeshDefaultMaterial({
-            colorNode: this.game.terrain.colorNode(terrainData),
+            colorNode: this.game.terrain.colorNode(terrainData, bladePosition),
             normalNode: vec3(0, 1, 0),
             hasWater: false,
             hasLightBounce: false,
@@ -146,7 +146,8 @@ export class Grass
             loopPosition.x.assign(mod(loopPosition.x.add(halfSize), this.sizeUniform).sub(halfSize))
             loopPosition.y.assign(mod(loopPosition.y.add(halfSize), this.sizeUniform).sub(halfSize))
 
-            const position3 = vec3(loopPosition.x, 0, loopPosition.y).add(vec3(this.center.x, 0, this.center.y))
+            const position3 = vec3(loopPosition.x, 0, loopPosition.y).add(vec3(this.center.x, 0, this.center.y)).toVar()
+            position3.y.assign(this.game.terrain.heightNode(position3.xz))
             const worldPosition = modelWorldMatrix.mul(position3)
             bladePosition.assign(worldPosition.xz)
 

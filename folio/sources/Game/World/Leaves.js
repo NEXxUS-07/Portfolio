@@ -130,7 +130,9 @@ export class Leaves
             // Position
             const leavePosition = this.positionBuffer.toAttribute()
 
-            const newPosition = positionGeometry.mul(scaleBuffer).mul(this.scale)
+            // Autumn stays on the home island
+            const biome = this.game.terrain.biomeNode(leavePosition.xz)
+            const newPosition = positionGeometry.mul(scaleBuffer).mul(this.scale).mul(biome.x.add(biome.y).oneMinus())
 
             const rotationMultiplier = max(leavePosition.y.mul(this.rotationElevationMultiplier), 0)
             

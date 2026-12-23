@@ -1,6 +1,6 @@
 import * as THREE from 'three/webgpu'
 import { Game } from '../Game.js'
-import { blendOverlay, color, float, Fn, hash, linearDepth, max, mix, output, positionGeometry, positionLocal, positionWorld, screenUV, select, sin, smoothstep, step, texture, uniform, uv, vec2, vec3, vec4, viewportLinearDepth, viewportSharedTexture } from 'three/tsl'
+import { blendOverlay, color, float, Fn, hash, linearDepth, max, min, mix, output, positionGeometry, positionLocal, positionWorld, screenUV, select, sin, smoothstep, step, texture, uniform, uv, vec2, vec3, vec4, viewportLinearDepth, viewportSharedTexture } from 'three/tsl'
 import { lerp, remap, remapClamp } from '../utilities/maths.js'
 import { hashBlur } from 'three/examples/jsm/tsl/display/hashBlur.js'
 import { MeshDefaultMaterial } from '../Materials/MeshDefaultMaterial.js'
@@ -138,12 +138,17 @@ export class WaterSurface
 
         const iceNode = Fn(([terrainData]) =>
         {
-            const iceVoronoi = texture(
-                this.game.noises.voronoi,
-                positionWorld.xz.mul(iceNoiseFrequency)
-            ).g
+            // Small plates by the shore, large ones in the snow land
+            const winter = this.game.terrain.biomeNode(positionWorld.xz).y
+            const iceVoronoi = mix(
+                texture(this.game.noises.voronoi, positionWorld.xz.mul(iceNoiseFrequency)).g,
+                texture(this.game.noises.voronoi, positionWorld.xz.mul(0.06)).g,
+                winter
+            )
 
-            const ice = terrainData.b.remapClamp(0, this.iceRatio, 0, 1).toVar()
+            // Deep water freezes too in the snow land, leaving a few cracks
+            const depth = min(terrainData.b, mix(float(1), float(0.05), winter))
+            const ice = depth.remapClamp(0, this.iceRatio, 0, 1).toVar()
             ice.assign(iceVoronoi.step(ice))
 
             return ice
@@ -172,7 +177,7 @@ export class WaterSurface
             { label: 'splashesRatio', min: 0, max: 1, step: 0.001 },
             () =>
             {
-                return Math.pow(this.game.weather.rain.value, 2)
+                return Math.pow(this.game.weather.rain.value, 2) * remapClamp(this.game.weather.temperature.value, - 3, 0, 0, 1)
             }
         )
 
@@ -410,7 +415,7 @@ export class WaterSurface
             enabled: false,
             colliders:
             [
-                { shape: 'cuboid', parameters: [ 256, this.ice.halfThickness, 256 ] },
+                { shape: 'cuboid', parameters: [ 512, this.ice.halfThickness, 512 ] },
             ]
         })
     }

@@ -41,17 +41,21 @@ export class Map
     {
         this.locations = {}
         this.locations.items = [
-            { name: 'Achievements', respawnName: 'achievements', offset: { x: 0, y: -0.01 } },
-            { name: 'Altar', respawnName: 'altar', offset: { x: 0, y: -0.05 } },
-            { name: 'Behind<br /> the scene', respawnName: 'behindTheScene', offset: { x: 0.01, y: 0 } },
-            { name: 'Bowling', respawnName: 'bowling', offset: { x: -0.08, y: 0.03 } },
-            { name: 'Career', respawnName: 'career', offset: { x: 0, y: -0.06 } },
-            { name: 'Circuit', respawnName: 'circuit', offset: { x: -0.08, y: -0.05 } },
-            { name: 'Cookie', respawnName: 'cookie', offset: { x: -0.02, y: -0.01 } },
-            { name: 'Lab', respawnName: 'lab', offset: { x: -0.03, y: 0 } },
-            { name: 'Landing', respawnName: 'landing', offset: { x: 0.02, y: 0 } },
-            { name: 'Projects', respawnName: 'projects', offset: { x: 0, y: -0.02 } },
-            { name: 'Social', respawnName: 'social', offset: { x: -0.01, y: -0.04 } },
+            { name: 'Achievements', respawnName: 'achievements', offset: { x: 0, y: -0.005 } },
+            { name: 'Altar', respawnName: 'altar', offset: { x: 0, y: -0.025 } },
+            { name: 'Behind<br /> the scene', respawnName: 'behindTheScene', offset: { x: 0.005, y: 0 } },
+            { name: 'Bowling', respawnName: 'bowling', offset: { x: -0.04, y: 0.015 } },
+            { name: 'Career', respawnName: 'career', offset: { x: 0, y: -0.03 } },
+            { name: 'Circuit', respawnName: 'circuit', offset: { x: -0.04, y: -0.025 } },
+            { name: 'Cookie', respawnName: 'cookie', offset: { x: -0.01, y: -0.005 } },
+            { name: 'Lab', respawnName: 'lab', offset: { x: -0.015, y: 0 } },
+            { name: 'Landing', respawnName: 'landing', offset: { x: 0.01, y: 0 } },
+            { name: 'Projects', respawnName: 'projects', offset: { x: 0, y: -0.01 } },
+            { name: 'Social', respawnName: 'social', offset: { x: -0.005, y: -0.02 } },
+            { name: 'Desert', respawnName: 'desert', offset: { x: 0, y: 0 } },
+            { name: 'Oasis', respawnName: 'oasis', offset: { x: 0, y: 0 } },
+            { name: 'Snow land', respawnName: 'winter', offset: { x: 0, y: 0 } },
+            { name: 'Frozen lake', respawnName: 'lake', offset: { x: 0, y: 0 } },
             { name: 'Time Machine', respawnName: 'timeMachine', offset: { x: 0, y: 0 } },
         ]
 
@@ -108,7 +112,7 @@ export class Map
         
         this.texture.update = () =>
         {
-            const url = this.game.dayCycles.intervalEvents.get('night').inInterval ? 'ui/map/map-night.webp' : 'ui/map/map-day.webp'
+            const url = this.game.dayCycles.intervalEvents.get('night').inInterval ? 'ui/map/map-night.webp?cb=2' : 'ui/map/map-day.webp?cb=2'
 
             if(url !== this.texture.previousUrl)
             {
@@ -156,8 +160,8 @@ export class Map
         let x = coordinates.x
         let y = typeof coordinates.z !== 'undefined' ? coordinates.z : coordinates.y
 
-        x /= this.game.terrain.size
-        y /= this.game.terrain.size
+        x = (x - this.game.terrain.center.x) / this.game.terrain.size
+        y = (y - this.game.terrain.center.z) / this.game.terrain.size
 
         x += 0.5
         y += 0.5
