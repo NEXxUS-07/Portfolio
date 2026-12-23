@@ -512,8 +512,12 @@ export class Whispers
         }
         else
         {
-            this.bubble.closest = null
-            this.bubble.instance.hide()
+            // Once, not every frame
+            if(this.bubble.closest)
+            {
+                this.bubble.closest = null
+                this.bubble.instance.hide()
+            }
         }
 
         if(this.revealBufferNeedsUpdate)

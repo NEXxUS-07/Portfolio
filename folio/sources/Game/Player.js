@@ -449,7 +449,10 @@ export class Player
         setInterval(() =>
         {
             localStorage.setItem('timePlayed', this.timePlayed.all)
-        }, 1000)
+            // Not while riding every metre: writing makes the browser wait
+            if(this.distanceDriven)
+                localStorage.setItem('distanceDriven', this.distanceDriven.floored)
+        }, 2000)
     }
 
     respawn(respawnName = null, callback = null)
@@ -674,7 +677,6 @@ export class Player
 
         if(flooredDistanceDriven !== this.distanceDriven.floored)
         {
-            localStorage.setItem('distanceDriven', flooredDistanceDriven)
             this.distanceDriven.floored = flooredDistanceDriven
         }
         

@@ -25,7 +25,7 @@ export class Readout
                 return
             const { quality, viewport, rendering, reveal } = this.game
             if(reveal.step === 2)
-                freezes += gaps.filter(gap => gap > 100).length
+                freezes += gaps.filter(gap => gap > 100 && gap < 1000).length
             const { backend } = rendering.renderer
             element.textContent = [
                 `${Math.round(gaps.length * 1000 / (now - start))} fps  worst ${Math.max(...gaps).toFixed(0)} ms  script ${(work / gaps.length).toFixed(1)} ms  freezes ${freezes}`,

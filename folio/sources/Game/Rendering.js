@@ -119,7 +119,7 @@ export class Rendering
         const nodes = []
         const update = () =>
         {
-            const { tier } = this.game.quality
+            const tier = this.game.quality.settings.focus ? 1 : 0
             const node = nodes[tier] ??= outputs[tier]()
             if(node === this.postProcessing.outputNode)
                 return

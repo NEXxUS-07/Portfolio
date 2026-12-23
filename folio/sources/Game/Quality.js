@@ -14,6 +14,12 @@ export class Quality
         { name: 'High', ratio: 2, pixels: 8.3e6, shadows: 2048, focus: true }
     ]
 
+    // Phones, as in folio-2025, leave out the soft top and bottom: it reads the picture 25 times for every pixel
+    static MOBILE_TIERS = [
+        { name: 'Low',  ratio: 2, pixels: 2.1e6, shadows: 512, focus: false },
+        { name: 'High', ratio: 2, pixels: 3.5e6, shadows: 1024, focus: false }
+    ]
+
     constructor()
     {
         this.game = Game.getInstance()
@@ -30,7 +36,9 @@ export class Quality
         const isTier = (value) => Number.isInteger(value) && value >= 0 && value < Quality.TIERS.length
 
         // Choices of older versions had other steps
-        if(saved.version !== 3)
+        if(saved.version === 3)
+            saved.scale = null      // Measured with a heavier picture
+        else if(saved.version !== 4)
             saved = {}
 
         // Low or High picked by the visitor stays. Until then it follows the device. Sharpness always follows the frame rate
@@ -45,7 +53,7 @@ export class Quality
 
     get settings()
     {
-        return Quality.TIERS[this.tier]
+        return (this.isMobile ? Quality.MOBILE_TIERS : Quality.TIERS)[this.tier]
     }
 
     guess()
@@ -81,6 +89,8 @@ export class Quality
         this.isAuto = false
         this.isSteady = false
         this.state = null
+        this.rest = 8
+        this.isLimited = this.isTrying = false
         this.set(tier, 1)
     }
 
@@ -98,21 +108,38 @@ export class Quality
 
     save()
     {
-        try { localStorage.setItem(Quality.STORAGE_KEY, JSON.stringify({ [this.isAuto ? 'learned' : 'choice']: this.tier, scale: this.scale, version: 3 })) } catch(error) {}
+        try { localStorage.setItem(Quality.STORAGE_KEY, JSON.stringify({ [this.isAuto ? 'learned' : 'choice']: this.tier, scale: this.scale, version: 4 })) } catch(error) {}
     }
 
     // Still too slow for every image of the screen: an even rhythm looks smoother than a changing one
     setSteady(frame)
     {
-        if(this.isMobile && frame > 1 / 34)
-            this.isSteady = true
+        if(!this.isMobile || frame <= 1 / 34)
+            return
+        // One slow moment isn't enough
+        this.slow = (this.slow ?? 0) + 1
+        if(this.slow < 3)
+            return
+        this.slow = 0
+        this.isSteady = true
+        this.steadyTime = 0
+        this.rest = Math.min((this.rest ?? 8) * 2, 90)
     }
 
     // Called every frame with the real time between two frames
     follow(delta)
     {
         if(this.isSteady)
-            return
+        {
+            // It may have been a hot phone or a heavy place: try all the images again, less and less often
+            this.steadyTime += Math.min(delta, 0.1)
+            if(this.steadyTime < this.rest)
+                return
+            this.isSteady = false
+            this.slow = 2
+            this.state = null
+            this.isTrying = true
+        }
         const state = this.state ??= { deltas: [], wait: 1.5, calm: 0, tried: null, failures: 0, stuck: 0 }
 
         // Loading, or back from another tab
@@ -141,6 +168,19 @@ export class Quality
 
         if(frame > 1 / 48)
         {
+            // The try failed: back to the even rhythm, with the same picture
+            if(this.isTrying)
+            {
+                this.isTrying = false
+                this.setSteady(frame)
+                if(this.isSteady)
+                    return
+            }
+
+            // The processor is the limit, not the pixels
+            if(this.isLimited)
+                return this.setSteady(frame)
+
             // The last step up was too much
             if(state.tried)
             {
@@ -156,9 +196,9 @@ export class Quality
             if(state.stuck >= 2)
             {
                 // Fewer pixels didn't help, so they can come back
-                this.setSteady(frame)
-                if(this.isSteady)
-                    this.set(this.tier, Math.max(this.scale, 0.7))
+                this.isLimited = this.isMobile
+                if(this.isLimited && this.scale < 0.7)
+                    change(this.tier, 0.7)
                 return
             }
 
@@ -174,6 +214,9 @@ export class Quality
             return
         }
 
+        this.slow = 0
+        this.isTrying = false
+        this.isLimited = false
         state.before = null
         state.stuck = 0
         state.calm += time
@@ -182,7 +225,7 @@ export class Quality
         if(state.tried && state.calm > 6)
             state.tried = null
         const isResting = (this.game.physicalVehicle?.xzSpeed ?? 0) < 1
-        if(isResting && state.failures < 2 && !state.tried && state.calm > 8 * (1 + state.failures * 4))
+        if((isResting || this.scale < 0.7) && state.failures < 2 && !state.tried && state.calm > 8 * (1 + state.failures * 4))
         {
             const now = { tier: this.tier, scale: this.scale }
             if(this.scale < 1)

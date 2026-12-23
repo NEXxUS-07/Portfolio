@@ -1,5 +1,5 @@
 import { hashBlur } from 'three/examples/jsm/tsl/display/hashBlur.js'
-import { convertToTexture, Fn, mix, nodeObject, uniform, uv } from 'three/tsl'
+import { convertToTexture, Fn, If, mix, nodeObject, uniform, uv } from 'three/tsl'
 import { Node } from 'three/webgpu'
 
 class CheapDOFNode extends Node
@@ -32,9 +32,16 @@ class CheapDOFNode extends Node
 			// return vec4(vec3(strength), 1)
 
 			// Hash blur
-			const blurOutput = hashBlur(this.textureNode, strength.mul(this.amount), {
-				repeats: this.repeats,
-				premultipliedAlpha: true
+			const result = this.textureNode.toVar()
+
+			// Behind the bike everything is sharp: 25 reads per pixel for nothing
+			If(this.amount.greaterThan(0.00005), () =>
+			{
+				const blurOutput = hashBlur(this.textureNode, strength.mul(this.amount), {
+					repeats: this.repeats,
+					premultipliedAlpha: true
+				})
+				result.assign(mix(this.textureNode, blurOutput, strength))
 			})
 
 			// // Box blur
@@ -45,7 +52,7 @@ class CheapDOFNode extends Node
 
 			// return blurOutput
 
-			return mix(this.textureNode, blurOutput, strength)
+			return result
 		} )()
 
 		return outputNode
