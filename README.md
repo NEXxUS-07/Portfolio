@@ -10,8 +10,6 @@
 
 </div>
 
-Final-year B.Tech Information Science student from Puttur, India, graduating in 2027. Looking for an entry-level role in software, AI/ML or cybersecurity.
-
 ## What's in the world
 
 | Start | Career | Drone view |
