@@ -44,6 +44,7 @@ import { KonamiCode } from './KonamiCode.js'
 import { Achievements } from './Achievements.js'
 import { Notifications } from './Notifications.js'
 import { Quality } from './Quality.js'
+import { Batches } from './Batches.js'
 import { Readout } from './Readout.js'
 import { Warmup } from './Warmup.js'
 import { TurnPhone } from './TurnPhone.js'
@@ -222,6 +223,8 @@ export class Game
             PreRenderer.render()
 
         this.readout = new Readout()
+        if(!/nobatch/.test(location.hash))
+            this.batches = new Batches()
 
         // Everything ready to draw before the visitor can start
         await new Warmup().run((progress) => { this.world.intro.updateProgress(0.75 + progress * 0.25) })

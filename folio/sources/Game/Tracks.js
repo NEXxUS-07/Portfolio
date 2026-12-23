@@ -75,6 +75,12 @@ export class Tracks
 
     update()
     {
+        // Every second image is enough on phones
+        this.isSkipped = this.game.quality.level === 1 && !this.isSkipped
+        if(this.isSkipped)
+            return
+
+        this.game.terrain?.tracksDelta.value.copy(this.focusPoint)
         this.camera.position.x = this.focusPoint.x
         this.camera.position.z = this.focusPoint.y
 

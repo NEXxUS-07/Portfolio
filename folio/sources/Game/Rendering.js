@@ -43,7 +43,7 @@ export class Rendering
         this.renderer = new THREE.WebGPURenderer({
             canvas: this.game.canvasElement,
             powerPreference: 'high-performance',
-            forceWebGL: false,
+            forceWebGL: /webgl/i.test(location.hash),     // To compare both on a device
             antialias: false
         })
         this.renderer.setSize(this.game.viewport.width, this.game.viewport.height)
@@ -76,6 +76,30 @@ export class Rendering
 
         return this.renderer
             .init()
+            .then(() => { this.setUploads() })
+    }
+
+    // The values of an object are sent in up to ten small pieces. Sending the stretch between the first and the last at once is faster
+    setUploads()
+    {
+        const { backend } = this.renderer
+        if(!backend.isWebGPUBackend)
+            return
+        const updateBinding = backend.updateBinding.bind(backend)
+        const stretch = { start: 0, count: 0 }
+        backend.updateBinding = (binding) =>
+        {
+            const ranges = binding.updateRanges
+            if(ranges?.length > 1)
+            {
+                const last = ranges[ranges.length - 1]
+                stretch.start = ranges[0].start
+                stretch.count = last.start + last.count - stretch.start
+                ranges.length = 0
+                ranges.push(stretch)        // Three.js clears it afterwards
+            }
+            updateBinding(binding)
+        }
     }
 
     // A phone that can't reach more than about 30 images gets them at an even rhythm
@@ -98,6 +122,18 @@ export class Rendering
 
         this.bloomPass = bloom(scenePassColor)
         this.bloomPass._nMips = this.game.quality.level === 0 ? 5 : 2
+        // The glow is soft: every second image is enough on phones
+        if(this.game.quality.level === 1)
+        {
+            const updateBefore = this.bloomPass.updateBefore.bind(this.bloomPass)
+            let isSkipped = true
+            this.bloomPass.updateBefore = (frame) =>
+            {
+                isSkipped = !isSkipped
+                if(!isSkipped)
+                    return updateBefore(frame)
+            }
+        }
         this.bloomPass.threshold.value = 1
         this.bloomPass.strength.value = 0.25
         this.bloomPass.smoothWidth.value = 1

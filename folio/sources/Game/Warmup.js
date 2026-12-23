@@ -21,6 +21,10 @@ export class Warmup
             if(!child.isMesh && !child.isSprite && !child.isPoints && !child.isLine)
                 return
 
+            // Drawn by a batch
+            if(child.layers.mask === 0)
+                return
+
             // Never shown on phones
             if(this.game.quality.level === 1 && child === this.game.world.snow.mesh)
                 return

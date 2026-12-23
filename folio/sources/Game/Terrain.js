@@ -199,9 +199,6 @@ export class Terrain
     update()
     {
         // Tracks delta
-        this.tracksDelta.value.set(
-            this.game.tracks.focusPoint.x,
-            this.game.tracks.focusPoint.y
-        )
+        // The tracks move their own centre, once drawn
     }
 }

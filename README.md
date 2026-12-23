@@ -61,6 +61,7 @@ Hold anywhere for the thumb stick: slide sideways to turn, pull down to go back.
 
 - **Two graphics settings**, as in folio-2025, under Menu → Options: High (computers) and Low (phones). The sharpness follows the frame rate. On phones High is sharper with finer shadows, without the blur at the top and bottom.
 - **No long freezes while riding:** everything is drawn once behind the loading screen, so almost no shader is left to build on the road (`folio/sources/Game/Warmup.js`).
+- **Drawn together:** the hundreds of separate objects seen from behind the bike are packed in a few batches (`folio/sources/Game/Batches.js`).
 - **Lighter bike and rider on phones** (`folio/scripts/bike-lite.mjs`), and only what the camera can see is drawn.
 - **Check a device:** open [kaushiknexx.vercel.app/#fps](https://kaushiknexx.vercel.app/#fps) to see its real frame rate, freezes and resolution.
 

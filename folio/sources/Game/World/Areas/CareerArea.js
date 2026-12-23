@@ -332,6 +332,8 @@ export class CareerArea extends Area
             }
 
             line.elevationTarget = line.isUp ? this.lines.activeElevation : 0
+            if(line.textMesh)
+                line.textMesh.visible = line.labelReveal.value > 0
             line.stone.position.y += (line.elevationTarget - line.stone.position.y) * this.game.ticker.deltaScaled * 3
 
             // Position
