@@ -20,16 +20,18 @@ Final-year B.Tech Information Science student from Puttur, India, graduating in 
 | :---: | :---: | :---: |
 | ![Name letters and the dirt bike](docs/start.jpg) | ![The career road](docs/career.jpg) | ![The race circuit](docs/circuit.jpg) |
 
-| Desert | Snow land |
+| Fire canyon | Ice ring |
 | :---: | :---: |
-| ![Jumping over coins in the desert](docs/desert.jpg) | ![Riding over the music tiles in the snow](docs/snow.jpg) |
+| ![Racing rivals through the desert canyon](docs/desert.jpg) | ![Dodging bombs on the blue ice road](docs/snow.jpg) |
 
 - **Career:** education and internships light up along a road from 2017 to 2027.
 - **Projects:** SkinFair AI, NEXXSNAP, a WiFi security toolkit and a steganography toolkit.
 - **Lab:** skills, certificates and awards.
 - **Social:** links to the resume, GitHub, LinkedIn, email and more.
-- **Desert and snow land:** hills, ramps, boost pads, bounce pads, music tiles, block walls, a frozen lake and 80 coins to collect.
-- **The bike:** NEXXUS29, with working suspension, steering and unlockable paints.
+- **Fire canyon:** a volcano that throws lava, mines, TNT, spikes, rolling boulders, cannons and a bomber plane.
+- **Ice ring:** a fast road around a frozen lake, with ice spikes, giant snowballs, ski jumps, gift bombs and a helicopter.
+- **Three games in each land:** race three computer riders, survive 45 seconds of bombs, or blow up the crates before time runs out. Collect bombs to drop behind you, and ride over a rocket pad to shoot the aircraft down.
+- **The bike:** NEXXUS29, with working suspension, steering, unlockable paints and a two-stroke engine sound that changes gear.
 - **Shared by everyone:** whispers left around the map, and the ten best lap times.
 - **To find:** a race circuit, bowling, achievements, bike paints, whispers, weather, day and night, and secrets.
 
@@ -40,11 +42,12 @@ Final-year B.Tech Information Science student from Puttur, India, graduating in 
 | Ride | `W` `A` `S` `D` or arrows |
 | Boost | `Shift` |
 | Jump | `Space` |
+| Drop a bomb | `X` |
 | Interact | `Enter` |
 | Map | `M` |
 | Respawn | `R` |
 
-The picture sharpens itself up to 4K when the device keeps up, and steps down when it doesn't. Add `#4k` to the address to hold it at the maximum.
+Graphics are set to Auto: they start from a guess about your device, follow the frame rate, and remember what ran well. Choose Low, Medium, High or 4K yourself under Menu → Options, or add `#4k` to the address.
 
 Touch and gamepads work too. The full list is in the in-game menu.
 
@@ -71,7 +74,7 @@ npm run dev
 | `index.html` | Built homepage. Don't edit it by hand |
 | `reading.html` | Quick-read page |
 | `museum.html`, `museum/` | Earlier 3D museum, opened from the time machine ([notes](docs/museum.md)) |
-| `admin/`, `api/` | Owner dashboard: place signs and objects on the world map, remove whispers and lap times, edit the museum and quick-read page ([setup](docs/admin.md)) |
+| `admin/`, `api/` | Owner dashboard: place signs, traps and objects on the world map, remove whispers and lap times, edit the museum and quick-read page ([setup](docs/admin.md)) |
 | `assets/` | Resume, project images and fonts |
 
 `folio/scripts/` rebuilds the terrain and map (`terrain.py`), the sounds (`sounds.py`) and the bike (`bike.py`).
@@ -80,4 +83,4 @@ Whispers and lap times are stored in Redis through `api/studio.js`. Cookies, coi
 
 ## Credits
 
-The world is based on [folio-2025](https://github.com/brunosimon/folio-2025) by [Bruno Simon](https://bruno-simon.com), used under the [MIT license](folio/license.md). The desert, the snow land, the NEXXUS29 bike and the content are Kaushik's version. Music by Kounine, CC0.
+The world is based on [folio-2025](https://github.com/brunosimon/folio-2025) by [Bruno Simon](https://bruno-simon.com), used under the [MIT license](folio/license.md). The two lands and their games, the NEXXUS29 bike and the content are Kaushik's version. Music by Kounine, CC0.

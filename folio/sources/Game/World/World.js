@@ -29,6 +29,7 @@ import { Lanterns } from './Lanterns.js'
 import { Fences } from './Fences.js'
 import { Benches } from './Benches.js'
 import { Scenery } from './Scenery.js'
+import { Arena } from './Arena.js'
 import { Biomes } from './Biomes.js'
 
 export class World
@@ -81,6 +82,7 @@ export class World
             this.scenery = new Scenery()
             this.areas = new Areas()
             this.biomes = new Biomes()
+            this.arena = new Arena()
         }
         else if(step === 2)
         {

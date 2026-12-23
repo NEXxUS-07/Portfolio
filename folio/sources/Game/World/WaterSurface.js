@@ -12,10 +12,6 @@ export class WaterSurface
     {
         this.game = Game.getInstance()
 
-        this.hasRipples = false
-        this.hasIce = false
-        this.hasSplashes = false
-
         // Debug
         if(this.game.debug.active)
         {
@@ -108,7 +104,7 @@ export class WaterSurface
 
             ripples.assign(this.ripplesRatio.remap(0, 1, -1, -0.4).step(ripples))
 
-            return ripples
+            return ripples.mul(step(0.0001, this.ripplesRatio))
         })
 
         // Debug
@@ -148,10 +144,10 @@ export class WaterSurface
 
             // Deep water freezes too in the snow land, leaving a few cracks
             const depth = min(terrainData.b, mix(float(1), float(0.05), winter))
-            const ice = depth.remapClamp(0, this.iceRatio, 0, 1).toVar()
+            const ice = depth.div(this.iceRatio.max(0.0001)).clamp(0, 1).toVar()
             ice.assign(iceVoronoi.step(ice))
 
-            return ice
+            return ice.mul(step(0.0001, this.iceRatio))
         })
 
         // Debug
@@ -212,7 +208,7 @@ export class WaterSurface
             visible.assign(this.splashesRatio.step(visible))
             splash.assign(splash.mul(visible))
             
-            return splash
+            return splash.mul(step(0.0001, this.splashesRatio))
         })
 
         // Debug
@@ -254,16 +250,13 @@ export class WaterSurface
                 const value = float(0)
 
                 // Ripples
-                if(this.hasRipples)
-                    value.assign(max(value, ripplesNode(terrainData)))
+                value.assign(max(value, ripplesNode(terrainData)))
 
                 // Ice
-                if(this.hasIce)
-                    value.assign(max(value, iceNode(terrainData)))
+                value.assign(max(value, iceNode(terrainData)))
             
                 // Splashes
-                if(this.hasSplashes)
-                    value.assign(max(value, splashesNode()))
+                value.assign(max(value, splashesNode()))
 
                 // Shore
                 value.assign(max(value, shoreNode(terrainData)))
@@ -286,7 +279,7 @@ export class WaterSurface
 
             // Hash blur
             const blurOutput = hashBlur(viewportSharedTexture(screenUV), 0.01, {
-                repeats: 25,
+                repeats: 10,
                 premultipliedAlpha: true
             })
 
@@ -332,22 +325,16 @@ export class WaterSurface
         })()
 
         // Quality
-        const qualityChange = (level) =>
+        const update = () =>
         {
-            if(level === 0)
-            {
-                material.outputNode = blurredOutput
-            }
-            else if(level === 1)
-            {
-                material.outputNode = baseOutput
-            }
-            
+            const output = this.game.quality.settings.blur ? blurredOutput : baseOutput
+            if(output === material.outputNode)
+                return
+            material.outputNode = output
             material.needsUpdate = true
         }
-        qualityChange(this.game.quality.level)
-        this.game.quality.events.on('change', qualityChange)
-
+        update()
+        this.game.quality.events.on('tier', update)
 
         // const baseOutput = material.outputNode
         // material.outputNode = Fn(() =>
@@ -390,7 +377,8 @@ export class WaterSurface
         this.mesh.scale.setScalar(halfExtent * 2)
 
         this.mesh.position.y = this.game.water.surfaceElevation
-        this.mesh.castShadow = true
+        this.mesh.castShadow = this.game.quality.settings.details
+        this.game.quality.events.on('tier', () => { this.mesh.castShadow = this.game.quality.settings.details })
         this.mesh.receiveShadow = true
         // this.mesh.renderOrder = -1
         this.game.scene.children.unshift(this.mesh)
@@ -431,24 +419,6 @@ export class WaterSurface
         this.mesh.position.x = this.game.view.optimalArea.position.x
         this.mesh.position.z = this.game.view.optimalArea.position.z
         this.mesh.renderOrder = 1
-
-        // Material
-        const hasRipples = this.ripplesRatio.value > 0.0001
-        const hasIce = this.iceRatio.value > 0.0001
-        const hasSplashes = this.splashesRatio.value > 0.0001
-
-        if(
-            hasRipples !== this.hasRipples ||
-            hasIce !== this.hasIce ||
-            hasSplashes !== this.hasSplashes
-        )
-        {
-            this.hasRipples = hasRipples
-            this.hasIce = hasIce
-            this.hasSplashes = hasSplashes
-            
-            this.setMaterial()
-        }
 
         // Ice
         const friction = lerp(0.5, 0.02, this.iceRatio.value)

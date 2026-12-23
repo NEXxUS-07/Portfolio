@@ -8,7 +8,7 @@ const pages=[
  ['experience','Experience','2024 – 2025 · Internships','From building web applications at Zephyr to assessing web vulnerabilities with Internshala Trainings.','View internships'],
  ['skills','Technical skills','Engineering · AI · Security','I work across the stack, from training models in PyTorch to testing applications with Playwright.','Browse skills'],
  ['education','Education','2024 – 2027 · Nitte','I’m pursuing a B.Tech in Information Science and Engineering at NMAM Institute of Technology.','View education'],
- ['awards','Recognition','Certifications & awards','I received the Best Intern award at Zephyr and scored 88% in Ethical Hacking with AI training.','View credentials'],
+ ['awards','Recognition','Certifications & awards','I received the Best Intern award at Zephyr and completed Ethical Hacking with AI training.','View credentials'],
  ['contact','Get in touch','Puttur, Karnataka · India','I’m looking for an entry-level role in software development, machine learning or cybersecurity.','Contact me']
 ];
 if(projects){

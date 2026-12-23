@@ -81,8 +81,33 @@ export const props = {
     lamp: { build: () => [ tube(0.07, 0.11, 2.7, 6, '#35405e', [ 0, 1.35, 0 ]), box(0.5, 0.08, 0.5, '#35405e', [ 0, 2.72, 0 ]), cone(0.45, 0.35, 4, '#f4faff', [ 0, 3.4, 0 ], [ 0, Math.PI / 4, 0 ]) ], glow: [ [ 0.23, 3, '#ffd27a' ] ], colliders: [ post(0.14, 1.5) ] },
     iceArch: { build: () => [ - 1, 1 ].flatMap(s => [ tube(0.9, 1.2, 4.4, 6, '#a8dcf8', [ 0, 2.2, s * 6 ]), rock(1.3, '#f4faff', [ 0, 0.5, s * 6 ]) ]).concat([ - 2, - 1, 0, 1, 2 ].map(i => box(1.5, 1.3, 2.6, i % 2 ? '#c8ecff' : '#8fd0f4', [ 0, 5.4 - i * i * 0.28, i * 2.55 ], [ i * 0.2, 0, 0 ]))), colliders: [ cuboid(0.9, 2.2, 0.9, [ 0, 2.2, 6 ]), cuboid(0.9, 2.2, 0.9, [ 0, 2.2, - 6 ]) ] },
 
+    // Fire canyon
+    volcano: { build: () => [ tube(3.4, 11.5, 9, 12, '#5a2230', [ 0, 4.5, 0 ]), tube(3.7, 5.2, 2, 12, '#8c3230', [ 0, 8.4, 0 ]), tube(3, 3, 0.3, 12, '#ff6a1c', [ 0, 9.3, 0 ]),
+        ...[ 0.3, 1.7, 2.9, 4.1, 5.4 ].map((a, i) => box(6.5 - i % 2 * 2, 0.35, 0.8, i % 2 ? '#ffb02c' : '#ff6a1c', [ Math.cos(a) * (6.3 - i % 2), 6.1 + i % 2 * 0.8, Math.sin(a) * (6.3 - i % 2) ], [ 0, - a, - 0.84 ])),
+        ...[ 0, 1, 2, 3, 4, 5, 6 ].map(i => rock(1.5 + i % 3 * 0.5, '#3d1a26', [ Math.cos(i * 0.9) * 11.5, 0.5, Math.sin(i * 0.9) * 11.5 ], [ i, i * 2, 0 ])) ],
+        glow: [ [ 1.9, 9, '#ff7a1c' ] ], colliders: [ { shape: 'cylinder', size: [ 1.5, 11 ], position: [ 0, 1.5, 0 ] }, { shape: 'cylinder', size: [ 1.5, 8 ], position: [ 0, 4.5, 0 ] }, { shape: 'cylinder', size: [ 2, 4.6 ], position: [ 0, 8, 0 ] } ] },
+    peak: { build: () => [ cone(9, 15, 7, '#7f9cc8', [ 0, 7.4, 0 ]), cone(6, 10.2, 7, '#f6fbff', [ 0, 10.2, 0 ], [ 0, 0.25, 0 ]), cone(5.5, 8, 6, '#6c8bbb', [ 6, 3.9, 3 ]), cone(3.4, 5.1, 6, '#f6fbff', [ 6, 5.7, 3 ], [ 0, 0.3, 0 ]), cone(4.6, 6.6, 6, '#7f9cc8', [ - 5.5, 3.2, 4 ]), cone(2.7, 4, 6, '#f6fbff', [ - 5.5, 4.8, 4 ], [ 0, 0.3, 0 ]) ],
+        colliders: [ { shape: 'cylinder', size: [ 2, 8 ], position: [ 0, 2, 0 ] }, { shape: 'cylinder', size: [ 2, 4 ], position: [ 6, 2, 3 ] }, { shape: 'cylinder', size: [ 2, 3.4 ], position: [ - 5.5, 2, 4 ] } ] },
+
+    // Things that explode
+    tnt: { build: () => [ box(1.1, 1.1, 1.1, '#ff2f2a', [ 0, 0.55, 0 ]), box(1.14, 0.34, 1.14, '#ffe14a', [ 0, 0.55, 0 ]), ...[ 0, 1 ].flatMap(k => [ - 1, 1 ].map(s => box(k ? 0.05 : 0.7, 0.14, k ? 0.7 : 0.05, '#2a1420', [ k ? s * 0.57 : 0, 0.55, k ? 0 : s * 0.57 ]))), tube(0.05, 0.05, 0.4, 5, '#2a1420', [ 0, 1.25, 0 ]) ], glow: [ [ 0.1, 1.48, '#ff8a2c' ] ], colliders: [ cuboid(0.55, 0.55, 0.55) ], mass: 0.06, step: 1.12, explosive: true },
+    giftBomb: { build: () => [ ball(0.68, '#232a4a', [ 0, 0.68, 0 ]), box(1.42, 0.18, 0.18, '#ff3a5a', [ 0, 0.68, 0 ]), box(0.18, 0.18, 1.42, '#ff3a5a', [ 0, 0.68, 0 ]), part(new THREE.TorusGeometry(0.69, 0.08, 5, 14), '#ff3a5a', [ 0, 0.68, 0 ]), tube(0.16, 0.2, 0.2, 8, '#8fa9c4', [ 0, 1.4, 0 ]), tube(0.03, 0.03, 0.3, 5, '#f4faff', [ 0, 1.6, 0 ]) ], glow: [ [ 0.11, 1.8, '#ff5a7a' ] ], colliders: [ sphere(0.68) ], mass: 0.06, explosive: true },
+    mine: { build: () => [ tube(0.75, 0.9, 0.22, 12, '#2a2433', [ 0, 0.11, 0 ]), tube(0.5, 0.55, 0.12, 12, '#4a4458', [ 0, 0.27, 0 ]), ...[ 0, 1, 2, 3, 4, 5 ].map(i => cone(0.09, 0.22, 5, '#8a86a0', [ Math.cos(i * 1.05) * 0.75, 0.3, Math.sin(i * 1.05) * 0.75 ])) ], glow: [ [ 0.17, 0.4, '#ff2a2a' ] ], arena: 'mine', radius: 1.7 },
+
+    // Traps
+    spikes: { build: () => [ - 1.5, - 0.5, 0.5, 1.5 ].flatMap(z => [ - 0.9, 0, 0.9 ].map(x => cone(0.24, 1.5, 6, '#d9d3cc', [ x, 0.75, z * 1.35 ]))), arena: 'spikes', radius: 1.7, halfWidth: 2.9 },
+    iceSpikes: { build: () => [ - 1.5, - 0.5, 0.5, 1.5 ].flatMap(z => [ - 0.9, 0, 0.9 ].map((x, i) => cone(0.34, 1.7 + i % 2 * 0.5, 5, i % 2 ? '#5cc8ff' : '#d5f6ff', [ x, 0.85, z * 1.35 ]))), arena: 'spikes', radius: 1.7, halfWidth: 2.9, shine: 1.2 },
+    roller: { build: () => [ - 1, 1 ].flatMap(s => [ box(1.6, 0.7, 3.2, '#8c3f2c', [ 0, 0.35, s * 12 ]), box(0.3, 2.2, 0.3, '#5a3320', [ 0, 1.1, s * 10.3 ]), cone(0.5, 0.7, 4, '#ffe14a', [ 0, 2.5, s * 10.3 ]) ]), arena: 'roller' },
+    avalanche: { build: () => [ - 1, 1 ].flatMap(s => [ box(1.6, 0.7, 3.2, '#dcebfa', [ 0, 0.35, s * 12 ]), box(0.3, 2.2, 0.3, '#35405e', [ 0, 1.1, s * 10.3 ]), cone(0.5, 0.7, 4, '#ff5a7a', [ 0, 2.5, s * 10.3 ]) ]), arena: 'roller' },
+    cannon: { build: () => [ box(1.8, 0.7, 1.6, '#7a4a2a', [ 0, 0.55, 0 ]), ...[ - 1, 1 ].map(s => tube(0.6, 0.6, 0.25, 10, '#4a2a22', [ - 0.1, 0.6, s * 0.95 ], [ Math.PI / 2, 0, 0 ])), tube(0.42, 0.62, 2.6, 10, '#2a2433', [ 0.6, 1.6, 0 ], [ 0, 0, - 0.9 ]), tube(0.52, 0.52, 0.3, 10, '#ff4d3a', [ 1.55, 2.35, 0 ], [ 0, 0, - 0.9 ]) ], colliders: [ cuboid(1, 0.9, 1) ], arena: 'cannon' },
+
+    // Help for the rider
+    bombBox: { build: () => [ box(1, 0.2, 1, '#35235c', [ 0, - 0.9, 0 ]), ball(0.42, '#232a4a', [ 0, 0, 0 ]), tube(0.12, 0.14, 0.16, 7, '#ffe14a', [ 0, 0.46, 0 ]) ], glow: [ [ 0.1, 0.62, '#ffb02c' ] ], arena: 'bombBox', radius: 1.7, lift: 1 },
+    rocketPad: { build: () => [ tube(1.5, 1.7, 0.2, 6, '#35235c', [ 0, 0.1, 0 ]), tube(1.1, 1.1, 0.1, 6, '#3cb4ff', [ 0, 0.23, 0 ]), tube(0.22, 0.22, 1.3, 8, '#ffffff', [ 0, 1.1, 0 ]), cone(0.22, 0.5, 8, '#ff3a3a', [ 0, 2, 0 ]), box(0.8, 0.4, 0.06, '#ff3a3a', [ 0, 0.62, 0 ]), box(0.06, 0.4, 0.8, '#ff3a3a', [ 0, 0.62, 0 ]) ], arena: 'rocketPad', radius: 1.8, shine: 1.2 },
+
     // Play
     ramp: { build: () => [ part(wedge(), '#e8542f'), ...[ - 1.2, 0, 1.2 ].map(z => box(3.6, 0.06, 0.35, '#fff1d8', [ 0.2, 0.98, z ], [ 0, 0, Math.atan2(1.7, 5) ])) ], colliders: [ { shape: 'hull', points: slope } ] },
+    skiJump: { build: () => [ part(wedge(), '#3a7bff'), ...[ - 1.2, 0, 1.2 ].map(z => box(3.6, 0.06, 0.35, '#f4faff', [ 0.2, 0.98, z ], [ 0, 0, Math.atan2(1.7, 5) ])) ], colliders: [ { shape: 'hull', points: slope } ] },
     boost: { build: () => [ box(4, 0.1, 3.4, '#35235c', [ 0, 0.05, 0 ]), ...[ - 1.1, 0.1, 1.3 ].flatMap(x => [ - 1, 1 ].map(s => box(1.5, 0.06, 0.4, '#4affd4', [ x - 0.3, 0.12, s * 0.52 ], [ 0, s * 0.75, 0 ]))) ], trigger: 'boost', radius: 2.2, flat: true, shine: 1.3 },
     bounce: { build: () => [ tube(1.7, 1.9, 0.35, 14, '#5b3a8c', [ 0, 0.17, 0 ]), tube(1.45, 1.45, 0.2, 14, '#ff4f9a', [ 0, 0.42, 0 ]), tube(0.6, 0.6, 0.22, 14, '#ffe14a', [ 0, 0.43, 0 ]) ], trigger: 'bounce', radius: 1.8, shine: 1.15 },
     coin: { build: () => [ tube(0.55, 0.55, 0.14, 14, '#ffc62c', [ 0, 0, 0 ], [ Math.PI / 2, 0, 0 ]), tube(0.36, 0.36, 0.18, 14, '#fff0a0', [ 0, 0, 0 ], [ Math.PI / 2, 0, 0 ]) ], trigger: 'coin', radius: 1.7, lift: 1.1, step: 1.3, shine: 1.5 },
@@ -97,5 +122,30 @@ NOTES.forEach((color, i) =>
 {
     props[`note${i}`] = { build: () => [ box(2, 0.12, 5, '#2a2030', [ 0, 0.06, 0 ]), box(1.8, 0.14, 4.8, color, [ 0, 0.1, 0 ]) ], trigger: 'note', note: i, radius: 1.15, halfWidth: 2.6, flat: true, shine: 1 }
 })
+
+
+const wheels = (x, r = 0.42) => [ - x, x ].flatMap(px => [ tube(r, r, 0.2, 12, '#1c1822', [ px, r, 0 ], [ Math.PI / 2, 0, 0 ]), tube(r * 0.55, r * 0.55, 0.22, 8, '#cfd3dc', [ px, r, 0 ], [ Math.PI / 2, 0, 0 ]) ])
+export const machines = {
+    // Rival on a dirt bike, forward is +x
+    rival: (main, second) => [ ...wheels(0.78),
+        box(1.1, 0.22, 0.24, main, [ 0.05, 0.98, 0 ], [ 0, 0, 0.06 ]), box(0.5, 0.4, 0.3, '#3a3644', [ 0, 0.62, 0 ]), box(0.75, 0.08, 0.26, main, [ - 0.85, 1.12, 0 ], [ 0, 0, - 0.3 ]), box(0.55, 0.07, 0.24, main, [ 0.95, 1.0, 0 ], [ 0, 0, - 0.15 ]), box(0.08, 0.95, 0.22, '#cfd3dc', [ 0.65, 0.85, 0 ], [ 0, 0, 0.35 ]), box(0.1, 0.08, 0.95, '#1c1822', [ 0.45, 1.36, 0 ]), box(0.06, 0.34, 0.3, second, [ 0.62, 1.28, 0 ], [ 0, 0, 0.3 ]),
+        box(0.42, 0.72, 0.44, second, [ - 0.2, 1.6, 0 ], [ 0, 0, - 0.35 ]), ball(0.27, main, [ 0.1, 2.12, 0 ]), box(0.12, 0.16, 0.34, '#15121c', [ 0.33, 2.12, 0 ]), box(0.3, 0.05, 0.3, second, [ 0.3, 2.32, 0 ]), ...[ - 1, 1 ].flatMap(s => [ box(0.62, 0.14, 0.14, main, [ 0.18, 1.6, s * 0.34 ], [ 0, 0, - 0.55 ]), box(0.2, 0.75, 0.2, '#2a2433', [ 0.02, 0.98, s * 0.27 ], [ 0, 0, 0.3 ]) ]) ],
+    plane: () => [ tube(0.55, 0.28, 4.2, 9, '#e0342c', [ - 0.2, 0, 0 ], [ 0, 0, - Math.PI / 2 ]), tube(0.6, 0.56, 0.7, 9, '#ffe14a', [ 2.1, 0, 0 ], [ 0, 0, - Math.PI / 2 ]), ...[ - 0.35, 0.95 ].map(y => box(1.15, 0.09, 6.6, y > 0 ? '#ffe9c9' : '#e0342c', [ 0.7, y, 0 ])), ...[ - 2.2, - 1, 1, 2.2 ].map(z => box(0.08, 1.3, 0.08, '#5a3320', [ 0.7, 0.3, z ])), box(0.8, 0.08, 2.4, '#ffe9c9', [ - 2.1, 0.1, 0 ]), box(0.8, 0.95, 0.09, '#e0342c', [ - 2.15, 0.55, 0 ]), ball(0.3, '#5a3320', [ - 0.2, 0.62, 0 ]), ...[ - 1, 1 ].map(s => tube(0.26, 0.26, 0.14, 9, '#1c1822', [ 1, - 0.95, s * 0.7 ], [ Math.PI / 2, 0, 0 ])), ...[ - 2.4, 2.4 ].map(z => box(0.6, 0.02, 0.6, '#2a2433', [ 0.7, 1.01, z ])) ],
+    planeRotor: () => [ box(0.08, 2.4, 0.2, '#5a3320'), box(0.08, 0.2, 2.4, '#5a3320'), ball(0.18, '#ffe14a') ],
+    heli: () => [ ball(1.05, '#2b6cff', [ 0.4, 0, 0 ], [ 0, 0, 0 ], [ 1.35, 1, 0.95 ]), ball(0.8, '#bfeaff', [ 1.05, 0.1, 0 ], [ 0, 0, 0 ], [ 1.05, 0.85, 0.95 ]), tube(0.28, 0.14, 3.2, 7, '#2b6cff', [ - 2.2, 0.2, 0 ], [ 0, 0, Math.PI / 2 ]), box(0.6, 1.1, 0.1, '#ffffff', [ - 3.6, 0.55, 0 ]), box(0.4, 0.08, 1.3, '#ffffff', [ - 3.2, 0.25, 0 ]), tube(0.1, 0.1, 0.6, 6, '#35405e', [ 0.2, 1.2, 0 ]), ...[ - 1, 1 ].flatMap(s => [ box(2.8, 0.1, 0.14, '#ffffff', [ 0.3, - 1.35, s * 0.8 ]), box(0.08, 0.6, 0.08, '#35405e', [ 0.9, - 1.05, s * 0.7 ]), box(0.08, 0.6, 0.08, '#35405e', [ - 0.3, - 1.05, s * 0.7 ]) ]) ],
+    heliRotor: () => [ box(6.4, 0.06, 0.28, '#1c2438'), box(0.28, 0.06, 6.4, '#1c2438') ],
+    bomb: () => [ ball(0.42, '#1c1822'), tube(0.1, 0.13, 0.2, 7, '#8a86a0', [ 0, 0.45, 0 ]), ball(0.09, '#ff8a2c', [ 0, 0.62, 0 ]) ],
+    lava: () => [ rock(0.6, '#ff5a1c'), rock(0.42, '#ffc02c', [ 0.2, 0.25, 0.1 ]) ],
+    ice: () => [ rock(0.55, '#8be4ff'), rock(0.4, '#ffffff', [ 0.2, 0.25, 0.1 ]) ],
+    rocket: () => [ tube(0.16, 0.16, 1.1, 8, '#ffffff', [ 0, 0, 0 ], [ 0, 0, - Math.PI / 2 ]), cone(0.16, 0.4, 8, '#ff3a3a', [ 0.75, 0, 0 ], [ 0, 0, - Math.PI / 2 ]), box(0.35, 0.7, 0.05, '#ff3a3a', [ - 0.4, 0, 0 ]), box(0.35, 0.05, 0.7, '#ff3a3a', [ - 0.4, 0, 0 ]), ball(0.2, '#ffc02c', [ - 0.65, 0, 0 ]) ],
+    boulder: () => [ part(new THREE.IcosahedronGeometry(1.5, 1), '#a8502f'), rock(0.7, '#c4643f', [ 0.9, 0.7, 0 ]), rock(0.6, '#8c3f2c', [ - 0.8, - 0.5, 0.8 ]) ],
+    snowBoulder: () => [ part(new THREE.IcosahedronGeometry(1.7, 2), '#ffffff'), rock(0.7, '#cfe3fb', [ 1, 0.8, 0.2 ]), rock(0.6, '#b4d2f7', [ - 0.9, - 0.6, 0.9 ]) ]
+}
+export const buildMachine = (name, ...options) =>
+{
+    const geometry = mergeGeometries(machines[name](...options))
+    geometry.setAttribute('tint', new THREE.Float32BufferAttribute(new Float32Array(geometry.attributes.position.count * 3).fill(name === 'lava' ? 2.5 : 1.1), 3))
+    return geometry
+}
 
 export const buildProp = (name) => mergeGeometries(props[name].build())

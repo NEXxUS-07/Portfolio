@@ -9,16 +9,16 @@
 
 ## World map
 
-Open /admin and choose World map. Pick a thing, tap the map to place it, drag its pin to move it. Tap a pin to set its type, title, details, link, image, turn and size, or to duplicate or delete it. A thing with a title and details, a link or an image gets a marker that riders can open. Titles show on signs, images on picture boards. The map holds 200 things. Press Publish changes, then reload the portfolio. No deployment is needed.
+Open /admin and choose World map in the menu. Pick a thing, tap the map to place it, drag its pin to move it. Tap a pin to set its type, title, details, link, image, turn and size, or to duplicate or delete it. A thing with a title and details, a link or an image gets a marker that riders can open. Titles show on signs, images on picture boards. The map holds 200 things. Press Publish changes, then reload the portfolio. No deployment is needed.
 
 ## Whispers and lap times
 
-Visitors share the latest 30 whispers and the best lap times (the top ten show in the game, 100 are kept). Whispers are limited to 30 characters, with links and common offensive words refused, and each connection is rate limited. Lap times come from the visitor's browser, so a determined visitor can send a false one. Delete either from the Whispers & times tab.
+Visitors share the latest 30 whispers and the best lap times (the top ten show in the game, 100 are kept). Whispers are limited to 30 characters, with links and common offensive words refused, and each connection is rate limited. Lap times come from the visitor's browser, so a determined visitor can send a false one. Delete either under Riders.
 
 ## Editing
 
-Content starts from admin/defaults.json. Add up to ten projects. Use short titles, concise summaries and landscape images. Original projects retain their custom walkthrough unless detached. Media accepts JPEG, PNG or WebP. Résumé accepts PDF. Each upload is limited to 3 MB and is stored immediately under a public random URL. Avoid sensitive uploads. Replacement and deletion remove references on publish. Previous files stay in Redis and original assets remain in Git. Back up Redis before removing any unreferenced files.
+Content starts from admin/defaults.json. Add up to ten projects, and use Move up and Move down to order them. Use short titles, concise summaries and landscape images. Original projects retain their custom walkthrough unless detached. Media accepts JPEG, PNG or WebP. Résumé accepts PDF. Each upload is limited to 3 MB and is stored immediately under a public random URL. Avoid sensitive uploads. Replacement and deletion remove references on publish. Previous files stay in Redis and original assets remain in Git. Back up Redis before removing any unreferenced files.
 
 Publish updates both views on the next load without a deployment. Drafts are in memory only. Sessions last one hour. If sign-in expires, sign back in on the same tab. Stale edits are rejected. Reload to get the current version. The bundled site acts as a fallback when storage is unavailable. Static fallback content can differ from published data.
 
-Analytics counts page loads in UTC over 30 days, including repeats. It does not identify unique visitors or filter bots. Public counters can be inflated. Check storage usage as media accumulates. Configure Vercel firewall rate limits for /api/studio if needed.
+Overview counts page loads in UTC over 30 days, including repeats. It does not identify unique visitors or filter bots. Public counters can be inflated. Check storage usage as media accumulates. Configure Vercel firewall rate limits for /api/studio if needed.

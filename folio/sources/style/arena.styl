@@ -1,0 +1,146 @@
+.arena
+    display none
+    position absolute
+    inset 0
+    pointer-events none
+    color #ffffff
+    font-family "Nunito", sans-serif
+    user-select none
+    -webkit-user-select none
+
+    &.is-visible
+        display block
+
+    .panel
+        display flex
+        align-items flex-start
+        gap 14px
+        position absolute
+        top calc(20px + env(safe-area-inset-top))
+        left calc(20px + env(safe-area-inset-left))
+        padding 10px 10px 12px 22px
+        min-width 190px
+        justify-content space-between
+        background #1d1721e6
+        border-radius 14px
+        opacity 0
+        transform translateY(-140%)
+        transition transform 0.35s ease-out, opacity 0.35s
+
+        &.is-visible
+            opacity 1
+            transform none
+            pointer-events auto
+
+    .title
+        font-size 13px
+        font-weight 700
+        color #ffb98f
+
+    .main
+        font-family "Amatic SC", sans-serif
+        font-weight 700
+        font-size 46px
+        line-height 1
+        white-space nowrap
+
+    .sub
+        font-size 14px
+        font-weight 700
+        white-space nowrap
+        font-variant-numeric tabular-nums
+
+    .close
+        width 36px
+        height 36px
+        color #ffffff
+        font-size 24px
+        line-height 1
+        cursor pointer
+
+    .message
+        position absolute
+        top 17%
+        left 0
+        width 100%
+        padding 0 20px
+        text-align center
+        font-family "Amatic SC", sans-serif
+        font-weight 700
+        font-size clamp(48px, 9vw, 96px)
+        line-height 1
+        text-shadow 0 3px 0 #1d1721, 0 0 22px #1d1721aa
+        opacity 0
+
+        &.is-visible
+            opacity 1
+            animation arena-pop 0.25s ease-out
+
+    .bomb
+        display flex
+        align-items center
+        justify-content center
+        position absolute
+        right calc(20px + env(safe-area-inset-right))
+        bottom calc(20px + env(safe-area-inset-bottom))
+        width 72px
+        height 72px
+        border-radius 50%
+        background #1d1721e6
+        color #ffffff
+        pointer-events auto
+        cursor pointer
+        touch-action manipulation
+
+        &:active
+            transform scale(0.92)
+
+        &.is-empty
+            opacity 0.5
+
+        .icon
+            width 32px
+            height 32px
+            border-radius 50%
+            background radial-gradient(circle at 35% 30%, #8a86a0, #3a3448 45%)
+            box-shadow 9px -13px 0 -11px #ff8a2c, 11px -16px 6px -9px #ff8a2c
+
+        .count
+            position absolute
+            top -4px
+            right -4px
+            min-width 28px
+            height 28px
+            line-height 28px
+            border-radius 14px
+            background #ff4d3a
+            font-weight 800
+            font-size 15px
+            text-align center
+
+        .key
+            display none
+            position absolute
+            bottom 7px
+            font-size 11px
+            font-weight 800
+
+    // Below the notifications
+    @media only screen and (max-width: 700px)
+        .panel
+            top calc(124px + env(safe-area-inset-top))
+
+        .message
+            top 27%
+
+    @media (hover: hover)
+        .bomb .key
+            display block
+
+@keyframes arena-pop
+    from
+        transform scale(1.5)
+
+@media (prefers-reduced-motion: reduce)
+    .arena .message.is-visible
+        animation none

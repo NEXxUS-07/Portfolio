@@ -19,6 +19,8 @@ export class Explosions
         const rollKickStrength = remapClamp(distance, 2, 15, 1, 0)
         this.game.view.roll.kick(rollKickStrength)
 
+        this.events.trigger('explode', [ coordinates, radius, strength ])
+
         // Leaves
         this.game.world.leaves?.explode(coordinates, radius)
 

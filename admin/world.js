@@ -3,8 +3,9 @@ const WORLD={size:384,x:-96,z:-192,max:200}
 const things={
  'Words and pictures':{sign:'Sign',picture:'Picture board'},
  'Play':{ramp:'Ramp',boost:'Boost pad',bounce:'Bounce pad',coin:'Coin',ball:'Giant ball',block0:'Block, red',block1:'Block, yellow',block2:'Block, blue',block3:'Block, other',note0:'Music tile 1',note1:'Music tile 2',note2:'Music tile 3',note3:'Music tile 4',note4:'Music tile 5',note5:'Music tile 6',note6:'Music tile 7',note7:'Music tile 8'},
- 'Desert':{cactus:'Cactus',cactusSmall:'Small cactus',rock:'Rock',mesa:'Mesa',palm:'Palm tree',pyramid:'Pyramid',tent:'Tent',skull:'Skull',bones:'Bones',torch:'Torch',arch:'Rock arch',campfire:'Campfire',domino:'Domino',barrel:'Barrel'},
- 'Snow':{pine:'Pine tree',iceRock:'Icy rock',crystal:'Ice crystal',igloo:'Igloo',snowman:'Snowman',snowball:'Snowball',penguin:'Penguin',present:'Present',lamp:'Lamp',iceArch:'Ice arch'}
+ 'Bombs and traps':{tnt:'TNT crate',giftBomb:'Gift bomb',mine:'Mine',cannon:'Cannon',spikes:'Spikes',iceSpikes:'Ice spikes',roller:'Rolling boulder',avalanche:'Giant snowball',bombBox:'Bomb pickup',rocketPad:'Anti-air rocket'},
+ 'Desert':{cactus:'Cactus',cactusSmall:'Small cactus',rock:'Rock',mesa:'Mesa',palm:'Palm tree',pyramid:'Pyramid',tent:'Tent',skull:'Skull',bones:'Bones',torch:'Torch',arch:'Rock arch',volcano:'Volcano',campfire:'Campfire',domino:'Domino',barrel:'Barrel'},
+ 'Snow':{pine:'Pine tree',peak:'Mountain',skiJump:'Ski jump',iceRock:'Icy rock',crystal:'Ice crystal',igloo:'Igloo',snowman:'Snowman',snowball:'Snowball',penguin:'Penguin',present:'Present',lamp:'Lamp',iceArch:'Ice arch'}
 }
 const thingName=type=>Object.values(things).map(group=>group[type]).find(Boolean)||type
 const thingGroup=type=>Object.keys(things).findIndex(name=>things[name][type])
@@ -22,13 +23,13 @@ function drawWorld(){
  const list=content.world??=[]
  const round=v=>Math.round(v*10)/10
  const clamp=(v,a,b)=>Math.min(b,Math.max(a,v))
- node(editor,'h2','World map')
- node(editor,'p','Choose a thing, then tap the map to place it. Drag a pin to move it. Tap a pin to edit it. Visitors see it after you publish.')
+ node(editor,'p','Choose a thing, then tap the map to place it. Drag a pin to move it. Tap a pin to edit it. Visitors see it after you publish.').className='hint'
  const tools=node(editor,'div');tools.className='tools'
  const choice=pickType(node(tools,'label','Place'),placing);choice.onchange=()=>{placing=choice.value}
  const zoomOut=node(tools,'button','−'),zoomIn=node(tools,'button','+'),light=node(tools,'button',night?'Day map':'Night map'),count=node(tools,'span')
  zoomOut.ariaLabel='Zoom out';zoomIn.ariaLabel='Zoom in'
- const frame=node(editor,'div');frame.className='map'
+ const split=node(editor,'div');split.className='split'
+ const frame=node(split,'div');frame.className='map'
  const map=node(frame,'div');map.className='land'
  const image=node(map,'img');image.alt='Map of the world';image.draggable=false
  const setImage=()=>{image.src='/world/ui/map/map-'+(night?'night':'day')+'.webp';light.textContent=night?'Day map':'Night map'}
@@ -39,7 +40,7 @@ function drawWorld(){
  if(keep){frame.scrollLeft=x*map.offsetWidth-frame.clientWidth/2;frame.scrollTop=y*map.offsetHeight-frame.clientHeight/2}
  }
  zoomIn.onclick=()=>setZoom(zoom*1.5);zoomOut.onclick=()=>setZoom(zoom/1.5);setZoom(zoom,false)
- const panel=node(editor,'div');panel.className='box'
+ const panel=node(split,'div');panel.className='box'
  const place=e=>{
  const box=map.getBoundingClientRect()
  return {x:round(clamp((e.clientX-box.left)/box.width*WORLD.size+WORLD.x,-94,286)),z:round(clamp((e.clientY-box.top)/box.height*WORLD.size+WORLD.z,-190,190))}
@@ -108,15 +109,14 @@ function drawWorld(){
  refreshCount();drawPanel()
 }
 function drawCommunity(){
- node(editor,'h2','Whispers and lap times')
- node(editor,'p','Left by visitors and shared with everyone. Deleting is immediate and can take a few seconds to reach visitors.')
- const area=node(editor,'div')
+ node(editor,'p','Left by visitors and shared with everyone. Deleting is immediate and can take a few seconds to reach visitors.').className='hint'
+ const area=node(editor,'div');area.className='boxes'
  const show=state=>{
  area.replaceChildren()
  const table=(title,list,kind,cells)=>{
- node(area,'h3',title+' · '+list.length)
- if(!list.length){node(area,'p','Nothing yet.');return}
- const rows=node(area,'table')
+ const card=node(area,'section');card.className='box';node(card,'h2',title+' ('+list.length+')')
+ if(!list.length){node(card,'p','Nothing yet.').className='hint';return}
+ const rows=node(card,'table')
  for(const entry of list){
  const row=node(rows,'tr');for(const value of cells(entry))node(row,'td',value)
  const remove=node(node(row,'td'),'button','Delete');remove.className='remove'

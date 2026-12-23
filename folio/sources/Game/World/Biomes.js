@@ -20,6 +20,7 @@ export class Biomes
         this.groups = []
         this.dynamics = []
         this.triggers = []
+        this.arenaRecords = []      // Bombs and traps, see Arena.js
         this.near = []
         this.nearCenter = new THREE.Vector3(Infinity, 0, 0)
         this.dummy = new THREE.Object3D()
@@ -121,7 +122,7 @@ export class Biomes
         }
 
         const center = new THREE.Vector2()
-        const entry = { meshes, tint, center, radius: 0 }
+        const entry = { items, meshes, tint, center, radius: 0 }
 
         items.forEach((item, index) =>
         {
@@ -129,7 +130,7 @@ export class Biomes
             const quaternion = new THREE.Quaternion().setFromAxisAngle(up, item.rotation)
 
             // Pads and tiles follow the slope
-            if(prop.flat || type === 'ramp')
+            if(prop.flat || type === 'ramp' || type === 'skiJump' || prop.arena === 'spikes' || prop.arena === 'mine')
             {
                 const h = (x, z) => this.game.terrain.getHeight(item.x + x, item.z + z)
                 const normal = new THREE.Vector3(h(- 1, 0) - h(1, 0), 2, h(0, - 1) - h(0, 1)).normalize()
@@ -147,9 +148,11 @@ export class Biomes
                 this.addPhysical(record, quaternion)
             if(prop.trigger)
                 this.triggers.push(record)
+            if(prop.arena || prop.explosive)
+                this.arenaRecords.push(record)
             if(prop.board)
                 this.addBoard(record)
-            if(item.title && (item.text || item.link || item.image))
+            if(item.title && (item.text || item.link || item.image || item.action))
                 this.addPoint(record)
         })
         for(const item of items)
@@ -187,8 +190,8 @@ export class Biomes
                 mass: prop.mass ? prop.mass * s * s * s / colliders.length : undefined,
                 colliders,
                 waterGravityMultiplier: - 1,
-                contactThreshold: 5,
-                onCollision: (force, position) => { this.game.audio.groups.get(sound).playRandomNext(force, position) }
+                contactThreshold: prop.explosive ? 0 : 5,
+                onCollision: (force, position) => { if(prop.explosive) return this.game.world.arena?.light(record); this.game.audio.groups.get(sound).playRandomNext(force, position) }
             }
         )
         if(prop.mass)
@@ -258,7 +261,7 @@ export class Biomes
         front.y += 0.9
         this.game.interactivePoints.create(
             front, item.title, InteractivePoints.ALIGN_RIGHT, InteractivePoints.STATE_CONCEALED,
-            () => { this.detail.open(item) },
+            () => { item.action ? item.action() : this.detail.open(item) },
             () => { buttons.addItems([ 'interact' ]) },
             () => { buttons.removeItems([ 'interact' ]) },
             () => { buttons.removeItems([ 'interact' ]) }
@@ -495,7 +498,7 @@ export class Biomes
 
         // Say hello on arrival
         const biome = this.game.terrain.getBiome(player.x, player.z)
-        const name = biome.desert > 0.5 ? 'Desert' : biome.winter > 0.5 ? 'Snow land' : null
+        const name = biome.desert > 0.5 ? 'Fire canyon' : biome.winter > 0.5 ? 'Ice ring' : null
         if(name && name !== this.lastBiome && this.game.reveal.step === 2)
             this.notify(name, `biome${name}`)
         this.lastBiome = name

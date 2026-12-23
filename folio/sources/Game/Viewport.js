@@ -1,4 +1,5 @@
 import { Events } from './Events.js'
+import { Game } from './Game.js'
 
 export class Viewport
 {
@@ -22,19 +23,23 @@ export class Viewport
 
         this.pixelRatioPure = window.devicePixelRatio
 
-        // Start at the screen's own resolution. Rendering moves it between these limits, 4K at most.
-        this.isMobile = /Mobi|Android|iPhone|iPad|iPod/i.test(navigator.userAgent)
-        const fit = Math.sqrt(3840 * 2160 / Math.max(1, this.width * this.height))
-        this.pixelRatioMax = this.isMobile ? Math.min(this.pixelRatioPure, 2) : Math.min(fit, 4)
-        this.pixelRatioMin = Math.min(0.6, this.pixelRatioMax)
-        this.pixelRatioBase = Math.min(this.pixelRatioPure, this.pixelRatioMax, this.isMobile ? 1.5 : 2)
-        this.pixelRatio = Math.min(this.pixelRatioMax, Math.max(this.pixelRatioMin, this.pixelRatioBase * (this.pixelRatioScale ?? 1)))
+        this.pixelRatio = Game.getInstance().quality.getPixelRatio(this.width, this.height)
+    }
+
+    // Same size, other sharpness
+    refresh()
+    {
+        const pixelRatio = this.pixelRatio
+        this.measure()
+        if(Math.abs(pixelRatio - this.pixelRatio) > 0.01)
+            this.events.trigger('change')
     }
 
     setResize()
     {
         const throttleDuration = 400
         let throttleTimeout = null
+        let settled = { width: this.width, height: this.height }
         addEventListener('resize', () =>
         {
             this.measure()
@@ -48,6 +53,11 @@ export class Viewport
             throttleTimeout = setTimeout(() =>
             {
                 throttleTimeout = null
+
+                // Phone address bars come and go: the world doesn't need to be rebuilt for that
+                if(this.width === settled.width && Math.abs(this.height - settled.height) < settled.height * 0.2)
+                    return
+                settled = { width: this.width, height: this.height }
                 this.events.trigger('throttleChange')
             }, throttleDuration)
         })

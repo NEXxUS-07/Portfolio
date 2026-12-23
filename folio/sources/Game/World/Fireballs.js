@@ -14,6 +14,8 @@ export class Fireballs
         this.emissiveColorA = uniform(color('red'))
         this.emissiveColorB = uniform(color('orange'))
         this.emissiveStrength = uniform(8)
+        this.index = 0
+        this.items = Array.from({ length: 8 }, () => this.getItem())
 
         // Debug
         if(this.game.debug.active)
@@ -30,9 +32,9 @@ export class Fireballs
 
     }
 
-    create(coordinates, fireRadius = 5, explosionRadius = 5)
+    // Meshes are reused: building a material in the middle of a ride makes it stutter
+    getItem()
     {
-        // Material
         const material = new THREE.MeshBasicNodeMaterial({ wireframe: false })
 
         const progress = uniform(0.5)
@@ -81,28 +83,30 @@ export class Fireballs
             return vec4(vec3(finalColor), 1)
         })()
 
-        // Mesh
         const mesh = new THREE.Mesh(this.geometry, material)
-        mesh.position.copy(coordinates)
         mesh.rotation.reorder('XYZ')
-        mesh.rotation.x = Math.random() * Math.PI * 2
-        mesh.rotation.y = Math.random() * Math.PI * 2
+        mesh.visible = false
         this.game.scene.add(mesh)
 
+        return { mesh, progress, scale: 0.5 }
+    }
+
+    create(coordinates, fireRadius = 5, explosionRadius = 5, strength = 8, bulletTimeStrengthThreshold = 3)
+    {
+        const { x, y, z } = coordinates
+        const item = this.items[this.index++ % this.items.length]
+        gsap.killTweensOf([ item, item.mesh.rotation, item.progress ])
+
+        item.mesh.position.set(x, y, z)
+        item.mesh.rotation.set(Math.random() * Math.PI * 2, Math.random() * Math.PI * 2, 0)
+        item.mesh.visible = true
+
         // Animate
-        const scale = { value: 0 }
-        gsap.fromTo(scale, { value: 0.5 }, { value: fireRadius, duration: 0.6, delay: 0, ease: 'power3.out', onUpdate: () => { mesh.scale.setScalar(scale.value) } })
-        gsap.fromTo(mesh.rotation, { z: 0 }, { z: - 1 , duration: 2.25, delay: 0, ease: 'linear' })
-        gsap.fromTo(progress, { value: 0.15 }, { value: 1, duration: 2, delay: 0.25, ease: 'linear' })
+        gsap.fromTo(item, { scale: 0.5 }, { scale: fireRadius, duration: 0.6, ease: 'power3.out', onUpdate: () => { item.mesh.scale.setScalar(item.scale) } })
+        gsap.fromTo(item.mesh.rotation, { z: 0 }, { z: - 1, duration: 2.25, ease: 'linear' })
+        gsap.fromTo(item.progress, { value: 0.15 }, { value: 1, duration: 2, delay: 0.25, ease: 'linear', onComplete: () => { item.mesh.visible = false } })
 
         // Trigger explosion
-        this.game.explosions.explode(coordinates, explosionRadius, 8)
-
-        // Dispose
-        gsap.delayedCall(2.25, () =>
-        {
-            mesh.removeFromParent()
-            material.dispose()
-        })
+        this.game.explosions.explode(new THREE.Vector3(x, y, z), explosionRadius, strength, false, bulletTimeStrengthThreshold)
     }
 }

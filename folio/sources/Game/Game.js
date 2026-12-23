@@ -147,7 +147,7 @@ export class Game
                 [ 'bikeColorTexture', 'bike/color.webp?cb=1', 'texture', (resource) => { resource.flipY = false; resource.colorSpace = THREE.SRGBColorSpace; resource.anisotropy = 8 } ],
                 [ 'bikeSurfaceTexture', 'bike/orm.webp?cb=1', 'texture', (resource) => { resource.flipY = false; resource.anisotropy = 4 } ],
                 [ 'bikeDecalsTexture', 'bike/decals.webp?cb=1', 'texture', (resource) => { resource.flipY = false; resource.colorSpace = THREE.SRGBColorSpace; resource.anisotropy = 16 } ],
-                [ 'terrainTexture', 'terrain/terrain-large.png?cb=1', 'texture', (resource) => { resource.flipY = false; resource.minFilter = THREE.LinearFilter; resource.magFilter = THREE.LinearFilter; resource.generateMipmaps = false } ],
+                [ 'terrainTexture', 'terrain/terrain-large.png?cb=2', 'texture', (resource) => { resource.flipY = false; resource.minFilter = THREE.LinearFilter; resource.magFilter = THREE.LinearFilter; resource.generateMipmaps = false } ],
                 [ 'floorSlabsTexture',                     `floor/slabs.${compressedTextureExtension}`,                                     compressedTextureFormat, (resource) => { resource.wrapS = THREE.RepeatWrapping; resource.wrapT = THREE.RepeatWrapping; resource.minFilter = THREE.LinearFilter; resource.magFilter = THREE.LinearFilter; resource.generateMipmaps = false } ],
                 [ 'birchTreesVisualModel',                 `birchTrees/birchTreesVisual${compressedModelSuffix}.glb${cb}`,                       'gltf' ],
                 [ 'birchTreesReferencesModel',             `birchTrees/birchTreesReferences${compressedModelSuffix}.glb${cb}`,                   'gltf' ],
@@ -167,12 +167,12 @@ export class Game
                 [ 'interactivePointsKeyIconATexture',      `interactivePoints/interactivePointsKeyIconA.${compressedTextureExtension}${cb}`,     compressedTextureFormat, (resource) => { resource.minFilter = THREE.NearestFilter; resource.magFilter = THREE.NearestFilter; resource.generateMipmaps = false } ],
                 [ 'jukeboxMusicNotes',                     `jukebox/jukeboxMusicNotes.${compressedTextureExtension}${cb}`,                       compressedTextureFormat, (resource) => { resource.minFilter = THREE.LinearFilter; resource.magFilter = THREE.LinearFilter; resource.generateMipmaps = false } ],
                 [ 'achievementsGlyphsTexture',             `achievements/glyphs.${compressedTextureExtension}${cb}`,                             compressedTextureFormat, (resource) => { resource.minFilter = THREE.LinearFilter; resource.magFilter = THREE.LinearFilter; resource.generateMipmaps = false; resource.wrapS = THREE.RepeatWrapping; } ],
-                [ 'careerSchoolTexture',             'career/careerSchool.png?cb=2', 'texture', careerTexture ],
-                [ 'careerPreUniversityTexture',      'career/careerPreUniversity.png?cb=2', 'texture', careerTexture ],
-                [ 'careerDiplomaTexture',            'career/careerDiploma.png?cb=2', 'texture', careerTexture ],
-                [ 'careerDegreeTexture',             'career/careerDegree.png?cb=2', 'texture', careerTexture ],
-                [ 'careerZephyrTexture',             'career/careerZephyr.png?cb=2', 'texture', careerTexture ],
-                [ 'careerInternshalaTexture',        'career/careerInternshala.png?cb=2', 'texture', careerTexture ],
+                [ 'careerSchoolTexture',             'career/careerSchool.png?cb=3', 'texture', careerTexture ],
+                [ 'careerPreUniversityTexture',      'career/careerPreUniversity.png?cb=3', 'texture', careerTexture ],
+                [ 'careerDiplomaTexture',            'career/careerDiploma.png?cb=3', 'texture', careerTexture ],
+                [ 'careerDegreeTexture',             'career/careerDegree.png?cb=3', 'texture', careerTexture ],
+                [ 'careerZephyrTexture',             'career/careerZephyr.png?cb=3', 'texture', careerTexture ],
+                [ 'careerInternshalaTexture',        'career/careerInternshala.png?cb=3', 'texture', careerTexture ],
                 [ 'timeMachineScreenReaderTexture', 'timeMachine/reader.png?cb=2', 'texture', (resource) => { resource.flipY = false; resource.minFilter = THREE.NearestFilter; resource.magFilter = THREE.NearestFilter; resource.generateMipmaps = false; resource.wrapS = THREE.ClampToEdgeWrapping; resource.wrapT = THREE.ClampToEdgeWrapping; resource.colorSpace = THREE.SRGBColorSpace; } ],
                 [ 'timeMachineScreenMuseumTexture', 'timeMachine/museum.png?cb=2', 'texture', (resource) => { resource.flipY = false; resource.minFilter = THREE.NearestFilter; resource.magFilter = THREE.NearestFilter; resource.generateMipmaps = false; resource.wrapS = THREE.ClampToEdgeWrapping; resource.wrapT = THREE.ClampToEdgeWrapping; resource.colorSpace = THREE.SRGBColorSpace; } ],
             ],
@@ -182,7 +182,7 @@ export class Game
             }
         )
 
-        const heightsPromise = fetch('terrain/heights.bin?cb=1').then(response => response.arrayBuffer())
+        const heightsPromise = fetch('terrain/heights.bin?cb=2').then(response => response.arrayBuffer())
         const [ newResources, RAPIER, terrainHeights ] = await Promise.all([ resourcesPromise, rapierPromise, heightsPromise ])
         this.RAPIER = RAPIER
         this.resources = { ...newResources, ...this.resources, terrainHeights }

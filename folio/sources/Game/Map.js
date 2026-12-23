@@ -112,7 +112,7 @@ export class Map
         
         this.texture.update = () =>
         {
-            const url = this.game.dayCycles.intervalEvents.get('night').inInterval ? 'ui/map/map-night.webp?cb=2' : 'ui/map/map-day.webp?cb=2'
+            const url = this.game.dayCycles.intervalEvents.get('night').inInterval ? 'ui/map/map-night.webp?cb=3' : 'ui/map/map-day.webp?cb=3'
 
             if(url !== this.texture.previousUrl)
             {

@@ -1,3 +1,4 @@
+import { Engine } from './Engine.js'
 import { Game } from './Game.js'
 import gsap from 'gsap'
 import { remapClamp, smallestAngle } from './utilities/maths.js'
@@ -152,25 +153,7 @@ export class Player
         // Engine and speed
         {
             // Engine
-            this.game.audio.register({
-                path: 'sounds/vehicle/engine/muscle car engine loop idle.mp3',
-                autoplay: true,
-                loop: true,
-                volume: 0,
-                onPlaying: (item) =>
-                {
-                    const accelerating = Math.abs(this.game.player.accelerating) * 0.5
-                    const boosting = this.game.player.boosting + 1
-                    const volume = Math.max(0.05, accelerating * boosting * 0.8)
-                    const delta = volume - item.volume
-                    const easing = delta > 0 ? 10 : 2.5
-                    
-                    item.volume += delta * this.game.ticker.deltaScaled * easing
-
-                    const rate = remapClamp(accelerating * boosting, 0, 1, 0.6, 1.1)
-                    item.rate += (rate - item.rate) * this.game.ticker.deltaScaled * 5
-                }
-            })
+            this.engine = new Engine()
 
             // Spin and wind
             this.game.audio.register({
@@ -181,7 +164,7 @@ export class Player
                 onPlaying: (item) =>
                 {
                     const speedEffect = clamp(this.game.physicalVehicle.xzSpeed * 0.1, 0, 1)
-                    const volume = speedEffect * 0.3
+                    const volume = speedEffect * 0.16
                     const delta = volume - item.volume
                     const easing = delta > 0 ? 10 : 2.5
                     
@@ -203,7 +186,7 @@ export class Player
             {
                 const accelerating = 0.5 + Math.abs(this.game.player.accelerating) * 0.5
                 const boosting = this.game.player.boosting
-                const volume = accelerating * boosting * 0.3
+                const volume = accelerating * boosting * 0.12
                 const delta = volume - item.volume
                 const easing = delta > 0 ? 10 : 1
                 

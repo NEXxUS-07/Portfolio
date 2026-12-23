@@ -9,12 +9,12 @@ const url = (f) => `data:image/${f.endsWith('jpg') ? 'jpeg' : 'webp'};base64,` +
 const fonts = '<link href="https://fonts.googleapis.com/css2?family=Amatic+SC:wght@700&family=Nunito:wght@400;700;900&family=Inter:wght@500;900&display=block" rel="stylesheet">'
 
 const career = {
-    careerSchool: [ 'SSLC', 'VIVEKANANDA ENGLISH MEDIUM', '2017 – 2019 · 70.68%' ],
-    careerPreUniversity: [ 'PRE-UNIVERSITY', 'VIVEKANANDA PU COLLEGE', '2019 – 2021 · 60.38%' ],
-    careerDiploma: [ 'DIPLOMA, COMPUTER SCIENCE', 'VIVEKANANDA POLYTECHNIC', '2021 – 2024 · 71%' ],
-    careerDegree: [ 'B.TECH, INFORMATION SCIENCE', 'NMAM INSTITUTE, NITTE', '2024 – 2027 · CGPA 7.0' ],
+    careerSchool: [ 'SSLC', 'VIVEKANANDA ENGLISH MEDIUM', '2017 – 2019' ],
+    careerPreUniversity: [ 'PRE-UNIVERSITY', 'VIVEKANANDA PU COLLEGE', '2019 – 2021' ],
+    careerDiploma: [ 'DIPLOMA, COMPUTER SCIENCE', 'VIVEKANANDA POLYTECHNIC', '2021 – 2024' ],
+    careerDegree: [ 'B.TECH, INFORMATION SCIENCE', 'NMAM INSTITUTE, NITTE', '2024 – 2027' ],
     careerZephyr: [ 'FULL STACK INTERN', 'ZEPHYR TECHNOLOGIES', 'JAN – MAR 2024 · BEST INTERN' ],
-    careerInternshala: [ 'ETHICAL HACKING + AI INTERN', 'INTERNSHALA TRAININGS', 'MAY – AUG 2025 · 88%' ]
+    careerInternshala: [ 'ETHICAL HACKING + AI INTERN', 'INTERNSHALA TRAININGS', 'MAY – AUG 2025' ]
 }
 
 const cards = {
@@ -25,7 +25,7 @@ const cards = {
     databases: [ 'Databases', [ 'PostgreSQL', 'MySQL', 'SQLite', 'MongoDB', 'MS SQL Server' ] ],
     tools: [ 'Tools', [ 'Git', 'Docker', 'Kali Linux', 'Arch Linux', 'Pytest', 'Playwright' ] ],
     languages: [ 'Languages', [ 'English', 'Hindi', 'Kannada' ] ],
-    'certificate-hacking': [ 'Ethical Hacking with AI', [ 'Internshala Trainings', 'August 2025', 'Score 88%' ] ],
+    'certificate-hacking': [ 'Ethical Hacking with AI', [ 'Internshala Trainings', 'August 2025' ] ],
     'certificate-intern': [ 'Best Intern', [ 'Full Stack Development', 'Zephyr Technologies', '2024' ] ],
     'certificate-uiux': [ 'UI/UX Design & HTML Advanced', [ 'Course certificate' ] ],
     resume: [ 'Kaushik DB', [ 'Software', 'AI / ML', 'Cybersecurity', 'Graduating 2027' ] ]
@@ -53,10 +53,12 @@ h1{font:700 104px/1 'Amatic SC';text-align:center}ul{display:flex;flex-wrap:wrap
     const save = (file, buffer, w, h) => { fs.mkdirSync(path.dirname(path.join(world, file)), { recursive: true }); return sharp(buffer).resize(w, h).webp({ quality: 82 }).toFile(path.join(world, file)) }
 
     // Career: red is the text, green is the box behind it
-    const sizes = {}
+    const sizes = {}, sizesFile = path.join(__dirname, 'career-sizes.json')
+    // Signs in the areas model were cut to these sizes
+    const known = fs.existsSync(sizesFile) ? JSON.parse(fs.readFileSync(sizesFile)) : {}
     for(const [ name, lines ] of Object.entries(career))
     {
-        await show(`${fonts}<style>body{margin:0;background:#000}div{width:max-content}p{margin:0 0 6px;width:max-content;background:#0f0;color:#f00;font:500 50px/58px Inter;padding:0 8px;letter-spacing:-1px}p:first-child{font-weight:900}</style><div>${lines.map(l => `<p>${l}</p>`).join('')}</div>`)
+        await show(`${fonts}<style>body{margin:0;background:#000}div{width:${(known[name] || [])[0] ? known[name][0] + 'px' : 'max-content'}}p{margin:0 0 6px;width:max-content;background:#0f0;color:#f00;font:500 50px/58px Inter;padding:0 8px;letter-spacing:-1px}p:first-child{font-weight:900}</style><div>${lines.map(l => `<p>${l}</p>`).join('')}</div>`)
         const element = await page.$('div')
         const box = await element.boundingBox()
         sizes[name] = [ Math.round(box.width), Math.round(box.height) ]

@@ -171,10 +171,10 @@ export class Terrain
             return vec2(east.mul(south), east.mul(south.oneMinus()))
         })
 
-        this.desertColorUniform = uniform(color('#f28c5c'))
-        this.desertRippleUniform = uniform(color('#ffbe7d'))
-        this.desertGrassUniform = uniform(color('#8fb32e'))
-        this.winterColorUniform = uniform(color('#bcd9f5'))
+        this.desertColorUniform = uniform(color('#e0734a'))
+        this.desertRippleUniform = uniform(color('#ffa65c'))
+        this.desertGrassUniform = uniform(color('#a8a02c'))
+        this.winterColorUniform = uniform(color('#9fc4f5'))
 
         this.colorNode = Fn(([terrainData, position]) =>
         {

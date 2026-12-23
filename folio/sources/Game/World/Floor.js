@@ -57,10 +57,15 @@ export class Floor
             const slabNoiseUv = positionWorld.xz.mul(slabNoiseFrequency)
             const slabNoise = texture(this.game.noises.perlin, slabNoiseUv).r
             const slabsTexture = texture(this.game.resources.floorSlabsTexture, positionWorld.xz.mul(slabTextureFrequency)).r
-            const slabColor = mix(slabLowColor, slabHighColor, slabsTexture)
+            const slabColor = mix(slabLowColor, slabHighColor, slabsTexture).toVar()
+
+            // Burnt track in the canyon, blue ice in the snow
+            const biome = this.game.terrain.biomeNode(positionWorld.xz)
+            slabColor.assign(mix(slabColor, mix(color('#6b1f22'), color('#b04a34'), slabsTexture), biome.x))
+            slabColor.assign(mix(slabColor, mix(color('#2f6fe0'), color('#7fd0ff'), slabsTexture), biome.y))
             // return vec3(slabsTexture.mul(slabStrength))
 
-            const slab = slabTerrain.mul(slabNoise)
+            const slab = slabTerrain.mul(mix(slabNoise, float(0.85), biome.x.add(biome.y)))
             // return vec3(slab)
             
             const finalColor = mix(baseColor, slabColor, slab)

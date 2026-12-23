@@ -22,6 +22,8 @@ export class Grass
         this.setGeometry()
         this.setMaterial()
         this.setMesh()
+        this.setDensity()
+        this.game.quality.events.on('tier', () => { this.setDensity() })
 
         this.game.ticker.events.on('tick', () =>
         {
@@ -37,7 +39,6 @@ export class Grass
             this.surfaceOverflow = Math.max(0, this.surface - this.surfaceIdeal) / this.surfaceIdeal
             
             this.sizeUniform.value = this.size
-            this.bladeWidth.value = 0.1 * (1 + this.surfaceOverflow * 0.4)
             this.bladeHeight.value = 0.6 * (1 + this.surfaceOverflow * 0.4)
 
             this.geometry.dispose()
@@ -51,6 +52,15 @@ export class Grass
         const position = new Float32Array(this.count * 3 * 2)
         const heightRandomness = new Float32Array(this.count * 3)
 
+        // In random order, so drawing only the first ones thins the grass evenly
+        const order = new Uint32Array(this.count)
+        for(let i = 0; i < this.count; i++)
+        {
+            const j = Math.floor(Math.random() * (i + 1))
+            order[i] = order[j]
+            order[j] = i
+        }
+
         for(let iX = 0; iX < this.subdivisions; iX++)
         {
             const fragmentX = (iX / this.subdivisions - 0.5) * this.size + this.fragmentSize * 0.5
@@ -59,7 +69,7 @@ export class Grass
             {
                 const fragmentZ = (iZ / this.subdivisions - 0.5) * this.size + this.fragmentSize * 0.5
 
-                const i = (iX * this.subdivisions + iZ)
+                const i = order[iX * this.subdivisions + iZ]
                 const i3 = i * 3
                 const i6 = i * 6
 
@@ -87,6 +97,15 @@ export class Grass
         this.geometry.boundingSphere = new THREE.Sphere(new THREE.Vector3(), 1)
         this.geometry.setAttribute('position', new THREE.Float32BufferAttribute(position, 2))
         this.geometry.setAttribute('heightRandomness', new THREE.Float32BufferAttribute(heightRandomness, 1))
+        this.setDensity()
+    }
+
+    setDensity()
+    {
+        const density = this.game.quality.settings.grass
+        this.geometry.setDrawRange(0, Math.floor(this.count * density) * 3)
+        if(this.bladeWidth)
+            this.bladeWidth.value = 0.1 * (1 + this.surfaceOverflow * 0.4) / Math.sqrt(density)
     }
 
     setMaterial()

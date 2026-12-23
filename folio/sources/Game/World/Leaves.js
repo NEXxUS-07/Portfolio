@@ -280,7 +280,8 @@ export class Leaves
         this.mesh = new THREE.Mesh(this.geometry, this.material)
         this.mesh.count = this.count
         this.mesh.frustumCulled = false
-        this.mesh.castShadow = true
+        this.mesh.castShadow = this.game.quality.settings.details
+        this.game.quality.events.on('tier', () => { this.mesh.castShadow = this.game.quality.settings.details })
         this.mesh.receiveShadow = true
         this.mesh.renderOrder = 2
         this.game.scene.add(this.mesh)

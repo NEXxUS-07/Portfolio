@@ -42,9 +42,9 @@
     <link rel="preload" href="/world/palette.ktx" as="fetch" crossorigin>
     
     <link rel="canonical" href="https://kaushiknexx.vercel.app/">
-  <script type="module" crossorigin src="./assets/index-BK8QUUX5.js"></script>
+  <script type="module" crossorigin src="./assets/index-y7ZdEbCu.js"></script>
   <link rel="modulepreload" crossorigin href="./assets/dist-BiW6BJVu.js">
-  <link rel="stylesheet" crossorigin href="./assets/index-BtKPeN_J.css">
+  <link rel="stylesheet" crossorigin href="./assets/index-CoYi8CXn.css">
 </head>
 <body>
 
@@ -57,6 +57,20 @@
     <div class="game">
 
         <canvas class="js-canvas"></canvas>
+
+        <!-- Games of the two lands -->
+        <div class="js-arena arena">
+            <div class="js-arena-panel panel">
+                <div>
+                    <div class="js-arena-title title"></div>
+                    <div class="js-arena-main main"></div>
+                    <div class="js-arena-sub sub"></div>
+                </div>
+                <button class="js-arena-close close" aria-label="Leave the game">×</button>
+            </div>
+            <div class="js-arena-message message" role="status"></div>
+            <button class="js-arena-bomb bomb" aria-label="Drop a bomb"><span class="icon"></span><span class="js-arena-count count">3</span><span class="key">X</span></button>
+        </div>
 
         <!-- Touch buttons -->
         <div class="js-touch-buttons touch-buttons">
@@ -252,7 +266,7 @@
                                             </td>
                                             <td>
                                                 <button class="js-quality-toggle quality-toggle button is-small has-tooltip">
-                                                    <div class="tooltip">Toggles some effects</div>
+                                                    <div class="tooltip">Auto follows your device. Click to choose</div>
                                                     <span>Low</span>
                                                 </button>
                                             </td>
@@ -387,6 +401,10 @@
                                                         <tr>
                                                             <td><span class="key">H</span></td>
                                                             <td>Honk</td>
+                                                        </tr>
+                                                        <tr>
+                                                            <td><span class="key">X</span></td>
+                                                            <td>Bomb</td>
                                                         </tr>
                                                     </tbody>
                                                 </table>

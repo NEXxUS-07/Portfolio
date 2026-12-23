@@ -1,4 +1,5 @@
 import { Game } from './Game.js'
+import { Quality } from './Quality.js'
 
 export class Options
 {
@@ -26,17 +27,20 @@ export class Options
     {
         const element = this.element.querySelector('.js-quality-toggle')
         const text = element.querySelector('span')
-        text.textContent = this.game.quality.level === 0 ? 'High, up to 4K' : 'Low'
+        const quality = this.game.quality
+        const update = () =>
+        {
+            text.textContent = quality.isAuto ? `Auto (${quality.settings.name})` : quality.settings.name
+        }
+        update()
 
+        // Auto, Low, Medium, High, 4K
         element.addEventListener('click', () =>
         {
-            this.game.quality.changeLevel(this.game.quality.level === 0 ? 1 : 0)
+            const next = quality.isAuto ? 0 : quality.tier + 1
+            quality.choose(next === Quality.TIERS.length ? null : next)
         })
-
-        this.game.quality.events.on('change', () =>
-        {
-            text.textContent = this.game.quality.level === 0 ? 'High, up to 4K' : 'Low'
-        })
+        quality.events.on('change', update)
     }
 
     setRespawn()
@@ -92,7 +96,7 @@ export class Options
                 
                 text.textContent = 'Online'
 
-                tooltip.innerHTML = /* html */`Whispers, lap times and cookies are saved in <strong>your browser</strong>`
+                tooltip.innerHTML = /* html */`Whispers and lap times are <strong>shared by every rider</strong>`
             }
             else
             {

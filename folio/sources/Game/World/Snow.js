@@ -427,7 +427,7 @@ export class Snow
         const area = this.game.view.optimalArea
         const winterInView = this.game.terrain.getBiome(area.position.x + area.radius, area.position.z - area.radius).winter > 0
 
-        if(this.elevation.value > -0.9 || winterInView)
+        if((this.elevation.value > -0.9 && this.game.weather.biomes.desert.strength < 0.5) || winterInView)
         {
             // Apply weather
             this.mesh.visible = true
