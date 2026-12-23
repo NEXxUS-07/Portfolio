@@ -1,7 +1,5 @@
 <div align="center">
 
-# 🏍️ Kaushik DB
-
 **A portfolio you ride through on a dirt bike.**
 
 [![Riding through the portfolio on a dirt bike](docs/preview.webp)](https://kaushiknexx.vercel.app)
