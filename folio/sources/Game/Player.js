@@ -289,11 +289,12 @@ export class Player
                 this.game.inputs.nipple.jump()
         })
 
-        // Nipple tap jump
+        // Touch tap jump, from above and behind
         let nippleJumpTimeout = null
-        this.game.inputs.nipple.events.on('tap', () =>
+        const jump = (isStick = false) =>
         {
-            this.game.inputs.nipple.jump()
+            if(isStick !== true)
+                this.game.inputs.nipple.jump()
 
             for(let i = 0; i < 4; i++)
                 this.suspensions[i] = 'high'
@@ -306,7 +307,9 @@ export class Player
                 for(let i = 0; i < 4; i++)
                     this.suspensions[i] = 'low'
             }, 200)
-        })
+        }
+        this.game.inputs.nipple.events.on('tap', jump)
+        this.game.stick.events.on('tap', () => { jump(true) })
     }
 
     setDistanceDriven()
@@ -505,6 +508,7 @@ export class Player
     updatePrePhysics()
     {
         this.accelerating = 0
+        const previousSteering = this.steering
         this.steering = 0
         this.boosting = 0
         this.braking = 0
@@ -581,6 +585,29 @@ export class Player
                 this.steering *= -1
             }
         }
+
+        /**
+         * Touch stick, behind the bike
+         */
+        const { stick } = this.game
+        if(stick.isUsable)
+        {
+            if(stick.active || stick.boost)
+                this.accelerating = stick.boost ? 1 : stick.throttle
+            if(stick.active)
+                this.steering = stick.steering
+            if(stick.boost)
+                this.boosting = 1
+            if(stick.brake)
+            {
+                this.accelerating = 0
+                this.braking = 1
+            }
+        }
+
+        // The handlebar turns fast, but never jumps from one side to the other
+        const step = this.game.ticker.delta * (this.steering === 0 || this.steering * previousSteering < 0 ? 16 : 10)
+        this.steering = previousSteering + clamp(this.steering - previousSteering, - step, step)
     }
 
     updatePostPhysics()

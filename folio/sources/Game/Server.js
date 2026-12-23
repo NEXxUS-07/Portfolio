@@ -195,7 +195,7 @@ export class Server
         else if(message.type === 'circuitInsert')
         {
             const score = { tag: message.tag, countryCode: message.countryCode, duration: Math.round(message.duration) }
-            this.share('score', score, () =>
+            this.share('score', { ...score, ghost: message.ghost }, () =>
             {
                 this.data.scores.push(score)
                 this.data.scores.sort((a, b) => a.duration - b.duration)

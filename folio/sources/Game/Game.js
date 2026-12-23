@@ -16,6 +16,8 @@ import { Tracks } from './Tracks.js'
 import { Lighting } from './Ligthing.js'
 import { Materials } from './Materials.js'
 import { Objects } from './Objects.js'
+import { Stick } from './Inputs/Stick.js'
+import { Culling } from './Culling.js'
 import { Fog } from './Fog.js'
 import { DayCycles } from './Cycles/DayCycles.js'
 import { Weather } from './Weather.js'
@@ -111,6 +113,7 @@ export class Game
         this.options = new Options()
         this.respawns = new Respawns(import.meta.env.VITE_PLAYER_SPAWN || 'landing')
         this.view = new View()
+        this.stick = new Stick()
         this.rendering.setPostprocessing()
         this.rendering.start()
         this.reveal = new Reveal()
@@ -120,6 +123,7 @@ export class Game
         this.tracks = new Tracks()
         this.lighting = new Lighting()
         this.fog = new Fog()
+        this.culling = new Culling()
         this.water = new Water()
         this.materials = new Materials()
         this.objects = new Objects()
@@ -174,8 +178,8 @@ export class Game
                 [ 'careerDegreeTexture',             'career/careerDegree.png?cb=3', 'texture', careerTexture ],
                 [ 'careerZephyrTexture',             'career/careerZephyr.png?cb=3', 'texture', careerTexture ],
                 [ 'careerInternshalaTexture',        'career/careerInternshala.png?cb=3', 'texture', careerTexture ],
-                [ 'timeMachineScreenReaderTexture', 'timeMachine/reader.png?cb=2', 'texture', (resource) => { resource.flipY = false; resource.minFilter = THREE.NearestFilter; resource.magFilter = THREE.NearestFilter; resource.generateMipmaps = false; resource.wrapS = THREE.ClampToEdgeWrapping; resource.wrapT = THREE.ClampToEdgeWrapping; resource.colorSpace = THREE.SRGBColorSpace; } ],
-                [ 'timeMachineScreenMuseumTexture', 'timeMachine/museum.png?cb=2', 'texture', (resource) => { resource.flipY = false; resource.minFilter = THREE.NearestFilter; resource.magFilter = THREE.NearestFilter; resource.generateMipmaps = false; resource.wrapS = THREE.ClampToEdgeWrapping; resource.wrapT = THREE.ClampToEdgeWrapping; resource.colorSpace = THREE.SRGBColorSpace; } ],
+                [ 'timeMachineScreenLitTexture', 'timeMachine/bombs-lit.png', 'texture', (resource) => { resource.flipY = false; resource.minFilter = THREE.NearestFilter; resource.magFilter = THREE.NearestFilter; resource.generateMipmaps = false; resource.wrapS = THREE.ClampToEdgeWrapping; resource.wrapT = THREE.ClampToEdgeWrapping; resource.colorSpace = THREE.SRGBColorSpace; } ],
+                [ 'timeMachineScreenReadyTexture', 'timeMachine/bombs-ready.png', 'texture', (resource) => { resource.flipY = false; resource.minFilter = THREE.NearestFilter; resource.magFilter = THREE.NearestFilter; resource.generateMipmaps = false; resource.wrapS = THREE.ClampToEdgeWrapping; resource.wrapT = THREE.ClampToEdgeWrapping; resource.colorSpace = THREE.SRGBColorSpace; } ],
             ],
             (toLoad, total) =>
             {

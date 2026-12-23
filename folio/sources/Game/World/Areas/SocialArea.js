@@ -53,6 +53,8 @@ export class SocialArea extends Area
                 {
                     if(link.url)
                         window.open(link.url, '_blank')
+                    else if(link.bombs)
+                        this.game.world.arena?.bombard(position)
                     else if(link.modal)
                         this.game.modals.open(link.modal)
                 },

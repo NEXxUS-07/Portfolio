@@ -42,9 +42,9 @@
     <link rel="preload" href="/world/palette.ktx" as="fetch" crossorigin>
     
     <link rel="canonical" href="https://kaushiknexx.vercel.app/">
-  <script type="module" crossorigin src="./assets/index-qkmmI5D9.js"></script>
+  <script type="module" crossorigin src="./assets/index-DOpaCCbA.js"></script>
   <link rel="modulepreload" crossorigin href="./assets/dist-BiW6BJVu.js">
-  <link rel="stylesheet" crossorigin href="./assets/index-BeUa8FhG.css">
+  <link rel="stylesheet" crossorigin href="./assets/index-CjiJVRNr.css">
 </head>
 <body>
 
@@ -74,6 +74,17 @@
             <div class="js-arena-message message" role="status"></div>
             <button class="js-arena-bomb bomb" aria-label="Drop a bomb"><span class="icon"></span><span class="js-arena-count count">3</span><span class="key">X</span></button>
         </div>
+
+        <!-- Touch controls behind the bike -->
+        <div class="js-stick stick" aria-hidden="true"><div class="js-stick-knob knob"></div></div>
+        <div class="js-ride-buttons ride-buttons">
+            <button class="jump" data-ride="jump" aria-label="Jump">Jump</button>
+            <button class="brake" data-ride="brake" aria-label="Brake">Brake</button>
+            <button class="boost" data-ride="boost" aria-label="Boost">Boost</button>
+        </div>
+
+        <!-- Ghost -->
+        <div class="js-ghost ghost"><span class="js-ghost-name name"></span><strong class="js-ghost-gap gap"></strong></div>
 
         <!-- Mini map -->
         <div class="js-drone-finder drone-finder" aria-hidden="true"><i></i><i></i><i></i><i></i><span></span></div>
@@ -284,6 +295,17 @@
                                                 <button class="js-quality-toggle quality-toggle button is-small has-tooltip">
                                                     <div class="tooltip">Auto follows your device. Click to choose</div>
                                                     <span>Low</span>
+                                                </button>
+                                            </td>
+                                        </tr>
+                                        <tr>
+                                            <td>
+                                                Ghosts
+                                            </td>
+                                            <td>
+                                                <button class="js-ghost-toggle button is-small has-tooltip">
+                                                    <div class="tooltip">Replays of the best rides to race against</div>
+                                                    <span>On</span>
                                                 </button>
                                             </td>
                                         </tr>

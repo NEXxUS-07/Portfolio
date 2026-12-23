@@ -123,6 +123,9 @@ export class Biomes
 
         const center = new THREE.Vector2()
         const entry = { items, meshes, tint, center, radius: 0 }
+        geometry.computeBoundingSphere()
+        const { center: middle, radius } = geometry.boundingSphere
+        entry.culling = this.game.culling.add(meshes.map(mesh => ({ mesh, attribute: mesh.instanceMatrix })), new Float32Array(count * 16), items.map(item => (middle.length() + radius) * item.scale), [ tint ])
 
         items.forEach((item, index) =>
         {
@@ -341,18 +344,19 @@ export class Biomes
         this.dummy.quaternion.copy(quaternion)
         this.dummy.scale.set(sx, sy, sx)
         this.dummy.updateMatrix()
-        for(const mesh of record.entry.meshes)
-        {
-            mesh.setMatrixAt(record.index, this.dummy.matrix)
-            mesh.instanceMatrix.needsUpdate = true
-        }
+        const { culling } = record.entry
+        this.dummy.matrix.toArray(culling.matrices, record.index * 16)
+        culling.isDirty = true
     }
 
     setTint(record, value)
     {
-        const tint = record.entry.tint
-        tint.setXYZ(record.index, value, value, value)
-        tint.needsUpdate = true
+        const { culling } = record.entry
+        const { source } = culling.attributes[0]
+        if(source[record.index * 3] === Math.fround(value))
+            return
+        source.fill(value, record.index * 3, record.index * 3 + 3)
+        culling.isDirty = true
     }
 
     notify(title, id)
@@ -418,16 +422,8 @@ export class Biomes
     update()
     {
         const player = this.game.player.position
-        const view = this.game.view.optimalArea
         const delta = this.game.ticker.delta
         const elapsed = this.game.ticker.elapsed
-
-        for(const entry of this.groups)
-        {
-            const visible = Math.hypot(entry.center.x - view.position.x, entry.center.y - view.position.z) < entry.radius + view.radius
-            for(const mesh of entry.meshes)
-                mesh.visible = visible
-        }
 
         for(const record of this.dynamics)
         {

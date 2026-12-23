@@ -19,6 +19,25 @@ async function community(all){
  scores:Array.from({length:scores.length/2},(_,i)=>({...JSON.parse(scores[2*i]),duration:+scores[2*i+1]}))
  }
 }
+// Rides of the ten best times: 10 bytes every tenth of a second
+const ghostsKey=prefix+'ghosts'
+const best=async()=>(await db('ZRANGE',scoresKey,0,9,'WITHSCORES')).reduce((list,v,i,all)=>i%2?list:[...list,{...JSON.parse(v),duration:+all[i+1]}],[])
+const ride=(v,duration)=>{
+ if(typeof v!=='string'||v.length>24100||!/^[A-Za-z0-9+/]+={0,2}$/.test(v))return false
+ const samples=Buffer.from(v,'base64').length/10
+ return Number.isInteger(samples)&&Math.abs(samples-duration/100)<=3
+}
+async function topGhost(){
+ const [scores,saved]=await Promise.all([best(),db('HKEYS',ghostsKey)])
+ const first=scores.find(score=>saved.includes(score.id))
+ const data=first&&await db('HGET',ghostsKey,first.id)
+ return data?{tag:first.tag,duration:first.duration,data}:null
+}
+async function keepGhosts(){
+ const ids=(await best()).map(score=>score.id)
+ const old=(await db('HKEYS',ghostsKey)).filter(id=>!ids.includes(id))
+ if(old.length)await db('HDEL',ghostsKey,...old)
+}
 const visitor=req=>hash((req.headers['x-vercel-forwarded-for']||req.headers['x-forwarded-for']||'unknown').split(',')[0]).toString('hex')
 async function limited(req,name,max){
  const key=prefix+'limit:'+name+':'+visitor(req)+':'+Math.floor(Date.now()/600000)
@@ -48,6 +67,11 @@ module.exports=async(req,res)=>{
  const state=await community()
  res.setHeader('Cache-Control','public, max-age=0, s-maxage=5, stale-while-revalidate=20')
  return send(200,state)
+ }
+ if(op==='ghost'){
+ const ghost=await topGhost()
+ res.setHeader('Cache-Control','public, max-age=0, s-maxage=5, stale-while-revalidate=20')
+ return send(200,ghost)
  }
  if(op==='media'&&/^[0-9a-f-]{36}$/.test(req.query.id)){
  const value=await db('GET',prefix+'file:'+req.query.id)
@@ -79,8 +103,13 @@ module.exports=async(req,res)=>{
  if(!/^[A-Z]{3}$/.test(body.tag)||!Number.isInteger(body.duration)||!between(body.duration,12000,3600000))return send(400,{error:'This time could not be saved.'})
  if(rude.test(body.tag)||/^(FUK|FUC|FUX|FCK|KKK|FAG|NIG|CUM|ASS|TIT|SEX|JIZ|KYS|DIK|COK)$/.test(body.tag))return send(400,{error:'Please pick another tag.'})
  if(await limited(req,'score',12))return send(429,{error:'Too many times sent. Try again in 10 minutes.'})
- await db('ZADD',scoresKey,body.duration,JSON.stringify({id:randomUUID(),tag:body.tag,countryCode:country(body.countryCode)}))
+ const id=randomUUID()
+ await db('ZADD',scoresKey,body.duration,JSON.stringify({id,tag:body.tag,countryCode:country(body.countryCode)}))
  await db('ZREMRANGEBYRANK',scoresKey,100,-1)
+ if(ride(body.ghost,body.duration)&&(await best()).some(score=>score.id===id)){
+ await db('HSET',ghostsKey,id,body.ghost)
+ await keepGhosts()
+ }
  return send(200,await community())
  }
  const session=prefix+'auth:'+hash(password).toString('hex')+':'
@@ -107,6 +136,7 @@ module.exports=async(req,res)=>{
  const entries=await db(...(kind?['ZRANGE',scoresKey,0,-1]:['LRANGE',whispersKey,0,-1]))
  const entry=entries.find(v=>JSON.parse(v).id===body.id)
  if(entry)await db(...(kind?['ZREM',scoresKey,entry]:['LREM',whispersKey,0,entry]))
+ if(entry&&kind)await db('HDEL',ghostsKey,body.id)
  return send(200,await community(true))
  }
  if(op==='upload'){

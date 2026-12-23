@@ -162,7 +162,11 @@ export class Inputs
             if(this.mode !== Inputs.MODE_TOUCH)
                 return
                 
-            this.nipple.updateFromPointer(this.pointer, action)
+            // Behind the bike, the stick takes over
+            if(this.game.view.chase.active)
+                this.nipple.active = false
+            else
+                this.nipple.updateFromPointer(this.pointer, action)
         })
     }
 

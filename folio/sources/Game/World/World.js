@@ -31,6 +31,7 @@ import { Benches } from './Benches.js'
 import { Scenery } from './Scenery.js'
 import { Arena } from './Arena.js'
 import { Effects } from './Effects.js'
+import { Ghosts } from './Ghosts.js'
 import { Biomes } from './Biomes.js'
 
 export class World
@@ -85,6 +86,7 @@ export class World
             this.biomes = new Biomes()
             this.arena = new Arena()
             this.effects = new Effects()
+            this.ghosts = new Ghosts()
         }
         else if(step === 2)
         {

@@ -176,7 +176,8 @@ export class Quality
         // Steady for a while: try a bit sharper, less and less often when it fails
         if(state.tried && state.calm > 6)
             state.tried = null
-        if(state.failures < 3 && !state.tried && state.calm > 8 * (1 + state.failures * 4))
+        const isResting = (this.game.physicalVehicle?.xzSpeed ?? 0) < 1
+        if(isResting && state.failures < 2 && !state.tried && state.calm > 8 * (1 + state.failures * 4))
         {
             const now = { tier: this.tier, scale: this.scale }
             if(this.scale < 1)

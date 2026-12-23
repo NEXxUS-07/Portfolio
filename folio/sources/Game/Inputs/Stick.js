@@ -1,0 +1,169 @@
+import { Game } from '../Game.js'
+import { Events } from '../Events.js'
+import { Inputs } from './Inputs.js'
+import { clamp } from '../utilities/maths.js'
+
+const RADIUS = 58       // Pixels
+const DEAD = 7
+
+/**
+ * Touch controls behind the bike.
+ * The stick appears under the thumb: hold to ride, slide left or right to turn, pull down to brake and go back.
+ */
+export class Stick
+{
+    constructor()
+    {
+        this.game = Game.getInstance()
+        this.events = new Events()
+        this.active = false         // Being held
+        this.isOn = false           // Moved enough to ride
+        this.steering = 0
+        this.throttle = 0
+        this.boost = false
+        this.brake = false
+        this.origin = { x: 0, y: 0 }
+
+        this.element = this.game.domElement.querySelector('.js-stick')
+        this.knob = this.element.querySelector('.js-stick-knob')
+        this.buttons = this.game.domElement.querySelector('.js-ride-buttons')
+
+        this.setTouches()
+        this.setButtons()
+        this.game.ticker.events.on('tick', () => { this.update() }, 0)
+    }
+
+    get isUsable()
+    {
+        const { inputs, view } = this.game
+        return inputs.mode === Inputs.MODE_TOUCH && !!view?.chase?.active && (inputs.filters.has('wandering') || inputs.filters.has('racing'))
+    }
+
+    setTouches()
+    {
+        const element = this.game.canvasElement
+        const find = (list) => [ ...list ].find(touch => touch.identifier === this.identifier)
+
+        element.addEventListener('touchstart', (event) =>
+        {
+            if(this.active || !this.isUsable)
+                return
+            const touch = event.changedTouches[0]
+            this.identifier = touch.identifier
+            this.active = true
+            this.isOn = false
+            this.startTime = performance.now()
+            this.origin.x = touch.clientX
+            this.origin.y = touch.clientY
+            this.move(touch)
+        }, { passive: true })
+
+        element.addEventListener('touchmove', (event) =>
+        {
+            const touch = this.active && find(event.changedTouches)
+            if(touch)
+                this.move(touch)
+        }, { passive: true })
+
+        const end = (event) =>
+        {
+            if(!this.active || !find(event.changedTouches))
+                return
+            const isTap = event.type === 'touchend' && !this.isOn && performance.now() - this.startTime < 260
+            this.release()
+            if(isTap)
+                this.events.trigger('tap')
+        }
+        element.addEventListener('touchend', end)
+        element.addEventListener('touchcancel', end)
+        addEventListener('blur', () => { this.release(); this.setHeld(null, false) })
+    }
+
+    move({ clientX, clientY })
+    {
+        let x = clientX - this.origin.x
+        const y = clientY - this.origin.y
+        if(Math.hypot(x, y) > DEAD * 1.6)
+            this.isOn = true
+
+        // The stick follows a thumb that goes too far, so turning the other way is always at once
+        if(Math.abs(x) > RADIUS)
+        {
+            this.origin.x = clientX - RADIUS * Math.sign(x)
+            x = RADIUS * Math.sign(x)
+        }
+        if(y < - RADIUS)
+            this.origin.y = clientY + RADIUS
+        else if(y > RADIUS * 1.4)
+            this.origin.y = clientY - RADIUS * 1.4
+
+        // Precise in the middle, strong at the end
+        const side = clamp((Math.abs(x) - DEAD) / (RADIUS - DEAD), 0, 1)
+        this.steering = this.isOn ? - Math.sign(x) * (side * 0.55 + side * side * 0.45) : 0
+        this.throttle = !this.isOn ? 0 : y > RADIUS * 0.6 ? - 1 : 1
+        this.offset = { x, y: clamp(clientY - this.origin.y, - RADIUS, RADIUS) }
+    }
+
+    release()
+    {
+        this.active = this.isOn = false
+        this.steering = this.throttle = 0
+    }
+
+    setHeld(name, isHeld)
+    {
+        for(const item of name ? [ name ] : [ 'boost', 'brake' ])
+        {
+            this[item] = isHeld
+            this.buttons.querySelector(`[data-ride="${item}"]`).classList.toggle('is-held', isHeld)
+        }
+    }
+
+    setButtons()
+    {
+        for(const button of this.buttons.querySelectorAll('button'))
+        {
+            const name = button.dataset.ride
+            button.addEventListener('contextmenu', event => event.preventDefault())
+            button.addEventListener('pointerdown', (event) =>
+            {
+                event.preventDefault()
+                if(name === 'jump')
+                    this.events.trigger('tap')
+                else
+                {
+                    button.setPointerCapture?.(event.pointerId)
+                    this.setHeld(name, true)
+                }
+            })
+            if(name !== 'jump')
+                for(const type of [ 'pointerup', 'pointercancel', 'lostpointercapture' ])
+                    button.addEventListener(type, () => { this.setHeld(name, false) })
+        }
+    }
+
+    update()
+    {
+        const isUsable = this.isUsable
+        if(isUsable !== this.wasUsable)
+        {
+            this.wasUsable = isUsable
+            this.buttons.classList.toggle('is-visible', isUsable)
+            if(!isUsable)
+            {
+                this.release()
+                this.setHeld(null, false)
+            }
+        }
+        if(this.active !== this.wasActive)
+        {
+            this.wasActive = this.active
+            this.element.classList.toggle('is-visible', this.active)
+        }
+        if(this.active)
+        {
+            this.element.style.transform = `translate3d(${this.origin.x}px, ${this.origin.y}px, 0)`
+            this.knob.style.transform = `translate3d(${this.offset.x}px, ${this.offset.y}px, 0)`
+        }
+    }
+}

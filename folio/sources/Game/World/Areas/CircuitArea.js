@@ -1295,12 +1295,15 @@ export class CircuitArea extends Area
             
             if(sanatized.length === 3 && this.game.server.connected)
             {
-                // Insert
+                // Insert, with the ride
+                const duration = Math.round(this.timer.elapsedTime * 1000)
+                const { last } = this.game.world.ghosts
                 this.game.server.send({
                     type: 'circuitInsert',
                     countryCode: this.menu.inputFlag.country ? this.menu.inputFlag.country.code : '',
                     tag: sanatized,
-                    duration: Math.round(this.timer.elapsedTime * 1000),
+                    duration,
+                    ghost: last?.track === 'circuit' && last.duration === duration ? last.data : undefined,
                     checkpointTimings: this.checkpoints.timings
                 })
 
@@ -1367,6 +1370,8 @@ export class CircuitArea extends Area
 
         // Timer
         this.timer.end()
+        this.game.world.ghosts.end()
+        this.game.world.ghosts.loadTop()
             
         // State
         this.state = CircuitArea.STATE_STARTING
@@ -1470,6 +1475,7 @@ export class CircuitArea extends Area
                     this.game.world.effects.launch((ahead, side) => ({ x: x + forward.x * ahead - forward.z * side, z: z + forward.z * ahead + forward.x * side }))
 
                     this.timer.start()
+                    this.game.world.ghosts.begin('circuit', () => this.game.ticker.elapsed - this.timer.startTime)
                 })
 
             })
@@ -1531,6 +1537,7 @@ export class CircuitArea extends Area
         
         // Timer
         this.timer.end()
+        this.game.world.ghosts.end(!forced, this.timer.elapsedTime)
         if(forced)
             this.timer.hide()
 

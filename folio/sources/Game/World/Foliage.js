@@ -22,7 +22,9 @@ export class Foliage
         this.setGeometry()
         this.turn = uniform(0)
         this.setFromReferences()
-        this.origins = instancedBufferAttribute(new THREE.InstancedBufferAttribute(new Float32Array(this.transformMatrices.flatMap(matrix => matrix.elements.slice(12, 15))), 3))
+        this.originsAttribute = new THREE.InstancedBufferAttribute(new Float32Array(this.transformMatrices.flatMap(matrix => matrix.elements.slice(12, 15))), 3)
+        this.originsAttribute.setUsage(THREE.DynamicDrawUsage)
+        this.origins = instancedBufferAttribute(this.originsAttribute)
         this.setMaterial()
         this.setInstancedMesh()
 
@@ -209,7 +211,7 @@ export class Foliage
         this.game.scene.add(this.mesh)
 
         this.instanceMatrix = new THREE.InstancedBufferAttribute(new Float32Array(this.mesh.count * 16), 16)
-        this.instanceMatrix.setUsage(THREE.StaticDrawUsage)
+        this.instanceMatrix.setUsage(THREE.DynamicDrawUsage)
 
         let i = 0
         for(const matrix of this.transformMatrices)
@@ -217,6 +219,9 @@ export class Foliage
             matrix.toArray(this.instanceMatrix.array, i * 16)
             i++
         }
+
+        // Only draw what can be seen
+        this.game.culling.add([ { mesh: this.mesh, attribute: this.instanceMatrix } ], this.instanceMatrix.array.slice(), this.transformMatrices.map(matrix => matrix.getMaxScaleOnAxis() * 1.6), [ this.originsAttribute ])
     }
 
     update()

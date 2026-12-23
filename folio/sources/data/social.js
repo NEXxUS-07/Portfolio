@@ -7,5 +7,5 @@ export default [
     { name: 'Quick read', url: '/reading.html', align: 'right' },
     { name: 'GitHub', url: 'https://github.com/NEXxUS-07', align: 'right' },
     { name: 'LinkedIn', url: 'https://www.linkedin.com/in/kaushikdb', align: 'left' },
-    { name: '3D Museum', url: '/museum.html', align: 'left' }
+    { name: 'Drop bombs', bombs: true, align: 'left' }
 ]

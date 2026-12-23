@@ -1,5 +1,6 @@
 import { Game } from './Game.js'
 import { Quality } from './Quality.js'
+import { Ghosts } from './World/Ghosts.js'
 
 export class Options
 {
@@ -10,6 +11,7 @@ export class Options
 
         this.setSound()
         this.setQuality()
+        this.setGhosts()
         this.setRespawn()
         this.setReset()
         this.setRenderer()
@@ -41,6 +43,20 @@ export class Options
             quality.choose(next === Quality.TIERS.length ? null : next)
         })
         quality.events.on('change', update)
+    }
+
+    setGhosts()
+    {
+        const element = this.element.querySelector('.js-ghost-toggle')
+        const text = element.querySelector('span')
+        const getIndex = () => Ghosts.CHOICES.findIndex(([ key ]) => key === (this.game.world?.ghosts?.choice ?? 'both'))
+        this.game.menu.items.get('options').events.on('open', () => { text.textContent = Ghosts.CHOICES[getIndex()][1] })
+        element.addEventListener('click', () =>
+        {
+            const [ key, title ] = Ghosts.CHOICES[(getIndex() + 1) % Ghosts.CHOICES.length]
+            this.game.world?.ghosts?.choose(key)
+            text.textContent = title
+        })
     }
 
     setRespawn()

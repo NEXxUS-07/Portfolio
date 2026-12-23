@@ -1,4 +1,5 @@
 import * as THREE from 'three/webgpu'
+import gsap from 'gsap'
 import { Game } from '../Game.js'
 import { Player } from '../Player.js'
 import { roads } from '../../data/biomes.js'
@@ -393,6 +394,23 @@ export class Arena
         const back = this.game.physicalVehicle.forward.clone().setY(0).normalize().multiplyScalar(- 2.6)
         const position = this.game.player.position
         this.launch('bomb', position.clone().setY(position.y + 0.8), position.x + back.x, position.z + back.z, { duration: 0.85, arc: 1.4, isMine: true })
+    }
+
+    // Bombs all around a place, one after the other
+    bombard(center)
+    {
+        if(this.time < (this.bombardEnd ?? 0))
+            return
+        this.bombardEnd = this.time + 4
+        const start = Math.random() * Math.PI * 2
+        for(let i = 0; i < 9; i++)
+            gsap.delayedCall(0.5 + i * 0.28, () =>
+            {
+                const angle = start + i * 2.4
+                const radius = 4.5 + (i % 3) * 2.6
+                const x = center.x + Math.cos(angle) * radius, z = center.z + Math.sin(angle) * radius
+                this.launch('bomb', new THREE.Vector3(x + random(- 4, 4), this.getGround(x, z) + 24, z + random(- 4, 4)), x, z, { duration: 1.2, radius: 4.5 })
+            })
     }
 
     updateProjectiles(delta)
@@ -904,10 +922,12 @@ export class Arena
                 this.hud.say('Go!')
                 this.hud.message.classList.add('is-go')
                 this.game.world.effects.launch(ahead, mode.land.name === 'winter')
+                if(mode.name === 'race')
+                    this.game.world.ghosts.begin(mode.land.name, () => mode.elapsed)
                 this.game.audio.groups.get('rocket')?.play()
 
                 // Throttle already open: a push out of the start
-                if(this.game.inputs.actions.get('forward').active || this.game.inputs.nipple.active)
+                if(this.game.inputs.actions.get('forward').active || this.game.inputs.nipple.active || this.game.stick.throttle > 0)
                 {
                     const { forward } = this.game.physicalVehicle
                     this.pushPlayer(forward.x * 6, 0, forward.z * 6)
@@ -984,6 +1004,8 @@ export class Arena
         mode.state = 'done'
         mode.countdown = 5
         const key = `${mode.land.name}-${mode.name}`
+        if(mode.name === 'race')
+            this.game.world.ghosts.end(true, mode.elapsed)
         const value = mode.name === 'survive' ? Math.min(45, mode.elapsed) : mode.elapsed
         const isBetter = mode.name === 'survive' ? value > (this.best[key] ?? 0) : (mode.name === 'race' || isWon) && value < (this.best[key] ?? Infinity)
         if(isBetter)
@@ -1010,6 +1032,8 @@ export class Arena
         if(this.mode.state === 'countdown')
             this.game.player.state = Player.STATE_DEFAULT
         const isDemolition = this.mode.name === 'demolition'
+        if(this.mode.state !== 'done')
+            this.game.world.ghosts.end()
         this.mode = null
         this.bombs = Math.min(this.bombs, isDemolition ? 3 : 9)
         this.hud.panel.classList.remove('is-visible')

@@ -32,6 +32,7 @@ Final-year B.Tech Information Science student from Puttur, India, graduating in 
 - **Ice ring:** a fast road around a frozen lake, with ice spikes, giant snowballs, ski jumps, gift bombs and a helicopter.
 - **Three games in each land:** race three computer riders, survive 45 seconds of bombs, or blow up the crates before time runs out. Collect bombs to drop behind you, and ride over a rocket pad to shoot the aircraft down.
 - **The bike:** NEXXUS29, with working suspension, steering, unlockable paints and the recorded sound of a real two-stroke, with gears.
+- **Ghost racing:** a see-through replay of your best ride in every race, and of the fastest visitor on the circuit, with the time gap live.
 - **Three cameras and a live map:** behind the bike, from above or a drone, with a mini-map that turns with the screen.
 - **Shared by everyone:** whispers left around the map, and the ten best lap times.
 - **To find:** a race circuit, bowling, achievements, bike paints, whispers, weather, day and night, and secrets.
@@ -52,7 +53,7 @@ Final-year B.Tech Information Science student from Puttur, India, graduating in 
 
 Graphics are set to Auto: they start from a guess about your device, follow the frame rate, and remember what ran well. Choose Low, Medium, High or 4K yourself under Menu → Options, or add `#4k` to the address.
 
-Touch and gamepads work too. The full list is in the in-game menu.
+On a phone, hold anywhere for the thumb stick: slide sideways to turn, pull down to go back. Boost, brake and jump are on the right. Gamepads work too. The full list is in the in-game menu.
 
 ## Built with
 
@@ -76,7 +77,7 @@ npm run dev
 | `world/` | Models, sounds, images and the built bundle |
 | `index.html` | Built homepage. Don't edit it by hand |
 | `reading.html` | Quick-read page |
-| `museum.html`, `museum/` | Earlier 3D museum, opened from the time machine ([notes](docs/museum.md)) |
+| `museum.html`, `museum/` | Earlier 3D museum, no longer linked from the map ([notes](docs/museum.md)) |
 | `admin/`, `api/` | Owner dashboard: place signs, traps and objects on the world map, remove whispers and lap times, edit the museum and quick-read page ([setup](docs/admin.md)) |
 | `assets/` | Resume, project images and fonts |
 

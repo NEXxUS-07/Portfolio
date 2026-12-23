@@ -11,7 +11,11 @@ export class PhysicsVehicle
 
         this.events = new Events()
 
-        this.steeringAmplitude = 0.5
+        this.steeringAmplitude = 0.62
+        this.grip = 80                  // Turns less at high speed, to slide a bit without falling
+        this.steer = 0
+        this.balance = 10
+        this.angular = new THREE.Vector3()
         this.engineForceAmplitude = 300
         this.boostMultiplier = 2
         this.topSpeed = 5
@@ -142,7 +146,7 @@ export class PhysicsVehicle
             radius: 0.4,
             directionCs: { x: 0, y: -1, z: 0 },
             axleCs: { x: 0, y: 0, z: 1 },
-            frictionSlip: 0.9,
+            frictionSlip: 1.8,
             maxSuspensionForce: 150,
             maxSuspensionTravel: 2,
             sideFrictionStiffness: 3,
@@ -482,7 +486,24 @@ export class PhysicsVehicle
         brake *= this.brakeAmplitude * this.game.ticker.deltaScaled
 
         // Steer
-        const steer = this.game.player.steering * this.steeringAmplitude
+        this.steer = this.game.player.steering * Math.min(this.steeringAmplitude, Math.atan(this.grip * 1.8 / Math.max(1, this.xzSpeed * this.xzSpeed)))
+        const steer = this.steer
+
+        // A rider keeps the balance in the turns, and leans forward when the front wheel goes up
+        const { items } = this.wheels
+        if(this.wheels.inContactCount > 1 && this.upward.y > 0.3)
+        {
+            const { body } = this.chassis.physical
+            const delta = this.game.ticker.deltaScaled
+            const angular = this.angular.copy(body.angvel())
+            angular.addScaledVector(this.forward, - angular.dot(this.forward) * Math.min(1, delta * 5))
+            if(!items[0].inContact && !items[1].inContact)
+            {
+                const pitch = angular.dot(this.sideward)
+                angular.addScaledVector(this.sideward, - Math.max(0, pitch) * Math.min(1, delta * this.balance) - Math.max(0, this.forward.y - 0.12) * delta * this.balance)
+            }
+            body.setAngvel(angular, true)
+        }
 
         // Update wheels
         this.controller.setWheelSteering(0, steer)

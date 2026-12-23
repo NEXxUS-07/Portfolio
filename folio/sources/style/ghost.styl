@@ -1,0 +1,55 @@
+.ghost
+    display none
+    align-items baseline
+    gap 10px
+    position absolute
+    top calc(20px + env(safe-area-inset-top))
+    left calc(20px + env(safe-area-inset-left))
+    padding 7px 16px 8px
+    border-radius 14px
+    background #1d1721e6
+    color #ffffff
+    font-family "Nunito", sans-serif
+    font-size 14px
+    font-weight 700
+    white-space nowrap
+    pointer-events none
+    user-select none
+
+    &.is-visible
+        display flex
+
+    html.input-filter-menu &
+        display none
+
+    .gap
+        font-size 18px
+        font-weight 800
+        font-variant-numeric tabular-nums
+
+        &:empty
+            display none
+
+    &.is-ahead .gap
+        color #7be495
+
+    &.is-behind .gap
+        color #ff9a7a
+
+    html.is-mode-touch &
+        top calc(140px + env(safe-area-inset-top))
+        left calc(14px + env(safe-area-inset-left))
+
+        @media (max-height: 500px)
+            top calc(16px + env(safe-area-inset-top))
+            left calc(150px + env(safe-area-inset-left))
+
+// Under the race panel
+.arena.is-visible:has(.panel.is-visible) ~ .ghost
+    top calc(140px + env(safe-area-inset-top))
+
+    html.is-mode-touch &
+        top calc(258px + env(safe-area-inset-top))
+
+        @media (max-height: 500px)
+            top calc(130px + env(safe-area-inset-top))

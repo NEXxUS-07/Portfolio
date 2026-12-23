@@ -1,0 +1,90 @@
+.stick
+    position absolute
+    top 0
+    left 0
+    width 0
+    height 0
+    opacity 0
+    pointer-events none
+    transition opacity 0.15s
+
+    &.is-visible
+        opacity 1
+
+    &::before,
+    .knob::before
+        content ''
+        position absolute
+        box-sizing border-box
+        border-radius 50%
+
+    &::before
+        width 132px
+        height 132px
+        left -66px
+        top -66px
+        background #1d172166
+        border 3px solid #ffffff99
+
+    .knob
+        position absolute
+
+        &::before
+            width 60px
+            height 60px
+            left -30px
+            top -30px
+            background #ffffffe6
+            border 3px solid #1d1721
+
+.ride-buttons
+    display none
+    position absolute
+    right calc(16px + env(safe-area-inset-right))
+    bottom calc(max(120px, 20vh) + 8px + env(safe-area-inset-bottom))
+    grid-template-columns 64px 84px
+    gap 12px
+    align-items end
+    justify-items end
+    pointer-events none
+
+    &.is-visible
+        display grid
+
+    html.input-filter-menu &,
+    html.input-filter-modal &,
+    html.input-filter-cinematic &,
+    html.input-filter-intro &
+        display none
+
+    @media (max-height: 500px)
+        bottom calc(20px + env(safe-area-inset-bottom))
+
+    button
+        width 64px
+        height 64px
+        border-radius 50%
+        background #1d1721cc
+        border 3px solid #ffffff99
+        color #ffffff
+        font-family "Nunito", sans-serif
+        font-size 13px
+        font-weight 800
+        pointer-events auto
+        touch-action none
+        user-select none
+        -webkit-user-select none
+        -webkit-touch-callout none
+
+        &.is-held
+            background #ffffff
+            color #1d1721
+
+    .boost
+        width 84px
+        height 84px
+        font-size 16px
+        background #d1441fe6
+
+    .jump
+        grid-column 2

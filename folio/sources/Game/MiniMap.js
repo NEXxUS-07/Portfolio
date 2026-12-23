@@ -220,6 +220,11 @@ export class MiniMap
             }
         }
 
+        // Ghosts
+        for(const { group, position, tint } of Object.values(this.game.world.ghosts?.riders ?? {}))
+            if(group.visible)
+                dot(position.x, position.z, 4, tint, true)
+
         // Next gate of the circuit
         const target = areas?.circuit?.checkpoints?.target
         if(chase.isRacing && target?.position)

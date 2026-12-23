@@ -158,6 +158,7 @@ export class Rendering
     // Real time between frames decides how much the graphics may cost
     setResolution()
     {
+        // Before the drawing: a canvas that changes size is empty until the next one
         let last = performance.now()
         this.game.ticker.events.on('tick', () =>
         {
@@ -166,7 +167,7 @@ export class Rendering
             last = now
             if(!document.hidden && this.game.reveal?.step === 2)
                 this.game.quality.follow(delta)
-        }, 999)
+        }, 0)
     }
 
     resize()

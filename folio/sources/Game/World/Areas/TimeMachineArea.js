@@ -19,12 +19,12 @@ export class TimeMachineArea extends Area
     {
         this.interactivePoint = this.game.interactivePoints.create(
             this.references.items.get('interactivePoint')[0].position,
-            'Time Machine',
+            'Drop bombs',
             InteractivePoints.ALIGN_RIGHT,
             InteractivePoints.STATE_CONCEALED,
             () =>
             {
-                window.open('/museum.html', '_blank')
+                this.game.world.arena?.bombard(this.references.items.get('interactivePoint')[0].position)
             },
             () =>
             {
@@ -47,8 +47,8 @@ export class TimeMachineArea extends Area
         let collideIndex = 0
 
         const screenTextures = [
-            this.game.resources.timeMachineScreenMuseumTexture,
-            this.game.resources.timeMachineScreenReaderTexture,
+            this.game.resources.timeMachineScreenReadyTexture,
+            this.game.resources.timeMachineScreenLitTexture,
         ]
 
         const alertSound = this.game.audio.register({
