@@ -1,0 +1,292 @@
+import * as THREE from 'three/webgpu'
+import { abs, attribute, float, Fn, max, mod, positionGeometry, smoothstep, step, uniform, vec3 } from 'three/tsl'
+import { Game } from '../Game.js'
+
+const random = (min, max) => min + Math.random() * (max - min)
+
+// Colours above 1 glow
+const KINDS = {
+    flame: { from: [ 1.9, 0.78, 0.07 ], to: [ 1.2, 0.07, 0.02 ], life: [ 0.35, 0.75 ], size: [ 0.18, 0.42 ], gravity: 5, drag: 2 },
+    iceFlame: { from: [ 0.35, 1.05, 1.8 ], to: [ 0.03, 0.12, 1.3 ], life: [ 0.35, 0.75 ], size: [ 0.18, 0.42 ], gravity: 5, drag: 2 },
+    smoke: { from: [ 0.2, 0.15, 0.19 ], to: [ 0.07, 0.06, 0.09 ], life: [ 0.5, 1.1 ], size: [ 0.25, 0.5 ], gravity: 2, drag: 1.6, grows: true },
+    spark: { from: [ 4, 2.6, 0.8 ], to: [ 3, 0.6, 0.1 ], life: [ 0.5, 1 ], size: [ 0.07, 0.14 ], gravity: - 14, drag: 0.4 },
+    snow: { from: [ 0.95, 1, 1.05 ], to: [ 0.75, 0.88, 1.05 ], life: [ 0.35, 0.7 ], size: [ 0.1, 0.24 ], gravity: - 9, drag: 1 },
+    dust: { from: [ 0.95, 0.42, 0.2 ], to: [ 0.7, 0.27, 0.14 ], life: [ 0.35, 0.75 ], size: [ 0.14, 0.34 ], gravity: - 1, drag: 2, grows: true }
+}
+
+/**
+ * Fire, smoke, sparks and dust in one draw call, and what floats in the air of each land.
+ */
+export class Effects
+{
+    constructor()
+    {
+        this.game = Game.getInstance()
+        this.calm = window.matchMedia('(prefers-reduced-motion: reduce)').matches
+
+        this.setParticles()
+        this.setAir()
+        this.jets = []
+        this.burn = 0               // Seconds of fire behind the bike after a launch
+        this.tick = 0
+
+        this.game.explosions.events.on('explode', (position, radius) => { this.explode(position, radius) })
+        this.game.quality.events.on('change', () => { this.setAmount() })
+        this.setAmount()
+        this.game.ticker.events.on('tick', () => { this.update() }, 11)
+    }
+
+    setAmount()
+    {
+        this.amount = [ 0.45, 0.7, 1, 1 ][this.game.quality.tier] ?? 1
+        this.air.mesh.geometry.instanceCount = Math.floor(this.air.count * this.amount)
+    }
+
+    setParticles()
+    {
+        this.max = 600
+        this.items = []
+        const material = new THREE.MeshBasicNodeMaterial()
+        this.mesh = new THREE.InstancedMesh(new THREE.IcosahedronGeometry(1, 0), material, this.max)
+        this.mesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage)
+        this.mesh.instanceColor = new THREE.InstancedBufferAttribute(new Float32Array(this.max * 3), 3)
+        this.mesh.instanceColor.setUsage(THREE.DynamicDrawUsage)
+        this.mesh.frustumCulled = false
+        this.mesh.count = 1
+        this.game.scene.add(this.mesh)
+        this.object = new THREE.Object3D()
+        this.object.scale.setScalar(0)
+        this.object.updateMatrix()
+        this.mesh.setMatrixAt(0, this.object.matrix)
+    }
+
+    // Snow falls, embers rise
+    setAir()
+    {
+        const count = 1500, size = vec3(56, 22, 56)
+        const seeds = new Float32Array(count * 4).map(() => Math.random())
+        const geometry = new THREE.InstancedBufferGeometry().copy(new THREE.CircleGeometry(1, 6))
+        geometry.setAttribute('seed', new THREE.InstancedBufferAttribute(seeds, 4))
+
+        this.air = {
+            count, land: null, strength: 0,
+            center: uniform(new THREE.Vector3()), travel: uniform(new THREE.Vector3()), eye: uniform(new THREE.Vector3()),
+            right: uniform(new THREE.Vector3()), up: uniform(new THREE.Vector3()),
+            color: uniform(new THREE.Color()), amount: uniform(0), scale: uniform(0.07), time: uniform(0)
+        }
+        const { center, travel, eye, right, up, color, amount, scale, time } = this.air
+        const material = new THREE.MeshBasicNodeMaterial({ side: THREE.DoubleSide })
+        material.colorNode = color
+        material.positionNode = Fn(() =>
+        {
+            const seed = attribute('seed', 'vec4')
+            const sway = vec3(time.mul(1.3).add(seed.x.mul(40)).sin(), 0, time.add(seed.z.mul(40)).cos()).mul(0.7)
+            const local = mod(seed.xyz.mul(size).add(travel.mul(seed.w.mul(0.6).add(0.7))).sub(center), size).sub(size.mul(0.5)).toVar()
+            const place = local.add(center).add(sway).toVar()
+
+            // Appear and vanish softly at the borders, stay away from the lens
+            const edge = max(max(abs(local.x), abs(local.z)).div(28), abs(local.y).div(11))
+            const shown = smoothstep(1, 0.8, edge).mul(smoothstep(1.5, 5, place.sub(eye).length())).mul(step(seed.w, amount))
+            const radius = scale.mul(seed.y.add(0.5)).mul(shown).mul(float(1))
+            return place.add(right.mul(positionGeometry.x.mul(radius))).add(up.mul(positionGeometry.y.mul(radius)))
+        })()
+        this.air.mesh = new THREE.Mesh(geometry, material)
+        this.air.mesh.frustumCulled = false
+        this.air.mesh.visible = false
+        this.game.scene.add(this.air.mesh)
+    }
+
+    /**
+     * Emitters
+     */
+    emit(kind, x, y, z, vx, vy, vz, scale = 1)
+    {
+        if(this.items.length >= this.max)
+            return
+        const settings = KINDS[kind]
+        this.items.push({ settings, x, y, z, vx, vy, vz, age: 0, life: random(...settings.life), size: random(...settings.size) * scale, spin: random(0, 6) })
+    }
+
+    burst(kind, position, count, speed, lift, scale = 1)
+    {
+        for(let i = 0; i < count * this.amount; i++)
+        {
+            const angle = random(0, Math.PI * 2), power = random(0.3, 1) * speed
+            this.emit(kind, position.x + Math.cos(angle) * 0.4, position.y + 0.3, position.z + Math.sin(angle) * 0.4, Math.cos(angle) * power, random(0.4, 1) * lift, Math.sin(angle) * power, scale)
+        }
+    }
+
+    explode(position, radius)
+    {
+        const player = this.game.player.position
+        if(Math.hypot(position.x - player.x, position.z - player.z) > 60)
+            return
+        const power = Math.min(1.5, radius / 5)
+        this.burst('flame', position, 16, 9 * power, 9 * power, 1.4)
+        this.burst('spark', position, 18, 12 * power, 13 * power)
+        this.burst('smoke', position, 9, 5 * power, 6 * power, 2)
+    }
+
+    jet(x, z, { delay = 0, duration = 0.6, power = 1, isCold = false } = {})
+    {
+        this.jets.push({ x, z, y: this.game.terrain.getHeight(x, z), delay, duration, power, kind: isCold ? 'iceFlame' : 'flame' })
+    }
+
+    // Two rows of fire. "at" gives the place at some metres along the road and aside
+    count(at, isCold)
+    {
+        for(const side of [ - 1, 1 ])
+        {
+            const { x, z } = at(7, side * 5)
+            this.jet(x, z, { duration: 0.35, power: 0.75, isCold })
+        }
+    }
+
+    launch(at, isCold)
+    {
+        for(let i = 0; i < 9; i++)
+            for(const side of [ - 1, 1 ])
+            {
+                const { x, z } = at(4 + i * 6, side * 5)
+                this.jet(x, z, { delay: i * 0.13, duration: 0.8, power: 1.35, isCold })
+            }
+        this.burn = 2.2
+        this.burst('spark', this.game.player.position, 26, 9, 9)
+        this.burst('smoke', { ...this.game.player.position, y: this.game.player.position.y - 0.8 }, 12, 9, 0.5, 0.7)
+        if(!this.calm)
+            this.game.view.roll.kick(1.4)
+    }
+
+    updateJets(delta)
+    {
+        for(const jet of this.jets)
+        {
+            if((jet.delay -= delta) > 0)
+                continue
+            jet.duration -= delta
+            jet.rest = (jet.rest ?? 0) + delta * 70 * this.amount
+            for(; jet.rest > 1; jet.rest--)
+                this.emit(jet.kind, jet.x + random(- 0.3, 0.3), jet.y + 0.2, jet.z + random(- 0.3, 0.3), random(- 1, 1), random(7, 14) * jet.power, random(- 1, 1), jet.power)
+            if(Math.random() < delta * 10)
+                this.emit('spark', jet.x, jet.y + 1, jet.z, random(- 4, 4), random(8, 14), random(- 4, 4))
+        }
+        this.jets = this.jets.filter(jet => jet.duration > 0)
+    }
+
+    // Exhaust, burning tyres, and what the wheel throws up
+    updateBike(delta)
+    {
+        const { player, physicalVehicle: vehicle } = this.game
+        const { forward, position } = vehicle
+        const isPushing = player.accelerating > 0.2
+        this.burn = Math.max(0, this.burn - delta)
+        this.tick += delta
+        if(this.tick < 0.028 / this.amount)
+            return
+        this.tick = 0
+        const speed = vehicle.xzSpeed
+        const back = (distance, side) => [ position.x - forward.x * distance - forward.z * side, position.z - forward.z * distance + forward.x * side ]
+
+        if(isPushing && player.boosting || this.burn > 0)
+        {
+            const kind = this.game.world.arena?.land === 'winter' ? 'iceFlame' : 'flame'
+            const [ x, z ] = back(1.25, 0.12)
+            this.emit(kind, x, position.y + 0.1, z, - forward.x * 4 + random(- 0.6, 0.6), random(0, 1.4), - forward.z * 4 + random(- 0.6, 0.6), 0.5)
+        }
+        if(vehicle.wheels.inContactCount === 0 || speed < 3)
+            return
+        if(this.burn > 0)
+            for(const side of [ - 0.25, 0.25 ])
+            {
+                const [ x, z ] = back(1, side)
+                this.emit('flame', x, position.y - 0.45, z, 0, random(1, 3), 0, 0.6)
+            }
+        const land = this.air.land
+        if(land && speed > 6)
+        {
+            const [ x, z ] = back(0.9, random(- 0.15, 0.15))
+            this.emit(land === 'winter' ? 'snow' : 'dust', x, position.y - 0.45, z, - forward.x * speed * 0.15 + random(- 1.5, 1.5), random(1.5, 4), - forward.z * speed * 0.15 + random(- 1.5, 1.5), Math.min(1.3, speed / 14))
+        }
+    }
+
+    updateAir(delta)
+    {
+        const { air, game } = this
+        const biome = game.terrain.getBiome(game.player.position.x, game.player.position.z)
+        const wanted = Math.max(biome.winter, biome.desert)
+        air.land = wanted > 0.5 ? biome.winter > 0.5 ? 'winter' : 'desert' : null
+        const isSnow = biome.winter >= biome.desert
+        air.strength += (wanted * (isSnow ? 1 : 0.22) - air.strength) * Math.min(1, delta * 1.5)
+        air.amount.value = air.strength
+        air.mesh.visible = air.strength > 0.01
+        if(!air.mesh.visible)
+            return
+        const wind = game.weather.wind.value
+        air.color.value.setRGB(...(isSnow ? [ 1.15, 1.2, 1.3 ] : [ 3, 0.9, 0.15 ]))
+        air.scale.value = isSnow ? 0.085 : 0.045
+        air.time.value += delta
+        air.travel.value.x += delta * (1 + wind * 3)
+        air.travel.value.y += delta * (isSnow ? - 3.2 : 1.5)
+        air.travel.value.z += delta * (0.5 + wind * 2)
+
+        const { camera, optimalArea, chase, focusPoint } = game.view
+        const k = chase.amount * 0.55
+        air.center.value.set(
+            focusPoint.smoothedPosition.x + (optimalArea.position.x - focusPoint.smoothedPosition.x) * k,
+            game.player.position.y + 7,
+            focusPoint.smoothedPosition.z + (optimalArea.position.z - focusPoint.smoothedPosition.z) * k
+        )
+        air.eye.value.copy(camera.position)
+        air.right.value.setFromMatrixColumn(camera.matrixWorld, 0)
+        air.up.value.setFromMatrixColumn(camera.matrixWorld, 1)
+    }
+
+    update()
+    {
+        // Slows down with the rest of the world
+        const delta = Math.min(0.1, this.game.ticker.deltaScaled / 2)
+        if(this.game.reveal.step === 2)
+            this.updateBike(delta)
+        this.updateJets(delta)
+        this.updateAir(delta)
+
+        const { object, mesh } = this
+        const colors = mesh.instanceColor.array
+        let count = 0
+        for(const item of this.items)
+        {
+            const { settings } = item
+            item.age += delta
+            const k = item.age / item.life
+            if(k >= 1)
+                continue
+            const drag = Math.max(0, 1 - settings.drag * delta)
+            item.vx *= drag
+            item.vz *= drag
+            item.vy = item.vy * drag + settings.gravity * delta
+            item.x += item.vx * delta
+            item.y += item.vy * delta
+            item.z += item.vz * delta
+
+            object.position.set(item.x, item.y, item.z)
+            settings.gravity > 2 ? object.rotation.set(0, item.spin + item.age * 5, Math.sin(item.spin * 9) * 0.35) : object.rotation.set(item.spin + item.age * 3, item.spin * 2, item.age * 2)
+            object.scale.setScalar(item.size * (settings.grows ? Math.sin(Math.PI * Math.min(1, 0.18 + k * 0.82)) : Math.min(1, k * 8) * (1 - k * k)))
+            if(settings.gravity > 2)
+                object.scale.y *= 1.7
+            object.updateMatrix()
+            object.matrix.toArray(mesh.instanceMatrix.array, count * 16)
+            for(let c = 0; c < 3; c++)
+                colors[count * 3 + c] = settings.from[c] + (settings.to[c] - settings.from[c]) * k
+            this.items[count++] = item
+        }
+        const hadAny = mesh.visible
+        this.items.length = count
+        mesh.visible = count > 0
+        mesh.count = Math.max(1, count)
+        if(count || hadAny)
+        {
+            mesh.instanceMatrix.needsUpdate = true
+            mesh.instanceColor.needsUpdate = true
+        }
+    }
+}

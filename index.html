@@ -42,9 +42,9 @@
     <link rel="preload" href="/world/palette.ktx" as="fetch" crossorigin>
     
     <link rel="canonical" href="https://kaushiknexx.vercel.app/">
-  <script type="module" crossorigin src="./assets/index-VUr40OP4.js"></script>
+  <script type="module" crossorigin src="./assets/index-qkmmI5D9.js"></script>
   <link rel="modulepreload" crossorigin href="./assets/dist-BiW6BJVu.js">
-  <link rel="stylesheet" crossorigin href="./assets/index-CoYi8CXn.css">
+  <link rel="stylesheet" crossorigin href="./assets/index-BeUa8FhG.css">
 </head>
 <body>
 
@@ -68,8 +68,24 @@
                 </div>
                 <button class="js-arena-close close" aria-label="Leave the game">×</button>
             </div>
+            <div class="js-arena-danger danger"></div>
+            <div class="js-arena-flash flash"></div>
+            <div class="js-arena-alert alert" role="status"><svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M12 2 23 21H1zM11 9v6h2V9zm0 8v2h2v-2z" fill-rule="evenodd"/></svg><span class="js-arena-alert-text"></span></div>
             <div class="js-arena-message message" role="status"></div>
             <button class="js-arena-bomb bomb" aria-label="Drop a bomb"><span class="icon"></span><span class="js-arena-count count">3</span><span class="key">X</span></button>
+        </div>
+
+        <!-- Mini map -->
+        <div class="js-drone-finder drone-finder" aria-hidden="true"><i></i><i></i><i></i><i></i><span></span></div>
+        <div class="js-minimap minimap">
+            <button class="js-minimap-trigger disc" aria-label="Open the map"><canvas class="js-minimap-canvas"></canvas></button>
+            <span class="js-minimap-label place">Home island</span>
+            <button class="js-camera-toggle camera" aria-label="Ride with the camera behind the bike" title="Camera (C)">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" aria-hidden="true"><path d="M3 7h12v10H3zM15 11l6-3v8l-6-3"/></svg>
+            </button>
+            <button class="js-drone-toggle camera drone" aria-label="Drone view" title="Drone (V)">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 6h7M15 6h7M5.5 6v3l3.5 2M18.5 6v3L15 11M9 10h6v4H9zM9.5 14 7 18M14.5 14 17 18"/></svg>
+            </button>
         </div>
 
         <!-- Touch buttons -->
@@ -405,6 +421,14 @@
                                                         <tr>
                                                             <td><span class="key">X</span></td>
                                                             <td>Bomb</td>
+                                                        </tr>
+                                                        <tr>
+                                                            <td><span class="key">C</span></td>
+                                                            <td>Camera behind the bike</td>
+                                                        </tr>
+                                                        <tr>
+                                                            <td><span class="key">V</span></td>
+                                                            <td>Drone view</td>
                                                         </tr>
                                                     </tbody>
                                                 </table>

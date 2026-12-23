@@ -292,8 +292,17 @@ export class CircuitArea extends Area
                 target.x = this.game.player.position.x - 2
                 target.y = 2.5
                 target.z = this.game.player.position.z + 1
+
+                // Above the bike when the camera is behind it
+                const { progress, yaw } = this.game.view.chase
+                const side = - 0.6
+                target.x += (this.game.player.position.x + Math.cos(yaw) * side - target.x) * progress
+                target.y += 1.4 * progress
+                target.z += (this.game.player.position.z - Math.sin(yaw) * side - target.z) * progress
             }
             
+            const { chase, spherical } = this.game.view
+            this.timer.group.rotation.y = Math.PI * 0.1 + (chase.theta - spherical.theta) + Math.PI * 0.15 * chase.progress
             this.timer.group.position.lerp(target, this.game.ticker.deltaScaled * 5)
             // this.timer.group.position.z = this.game.player.position2.y
 
@@ -1455,6 +1464,10 @@ export class CircuitArea extends Area
                 {
                     // Player > Unlock
                     this.game.player.state = Player.STATE_DEFAULT
+
+                    const { x, z } = this.startPosition.position
+                    const { forward } = this.game.physicalVehicle
+                    this.game.world.effects.launch((ahead, side) => ({ x: x + forward.x * ahead - forward.z * side, z: z + forward.z * ahead + forward.x * side }))
 
                     this.timer.start()
                 })

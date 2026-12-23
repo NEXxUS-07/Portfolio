@@ -3,6 +3,25 @@ import { Game } from './Game.js'
 
 export class Map
 {
+    static LOCATIONS = [
+        { name: 'Achievements', respawnName: 'achievements', offset: { x: 0, y: -0.005 } },
+        { name: 'Altar', respawnName: 'altar', offset: { x: 0, y: -0.025 } },
+        { name: 'Behind<br /> the scene', respawnName: 'behindTheScene', offset: { x: 0.005, y: 0 } },
+        { name: 'Bowling', respawnName: 'bowling', offset: { x: -0.04, y: 0.015 } },
+        { name: 'Career', respawnName: 'career', offset: { x: 0, y: -0.03 } },
+        { name: 'Circuit', respawnName: 'circuit', offset: { x: -0.04, y: -0.025 } },
+        { name: 'Cookie', respawnName: 'cookie', offset: { x: -0.01, y: -0.005 } },
+        { name: 'Lab', respawnName: 'lab', offset: { x: -0.015, y: 0 } },
+        { name: 'Landing', respawnName: 'landing', offset: { x: 0.01, y: 0 } },
+        { name: 'Projects', respawnName: 'projects', offset: { x: 0, y: -0.01 } },
+        { name: 'Social', respawnName: 'social', offset: { x: -0.005, y: -0.02 } },
+        { name: 'Desert', respawnName: 'desert', offset: { x: 0, y: 0 } },
+        { name: 'Oasis', respawnName: 'oasis', offset: { x: 0, y: 0 } },
+        { name: 'Snow land', respawnName: 'winter', offset: { x: 0, y: 0 } },
+        { name: 'Frozen lake', respawnName: 'lake', offset: { x: 0, y: 0 } },
+        { name: 'Time Machine', respawnName: 'timeMachine', offset: { x: 0, y: 0 } },
+    ]
+
     constructor()
     {
         this.game = Game.getInstance()
@@ -39,25 +58,7 @@ export class Map
 
     setLocations()
     {
-        this.locations = {}
-        this.locations.items = [
-            { name: 'Achievements', respawnName: 'achievements', offset: { x: 0, y: -0.005 } },
-            { name: 'Altar', respawnName: 'altar', offset: { x: 0, y: -0.025 } },
-            { name: 'Behind<br /> the scene', respawnName: 'behindTheScene', offset: { x: 0.005, y: 0 } },
-            { name: 'Bowling', respawnName: 'bowling', offset: { x: -0.04, y: 0.015 } },
-            { name: 'Career', respawnName: 'career', offset: { x: 0, y: -0.03 } },
-            { name: 'Circuit', respawnName: 'circuit', offset: { x: -0.04, y: -0.025 } },
-            { name: 'Cookie', respawnName: 'cookie', offset: { x: -0.01, y: -0.005 } },
-            { name: 'Lab', respawnName: 'lab', offset: { x: -0.015, y: 0 } },
-            { name: 'Landing', respawnName: 'landing', offset: { x: 0.01, y: 0 } },
-            { name: 'Projects', respawnName: 'projects', offset: { x: 0, y: -0.01 } },
-            { name: 'Social', respawnName: 'social', offset: { x: -0.005, y: -0.02 } },
-            { name: 'Desert', respawnName: 'desert', offset: { x: 0, y: 0 } },
-            { name: 'Oasis', respawnName: 'oasis', offset: { x: 0, y: 0 } },
-            { name: 'Snow land', respawnName: 'winter', offset: { x: 0, y: 0 } },
-            { name: 'Frozen lake', respawnName: 'lake', offset: { x: 0, y: 0 } },
-            { name: 'Time Machine', respawnName: 'timeMachine', offset: { x: 0, y: 0 } },
-        ]
+        this.locations = { items: Map.LOCATIONS }
 
         for(const item of this.locations.items)
         {
@@ -92,6 +93,12 @@ export class Map
         }
     }
     
+    // Names and positions, for the mini map
+    getPlaces()
+    {
+        return Map.LOCATIONS.map(item => ({ name: item.name.replace(/<br \/>/g, ''), position: this.game.respawns.getByName(item.respawnName).position }))
+    }
+
     setPlayer()
     {
         this.player = {}

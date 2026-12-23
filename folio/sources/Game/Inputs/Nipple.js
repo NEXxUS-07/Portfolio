@@ -23,6 +23,7 @@ export class Nipple
         this.progress = 0
         this.smallestAngle = 0
         this.targetAngle = 0
+        this.screenAngle = 0
         this.forward = true
         this.inRadiusLow = false
 
@@ -155,6 +156,21 @@ export class Nipple
                 // One finger => Handle it
                 if(pointer.touches.length == 1)
                 {
+                    // Behind the bike, the finger is compared to the bike on the screen
+                    if(this.game.view.chase.active)
+                    {
+                        const bike = this.position.clone().project(this.game.view.defaultCamera)
+                        const { width, height } = this.game.viewport
+                        const x = pointer.current.x - (bike.x * 0.5 + 0.5) * width
+                        const y = pointer.current.y - (0.5 - bike.y * 0.5) * height
+                        const size = Math.min(width, height)
+                        this.screenAngle = Math.atan2(x, - y)
+                        this.progress = clamp((Math.hypot(x, y) / size - 0.09) / 0.2, 0, 1)
+                        this.uniforms.progress.value = this.progress
+                        this.inRadiusLow = this.progress === 0 && (action.trigger === 'start' || this.inRadiusLow)
+                        return
+                    }
+
                     // Intersect
                     const ndcPointer = new THREE.Vector2(
                         (pointer.current.x / this.game.viewport.width) * 2 - 1,
@@ -232,6 +248,10 @@ export class Nipple
     {
         if(this.active || this.animated)
         {
+            // Turns with the camera
+            if(this.game.view.chase.active)
+                this.targetAngle = - this.game.view.chase.theta - Math.PI * 0.5 + this.screenAngle
+
             // Smallest angle and forward
             this.smallestAngle = smallestAngle(this.angle, this.targetAngle)
             let smallestAngleAbs = Math.abs(this.smallestAngle)

@@ -1,0 +1,175 @@
+.minimap
+    --size 156px
+    --accent #ffb98f
+    display none
+    position absolute
+    left calc(20px + env(safe-area-inset-left))
+    bottom calc(20px + env(safe-area-inset-bottom))
+    width var(--size)
+    color #ffffff
+    font-family "Nunito", sans-serif
+    user-select none
+    -webkit-user-select none
+    transition opacity 0.3s
+
+    html.is-started &
+        display block
+
+    html.input-filter-menu &,
+    html.input-filter-modal &,
+    html.input-filter-cinematic &,
+    html.input-filter-intro &
+        opacity 0
+        pointer-events none
+
+    .disc
+        display block
+        position relative
+        width var(--size)
+        height var(--size)
+        border-radius 50%
+        overflow hidden
+        background #1d1721
+        border 4px solid #1d1721
+        box-shadow 0 0 0 2px var(--accent)
+        box-sizing border-box
+        cursor pointer
+        transition box-shadow 0.5s
+
+    canvas
+        display block
+        width 100%
+        height 100%
+
+    .place
+        position absolute
+        left 50%
+        bottom -8px
+        max-width 130%
+        padding 2px 12px 3px
+        transform translateX(-50%)
+        border-radius 12px
+        background #1d1721
+        color var(--accent)
+        font-size 13px
+        font-weight 800
+        white-space nowrap
+        pointer-events none
+
+    .camera
+        display flex
+        align-items center
+        justify-content center
+        position absolute
+        right -14px
+        top -4px
+        width 44px
+        height 44px
+        border-radius 50%
+        background #1d1721
+        color #ffffff
+        cursor pointer
+        touch-action manipulation
+
+        svg
+            width 24px
+            height 24px
+
+        &.is-active
+            background var(--accent)
+            color #1d1721
+
+    .drone
+        top 48px
+        right -34px
+
+    .disc:focus-visible,
+    .camera:focus-visible
+        outline 3px solid #ffffff
+        outline-offset 2px
+
+    // Thumbs steer at the bottom
+    html.is-mode-touch &
+        --size 100px
+        top calc(16px + env(safe-area-inset-top))
+        left calc(14px + env(safe-area-inset-left))
+        bottom auto
+
+        .place
+            font-size 12px
+
+        .camera
+            right -36px
+            top 0
+
+        .drone
+            top 50px
+
+// Phones: map, race panel, warning, then the big message
+html.is-mode-touch .arena
+    @media (max-aspect-ratio: 1/1)
+        .alert
+            --hidden -100%
+            top calc(256px + env(safe-area-inset-top))
+            bottom auto
+            font-size 17px
+
+        .message
+            top calc(312px + env(safe-area-inset-top))
+
+html.is-mode-touch .arena .panel
+    top calc(140px + env(safe-area-inset-top))
+    left calc(14px + env(safe-area-inset-left))
+
+    @media (max-height: 500px)
+        top calc(16px + env(safe-area-inset-top))
+        left calc(150px + env(safe-area-inset-left))
+
+.drone-finder
+    position absolute
+    inset 0
+    opacity 0
+    pointer-events none
+    transition opacity 0.5s
+
+    html.is-started &.is-visible
+        opacity 0.85
+
+    i
+        position absolute
+        width 34px
+        height 34px
+        border 0 solid #ffffff
+
+    i:nth-child(1)
+        top 25%
+        left 24%
+        border-width 3px 0 0 3px
+
+    i:nth-child(2)
+        top 25%
+        right 24%
+        border-width 3px 3px 0 0
+
+    i:nth-child(3)
+        bottom 25%
+        left 24%
+        border-width 0 0 3px 3px
+
+    i:nth-child(4)
+        bottom 25%
+        right 24%
+        border-width 0 3px 3px 0
+
+    span
+        position absolute
+        bottom calc(25% - 30px)
+        left 0
+        width 100%
+        text-align center
+        color #ffffff
+        font-family "Nunito", sans-serif
+        font-size 15px
+        font-weight 800
+        font-variant-numeric tabular-nums
+        text-shadow 0 1px 4px #1d1721

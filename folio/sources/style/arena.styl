@@ -76,6 +76,67 @@
             opacity 1
             animation arena-pop 0.25s ease-out
 
+        &.is-go
+            color #ffe14a
+            text-shadow 0 3px 0 #a3200f, 0 0 26px #ff6a1f
+            animation arena-go 0.6s ease-out
+
+    .main.is-playing
+        animation arena-place 0.7s ease-out
+
+    // Warnings
+    .alert
+        display flex
+        align-items center
+        gap 10px
+        position absolute
+        --hidden 200%
+        bottom calc(34px + env(safe-area-inset-bottom))
+        left 50%
+        max-width calc(100% - 40px)
+        padding 9px 22px 10px 16px
+        border-radius 14px
+        background #c51f16
+        font-size 20px
+        font-weight 800
+        white-space nowrap
+        opacity 0
+        transform translate(-50%, var(--hidden))
+        transition transform 0.25s ease-out, opacity 0.25s
+
+        svg
+            width 26px
+            height 26px
+            flex none
+            color #ffe14a
+
+        &.is-visible
+            opacity 1
+            transform translate(-50%, 0)
+
+        &.is-visible.is-playing
+            animation arena-shake 0.5s 0.2s ease-in-out
+
+            svg
+                animation arena-beat 0.6s ease-in-out infinite
+
+    .danger,
+    .flash
+        position absolute
+        inset 0
+        opacity 0
+        background radial-gradient(ellipse at center, #ff2a1a00 52%, #ff2a1acc 115%)
+
+    .danger
+        transition opacity 0.2s
+
+        &.is-visible
+            opacity 1
+            animation arena-danger 0.7s ease-in-out infinite
+
+    .flash.is-playing
+        animation arena-flash 0.6s ease-out
+
     .bomb
         display flex
         align-items center
@@ -133,6 +194,7 @@
         .message
             top 27%
 
+
     @media (hover: hover)
         .bomb .key
             display block
@@ -141,6 +203,47 @@
     from
         transform scale(1.5)
 
+@keyframes arena-go
+    from
+        transform scale(3)
+        opacity 0
+
+    60%
+        transform scale(0.92)
+
+@keyframes arena-place
+    30%
+        transform scale(1.35)
+        color #ffe14a
+
+@keyframes arena-shake
+    20%, 60%
+        transform translate(calc(-50% - 7px), 0)
+
+    40%, 80%
+        transform translate(calc(-50% + 7px), 0)
+
+@keyframes arena-beat
+    50%
+        transform scale(1.25)
+
+@keyframes arena-danger
+    50%
+        opacity 0.35
+
+@keyframes arena-flash
+    0%
+        opacity 1
+
+    100%
+        opacity 0
+
 @media (prefers-reduced-motion: reduce)
+    .arena .main.is-playing,
+    .arena .alert.is-visible.is-playing,
+    .arena .alert.is-visible.is-playing svg,
+    .arena .danger.is-visible
+        animation none
+
     .arena .message.is-visible
         animation none

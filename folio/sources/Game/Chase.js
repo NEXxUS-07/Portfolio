@@ -1,0 +1,206 @@
+import * as THREE from 'three/webgpu'
+import gsap from 'gsap'
+import { Game } from './Game.js'
+import { Events } from './Events.js'
+import { clamp, lerp } from './utilities/maths.js'
+
+const STORAGE_KEY = 'ride-camera'
+const wrap = (angle) => Math.atan2(Math.sin(angle), Math.cos(angle))
+
+/**
+ * Camera behind the bike, everywhere by default. Races and free riding are switched separately.
+ * It swings the usual camera around the rider: `progress` goes from the view from above (0) to behind (1).
+ */
+export class Chase
+{
+    constructor()
+    {
+        this.game = Game.getInstance()
+        this.events = new Events()
+
+        this.active = false
+        this.progress = 0
+        this.amount = 0         // Progress, without the close-ups
+        this.yaw = 0
+        this.turn = 0           // From the usual angle to the one behind the bike, never jumps by a full turn
+        this.phi = Math.PI * 0.425
+        this.fov = { base: 25, landscape: 50, portrait: 64 }
+        this.target = new THREE.Vector3()
+        this.offset = new THREE.Vector3()
+        this.height = 0
+        this.isDrone = false
+        this.drone = 0          // From behind the bike (0) to up in the air (1)
+        this.orbit = 0          // The drone circles around when the bike stops
+        this.time = 0
+        this.room = 1           // Shorter when something is in the way
+
+        this.choice = { race: true, ride: true }
+        try { Object.assign(this.choice, JSON.parse(localStorage.getItem(STORAGE_KEY))) } catch(error) {}
+
+        this.game.inputs.addActions([ { name: 'camera', categories: [ 'wandering', 'racing' ], keys: [ 'Keyboard.KeyC' ] } ])
+        this.game.inputs.events.on('camera', (action) => { if(action.active) this.toggle() })
+        this.game.inputs.addActions([ { name: 'drone', categories: [ 'wandering', 'racing' ], keys: [ 'Keyboard.KeyV' ] } ])
+        this.game.inputs.events.on('drone', (action) => { if(action.active) this.toggleDrone() })
+    }
+
+    get isRacing()
+    {
+        const circuit = this.game.world?.areas?.circuit
+        return this.game.world?.arena?.mode?.name === 'race' || !!circuit && circuit.state !== circuit.constructor.STATE_PENDING
+    }
+
+    toggle()
+    {
+        const key = this.isRacing ? 'race' : 'ride'
+        if(!this.hasLeft && !this.isRacing && !this.isDrone)
+        {
+            this.hasLeft = this.choice.ride = true
+            return
+        }
+
+        // From the drone, always land behind the bike
+        this.choice[key] = this.isDrone || !this.choice[key]
+        if(this.isDrone)
+            this.toggleDrone()
+        try { localStorage.setItem(STORAGE_KEY, JSON.stringify(this.choice)) } catch(error) {}
+    }
+
+    toggleDrone()
+    {
+        this.isDrone = !this.isDrone
+        gsap.to(this, { drone: this.isDrone ? 1 : 0, duration: this.reduced ? 0 : 1.8, ease: 'power2.inOut', overwrite: 'auto' })
+    }
+
+    get reduced()
+    {
+        return window.matchMedia('(prefers-reduced-motion: reduce)').matches
+    }
+
+    setActive(active)
+    {
+        this.active = active
+        this.turn = wrap(this.turn)
+        if(active)
+            this.game.view.focusPoint.isTracking = true
+        gsap.to(this, { progress: active ? 1 : 0, duration: this.reduced ? 0 : 1.6, ease: 'power2.inOut', overwrite: 'auto' })
+        this.events.trigger('change', [ active ])
+    }
+
+    // Free distance between the rider and the camera
+    getRoom(target, offset, radius)
+    {
+        const { RAPIER, physics } = this.game
+        const ray = new RAPIER.Ray(target, { x: offset.x / radius, y: offset.y / radius, z: offset.z / radius })
+        const flags = RAPIER.QueryFilterFlags.EXCLUDE_DYNAMIC | RAPIER.QueryFilterFlags.EXCLUDE_SENSORS
+        const hit = physics.world.castRay(ray, radius, true, flags, physics.categories.floor)
+        return hit ? clamp((hit.timeOfImpact - 0.5) / radius, 0.3, 1) : 1
+    }
+
+    // The name is written for the opening view: stay there until the bike rides off
+    getHasLeft()
+    {
+        if(!this.hasLeft && this.game.reveal?.step === 2)
+        {
+            const { position } = this.game.physicalVehicle
+            this.start ??= position.clone()
+            this.hasLeft = Math.hypot(position.x - this.start.x, position.z - this.start.z) > 5
+        }
+        return this.hasLeft
+    }
+
+    // Changes the camera computed by View
+    apply(camera, focus, spherical, zoom)
+    {
+        const choice = this.isRacing ? this.choice.race : this.choice.ride && this.game.view?.focusPoint?.isTracking && this.getHasLeft()
+        const isWanted = this.game.reveal?.step === 2 && (this.isDrone || !!choice)
+        if(isWanted !== this.active)
+            this.setActive(isWanted)
+
+        const vehicle = this.game.physicalVehicle
+        const isMoving = this.progress > 0
+        if(vehicle)
+        {
+            // Keep the last direction during flips
+            const { x, z } = vehicle.forward
+            if(vehicle.upward.y > 0.2 && Math.hypot(x, z) > 0.35)
+            {
+                const wanted = Math.atan2(- x, - z)
+                const step = wrap(wanted - this.yaw)
+                const eased = isMoving ? step * (1 - Math.exp(- this.game.ticker.delta * lerp(4.5, 1.3, this.drone))) : step
+                this.yaw += eased
+                this.turn = isMoving ? this.turn + eased : wrap(this.yaw - spherical.theta)
+            }
+            this.height += (vehicle.position.y - this.height) * (isMoving ? Math.min(1, this.game.ticker.delta * 8) : 1)
+        }
+
+        // The close-ups of projects, career... are framed for the usual camera
+        const p = this.amount = this.progress * (1 - (this.game.view?.cinematic?.progress ?? 0))
+        const isPortrait = camera.aspect < 1
+        const fov = lerp(this.fov.base, isPortrait ? this.fov.portrait : this.fov.landscape, p)
+        if(camera.fov !== fov)
+        {
+            for(const item of [ camera, this.game.view.camera ])
+            {
+                item.fov = fov
+                item.updateProjectionMatrix()
+            }
+        }
+
+        // Hover, and look around while the bike rests
+        const { delta } = this.game.ticker
+        this.time += delta
+        if(this.isDrone && !this.reduced && vehicle?.xzSpeed < 1)
+            this.orbit = wrap(this.orbit + delta * 0.22)
+        else
+            this.orbit *= Math.exp(- delta * 1.6)
+
+        this.theta = spherical.theta + (this.turn + (this.orbit + Math.sin(this.time * 0.5) * 0.05) * this.drone) * p
+        if(p === 0)
+            return
+
+        // Look a little ahead of the rider
+        const radius = lerp(lerp(12, 7, zoom), lerp(22, 14, zoom) + Math.sin(this.time * 0.8) * 0.5, this.drone)
+        const ahead = lerp(2.5, 4, this.drone) * p
+        const phi = lerp(this.phi, Math.PI * 0.21, this.drone)
+        this.target.copy(focus)
+        this.target.x -= Math.sin(this.yaw + this.orbit) * ahead
+        this.target.z -= Math.cos(this.yaw + this.orbit) * ahead
+        this.target.y = lerp(focus.y, this.height + 1.3, p)
+
+        this.offset.setFromSphericalCoords(lerp(spherical.radius.current, radius + ahead, p), lerp(spherical.phi, phi, p), this.theta)
+        if(p === 1)
+        {
+            const room = this.getRoom(this.target, this.offset, this.offset.length())
+            this.room += (room - this.room) * Math.min(1, this.game.ticker.delta * (room < this.room ? 14 : 2.5))
+        }
+        else
+            this.room += (1 - this.room) * Math.min(1, this.game.ticker.delta * 4)
+
+        camera.position.copy(this.target).addScaledVector(this.offset, this.room)
+        const ground = this.game.terrain.getHeight(camera.position.x, camera.position.z)
+        camera.position.y = Math.max(camera.position.y, Math.max(ground, this.game.water?.surfaceElevation ?? 0) + 0.9)
+        camera.rotation.set(0, 0, 0)
+        camera.lookAt(this.target)
+    }
+
+    // Everything drawn around the view goes in front of the rider
+    applyArea(area, focus)
+    {
+        const p = this.amount
+        if(p === 0)
+            return
+        const forward = { x: - Math.sin(this.theta), z: - Math.cos(this.theta) }
+        const { radius } = area
+        const shift = radius * lerp(0.8, 0.3, this.drone)
+        area.position.x = lerp(area.position.x, focus.x + forward.x * shift, p)
+        area.position.z = lerp(area.position.z, focus.z + forward.z * shift, p)
+
+        const corners = [ [ lerp(8, radius, this.drone), lerp(- 12, - 22, this.drone) ], [ radius, radius * 1.9 ], [ - radius, radius * 1.9 ], [ - lerp(8, radius, this.drone), lerp(- 12, - 22, this.drone) ] ]
+        corners.forEach(([ side, front ], index) =>
+        {
+            const point = area.quad2[index].offseted
+            point.x = lerp(point.x, focus.x + forward.x * front - forward.z * side, p)
+            point.y = lerp(point.y, focus.z + forward.z * front + forward.x * side, p)
+        })
+    }
+}

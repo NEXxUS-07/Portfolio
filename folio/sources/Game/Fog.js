@@ -1,3 +1,4 @@
+import { lerp } from './utilities/maths.js'
 import { color, float, mix, positionWorld, rangeFogFactor, screenCoordinate, uniform, vec2, vec3, viewportUV } from 'three/tsl'
 import { Game } from './Game.js'
 
@@ -46,5 +47,13 @@ export class Fog
         this.colorB.value.copy(this.game.dayCycles.properties.fogColorB.value)
         this.near.value = this.game.view.optimalArea.nearDistance + this.game.dayCycles.properties.fogNearRatio.value * amplitude
         this.far.value = this.game.view.optimalArea.nearDistance + this.game.dayCycles.properties.fogFarRatio.value * amplitude
+
+        // Behind the bike, hide where the ground ends
+        const { chase, optimalArea } = this.game.view
+        if(chase.amount > 0)
+        {
+            this.near.value = lerp(this.near.value, optimalArea.radius * lerp(0.75, 0.95, chase.drone), chase.amount)
+            this.far.value = lerp(this.far.value, optimalArea.radius * lerp(1.75, 1.6, chase.drone), chase.amount)
+        }
     }
 }

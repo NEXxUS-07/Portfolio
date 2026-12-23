@@ -1,6 +1,6 @@
 import { alea } from 'seedrandom'
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'
-import { float, Fn, instance, mix, normalWorld, positionLocal, rotateUV, screenSize, screenUV, smoothstep, texture, uniform, uv, vec2 } from 'three/tsl'
+import { float, Fn, instance, instancedBufferAttribute, normalLocal, vec3, mix, normalWorld, positionLocal, rotateUV, screenSize, screenUV, smoothstep, texture, uniform, uv, vec2 } from 'three/tsl'
 import * as THREE from 'three/webgpu'
 import { Game } from '../Game.js'
 import { MeshDefaultMaterial } from '../Materials/MeshDefaultMaterial.js'
@@ -20,8 +20,10 @@ export class Foliage
         this.seeThroughMultiplier = 1
 
         this.setGeometry()
-        this.setMaterial()
+        this.turn = uniform(0)
         this.setFromReferences()
+        this.origins = instancedBufferAttribute(new THREE.InstancedBufferAttribute(new Float32Array(this.transformMatrices.flatMap(matrix => matrix.elements.slice(12, 15))), 3))
+        this.setMaterial()
         this.setInstancedMesh()
 
         this.game.ticker.events.on('tick', () =>
@@ -155,6 +157,13 @@ export class Foliage
         {
             instance(this.instanceMatrix).toStack()
 
+            // The leaves are flat, keep them in front of the camera when it turns
+            const cos = this.turn.cos().toVar()
+            const sin = this.turn.sin().toVar()
+            const turned = (value) => vec3(value.x.mul(cos).add(value.z.mul(sin)), value.y, value.z.mul(cos).sub(value.x.mul(sin)))
+            positionLocal.assign(turned(positionLocal.sub(this.origins).toVar()).add(this.origins))
+            normalLocal.assign(turned(normalLocal.toVar()))
+
             return positionLocal//.add(vec3(wind.x, 0, wind.y).mul(multiplier))
         })()
 
@@ -212,6 +221,7 @@ export class Foliage
 
     update()
     {
+        this.turn.value = this.game.view.chase.theta - this.game.view.spherical.theta
         this.material.seeThroughPosition.value.copy(this.game.world.visualVehicle.screenPosition)
 
         this.material.seeThroughEdgeMin.value = 3 / this.game.view.spherical.radius.current * this.seeThroughMultiplier

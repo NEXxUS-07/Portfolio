@@ -4,6 +4,7 @@ import { Game } from './Game.js'
 import { clamp, lerp, remap, smoothstep } from './utilities/maths.js'
 import { mix, uniform, vec4, Fn, positionGeometry, attribute } from 'three/tsl'
 import gsap from 'gsap'
+import { Chase } from './Chase.js'
 import { Pointer } from './Inputs/Pointer.js'
 import { Inputs } from './Inputs/Inputs.js'
 import { alea } from 'seedrandom'
@@ -62,6 +63,7 @@ export class View
         this.setCinematic()
         this.setSpeedLines()
         this.setMapControls()
+        this.chase = new Chase()
 
         this.game.ticker.events.on('tick', () =>
         {
@@ -215,6 +217,8 @@ export class View
             // Save state
             const savedPosition = this.defaultCamera.position.clone()
             const savedQuaternion = this.defaultCamera.quaternion.clone()
+            const savedFov = this.defaultCamera.fov
+            this.defaultCamera.fov = 25
 
             // Reset with max radius
             let radiusMax = (this.spherical.radius.edges.max + this.ratioOverflow * this.spherical.radius.nonIdealRatioOffset)
@@ -275,6 +279,9 @@ export class View
             // Put back state
             this.defaultCamera.position.copy(savedPosition)
             this.defaultCamera.quaternion.copy(savedQuaternion)
+            this.defaultCamera.fov = savedFov
+            this.defaultCamera.updateProjectionMatrix()
+            this.defaultCamera.updateWorldMatrix()
 
             // Save
             this.optimalArea.needsUpdate = false
@@ -593,7 +600,7 @@ export class View
                 if(action.active)
                 {
                     // Map
-                    if(this.game.inputs.pointer.mode === Pointer.MODE_MOUSE || this.game.inputs.pointer.touches.length >= 2)
+                    if(!this.chase.active && (this.game.inputs.pointer.mode === Pointer.MODE_MOUSE || this.game.inputs.pointer.touches.length >= 2))
                     {
                         this.focusPoint.isTracking = false
                         
@@ -618,7 +625,7 @@ export class View
     update()
     {
         // Gamepad Joystick map controls
-        if(this.mode === View.MODE_DEFAULT && this.game.inputs.gamepad.joysticks.right.active && !this.cinematic.active)
+        if(this.mode === View.MODE_DEFAULT && this.game.inputs.gamepad.joysticks.right.active && !this.cinematic.active && !this.chase.active)
         {
             this.focusPoint.isTracking = false
 
@@ -715,12 +722,13 @@ export class View
         // Default camera look at and roll
         this.defaultCamera.rotation.set(0, 0, 0)
         this.defaultCamera.lookAt(this.focusPoint.smoothedPosition)
+        this.chase.apply(this.defaultCamera, this.focusPoint.smoothedPosition, this.spherical, this.zoom.smoothedRatio)
 
         this.roll.velocity = - this.roll.value * this.roll.pullStrength * this.game.ticker.deltaScaled
         this.roll.speed += this.roll.velocity
         this.roll.value += this.roll.speed * this.game.ticker.deltaScaled
         this.roll.speed *= 1 - this.roll.damping * this.game.ticker.deltaScaled
-        this.defaultCamera.rotation.z += this.roll.value
+        this.defaultCamera.rotateZ(this.roll.value)
 
         // Cinematic
         if(this.cinematic.progress > 0)
@@ -762,6 +770,7 @@ export class View
             point.offseted.x = point.base.x + this.focusPoint.position.x
             point.offseted.y = point.base.y + this.focusPoint.position.z
         }
+        this.chase.applyArea(this.optimalArea, this.focusPoint.smoothedPosition)
 
         // Helper
         if(this.optimalArea.quad2Helper && this.optimalArea.quad2Helper.visible)

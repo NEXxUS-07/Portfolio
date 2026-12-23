@@ -341,6 +341,7 @@ export class InteractivePoints
         item.state = this.temporaryHidden ? InteractivePoints.STATE_HIDDEN : state
         item.recoveryState = state
         item.materials = materials
+        item.group = group
         this.items.push(item)
 
         /**
@@ -575,6 +576,15 @@ export class InteractivePoints
 
     update()
     {
+        // Labels face the camera
+        const { chase, spherical } = this.game.view
+        if(this.angle !== (chase.theta ?? spherical.theta))
+        {
+            this.angle = chase.theta ?? spherical.theta
+            for(const item of this.items)
+                item.group.rotation.y = this.angle
+        }
+
         // Player testing (not cursor intersect)
         const distanceTraveled = Math.hypot(
             this.playerPosition.value.x - this.game.player.position2.x,

@@ -569,7 +569,9 @@ export class Player
             const angleDeltaAbs = Math.abs(this.game.inputs.nipple.smallestAngle)
             const angleDeltaAbsNormalized = angleDeltaAbs / ((Math.PI * 2 - this.game.inputs.nipple.forwardAmplitude) / 2)
             const angleDeltaSign = Math.sign(this.game.inputs.nipple.smallestAngle)
-            const steering = - Math.min(angleDeltaAbsNormalized, 1) * angleDeltaSign
+
+            // Gentler behind the bike, where the finger turns with the view
+            const steering = - Math.min(angleDeltaAbsNormalized * (this.game.view.chase.active ? 0.65 : 1), 1) * angleDeltaSign
 
             this.steering = steering
 

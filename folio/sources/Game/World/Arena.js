@@ -30,6 +30,7 @@ export class Arena
         this.bombs = 3
         this.safe = 0                   // Seconds before the rider can be hurt again
         this.time = 0
+        this.warned = {}
 
         try { this.best = JSON.parse(localStorage.getItem(Arena.STORAGE_KEY)) || {} } catch(error) { this.best = {} }
 
@@ -116,7 +117,7 @@ export class Arena
 
             land.riders = settings.rivals.map(([ title, main, second ], index) =>
             ({
-                title, index,
+                title, index, color: main,
                 mesh: this.makeMesh(buildMachine('rival', main, second)),
                 progress: land.length * (0.2 + index * 0.27), lane: (index - 1) * 1.6, wantedLane: (index - 1) * 1.6,
                 speed: 8, y: null, velocityY: 0, stun: 0, spin: 0
@@ -147,7 +148,7 @@ export class Arena
     {
         const element = this.game.domElement.querySelector('.js-arena')
         const get = (name) => element.querySelector(`.js-arena-${name}`)
-        this.hud = { element, panel: get('panel'), title: get('title'), main: get('main'), sub: get('sub'), message: get('message'), bomb: get('bomb'), count: get('count') }
+        this.hud = { element, panel: get('panel'), title: get('title'), main: get('main'), sub: get('sub'), message: get('message'), alert: get('alert'), alertText: get('alert-text'), danger: get('danger'), flash: get('flash'), bomb: get('bomb'), count: get('count') }
         get('close').addEventListener('click', () => { this.stop() })
         this.hud.bomb.addEventListener('click', () => { this.dropBomb() })
 
@@ -159,10 +160,16 @@ export class Arena
         this.hud.say = (text, duration = 1.4) =>
         {
             this.hud.set('message', text)
-            this.hud.message.classList.remove('is-visible')
+            this.hud.message.classList.remove('is-visible', 'is-go')
             void this.hud.message.offsetWidth
             this.hud.message.classList.add('is-visible')
             this.hud.messageTime = duration
+        }
+        this.hud.replay = (name) =>
+        {
+            this.hud[name].classList.remove('is-playing')
+            void this.hud[name].offsetWidth
+            this.hud[name].classList.add('is-playing')
         }
     }
 
@@ -210,11 +217,65 @@ export class Arena
         body.setLinvel({ x: velocity.x + x, y: Math.max(velocity.y, y), z: velocity.z + z }, true)
     }
 
+    // Warning on top of the screen, not twice the same in a row
+    warn(name, text, duration = 1.8, rest = 5)
+    {
+        if(this.time < (this.warned[name] ?? 0) || this.hasRest() || this.mode?.state === 'countdown')
+            return
+        this.warned[name] = this.time + rest
+        this.hud.set('alertText', text)
+        this.hud.alert.classList.add('is-visible')
+        this.hud.replay('alert')
+        this.hud.alertTime = duration
+    }
+
+    // Something is about to hit the rider
+    updateDanger(delta)
+    {
+        const player = this.game.player.position
+        let isClose = false
+        for(const item of this.projectiles)
+            if(item.active && !item.isMine && Math.hypot(item.to.x - player.x, item.to.z - player.z) < item.radius + 1.5)
+                isClose = true
+        for(const record of this.near)
+        {
+            if(record.gone)
+                continue
+            const distance = Math.hypot(record.position.x - player.x, record.position.z - player.z)
+            if(record.fuse && distance < 7)
+                isClose = true
+            if(record.prop.arena === 'mine' && distance < 13 && this.game.physicalVehicle.xzSpeed > 4)
+            {
+                const { forward } = this.game.physicalVehicle
+                if((record.position.x - player.x) * forward.x + (record.position.z - player.z) * forward.z > distance * 0.8)
+                    this.warn('mine', 'Mine ahead!', 1.2, 6)
+            }
+        }
+        if(this.land)
+        {
+            const { ball, craft, craftName } = this.lands[this.land]
+            if(ball.visible && ball.position.distanceTo(player) < 14)
+                this.warn('ball', this.land === 'winter' ? 'Giant snowball!' : 'Rolling boulder!', 1.5, 8)
+            if(craft.state === 'flying' && !craft.isLeaving && craft.attack <= 0)
+            {
+                const distance = Math.hypot(craft.mesh.position.x - player.x, craft.mesh.position.z - player.z)
+                if(distance < 42 && distance > 14)
+                    this.warn('craft', `${craftName} attack!`, 2, 12)
+            }
+        }
+        this.isInDanger = isClose && !this.hasRest()
+        this.hud.danger.classList.toggle('is-visible', this.isInDanger)
+
+        if(this.hud.alertTime > 0 && (this.hud.alertTime -= delta) <= 0)
+            this.hud.alert.classList.remove('is-visible')
+    }
+
     hurt()
     {
         if(this.safe > 0)
             return
         this.safe = 1.3
+        this.hud.replay('flash')
         if(this.mode?.name === 'survive' && this.mode.state === 'running')
         {
             this.mode.lives--
@@ -345,6 +406,9 @@ export class Arena
             item.mesh.position.lerpVectors(item.from, item.to, k)
             item.mesh.position.y = item.arc ? item.mesh.position.y + Math.sin(k * Math.PI) * item.arc : item.from.y + (item.to.y - item.from.y) * k * k
             item.mesh.rotation.set(item.time * 5, item.time * 3, 0)
+            const trail = { lava: 'flame', ice: 'snow', bomb: 'smoke' }[item.kind]
+            if(Math.random() < delta * 30)
+                this.game.world.effects.emit(trail, item.mesh.position.x, item.mesh.position.y, item.mesh.position.z, random(- 0.5, 0.5), random(- 0.5, 0.5), random(- 0.5, 0.5), item.kind === 'lava' ? 1 : 0.6)
             item.mark.scale.setScalar(0.6 + k * 1.8 + Math.sin(item.time * 26) * 0.12)
             if(k === 1)
             {
@@ -537,6 +601,9 @@ export class Arena
         velocity.lerp(wanted.setLength(46), Math.min(1, delta * 5))
         mesh.position.addScaledVector(velocity, delta)
         mesh.quaternion.setFromUnitVectors(new THREE.Vector3(1, 0, 0), velocity.clone().normalize())
+        const { effects } = this.game.world
+        effects.emit('flame', mesh.position.x, mesh.position.y, mesh.position.z, - velocity.x * 0.1, - velocity.y * 0.1, - velocity.z * 0.1, 0.9)
+        effects.emit('smoke', mesh.position.x, mesh.position.y, mesh.position.z, random(- 1, 1), 0, random(- 1, 1), 0.9)
         if(distance < 3.2)
         {
             this.rocket.life = 0
@@ -575,6 +642,7 @@ export class Arena
         if(craft.state === 'falling')
         {
             craft.fall += delta
+            this.game.world.effects.emit(Math.random() < 0.5 ? 'flame' : 'smoke', mesh.position.x, mesh.position.y, mesh.position.z, random(- 1, 1), random(0, 2), random(- 1, 1), 1.8)
             mesh.position.y -= craft.fall * 13 * delta
             mesh.position.x += Math.cos(craft.heading) * 12 * delta
             mesh.position.z -= Math.sin(craft.heading) * 12 * delta
@@ -632,8 +700,17 @@ export class Arena
         this.eruption = (this.eruption ?? 4) - delta
         const player = this.game.player.position
         const distance = Math.hypot(player.x - volcano.x, player.z - volcano.z)
+        const { effects } = this.game.world
+        if(distance < 60 && Math.random() < delta * 14)
+            effects.emit('spark', volcano.x + random(- 2, 2), 10, volcano.z + random(- 2, 2), random(- 3, 3), random(6, 12), random(- 3, 3), 1.8)
+        if(this.eruption < 1.4 && distance < 45)
+            this.warn('volcano', 'The volcano erupts!', 1.8, 3)
         if(this.eruption > 0 || distance > 60 || this.hasRest())
             return
+        effects.burst('flame', { x: volcano.x, y: 10, z: volcano.z }, 26, 7, 17, 2.4)
+        effects.burst('smoke', { x: volcano.x, y: 10, z: volcano.z }, 12, 5, 10, 2.6)
+        if(!effects.calm && distance < 45)
+            this.game.view.roll.kick(0.8)
         this.eruption = this.mode?.name === 'survive' ? 4 : 7
         const from = new THREE.Vector3(volcano.x, 10, volcano.z)
         for(let i = 0; i < 4; i++)
@@ -813,9 +890,11 @@ export class Arena
             const body = this.game.physicalVehicle.chassis.physical.body, velocity = body.linvel()
             body.setLinvel({ x: 0, y: velocity.y, z: 0 }, true)
             const sounds = this.game.world.areas?.circuit?.sounds
+            const ahead = (metres, side) => this.getRoad(mode.land, mode.start + metres, side)
             if(now !== before && now > 0 && now <= 3 && mode.countdown < 2.99)
             {
                 this.hud.say(`${now}`, 0.9)
+                this.game.world.effects.count(ahead, mode.land.name === 'winter')
                 sounds?.countdown1.play()
             }
             if(mode.countdown <= 0)
@@ -823,6 +902,16 @@ export class Arena
                 mode.state = 'running'
                 this.game.player.state = Player.STATE_DEFAULT
                 this.hud.say('Go!')
+                this.hud.message.classList.add('is-go')
+                this.game.world.effects.launch(ahead, mode.land.name === 'winter')
+                this.game.audio.groups.get('rocket')?.play()
+
+                // Throttle already open: a push out of the start
+                if(this.game.inputs.actions.get('forward').active || this.game.inputs.nipple.active)
+                {
+                    const { forward } = this.game.physicalVehicle
+                    this.pushPlayer(forward.x * 6, 0, forward.z * 6)
+                }
                 sounds?.countdown2.play()
             }
         }
@@ -836,6 +925,22 @@ export class Arena
                 const done = mode.progress - mode.start
                 const place = 1 + mode.land.riders.filter(rider => rider.progress > mode.progress).length
                 const goal = mode.land.laps * mode.land.length
+                if(mode.elapsed > 3 && mode.shown && place !== mode.shown)
+                {
+                    this.hud.replay('main')
+                    if(place === 1)
+                        this.warn('lead', 'You lead!', 1.4, 5)
+                }
+                mode.shown = place
+                if(done > goal - mode.land.length && !mode.isLast)
+                {
+                    mode.isLast = true
+                    this.hud.say('Last lap!', 1.6)
+                }
+                const road = this.getRoad(mode.land, mode.progress), { forward } = this.game.physicalVehicle
+                mode.wrong = forward.x * Math.cos(road.angle) - forward.z * Math.sin(road.angle) < - 0.5 ? (mode.wrong ?? 0) + delta : 0
+                if(mode.wrong > 0.8)
+                    this.warn('wrong', 'Wrong way!', 1.4, 2)
                 this.hud.set('main', [ '1st', '2nd', '3rd', '4th' ][place - 1])
                 this.hud.set('sub', mode.isLost ? 'Back to the road!' : `Lap ${clamp(Math.floor(done / mode.land.length) + 1, 1, mode.land.laps)} / ${mode.land.laps} · ${mode.elapsed.toFixed(1)} s`)
                 if(done >= goal)
@@ -949,6 +1054,7 @@ export class Arena
         this.updateMode(delta)
         this.updateRecords(delta)
         this.updateProjectiles(delta)
+        this.updateDanger(delta)
 
         if(this.land)
         {

@@ -22,7 +22,7 @@ Final-year B.Tech Information Science student from Puttur, India, graduating in 
 
 | Fire canyon | Ice ring |
 | :---: | :---: |
-| ![Racing rivals through the desert canyon](docs/desert.jpg) | ![Dodging bombs on the blue ice road](docs/snow.jpg) |
+| ![Race start with rows of fire in the desert canyon](docs/desert.jpg) | ![Waiting for the start on the ice road while snow falls](docs/snow.jpg) |
 
 - **Career:** education and internships light up along a road from 2017 to 2027.
 - **Projects:** SkinFair AI, NEXXSNAP, a WiFi security toolkit and a steganography toolkit.
@@ -32,6 +32,7 @@ Final-year B.Tech Information Science student from Puttur, India, graduating in 
 - **Ice ring:** a fast road around a frozen lake, with ice spikes, giant snowballs, ski jumps, gift bombs and a helicopter.
 - **Three games in each land:** race three computer riders, survive 45 seconds of bombs, or blow up the crates before time runs out. Collect bombs to drop behind you, and ride over a rocket pad to shoot the aircraft down.
 - **The bike:** NEXXUS29, with working suspension, steering, unlockable paints and the recorded sound of a real two-stroke, with gears.
+- **Three cameras and a live map:** behind the bike, from above or a drone, with a mini-map that turns with the screen.
 - **Shared by everyone:** whispers left around the map, and the ten best lap times.
 - **To find:** a race circuit, bowling, achievements, bike paints, whispers, weather, day and night, and secrets.
 
@@ -43,6 +44,8 @@ Final-year B.Tech Information Science student from Puttur, India, graduating in 
 | Boost | `Shift` |
 | Jump | `Space` |
 | Drop a bomb | `X` |
+| Camera behind the bike / from above | `C` |
+| Drone view | `V` |
 | Interact | `Enter` |
 | Map | `M` |
 | Respawn | `R` |
