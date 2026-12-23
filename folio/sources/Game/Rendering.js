@@ -43,7 +43,7 @@ export class Rendering
         this.renderer = new THREE.WebGPURenderer({
             canvas: this.game.canvasElement,
             powerPreference: 'high-performance',
-            forceWebGL: /webgl/i.test(location.hash),     // To compare both on a device
+            forceWebGL: this.game.quality.isWebGL,
             antialias: false
         })
         this.renderer.setSize(this.game.viewport.width, this.game.viewport.height)

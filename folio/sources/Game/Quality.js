@@ -28,6 +28,11 @@ export class Quality
 
         this.isMobile = /Mobi|Android|iPhone|iPad|iPod/i.test(navigator.userAgent) || (navigator.maxTouchPoints > 1 && /Macintosh/.test(navigator.userAgent))
 
+        // Android phones draw much faster with WebGL (106 images per second against 59 on a real one), computers are sharper with WebGPU.
+        // #webgl or #webgpu in the address to compare both
+        this.isTest = /webgl|webgpu/i.test(location.hash)
+        this.isWebGL = /webgl/i.test(location.hash) || (/Android/i.test(navigator.userAgent) && !/webgpu/i.test(location.hash))
+
         // Kind of device. Doesn't change: framing and simulation depend on it
         this.level = this.isMobile ? 1 : 0
 
@@ -38,7 +43,13 @@ export class Quality
         // Choices of older versions had other steps
         if(saved.version === 3)
             saved.scale = null      // Measured with a heavier picture
-        else if(saved.version !== 4)
+        else if(saved.version === 4)
+        {
+            // Computers may have learned from a comparison with the slower way of drawing
+            if(!this.isMobile)
+                saved.scale = saved.learned = null
+        }
+        else if(saved.version !== 5)
             saved = {}
 
         // Low or High picked by the visitor stays. Until then it follows the device. Sharpness always follows the frame rate
@@ -108,7 +119,9 @@ export class Quality
 
     save()
     {
-        try { localStorage.setItem(Quality.STORAGE_KEY, JSON.stringify({ [this.isAuto ? 'learned' : 'choice']: this.tier, scale: this.scale, version: 4 })) } catch(error) {}
+        if(this.isTest)
+            return
+        try { localStorage.setItem(Quality.STORAGE_KEY, JSON.stringify({ [this.isAuto ? 'learned' : 'choice']: this.tier, scale: this.scale, version: 5 })) } catch(error) {}
     }
 
     // Still too slow for every image of the screen: an even rhythm looks smoother than a changing one
