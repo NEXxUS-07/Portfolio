@@ -13,6 +13,7 @@ html.input-filter-studio
     .notifications,
     .ride-buttons,
     .ride-pads,
+    .ride-slider,
     .stunt,
     .mission
         opacity 0 !important
@@ -690,3 +691,76 @@ html.is-mode-touch
     &.input-filter-flying .minimap .fps
         left calc(var(--size) + 8px)
         top 24px
+
+/**
+ * Slider under the left thumb
+ */
+.ride-slider
+    display none
+    position absolute
+    left calc(24px + env(safe-area-inset-left))
+    bottom calc(34px + env(safe-area-inset-bottom))
+    width 212px
+    height 58px
+    box-sizing border-box
+    padding 0 14px
+    align-items center
+    justify-content space-between
+    border-radius 29px
+    border 3px solid #ffceca99
+    background #1d1721a6
+    color #ffceca99
+    touch-action none
+    user-select none
+    -webkit-user-select none
+    -webkit-touch-callout none
+
+    // A thumb that looks at the road is not precise
+    &::before
+        content ''
+        position absolute
+        inset -34px -24px
+
+    svg
+        width 24px
+        height 24px
+        pointer-events none
+
+    i
+        position absolute
+        left 50%
+        top 50%
+        width 74px
+        height 74px
+        margin -37px
+        box-sizing border-box
+        border-radius 50%
+        border 5px solid #ff9a3c
+        background #fff6e6
+        pointer-events none
+        transition transform 0.16s ease-out
+
+    &.is-held
+        border-color #ffceca
+        color #ffceca
+
+        i
+            transition none
+            border-color #ff5a26
+
+    @media (max-aspect-ratio: 1/1)
+        bottom calc(max(120px, 20vh) - 66px + env(safe-area-inset-bottom))
+
+    @media (max-height: 350px), (max-width: 380px)
+        left calc(14px + env(safe-area-inset-left))
+        width 184px
+
+html.has-ride-slider
+    .ride-slider.is-visible
+        display flex
+
+    &.input-filter-menu .ride-slider,
+    &.input-filter-modal .ride-slider,
+    &.input-filter-cinematic .ride-slider,
+    &.input-filter-intro .ride-slider
+        display none

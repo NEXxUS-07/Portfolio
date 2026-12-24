@@ -487,7 +487,7 @@ export class PhysicsVehicle
         brake *= this.brakeAmplitude * this.game.ticker.deltaScaled
 
         // Steer
-        this.steer = this.game.player.steering * Math.min(this.steeringAmplitude, Math.atan(this.grip * 1.8 / Math.max(1, this.xzSpeed * this.xzSpeed)))
+        this.steer = this.game.player.steering * Math.min(this.steeringAmplitude, Math.atan(this.grip * (1.2 + this.game.controls.sensitivity * 0.6) / Math.max(1, this.xzSpeed * this.xzSpeed)))
         const steer = this.steer
 
         // A rider keeps the balance in the turns, and leans forward when the front wheel goes up

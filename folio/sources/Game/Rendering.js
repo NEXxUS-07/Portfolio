@@ -54,6 +54,7 @@ export class Rendering
             this.refresh.reset()
         })
         this.setResolution()
+        this.setIdle()
     }
 
     async setRenderer()
@@ -111,9 +112,42 @@ export class Rendering
         const { backend } = this.renderer
         const updateBinding = backend.updateBinding.bind(backend)
         const stretch = { start: 0, count: 0 }
+        const sent = new WeakMap()
+        const { gl } = backend
         backend.updateBinding = (binding) =>
         {
             const ranges = binding.updateRanges
+            // Long lists of places: only the ones in use, and only when something is different
+            if(binding.isUniformBuffer && !binding.isUniformsGroup && binding.buffer instanceof Float32Array && binding.buffer.length > 256 && !ranges.length)
+            {
+                const { buffer } = binding
+                const owner = this.game.culling?.owners.get(buffer)
+                const count = owner ? Math.min(buffer.length, Math.max(1, owner.count) * 16) : buffer.length
+                let last = sent.get(binding)
+                if(!last || last.buffer !== buffer)
+                {
+                    // The first time everything is sent
+                    sent.set(binding, { buffer, copy: buffer.slice(), count: buffer.length })
+                    return updateBinding(binding)
+                }
+                const { copy } = last
+                let i = last.count < count ? count : 0
+                while(i < count && copy[i] === buffer[i])
+                    i++
+                if(i === count && last.count >= count)
+                    return
+                copy.set(count === buffer.length ? buffer : buffer.subarray(0, count))
+                last.count = count
+                if(gl && count < buffer.length)
+                {
+                    // A fresh piece of memory: the chip may still be reading the old one
+                    gl.bindBuffer(gl.UNIFORM_BUFFER, backend.get(binding).bufferGPU)
+                    gl.bufferData(gl.UNIFORM_BUFFER, buffer.byteLength, gl.DYNAMIC_DRAW)
+                }
+                stretch.start = 0
+                stretch.count = count
+                ranges.push(stretch)
+            }
             if(ranges?.length > 1)
             {
                 const last = ranges[ranges.length - 1]
@@ -126,6 +160,31 @@ export class Rendering
         }
     }
 
+    // Phones left alone for a while draw half as often, until the next touch
+    setIdle()
+    {
+        const { quality, ticker, viewport } = this.game
+        if(!quality.isMobile)
+            return
+        let last = performance.now()
+        const wake = () =>
+        {
+            last = performance.now()
+            quality.isIdle = false
+        }
+        for(const type of [ 'touchstart', 'touchmove', 'pointerdown', 'keydown' ])
+            addEventListener(type, wake, { passive: true, capture: true })
+        viewport.events.on('change', wake)
+        ticker.events.on('tick', () =>
+        {
+            const { physicalVehicle, plane, world, reveal, controls, view } = this.game
+            const isBusy = reveal?.step !== 2 || physicalVehicle?.xzSpeed > 0.5 || plane?.isActive || world?.train?.on || controls?.isTilt || this.game.inputs.filters.has('racing') || view?.cinematic?.progress > 0
+            if(isBusy)
+                last = performance.now()
+            quality.isIdle = !isBusy && performance.now() - last > 20000
+        }, 0)
+    }
+
     // An even rhythm, slower than the screen, when the device can't follow it
     isTooSoon(time)
     {
@@ -136,9 +195,22 @@ export class Rendering
         if(!rhythm || this.isResized)
         {
             this.lastDrawn = time
+            this.due = null
             return false
         }
-        if(time - (this.lastDrawn ?? 0) < rhythm * 1000 - Math.min(quality.period ?? 0.016, 0.016) * 500)
+        const early = Math.min(quality.period ?? 0.016, 0.016) * 500
+        if(quality.isUneven)
+        {
+            // Counted from when the image was due, or 90 of 120 would come out as 120 or 60
+            const due = this.due ?? time
+            if(time < due - early)
+                return true
+            this.due = Math.max(due, time - rhythm * 1000) + rhythm * 1000
+            this.lastDrawn = time
+            return false
+        }
+        this.due = null
+        if(time - (this.lastDrawn ?? 0) < rhythm * 1000 - early)
             return true
         this.lastDrawn = time
         return false

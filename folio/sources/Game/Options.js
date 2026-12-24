@@ -1,3 +1,4 @@
+import { Controls } from './Inputs/Controls.js'
 import { Game } from './Game.js'
 import { Quality } from './Quality.js'
 import { Ghosts } from './World/Ghosts.js'
@@ -55,7 +56,7 @@ export class Options
             // What the screen really shows, when it is something else
             rateText.textContent = !target ? `Auto (${real})` : Math.abs(rate - target) > 2 ? `${target} (${rate})` : `${target}`
             if(!target)
-                tooltip.textContent = 'Follows your screen and your device'
+                tooltip.textContent = quality.isMobile ? 'Even, and easy on the battery' : 'Follows your screen and your device'
             else if(isShort)
                 tooltip.textContent = `This device reaches about ${Math.round(1 / frame)} here. Auto is smoother`
             else if(target > hertz * 1.05)
@@ -98,6 +99,11 @@ export class Options
         this.game.menu.items.get('options').events.on('open', update)
         this.game.inputs.events.on('modeChange', update)
         element.addEventListener('click', async () => { await this.game.controls.toggle(); update() })
+
+        const sensitivity = this.element.querySelector('.js-sensitivity-toggle')
+        const show = () => { sensitivity.querySelector('span').textContent = Controls.SENSITIVITIES[this.game.controls.level][0] }
+        show()
+        sensitivity.addEventListener('click', () => { this.game.controls.toggleSensitivity(); show() })
     }
 
     setRadio()

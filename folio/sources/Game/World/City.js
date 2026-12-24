@@ -46,6 +46,7 @@ export class City extends Tokyo(Kit)
             () => { this.finish('walls') },
             () => { this.finish('neon') },
             () => { this.finish('signs') },
+            () => { this.setStill() },
             () => { this.setRings() },
             () => { this.setScreens() },
             () => { this.setTrain() },
@@ -78,6 +79,28 @@ export class City extends Tokyo(Kit)
     start()
     {
         this.parts = { walls: [], neon: [], signs: [] }
+    }
+
+    // Left out when they are behind the camera, and without shadow when that falls elsewhere
+    setStill()
+    {
+        this.still = [ ...this.group.children ]
+        for(const mesh of this.still)
+        {
+            mesh.geometry.computeBoundingSphere()
+            mesh.frustumCulled = true
+        }
+    }
+
+    // Nothing is left to see of them behind the fog
+    hide()
+    {
+        const { position } = this.game.view.camera, far = this.game.fog.far.value
+        for(const mesh of this.still ?? [])
+        {
+            const { center, radius } = mesh.geometry.boundingSphere
+            mesh.visible = center.distanceTo(position) - radius < far
+        }
     }
 
     /**

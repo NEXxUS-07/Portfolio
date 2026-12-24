@@ -8,7 +8,8 @@ const DEAD = 7
 
 /**
  * Touch controls behind the bike.
- * The stick appears under the thumb: hold to ride, slide left or right to turn, pull down to brake and go back.
+ * The slider and the stick work alike: hold to ride, left or right to turn, pull down to brake and go back.
+ * The slider has its place on the screen, the stick appears under the thumb.
  */
 export class Stick
 {
@@ -27,6 +28,8 @@ export class Stick
 
         this.element = this.game.domElement.querySelector('.js-stick')
         this.knob = this.element.querySelector('.js-stick-knob')
+        this.slider = this.game.domElement.querySelector('.js-ride-slider')
+        this.sliderKnob = this.slider.querySelector('i')
         this.buttons = this.game.domElement.querySelector('.js-ride-buttons')
         this.pads = this.game.domElement.querySelector('.js-ride-pads')
         this.held = {}
@@ -49,6 +52,23 @@ export class Stick
         const element = this.game.canvasElement
         const find = (list) => [ ...list ].find(touch => touch.identifier === this.identifier)
 
+        // The knob comes to the thumb at once
+        this.slider.addEventListener('contextmenu', event => event.preventDefault())
+        this.slider.addEventListener('touchstart', (event) =>
+        {
+            event.preventDefault()
+            if(this.active || !this.isUsable)
+                return
+            const touch = event.changedTouches[0]
+            const { left, width } = this.slider.getBoundingClientRect()
+            this.identifier = touch.identifier
+            this.active = this.isOn = true
+            this.startTime = - Infinity
+            this.origin.x = left + width / 2
+            this.origin.y = touch.clientY
+            this.move(touch)
+        }, { passive: false })
+
         element.addEventListener('touchstart', (event) =>
         {
             if(this.active || !this.isUsable || this.game.controls.isButtons)
@@ -63,12 +83,12 @@ export class Stick
             this.move(touch)
         }, { passive: true })
 
-        element.addEventListener('touchmove', (event) =>
+        const follow = (event) =>
         {
             const touch = this.active && find(event.changedTouches)
             if(touch)
                 this.move(touch)
-        }, { passive: true })
+        }
 
         const end = (event) =>
         {
@@ -79,8 +99,12 @@ export class Stick
             if(isTap)
                 this.events.trigger('tap')
         }
-        element.addEventListener('touchend', end)
-        element.addEventListener('touchcancel', end)
+        for(const target of [ element, this.slider ])
+        {
+            target.addEventListener('touchmove', follow, { passive: true })
+            target.addEventListener('touchend', end)
+            target.addEventListener('touchcancel', end)
+        }
         addEventListener('blur', () => { this.release(); this.setHeld(null, false) })
     }
 
@@ -104,7 +128,7 @@ export class Stick
 
         // Precise in the middle, strong at the end
         const side = clamp((Math.abs(x) - DEAD) / (RADIUS - DEAD), 0, 1)
-        this.steering = this.isOn ? - Math.sign(x) * (side * 0.55 + side * side * 0.45) : 0
+        this.steering = this.isOn ? - Math.sign(x) * this.game.controls.shape(side) : 0
         this.throttle = !this.isOn ? 0 : y > RADIUS * 0.6 ? - 1 : 1
         this.offset = { x, y: clamp(clientY - this.origin.y, - RADIUS, RADIUS) }
     }
@@ -188,6 +212,7 @@ export class Stick
         {
             this.wasUsable = isUsable
             this.buttons.classList.toggle('is-visible', isUsable)
+            this.slider.classList.toggle('is-visible', isUsable)
             this.pads.classList.toggle('is-visible', isUsable)
             if(!isUsable)
             {
@@ -198,7 +223,15 @@ export class Stick
         if(this.active !== this.wasActive)
         {
             this.wasActive = this.active
-            this.element.classList.toggle('is-visible', this.active)
+            this.element.classList.toggle('is-visible', this.active && !this.game.controls.isSlider)
+            this.slider.classList.toggle('is-held', this.active)
+            if(!this.active)
+                this.sliderKnob.style.transform = ''
+        }
+        if(this.active && this.game.controls.isSlider)
+        {
+            this.sliderKnob.style.transform = `translate3d(${this.offset.x}px, ${this.throttle < 0 ? 10 : 0}px, 0)`
+            return
         }
         if(this.active)
         {

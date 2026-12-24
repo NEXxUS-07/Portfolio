@@ -24,8 +24,8 @@ export const respawns = [
 export const signs = [
     { type: 'sign', x: 80, z: 27, title: 'Fire canyon', text: 'A volcano, mines, cannons and a bomber plane. Race three rivals, survive the bombing or blow everything up.' },
     { type: 'sign', x: 84, z: 13, title: 'Tokyo', text: 'It is always night there. Cross Shibuya, jump from roof to roof, read my skills on the walls and win the drag race.' },
-    { type: 'sign', x: - 51.5, z: 114.5, title: 'Train heist', text: 'Call the train, ride up the ramp and land on the roof. Grab the gold and reach the safe in 45 seconds. For all of it, land on the last car.' },
-    { type: 'sign', x: 280, z: - 35, rotation: 2.7, title: 'Train heist', text: 'Call the train, ride up the ramp and land on the roof. Grab the gold and reach the safe in 45 seconds. For all of it, land on the last car.' },
+    { type: 'sign', x: - 51.5, z: 114.5, title: 'Train heist', text: 'Call the train, ride up the ramp and land on the roof. Grab the gold and reach the safe in 60 seconds. For all of it, land on the last car.' },
+    { type: 'sign', x: 280, z: - 35, rotation: 2.7, title: 'Train heist', text: 'Call the train, ride up the ramp and land on the roof. Grab the gold and reach the safe in 60 seconds. For all of it, land on the last car.' },
 ]
 
 // Ramps for tricks on the home island, on flat ground with nothing around. Forward is the way up

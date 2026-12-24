@@ -2,20 +2,28 @@ import { Game } from '../Game.js'
 import { Inputs } from './Inputs.js'
 import { clamp } from '../utilities/maths.js'
 
-const STORAGE_KEY = 'ride-controls'
+const STORAGE_KEY = 'ride-controls', TOUCH_KEY = 'ride-controls-2', SENSITIVITY_KEY = 'ride-sensitivity'
+const SLIDER = 0, BUTTONS = 1, TILT = 2, STICK = 3
 
 /**
  * Ways to ride, chosen in the options.
- * Touch: a stick under the thumb, buttons, or the phone turned like a handlebar. Computer: the keyboard, or the mouse (the keys still work).
+ * Touch: a slider, buttons, the phone turned like a handlebar, or a stick under the thumb. Computer: the keyboard, or the mouse (the keys still work).
  */
 export class Controls
 {
+    // How fast and how far the bike turns
+    static SENSITIVITIES = [ [ 'Low', 0.7 ], [ 'Medium', 1 ], [ 'High', 1.35 ], [ 'Very high', 1.8 ] ]
+
     constructor()
     {
         this.game = Game.getInstance()
-        this.choice = Math.max(0, [ '0', '1', '2' ].indexOf(localStorage.getItem(STORAGE_KEY)))
+        const { isMobile } = this.game.quality
+        this.key = isMobile ? TOUCH_KEY : STORAGE_KEY
+        this.choice = Math.max(0, [ '0', '1', '2', '3' ].indexOf(localStorage.getItem(this.key)))
+        const level = Number.parseInt(localStorage.getItem(SENSITIVITY_KEY))
+        this.level = Controls.SENSITIVITIES[level] ? level : isMobile ? 2 : 1
         this.tilt = { value: 0, last: - Infinity, isAsked: false }
-        if(this.choice === 2 && !this.canTilt)
+        if(this.choice === TILT && !this.canTilt || this.choice === STICK && !isMobile && !matchMedia('(pointer: coarse)').matches)
             this.choice = 0
         this.mouse = { x: 0, isInside: false, gas: false, back: false }
         this.guide = this.game.domElement.querySelector('.js-mouse-guide')
@@ -33,7 +41,30 @@ export class Controls
 
     get isButtons()
     {
-        return this.choice > 0 && this.isTouch
+        return (this.choice === BUTTONS || this.choice === TILT) && this.isTouch
+    }
+
+    get isSlider()
+    {
+        return this.choice === SLIDER && this.isTouch
+    }
+
+    get sensitivity()
+    {
+        return Controls.SENSITIVITIES[this.level][1]
+    }
+
+    // From how far the thumb, the phone or the mouse is, 0 to 1: precise in the middle, strong at the end
+    shape(side, power = 0.45)
+    {
+        side = clamp(side * this.sensitivity, 0, 1)
+        return side * (1 - power) + side * side * power
+    }
+
+    toggleSensitivity()
+    {
+        this.level = (this.level + 1) % Controls.SENSITIVITIES.length
+        try { localStorage.setItem(SENSITIVITY_KEY, this.level) } catch(error) {}
     }
 
     get canTilt()
@@ -43,14 +74,14 @@ export class Controls
 
     get isTilt()
     {
-        return this.choice === 2 && this.isTouch
+        return this.choice === TILT && this.isTouch
     }
 
     // Phone turned like a handlebar: which side is up, seen on the screen. 1 is fully left
     get tiltSteering()
     {
         const side = clamp((Math.abs(this.tilt.value) - 0.035) / 0.42, 0, 1)
-        return Math.sign(this.tilt.value) * (side * 0.55 + side * side * 0.45)
+        return Math.sign(this.tilt.value) * this.shape(side)
     }
 
     get isMouse()
@@ -62,16 +93,16 @@ export class Controls
     get title()
     {
         const isTouch = this.isTouch || this.game.quality.isMobile
-        return [ isTouch ? 'Thumb stick' : 'Keyboard', isTouch ? 'Buttons' : 'Mouse', 'Tilt' ][this.choice]
+        return (isTouch ? [ 'Slider', 'Buttons', 'Tilt', 'Thumb stick' ] : [ 'Keyboard', 'Mouse' ])[this.choice] ?? 'Keyboard'
     }
 
     async toggle()
     {
-        let next = (this.choice + 1) % (this.canTilt ? 3 : 2)
-        if(next === 2 && !await this.askTilt())
-            next = 0
+        let next = (this.choice + 1) % (this.isTouch || this.game.quality.isMobile ? 4 : 2)
+        if(next === TILT && !(this.canTilt && await this.askTilt()))
+            next = STICK
         this.choice = next
-        try { localStorage.setItem(STORAGE_KEY, next) } catch(error) {}
+        try { localStorage.setItem(this.key, next) } catch(error) {}
         this.game.stick.release()
         this.game.stick.setHeld(null, false)
         this.show()
@@ -80,8 +111,9 @@ export class Controls
     show()
     {
         const { classList } = document.documentElement
-        classList.toggle('has-ride-pads', this.choice > 0)
-        classList.toggle('has-ride-tilt', this.choice === 2)
+        classList.toggle('has-ride-pads', this.choice === BUTTONS || this.choice === TILT)
+        classList.toggle('has-ride-slider', this.choice === SLIDER)
+        classList.toggle('has-ride-tilt', this.choice === TILT)
     }
 
     // iPhones ask the visitor, and only during a tap
@@ -102,7 +134,7 @@ export class Controls
         clearTimeout(this.tilt.check)
         this.tilt.check = setTimeout(() =>
         {
-            if(this.choice !== 2 || this.tilt.last > - Infinity)
+            if(this.choice !== TILT || this.tilt.last > - Infinity)
                 return
             this.choice = 0
             this.show()
@@ -134,7 +166,7 @@ export class Controls
             this.tilt.last = performance.now()
         })
         // Chosen on an earlier visit: iPhones want to be asked again
-        if(this.choice === 2 && DeviceOrientationEvent.requestPermission)
+        if(this.choice === TILT && DeviceOrientationEvent.requestPermission)
             addEventListener('pointerup', () => { if(!this.tilt.isAsked) this.askTilt() }, { once: true })
     }
 
@@ -167,7 +199,7 @@ export class Controls
             return 0
         const { x } = this.mouse
         const side = clamp((Math.abs(x) - 0.05) / 0.55, 0, 1)
-        return - Math.sign(x) * (side * 0.5 + side * side * 0.5)
+        return - Math.sign(x) * this.shape(side, 0.5)
     }
 
     update()

@@ -12,7 +12,7 @@ import { buildEngine, buildRod, buildTender, buildWagon, buildWheel, CRANK, DRIV
 const STORAGE_KEY = 'ride-train'
 const PITCH = 10, CARS = 9, SAFE = 2                  // Metres from one car to the next, the locomotive is the first
 const BED = 0.12, RAIL = 0.3                // Heights over the ground
-const BARS = 18, TIME = 45
+const BARS = 18, TIME = 60
 const FAR = 190                             // Metres to the rider where nothing is drawn any more
 const STEEL = '#7d7489', GOLD = '#ffc52e', CREAM = '#fff1d8', WOOD = '#8a5238'
 const up = new THREE.Vector3(0, 1, 0)
@@ -377,7 +377,20 @@ export class Train
         if(near && !this.on)
         {
             const ahead = this.wrap(near.metres - this.head)
-            target = ahead < 12 && ahead > - CARS * PITCH - 4 ? 3.2 : ahead > 0 && ahead < 90 && this.called > 0 ? 13 : 8
+            // The front passes quickly: whoever jumps lands at the back, with all the gold ahead
+            target = ahead < - 52 && ahead > - CARS * PITCH - 4 ? 3.2 : ahead < 90 && ahead >= - 52 ? 12 : 8
+        }
+        // Comes by itself for somebody at a ramp, from where the fog hides it
+        if(near && !this.on && !this.heist && !this.isShown && vehicle.xzSpeed < 40)
+        {
+            const ahead = this.wrap(near.metres - this.head), start = Math.max(this.game.fog.far.value + 45, 110)
+            if(ahead > start + 10 || ahead < - CARS * PITCH - 30)
+            {
+                this.head = (near.metres - start + this.track.length) % this.track.length
+                this.place(true)
+                this.called = 25
+                this.game.audio.groups.get('trainWhistle')?.play()
+            }
         }
         this.called = Math.max(0, (this.called ?? 0) - delta)
         this.speed += (target - this.speed) * (1 - Math.exp(- delta * 1.6))
@@ -486,6 +499,8 @@ export class Train
                 const spin = body.angvel()
                 body.setAngvel({ x: spin.x * (1 - soft), y: clamp(Math.atan2(Math.sin(turn), Math.cos(turn)) * 5, - 4, 4), z: spin.z * (1 - soft * 0.5) }, true)
             }
+            else
+                this.glide(car, v, body, vehicle, delta)
             body.setLinvel(v, true)
             if(!wasOn && !this.heist)
                 this.start()
@@ -520,8 +535,53 @@ export class Train
             this.game.audio.groups.get('trainWhistle')?.play()
             this.game.haptics?.crash(12)
         }
+        else
+            this.guide(place, vehicle, body, delta)
         const after = body.translation()
         this.last = { x: after.x, y: after.y, z: after.z }
+    }
+
+    // Along the roof: left and right move the bike across it, and it looks where the train goes. The rest is timing
+    glide(car, v, body, vehicle, delta)
+    {
+        const { forward, wheels } = vehicle, { player } = this.game, { local } = this
+        const turn = car.yaw - Math.atan2(- forward.z, forward.x)
+        const away = Math.atan2(Math.sin(turn), Math.cos(turn))
+        if(Math.abs(away) > 1.2 || vehicle.upward.y < 0.5)
+            return
+        const side = - player.steering
+        // Less and less towards the railing
+        const room = clamp((1.8 - local.z * Math.sign(side)) / 0.8, 0, 1)
+        const soft = Math.min(1, delta * (wheels.inContactCount ? 12 : 6))
+        const change = (side * 6 * room - v.x * Math.sin(car.yaw) - v.z * Math.cos(car.yaw)) * soft
+        v.x += Math.sin(car.yaw) * change
+        v.z += Math.cos(car.yaw) * change
+        const spin = body.angvel()
+        body.setAngvel({ x: spin.x, y: spin.y + (clamp((away - side * room * 0.3) * 8, - 5, 5) - spin.y) * soft, z: spin.z }, true)
+    }
+
+    // Up the ramp: whoever aims at it is kept in its middle, and fast enough to reach the roof
+    guide(place, vehicle, body, delta)
+    {
+        const { forward } = vehicle
+        if(this.game.player.accelerating <= 0 || vehicle.upward.y < 0.6)
+            return
+        for(const { foot, way } of this.stations)
+        {
+            const x = place.x - foot.x, z = place.z - foot.z
+            const along = x * way.x + z * way.z, across = z * way.x - x * way.z
+            if(along < - 15 || along > 16.5 || Math.abs(across) > (along < 0 ? 3.4 : 1.9) || forward.x * way.x + forward.z * way.z < 0.75)
+                continue
+            const v = body.linvel()
+            const speed = v.x * way.x + v.z * way.z, sideways = v.z * way.x - v.x * way.z
+            const soft = Math.min(1, delta * 6)
+            const push = (clamp(- across * 2.5, - 5, 5) - sideways) * soft
+            const more = along > - 4 ? clamp(10.5 - speed, 0, 30 * delta) : 0
+            body.setLinvel({ x: v.x - way.z * push + way.x * more, y: v.y, z: v.z + way.x * push + way.z * more }, true)
+            const turn = Math.atan2(- way.z, way.x) - Math.atan2(- forward.z, forward.x)
+            const spin = body.angvel()
+            body.setAngvel({ x: spin.x, y: spin.y + (clamp(Math.atan2(Math.sin(turn), Math.cos(turn)) * 5, - 3, 3) - spin.y) * soft, z: spin.z }, true)
+        }
     }
 
     isAtRamp(place)

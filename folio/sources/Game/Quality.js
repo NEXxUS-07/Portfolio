@@ -27,7 +27,7 @@ export class Quality
     ]
 
     // Images per second to pick from. 0 follows the screen and the device
-    static RATES = [ 0, 60, 120 ]
+    static RATES = [ 0, 60, 90 ]
 
     constructor()
     {
@@ -64,7 +64,9 @@ export class Quality
         // Low or High picked by the visitor stays. Until then it follows the device. Sharpness always follows the frame rate
         this.isAuto = !isTier(saved.choice)
         this.tier = this.isAuto ? (isTier(saved.learned) ? saved.learned : this.guess()) : saved.choice
-        this.scale = saved.scale >= 0.45 && saved.scale <= 1 ? saved.scale : this.isMobile ? 0.75 : 1     // Phones start light and get sharper
+        // Phones start light and get sharper. The last bit is hard to see on their small pixels, but it makes them hot
+        this.most = this.isMobile ? 0.85 : 1
+        this.scale = saved.scale >= 0.45 && saved.scale <= 1 ? Math.min(saved.scale, this.most) : this.isMobile ? 0.75 : 1
         // Fast screens: all the images, or every second, third or fourth one when the device can't follow. Tried again after a few days
         const isRecent = saved.version === 8 && Date.now() - saved.date < RETRY
         this.divider = isRecent && saved.divider >= 1 && saved.divider <= 4 ? saved.divider : 1
@@ -74,7 +76,7 @@ export class Quality
         if(this.light)
             this.date = saved.date
         // Picked by the visitor: held, and sharpness gives way instead. "isCalm" is the 60 of older visits
-        this.target = Quality.RATES.includes(saved.target) ? saved.target : saved.isCalm === true ? 60 : 0
+        this.target = Quality.RATES.includes(saved.target) ? saved.target : saved.target > 90 ? 90 : saved.isCalm === true ? 60 : 0
         this.isLimited = false
         this.canRise = true
         this.rests = [ 45, 240 ]                    // Seconds before trying all the images again
@@ -126,7 +128,7 @@ export class Quality
         this.canRise = true
         this.state = null
         this.next = null
-        this.set(tier, 1)
+        this.set(tier, this.isMobile && tier === 0 ? this.most : 1)
     }
 
     set(tier, scale = 1)
@@ -151,12 +153,26 @@ export class Quality
     // Seconds between two images. 0 is as fast as the screen
     get rhythm()
     {
-        if(this.isSteady)
+        if(this.isSteady || this.isIdle)
             return 1 / 30
         if(!(this.period < SETTLE.fast))
             return 0
-        const divider = this.target ? this.getDivider(this.target) : this.divider
-        return divider > 1 ? this.period * divider : 0
+        const { step } = this
+        if(this.isUneven)
+            return 1 / this.target
+        return step > 1 ? this.period * step : 0
+    }
+
+    // One of how many images of the screen is drawn. Phones stay at 60 by themselves: smooth, and they don't get hot or slow down
+    get step()
+    {
+        return this.target ? this.getDivider(this.target) : Math.max(this.divider, this.isMobile ? this.getDivider(60) : 1)
+    }
+
+    // 90 on a screen of 120: three images out of four
+    get isUneven()
+    {
+        return this.target === 90 && this.hertz / this.step > 100
     }
 
     // A screen can only leave out whole images. The nearest even rhythm, rather a bit faster than much slower
@@ -248,9 +264,9 @@ export class Quality
         if(frame <= 1 / 34)
         {
             // Between 30 and 60 on a fast screen: 40 even ones
-            if(this.period < SETTLE.fast && this.divider < 4 && this.period * (this.divider + 1) < 1 / 38)
+            if(this.period < SETTLE.fast && this.step < 4 && this.period * (this.step + 1) < 1 / 38)
             {
-                this.divider++
+                this.divider = this.step + 1
                 this.date = Date.now()
                 this.state = null
                 this.save()
@@ -292,6 +308,16 @@ export class Quality
     // Called every frame with the real time between two frames
     follow(delta)
     {
+        // Nobody rides: slower on purpose
+        if(this.isIdle)
+        {
+            if(this.state)
+            {
+                this.state.deltas.length = 0
+                this.state.wait = 0.5
+            }
+            return
+        }
         if(this.isSteady)
         {
             // It may have been a hot phone or a heavy place: try all the images again, but only twice
@@ -339,7 +365,7 @@ export class Quality
 
         // Fast screens: 84 images, then 110, then 95 feels worse than an even number. First a bit less sharp, then fewer images.
         const rhythm = this.rhythm || this.period
-        if(this.period < SETTLE.fast && frame < 1 / 40)
+        if(this.period < SETTLE.fast && frame < 1 / 40 && !this.isUneven)
         {
             const late = gaps.filter(value => value > rhythm + this.period * 0.5).length / length
             state.uneven = late > 0.12 ? state.uneven + 1 : 0
@@ -347,7 +373,7 @@ export class Quality
             {
                 state.uneven = 0
                 // Too much to calculate. 60 images with everything are better than 90 without, but 60 are worth leaving out details
-                const isEnough = this.period * (this.divider + 1) < 1 / 58
+                const isEnough = this.period * (this.step + 1) < 1 / 58
                 if(!isEnough && this.setLight())
                 {
                     state.wait = 0.6
@@ -360,7 +386,7 @@ export class Quality
                     return change(this.tier, Math.max(least, this.scale - 0.15))
                 }
                 // Fewer pixels were not enough: they come back
-                const wanted = Math.max(this.divider + 1, Math.min(4, Math.ceil(frame / this.period - 0.1)))
+                const wanted = Math.max(this.step + 1, Math.min(4, Math.ceil(frame / this.period - 0.1)))
                 if(this.period * wanted <= (late > 0.4 ? 1 / 38 : 1 / 44))
                 {
                     this.divider = wanted
@@ -439,17 +465,17 @@ export class Quality
             state.tried = null
 
         // A bit sharper: at the start while the bike rests, or for the next visit after a long smooth ride
-        if(this.scale >= 1 || !this.canRise)
+        if(this.scale >= this.most || !this.canRise)
             return
         const isResting = (this.game.physicalVehicle?.xzSpeed ?? 0) < 1
         if(isSettling && isResting && !state.tried && state.calm > 2.5)
         {
             state.tried = this.scale
-            change(this.tier, Math.min(1, this.scale + 0.15))
+            change(this.tier, Math.min(this.most, this.scale + 0.15))
         }
         else if(!isSettling && !this.next && state.calm > 60)
         {
-            this.next = { tier: this.tier, scale: Math.min(1, this.scale + 0.1) }
+            this.next = { tier: this.tier, scale: Math.min(this.most, this.scale + 0.1) }
             this.save()
         }
     }

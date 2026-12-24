@@ -40,6 +40,14 @@ export class Warmup
     {
         const meshes = []
         const seen = new Set()
+        // Put away until they are needed, like the barriers of the circuit
+        const away = []
+        for(const [ , { visual } ] of this.game.objects.list)
+            if(visual?.parent && !visual.object3D.parent)
+            {
+                visual.parent.add(visual.object3D)
+                away.push(visual.object3D)
+            }
         this.game.scene.traverse((child) =>
         {
             if(!child.isMesh && !child.isSprite && !child.isPoints && !child.isLine)
@@ -70,6 +78,7 @@ export class Warmup
         return this.go(meshes, 8, 24, progress => onProgress(progress * 0.6))
             .then(() => shaders.settle(progress => onProgress(0.6 + progress * 0.2)))
             .then(() => this.go(all.filter(mesh => shaders.late.has(mesh)), 6, 16, progress => onProgress(0.8 + progress * 0.2)))
+            .then(() => { for(const object of away) object.removeFromParent() })
     }
 
     go(meshes, count, time, onProgress)

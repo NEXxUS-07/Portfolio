@@ -212,6 +212,7 @@ export class CityGate
         if(!this.game.studio?.mode && !this.game.studio?.progress)
             this.game.materials.bikeLamp.value = Math.max(0, 1 - distance / 14) * 0.42
         this.updateBike()
+        this.city.hide()
         this.city.update()
     }
 

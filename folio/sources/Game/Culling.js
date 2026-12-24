@@ -15,6 +15,8 @@ export class Culling
         this.matrix = new THREE.Matrix4()
         this.sphere = new THREE.Sphere()
         this.room = 5
+        this.spare = 9          // More room when the list is made anew, so that isn't needed for every image
+        this.owners = new Map() // List of matrices to its mesh
         this.minSize = 0        // Size over distance. What is smaller is not drawn
 
         // After the camera and everything that moves, before the drawing
@@ -34,38 +36,74 @@ export class Culling
             attributes: attributes.map(attribute => ({ attribute, source: attribute.array.slice() }))
         }
         this.items.add(item)
+        for(const { mesh, attribute } of meshes)
+            this.owners.set(attribute.array, mesh)
         return item
     }
 
     update()
     {
-        const { camera, optimalArea, focusPoint } = this.game.view
+        const { camera } = this.game.view
         camera.updateMatrixWorld()
         this.matrix.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse)
         this.frustum.setFromProjectionMatrix(this.matrix, this.game.rendering.renderer.coordinateSystem)
         const far = this.game.fog.far.value
-        const { center } = this.sphere
+        this.time = (this.time ?? 0) + this.game.ticker.delta
 
         for(const item of this.items)
         {
-            const { matrices, radii, visible, count } = item
-            let isChanged = item.isDirty
+            const { visible, count } = item
+            let isChanged = item.isDirty, isLess = false, isAny = false
             for(let i = 0; i < count; i++)
             {
-                const at = i * 16 + 12
-                center.set(matrices[at], matrices[at + 1], matrices[at + 2])
-                this.sphere.radius = radii[i] + this.room
-                const isNear = center.distanceTo(camera.position) < far + this.sphere.radius || Math.hypot(center.x - focusPoint.position.x, center.z - focusPoint.position.z) < optimalArea.radius
-                const isVisible = isNear && (this.minSize === 0 || radii[i] > this.minSize * center.distanceTo(camera.position)) && this.frustum.intersectsSphere(this.sphere) ? 1 : 0
-                if(isVisible !== visible[i])
+                if(this.isSeen(item, i, this.room, far))
                 {
-                    visible[i] = isVisible
-                    isChanged = true
+                    isAny = true
+                    isChanged ||= visible[i] !== 1
                 }
+                else
+                    isLess ||= visible[i] !== 0
             }
-            if(isChanged)
-                this.pack(item)
+            // One more is needed at once. The ones left behind can wait a moment
+            if(isChanged || isLess && this.time - item.time > 0.8)
+            {
+                item.time = this.time
+                let isOther = item.isDirty
+                for(let i = 0; i < count; i++)
+                {
+                    const isVisible = isAny && this.isSeen(item, i, this.room + this.spare, far) ? 1 : 0
+                    if(isVisible !== visible[i])
+                    {
+                        visible[i] = isVisible
+                        isOther = true
+                    }
+                }
+                if(isOther)
+                    this.pack(item)
+            }
+            for(const { mesh } of item.meshes)
+                mesh.visible = isAny && !mesh.userData.isOff
         }
+    }
+
+    isSeen({ matrices, radii }, i, room, far)
+    {
+        const { camera, optimalArea, focusPoint } = this.game.view
+        const { center } = this.sphere
+        const at = i * 16 + 12
+        center.set(matrices[at], matrices[at + 1], matrices[at + 2])
+        this.sphere.radius = radii[i] + room
+        const distance = center.distanceTo(camera.position)
+        const isNear = distance < far + this.sphere.radius || Math.hypot(center.x - focusPoint.position.x, center.z - focusPoint.position.z) < optimalArea.radius
+        return isNear && (this.minSize === 0 || radii[i] > this.minSize * distance) && this.frustum.intersectsSphere(this.sphere)
+    }
+
+    // Only the ones in use
+    send(attribute, count)
+    {
+        attribute.clearUpdateRanges()
+        attribute.addUpdateRange(0, Math.max(1, count) * attribute.itemSize)
+        attribute.needsUpdate = true
     }
 
     pack(item)
@@ -85,10 +123,9 @@ export class Culling
         for(const { mesh, attribute } of item.meshes)
         {
             mesh.count = index
-            mesh.visible = index > 0 && !mesh.userData.isOff
-            attribute.needsUpdate = true
+            this.send(attribute, index)
         }
         for(const { attribute } of item.attributes)
-            attribute.needsUpdate = true
+            this.send(attribute, index)
     }
 }
