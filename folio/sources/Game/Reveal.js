@@ -216,7 +216,7 @@ export class Reveal
         {
             this.game.interactivePoints.recover()
             
-            this.game.world.step(2)
+            this.game.world.step(1)
             this.game.world.grid.destroy()
             this.game.world.intro.destroy()
             this.game.world.intro = null

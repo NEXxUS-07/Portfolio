@@ -19,10 +19,10 @@
         border-radius 50%
 
     &::before
-        width 132px
-        height 132px
-        left -66px
-        top -66px
+        width 152px
+        height 152px
+        left -76px
+        top -76px
         background #1d172166
         border 3px solid #ffffff99
 
@@ -30,10 +30,10 @@
         position absolute
 
         &::before
-            width 60px
-            height 60px
-            left -30px
-            top -30px
+            width 70px
+            height 70px
+            left -35px
+            top -35px
             background #ffffffe6
             border 3px solid #1d1721
 
@@ -42,8 +42,8 @@
 .ride-buttons
     display none
     position absolute
-    right calc(70px + env(safe-area-inset-right))
-    bottom calc(max(120px, 20vh) + 62px + env(safe-area-inset-bottom))
+    right calc(78px + env(safe-area-inset-right))
+    bottom calc(max(120px, 20vh) + 70px + env(safe-area-inset-bottom))
     width 0
     height 0
     pointer-events none
@@ -58,11 +58,15 @@
         display none
 
     @media (max-height: 500px)
-        bottom calc(68px + env(safe-area-inset-bottom))
+        bottom calc(76px + env(safe-area-inset-bottom))
+
+    // Small phones
+    @media (max-height: 350px), (max-width: 380px)
+        transform scale(0.8)
 
     // Dark and red discs with a thin line inside, like the panels
     button
-        --size 62px
+        --size 72px
         display flex
         align-items center
         justify-content center
@@ -111,21 +115,21 @@
                 inset -9px
 
     .boost
-        --size 100px
+        --size 116px
         --x 0px
         --y 0px
         background radial-gradient(ellipse at top right, #ff5a26, #8f1530)
 
     .brake
-        --size 70px
-        --x -106px
+        --size 82px
+        --x -123px
         --y 8px
 
     .jump
-        --size 66px
-        --x -77px
-        --y -73px
+        --size 76px
+        --x -90px
+        --y -85px
 
     .trick
-        --x 0px
-        --y -108px
+        --x -10px
+        --y -124px

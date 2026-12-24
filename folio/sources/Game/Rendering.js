@@ -4,6 +4,7 @@ import { bloom } from 'three/addons/tsl/display/BloomNode.js'
 import { Game } from './Game.js'
 import { Menu } from './Menu.js'
 import { Refresh } from './Refresh.js'
+import { Shaders } from './Shaders.js'
 import { cheapDOF } from './Passes/cheapDOF.js'
 import { fxaa } from 'three/addons/tsl/display/FXAANode.js'
 import { Inspector } from 'three/addons/inspector/Inspector.js'
@@ -87,7 +88,10 @@ export class Rendering
         // Make the renderer control the ticker
         this.renderer.setAnimationLoop((elapsedTime) =>
         {
-            if(!this.isTooSoon(elapsedTime) && !this.isResting())
+            // Half built: nothing moves yet, only the loading ring is drawn
+            if(this.game.isBuilding)
+                this.render()
+            else if(!this.isTooSoon(elapsedTime) && !this.isResting())
                 this.game.ticker.update(elapsedTime)
         })
 
@@ -97,6 +101,7 @@ export class Rendering
             {
                 this.setUploads()
                 this.refresh = new Refresh(this.renderer)
+                this.shaders = new Shaders(this.renderer)
             })
     }
 
@@ -284,7 +289,12 @@ export class Rendering
         amount.value += ((this.game.view.chase.active ? 0 : this.focus) - amount.value) * (1 - Math.exp(- this.game.ticker.delta * 6.3))
 
         // this.renderer.render(this.game.scene, this.game.view.camera)
-        const { batches } = this.game
+        const { batches, warmup } = this.game
+        if(warmup?.isLoading)
+        {
+            warmup.drawLoading()
+            return
+        }
         if(batches)
             batches.isListed = true
         this.postProcessing.render()

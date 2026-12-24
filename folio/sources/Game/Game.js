@@ -66,6 +66,7 @@ import { Haptics } from './Haptics.js'
 import { Studio } from './Studio.js'
 import { Controls } from './Inputs/Controls.js'
 import { MiniMap } from './MiniMap.js'
+import { breathe } from './utilities/breathe.js'
 
 export class Game
 {
@@ -212,44 +213,81 @@ export class Game
         this.RAPIER = RAPIER
         this.resources = { ...newResources, ...this.resources, terrainHeights }
 
+        // In small steps: the phone is often turned right now, and the page has to follow
+        this.warmup = new Warmup()
+        this.warmup.begin()
+        this.isBuilding = true
+        await breathe()
         this.terrain = new Terrain()
+        await breathe()
         this.physics = new Physics()
+        await breathe()
         this.wireframe = new PhysicsWireframe()
+        await breathe()
         this.physicalVehicle = new PhysicsVehicle()
+        await breathe()
         this.zones = new Zones()
+        await breathe()
         this.player = new Player()
+        await breathe()
         this.closingManager = new ClosingManager()
+        await breathe()
         this.interactivePoints = new InteractivePoints()
+        await breathe()
         this.konamiCode = new KonamiCode()
+        await breathe()
         this.achievements = new Achievements()
+        await breathe()
         this.tornado = new Tornado()
+        await breathe()
         this.map = new Map()
+        await breathe()
         this.miniMap = new MiniMap(this.map)
+        await breathe()
         this.stunts = new Stunts()
+        await breathe()
         this.title = new Title()
+        await breathe()
         // this.monitoring = new Monitoring()
-        this.world.step(1)
+        await this.world.build()
         this.overlay = new Overlay()
+        await breathe()
         this.haptics = new Haptics()
+        await breathe()
         this.options = new Options()
+        await breathe()
         this.missions = new Missions()
+        await breathe()
         this.garage = new Garage()
+        await breathe()
         this.studio = new Studio()
+        await breathe()
         this.tour = new Tour()
+        await breathe()
         this.plane = new Plane()
+        await breathe()
         this.worlds = new Worlds()
+        await breathe()
         this.climate = new Climate()
+        await breathe()
 
         // Pre-render if quality high
         if(this.quality.level === 0 && this.rendering.renderer.backend.isWebGPUBackend)
             PreRenderer.render()
 
         this.readout = new Readout()
+        await breathe()
         if(!/nobatch/.test(location.hash))
             this.batches = new Batches()
 
+        this.isBuilding = false
+
+        // Tokyo too: building it during the ride froze the picture on phones
+        await this.world.cityGate?.prepareAll()
+
         // Everything ready to draw before the visitor can start
-        await new Warmup().run((progress) => { this.world.intro.updateProgress(0.75 + progress * 0.25) })
+        await this.warmup.run((progress) => { this.world.intro.updateProgress(0.75 + progress * 0.25) })
+        this.warmup.end()
 
         this.ticker.wait(3, () =>
         {

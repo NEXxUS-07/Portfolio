@@ -220,11 +220,21 @@ export class Worlds
         world.group.traverse(child => { if(child.isMesh || child.isSprite) meshes.push(child) })
         meshes.push(...world.extras)
         const warmup = new Warmup()
-        while(meshes.length)
+        const { shaders } = this.game.rendering
+        const draw = async (list) =>
         {
-            warmup.draw(meshes.splice(0, 5))
-            await new Promise(resolve => setTimeout(resolve, 0))
+            while(list.length)
+            {
+                warmup.draw(list.splice(0, 5))
+                await new Promise(resolve => setTimeout(resolve, 0))
+            }
         }
+        const all = [ ...meshes ]
+        shaders.late.clear()
+        await draw(meshes)
+        // Their shaders were built on the side
+        await shaders.settle()
+        await draw(all.filter(mesh => shaders.late.has(mesh)))
     }
 
     get canMove()

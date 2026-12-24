@@ -9,8 +9,8 @@ const NEAR = 75             // Metres before the coast where the city starts to 
 const FAR = 130
 
 /**
- * Tokyo only exists once the bike comes near: its code, buildings and lights are in a separate file.
- * The materials are here, so their shaders are built behind the loading screen and nothing freezes on arrival.
+ * The code, buildings and lights of Tokyo are in a separate file, fetched while the rest is loading and built behind the loading screen.
+ * On a slow network the ride starts without it, and it comes once the bike is near.
  */
 export class CityGate
 {
@@ -24,6 +24,8 @@ export class CityGate
         this.setMaterials()
         this.setSamples()
         this.game.ticker.events.on('tick', () => { this.update() }, 10)
+        this.code = import('./City.js')
+        this.code.catch(() => {})
     }
 
     setMaterials()
@@ -158,11 +160,13 @@ export class CityGate
 
     load()
     {
-        return this.loading ??= import('./City.js')
+        const code = this.code ?? import('./City.js')
+        this.code = null
+        return this.loading ??= code
             .then(async ({ City }) =>
             {
                 const city = new City(this)
-                await city.build()
+                await city.build(this.game.reveal?.step === 2)
                 this.city = city
             })
             .catch((error) =>
@@ -171,6 +175,12 @@ export class CityGate
                 console.warn('City', error)
                 this.loading = null
             })
+    }
+
+    // Behind the loading screen, but nobody waits long for it
+    prepareAll()
+    {
+        return Promise.race([ this.load(), new Promise(resolve => setTimeout(resolve, 5000)) ])
     }
 
     // Before someone is moved there

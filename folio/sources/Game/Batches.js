@@ -121,6 +121,7 @@ export class Batches
             {
                 known.set(mesh, this.add(mesh, batch, id))
                 mesh.layers.mask = 0
+                mesh.isBatched = true
             })
         }
 
@@ -210,6 +211,7 @@ export class Batches
     {
         source.isOut = true
         source.mesh.layers.mask = 1
+        source.mesh.isBatched = false
         source.mesh.castShadow = !!source.shadow
         source.batch?.setVisibleAt(source.id, false)
         source.shadow?.setVisibleAt(source.shadowId, false)

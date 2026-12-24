@@ -81,10 +81,76 @@
         font-weight 800
         touch-action manipulation
 
+    // Like the nitro: orange, a thin line inside, waves going out and a light passing over it
     .go
-        margin-top 10px
-        background #ffffff
-        color #1d1721
+        position relative
+        display flex
+        align-items center
+        justify-content center
+        gap 12px
+        margin-top 14px
+        min-height 64px
+        padding 4px 28px
+        border-radius 4px
+        background radial-gradient(ellipse at top right, #ff7a2a, #e8431c 55%, #a8240f)
+        color #ffffff
+        -webkit-tap-highlight-color transparent
+
+        .label
+            font-family "Amatic SC", sans-serif
+            font-size 31px
+            font-weight 700
+            line-height 1
+            white-space nowrap
+
+        svg
+            flex none
+            width 24px
+            height 24px
+
+        .shine
+            position absolute
+            inset 4px
+            border 1px solid alpha(#ffceca, 0.6)
+            border-radius 2px
+            overflow hidden
+            pointer-events none
+
+            &::after
+                content ''
+                position absolute
+                top -20%
+                bottom -20%
+                left 0
+                width 34%
+                background linear-gradient(90deg, transparent, alpha(#ffffff, 0.5), transparent)
+                transform translateX(-150%) skewX(-20deg)
+
+        &::before
+            content ''
+            position absolute
+            inset 0
+            border 3px solid #ff8a3c
+            border-radius 6px
+            opacity 0
+            pointer-events none
+
+    // Only movement and opacity: these go on smoothly while the page is still loading
+    &.is-visible .go
+        animation turn-beat 1.8s ease-in-out infinite
+
+        svg
+            animation turn-corners 1.8s ease-in-out infinite
+
+        &::before
+            animation turn-wave 1.8s ease-out infinite
+
+        .shine::after
+            animation turn-shine 3.6s ease-in-out infinite
+
+        &:active
+            animation none
+            transform scale(0.95)
 
     .stay
         color #ffffffd9
@@ -119,7 +185,39 @@
     100%
         transform rotate(0deg)
 
+@keyframes turn-beat
+    0%, 100%
+        transform scale(1)
+    50%
+        transform scale(1.035)
+
+@keyframes turn-corners
+    0%, 100%
+        transform scale(1)
+    50%
+        transform scale(1.2)
+
+@keyframes turn-wave
+    0%
+        opacity 0.9
+        transform scale(1)
+    80%, 100%
+        opacity 0
+        transform scale(1.14, 1.5)
+
+@keyframes turn-shine
+    0%, 35%
+        transform translateX(-150%) skewX(-20deg)
+    75%, 100%
+        transform translateX(400%) skewX(-20deg)
+
 @media (prefers-reduced-motion: reduce)
+    .turn.is-visible .go,
+    .turn.is-visible .go::before,
+    .turn.is-visible .go svg,
+    .turn.is-visible .go .shine::after
+        animation none
+
     .turn.is-visible .phone
         animation none
         transform rotate(-90deg)
@@ -127,7 +225,7 @@
 // Phone held sideways: everything has its own place, the road stays free
 @media (max-height: 500px)
     html.is-mode-touch .arena .bomb
-        right calc(226px + env(safe-area-inset-right))
+        right calc(262px + env(safe-area-inset-right))
         bottom calc(20px + env(safe-area-inset-bottom))
 
     .notifications

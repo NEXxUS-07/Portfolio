@@ -1,6 +1,6 @@
 import { alea } from 'seedrandom'
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'
-import { float, Fn, instance, instancedBufferAttribute, normalLocal, vec3, mix, normalWorld, positionLocal, rotateUV, screenSize, screenUV, smoothstep, texture, uv, vec2 } from 'three/tsl'
+import { float, Fn, instance, instancedBufferAttribute, normalLocal, vec3, mix, normalWorld, positionLocal, positionView, rotateUV, screenSize, screenUV, smoothstep, texture, uv, vec2 } from 'three/tsl'
 import { uniform } from '../utilities/uniform.js'
 import * as THREE from 'three/webgpu'
 import { Game } from '../Game.js'
@@ -136,6 +136,9 @@ export class Foliage
                 // Alpha
                 alpha.assign(foliageAlpha())
             }
+
+            // Behind the bike the camera goes through trees and bushes: they open before it
+            alpha.mulAssign(positionView.z.negate().smoothstep(3, 9))
 
             alpha.subAssign(this.material.threshold)
             return alpha

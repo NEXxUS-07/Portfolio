@@ -117,7 +117,7 @@ export class Overlay
         this.inverted.value = 0
         this.mesh.visible = true
         this.sounds.show.play()
-        gsap.to(this.progress, { value: 1, ease: 'power1.inOut', overwrite: true, duration: 2, onComplete: () =>
+        gsap.to(this.progress, { value: 1, ease: 'power1.inOut', overwrite: true, duration: 1.2, onComplete: () =>
         {
             if(typeof callback === 'function')
                 callback()
@@ -128,7 +128,7 @@ export class Overlay
     {
         this.inverted.value = 1
         this.sounds.hide.play()
-        gsap.to(this.progress, { value: 0, ease: 'power1.inOut', overwrite: true, duration: 4, onComplete: () =>
+        gsap.to(this.progress, { value: 0, ease: 'power1.inOut', overwrite: true, duration: 2, onComplete: () =>
         {
             this.mesh.visible = false
 

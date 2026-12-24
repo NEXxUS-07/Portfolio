@@ -360,7 +360,8 @@ export class InteractivePoints
             },
             onEnter: () =>
             {
-                if(item.state !== InteractivePoints.STATE_HIDDEN)
+                // A thumb that steers isn't pointing at anything
+                if(this.game.inputs.mode !== Inputs.MODE_TOUCH && item.state !== InteractivePoints.STATE_HIDDEN)
                 {
                     if(item !== this.activeItem && this.activeItem !== null)
                     {

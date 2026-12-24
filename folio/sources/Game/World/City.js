@@ -22,8 +22,8 @@ export class City extends Tokyo(Kit)
         this.solids = []
     }
 
-    // In small steps, so the game keeps moving
-    async build()
+    // In small steps when the game is already moving
+    async build(isPlaying = true)
     {
         const steps = [
             () => { this.start() },
@@ -56,7 +56,7 @@ export class City extends Tokyo(Kit)
         for(const step of steps)
         {
             step()
-            if(performance.now() - start > 4)
+            if(performance.now() - start > (isPlaying ? 4 : 30))
             {
                 await new Promise(resolve => setTimeout(resolve, 8))
                 start = performance.now()
@@ -70,7 +70,8 @@ export class City extends Tokyo(Kit)
         for(const mesh of [ ...this.group.children ])
         {
             mesh.visible = true
-            await new Promise(resolve => setTimeout(resolve, 30))
+            if(isPlaying)
+                await new Promise(resolve => setTimeout(resolve, 30))
         }
     }
 

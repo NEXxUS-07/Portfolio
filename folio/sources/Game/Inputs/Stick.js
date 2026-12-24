@@ -3,7 +3,7 @@ import { Events } from '../Events.js'
 import { Inputs } from './Inputs.js'
 import { clamp } from '../utilities/maths.js'
 
-const RADIUS = 58       // Pixels
+const RADIUS = 66       // Pixels
 const DEAD = 7
 
 /**

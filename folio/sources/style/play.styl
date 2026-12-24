@@ -194,19 +194,19 @@ html.is-mode-touch .arena:has(.panel.is-visible) ~ .minimap .photo-button
 
     .left,
     .right
-        width 78px
-        height 78px
+        width 90px
+        height 90px
         bottom calc(22px + env(safe-area-inset-bottom))
 
     .left
         left calc(20px + env(safe-area-inset-left))
 
     .right
-        left calc(112px + env(safe-area-inset-left))
+        left calc(124px + env(safe-area-inset-left))
 
     .gas
-        width 92px
-        height 92px
+        width 106px
+        height 106px
         right calc(16px + env(safe-area-inset-right))
         bottom calc(20px + env(safe-area-inset-bottom))
         font-size 18px
@@ -216,16 +216,28 @@ html.is-mode-touch .arena:has(.panel.is-visible) ~ .minimap .photo-button
         .left,
         .right
             bottom calc(max(120px, 20vh) + 8px + env(safe-area-inset-bottom))
-            width 68px
-            height 68px
+            width 76px
+            height 76px
 
         .right
-            left calc(96px + env(safe-area-inset-left))
+            left calc(106px + env(safe-area-inset-left))
+
+        @media (max-width: 380px)
+            .left,
+            .right
+                width 62px
+                height 62px
+
+            .left
+                left calc(14px + env(safe-area-inset-left))
+
+            .right
+                left calc(82px + env(safe-area-inset-left))
 
         .gas
             bottom calc(max(120px, 20vh) + 8px + env(safe-area-inset-bottom))
-            width 84px
-            height 84px
+            width 96px
+            height 96px
 
 html.has-ride-pads
     .ride-pads.is-visible
@@ -246,32 +258,38 @@ html.has-ride-pads
     // Room for the gas in the corner
     // The gas takes the corner, all four go around it
     .ride-buttons
-        right calc(62px + env(safe-area-inset-right))
-        bottom calc(66px + env(safe-area-inset-bottom))
+        right calc(69px + env(safe-area-inset-right))
+        bottom calc(73px + env(safe-area-inset-bottom))
 
         @media (max-aspect-ratio: 1/1)
-            right calc(58px + env(safe-area-inset-right))
-            bottom calc(max(120px, 20vh) + 50px + env(safe-area-inset-bottom))
+            right calc(64px + env(safe-area-inset-right))
+            bottom calc(max(120px, 20vh) + 56px + env(safe-area-inset-bottom))
 
         button
-            --size 58px
+            --size 64px
 
         .boost
-            --size 66px
-            --x -122px
-            --y -58px
+            --size 74px
+            --x -136px
+            --y -64px
 
         .brake
-            --x -124px
-            --y 17px
+            --x -136px
+            --y 20px
 
         .jump
-            --x -68px
-            --y -112px
+            --x -88px
+            --y -124px
 
         .trick
-            --x 6px
-            --y -126px
+            --x -16px
+            --y -118px
+
+        // Upright the arrows are close: the brake moves next to the gas
+        @media (max-aspect-ratio: 1/1)
+            .brake
+                --x -96px
+                --y 22px
 
 .mouse-guide
     position absolute

@@ -13,13 +13,17 @@ import { BehindTheSceneArea } from './BehindTheSceneArea.js'
 import { AchievementsArea } from './AchievementsArea.js'
 import { TimeMachineArea } from './TimeMachineArea.js'
 import { EasterArea } from './EasterArea.js'
+import { breathe } from '../../utilities/breathe.js'
 
 export class Areas
 {
     constructor()
     {
         this.game = Game.getInstance()
+    }
 
+    async build()
+    {
         const list = [
             [ 'achievements', AchievementsArea ],
             [ 'altar', AltarArea ],
@@ -43,7 +47,10 @@ export class Areas
             for(const [ name, AreaClass ] of list)
             {
                 if(child.name.startsWith(name))
+                {
                     this[name] = new AreaClass(child)
+                    await breathe()
+                }
             }
         }
 
