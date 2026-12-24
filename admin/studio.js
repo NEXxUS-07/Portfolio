@@ -1,8 +1,10 @@
 const $=id=>document.getElementById(id),editor=$('editor'),statusLine=$('status')
-const groups=[['',{stats:'Overview'}],['3D world',{world:'World map',community:'Riders'}],['Portfolio',{projects:'Projects',experience:'Experience',skills:'Skills',awards:'Certifications'}],['Files',{media:'Images',resume:'Résumé'}]]
+const groups=[['',{stats:'Overview'}],['3D world',{wall:'Visitor Wall',world:'World map',community:'Riders'}],['Portfolio',{projects:'Projects',experience:'Experience',skills:'Skills',awards:'Certifications'}],['Files',{media:'Images',resume:'Résumé'}]]
 const tabs=Object.assign({},...groups.map(g=>g[1]))
 const intro={projects:'The first entries come first in the 3D world and on the reading page. Up to 10.',experience:'Your work and internships.',skills:'Groups of tools and languages.',awards:'Certificates, awards and courses.',media:'One picture for each project.',resume:'The PDF behind every résumé button.'}
-let content,revision,stats,dirty=false,busy=false,current='stats',msgTimer
+const icons={stats:'M4 20V11h4v9M10 20V4h4v16M16 20v-6h4v6',wall:'M3 5h18v12H3zM7 21v-4M17 21v-4M6.500 13c2-5 3-5 3 0 1-3 2-3 2.500 0M15 9.500h3M15 12.500h2',world:'M12 21s7-6.500 7-11.500a7 7 0 0 0-14 0C5 14.500 12 21 12 21zM12 7.500a2 2 0 1 0 0 4 2 2 0 0 0 0-4z',community:'M9 5a3.500 3.500 0 1 0 0 7 3.500 3.500 0 0 0 0-7zM2.500 20c.5-4 3-5.500 6.500-5.500s6 1.500 6.500 5.500M16 5.500a3.200 3.200 0 0 1 0 6M18 14.800c2 .7 3.200 2.300 3.500 5.200',projects:'M3 6h7l2 2.500h9V19H3z',experience:'M3 8h18v11H3zM9 8V5h6v3M3 13h18',skills:'M13 2 5 13.500h6L10 22l9-12h-6z',awards:'M12 3a6 6 0 1 0 0 12 6 6 0 0 0 0-12zM8.500 14 7 21.500l5-2.500 5 2.500L15.500 14',media:'M3 5h18v14H3zM3 16l5-5 4 4 3-3 6 5M15.500 8.500v.1',resume:'M6 3h8l4 4v14H6zM9 12h6M9 16h6',more:'M4 6h16M4 12h16M4 18h16'}
+const quick=['stats','wall','world','community']
+let content,revision,stats,waiting=0,dirty=false,busy=false,current='stats',msgTimer
 function msg(text){statusLine.textContent=text;clearTimeout(msgTimer);if(text&&!text.endsWith('…'))msgTimer=setTimeout(()=>{statusLine.textContent=''},5000)}
 function showState(){$('state').textContent=dirty?'Unpublished changes':'';$('publish').classList.toggle('waiting',dirty)}
 async function api(op,data={}){
@@ -49,8 +51,8 @@ function upload(parent,obj,key,label){
 function drawStats(){
  const sum=i=>stats.reduce((n,r)=>n+r[i],0),tour=sum(1),reading=sum(2)
  const tiles=node(editor,'div');tiles.className='tiles'
- for(const [value,label,tab] of [[tour+reading,'Page views, last 30 days'],[tour,'3D world'],[reading,'Reading page'],[(content.world||[]).length,'Things you placed','world'],[content.projects.length,'Projects','projects']]){
- const tile=node(tiles,tab?'button':'div');tile.className='tile';node(tile,'b',value.toLocaleString());node(tile,'span',label)
+ for(const [value,label,tab] of [[tour+reading,'Page views, last 30 days'],[waiting,'Waiting for the wall','wall'],[tour,'3D world'],[reading,'Reading page'],[(content.world||[]).length,'Things you placed','world'],[content.projects.length,'Projects','projects']]){
+ const tile=node(tiles,tab?'button':'div');tile.className='tile';node(tile,'b',value.toLocaleString());node(tile,'span',label);if(tab==='wall'&&value)tile.classList.add('calls')
  if(tab)tile.onclick=()=>draw(tab)
  }
  const card=node(editor,'section');card.className='box'
@@ -70,15 +72,27 @@ function drawStats(){
  for(const row of [['Date (UTC)','3D world','Reading page'],...[...days].reverse()]){const tr=node(table,'tr');row.forEach(v=>node(tr,'td',v))}
  node(card,'p','Repeat visits count separately.').className='hint'
 }
+function setWaiting(n){waiting=n;for(const mark of document.querySelectorAll('[data-tab=wall] .mark')){mark.textContent=n||'';mark.hidden=!n}}
+function icon(parent,name){
+ const svg=document.createElementNS('http://www.w3.org/2000/svg','svg'),path=document.createElementNS('http://www.w3.org/2000/svg','path')
+ for(const [k,v] of Object.entries({viewBox:'0 0 24 24',fill:'none',stroke:'currentColor','stroke-width':2,'stroke-linecap':'round','stroke-linejoin':'round','aria-hidden':true}))svg.setAttribute(k,v)
+ path.setAttribute('d',icons[name]);svg.append(path);parent.append(svg)
+}
+function tabButton(parent,key,name){
+ const b=node(parent,'button');icon(b,key);node(b,'span',name)
+ if(key==='wall'){const mark=node(b,'em');mark.className='mark';mark.hidden=true}
+ return b
+}
 const cardsOf=()=>editor.querySelector('.cards')
-function menu(open){document.body.classList.toggle('menu',open);$('more').setAttribute('aria-expanded',open)}
+function menu(open){document.body.classList.toggle('menu',open);document.querySelector('#more').setAttribute('aria-expanded',open)}
 function draw(key){
- if(key!==current)scrollTo(0,0)
+ if(key!==current){scrollTo(0,0);msg('')}
  current=key;menu(false)
  editor.replaceChildren();$('heading').textContent=tabs[key]
- for(const btn of document.querySelectorAll('nav [data-tab]')){btn.classList.toggle('active',btn.dataset.tab===key);btn.dataset.tab===key?btn.setAttribute('aria-current','page'):btn.removeAttribute('aria-current')}
+ for(const btn of document.querySelectorAll('[data-tab]')){btn.classList.toggle('active',btn.dataset.tab===key);btn.dataset.tab===key?btn.setAttribute('aria-current','page'):btn.removeAttribute('aria-current')}
  if(intro[key])node(editor,'p',intro[key]).className='hint'
  if(key==='stats'){drawStats();return}
+ if(key==='wall'){drawVisitorWall();return}
  if(key==='world'){drawWorld();return}
  if(key==='community'){drawCommunity();return}
  if(key==='resume'){const card=node(editor,'div');card.className='box';upload(card,content,'resume');return}
@@ -116,7 +130,7 @@ function draw(key){
  })
 }
 async function openStudio(){
- stats=await api('stats')
+ const [days,wall]=await Promise.all([api('stats'),api('waiting')]);stats=days;setWaiting(wall.waiting)
  if(!content){
  const response=await fetch('/api/studio?op=content',{cache:'no-store'})
  if(!response.ok)throw Error('Could not load published content.')
@@ -128,11 +142,15 @@ async function openStudio(){
 }
 for(const [title,list] of groups){
  const group=node($('sections'),'div');if(title)node(group,'h2',title)
- for(const [key,name] of Object.entries(list)){const b=node(group,'button',name);b.dataset.tab=key;b.onclick=()=>draw(key)}
+ for(const [key,name] of Object.entries(list)){const b=tabButton(group,key,name);b.dataset.tab=key;b.onclick=()=>draw(key)}
 }
+// Phones: the most used sections under the thumb
+for(const key of quick){const b=tabButton($('quick'),key,{stats:'Overview',wall:'Wall',world:'Map',community:'Riders'}[key]);b.dataset.tab=key;b.onclick=()=>draw(key)}
+{const b=tabButton($('quick'),'more','More');b.id='more';b.setAttribute('aria-expanded',false);b.setAttribute('aria-controls','sections')}
+document.querySelector('main').onclick=()=>menu(false)
 $('more').onclick=()=>menu(!document.body.classList.contains('menu'))
 addEventListener('keydown',e=>{if(e.key==='Escape')menu(false)})
-$('login').onsubmit=e=>{e.preventDefault();run(async()=>{const password=e.target.password.value;e.target.reset();await api('login',{password});await openStudio()})}
+document.querySelector('#login form').onsubmit=e=>{e.preventDefault();run(async()=>{const password=e.target.password.value;e.target.reset();await api('login',{password});await openStudio()})}
 $('publish').onclick=()=>run(async()=>{
  if(content.projects.some(p=>p.link&&!/^https:\/\//i.test(p.link)))throw Error('Project links must start with https://')
  if((content.world||[]).some(i=>i.link&&!/^https:\/\//i.test(i.link)))throw Error('Map links must start with https://')

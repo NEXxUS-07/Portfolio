@@ -1,9 +1,11 @@
-<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><meta name="robots" content="noindex"><meta name="theme-color" content="#1d1721"><title>Portfolio studio · Kaushik DB</title><link rel="icon" href="/world/favicons/favicon.svg"><link rel="stylesheet" href="/admin/studio.css"></head>
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><meta name="robots" content="noindex"><meta name="theme-color" content="#1d1721"><title>Portfolio studio · Kaushik DB</title><link rel="icon" href="/world/favicons/favicon.svg"><link rel="preload" href="/admin/fonts/amatic.woff2" as="font" type="font/woff2" crossorigin><link rel="stylesheet" href="/admin/studio.css"></head>
 <body>
-<form id="login"><img src="/world/favicons/favicon.svg" alt="" width="56" height="56"><h1>Portfolio studio</h1><p>Sign in to change your world and your portfolio.</p><label>Password<input name="password" type="password" autocomplete="current-password" required></label><button class="main">Sign in</button></form>
+<div id="login"><img class="scene" src="/world/ui/previews/home.webp" alt="">
+<form class="panel"><h1>Portfolio studio</h1><p>Sign in to change your world and your portfolio.</p><label>Password<input name="password" type="password" autocomplete="current-password" required></label><button class="main">Sign in</button></form></div>
 <div hidden id="studio">
-<nav aria-label="Sections"><div class="brand"><img src="/world/favicons/favicon.svg" alt="" width="34" height="34"><b>Portfolio studio</b></div><div id="sections"></div><div class="foot"><a href="/" target="_blank" rel="noopener">Open the 3D world</a><a href="/reading" target="_blank" rel="noopener">Open the reading page</a><button id="logout">Sign out</button></div></nav>
-<main><header><button id="more" aria-expanded="false" aria-controls="sections">Menu</button><h1 id="heading"></h1><span id="state"></span><button class="main" id="publish">Publish</button></header><div id="editor"></div></main>
+<nav aria-label="Sections"><div class="brand"><img src="/world/favicons/favicon.svg" alt="" width="34" height="34"><b>Studio</b></div><div id="sections"></div><div class="foot"><a href="/" target="_blank" rel="noopener">Open the 3D world</a><a href="/reading" target="_blank" rel="noopener">Open the reading page</a><button id="logout">Sign out</button></div></nav>
+<main><header><h1 id="heading"></h1><span id="state"></span><button class="main" id="publish">Publish</button></header><div id="editor"></div></main>
+<div id="quick" role="navigation" aria-label="Quick sections"></div>
 </div>
 <p role="status" id="status"></p>
-<script src="/admin/world.js"></script><script src="/admin/studio.js"></script></body></html>
+<script src="/admin/world.js"></script><script src="/admin/wall.js"></script><script src="/admin/studio.js"></script></body></html>

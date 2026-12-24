@@ -23,6 +23,7 @@ import { ExplosiveCrates } from './ExplosiveCrates.js'
 import { RainLines } from './RainLines.js'
 import { Confetti } from './Confetti.js'
 import { Airfield } from './Airfield.js'
+import { VisitorWall } from './VisitorWall.js'
 import { Lighthouse } from './Lighthouse.js'
 import { Animals } from './Animals.js'
 import { Grid } from './Grid.js'
@@ -137,6 +138,8 @@ export class World
         this.lighthouse = new Lighthouse()
         await breathe()
         this.airfield = new Airfield()
+        await breathe()
+        this.visitorWall = new VisitorWall()
         await breathe()
         this.ghosts = new Ghosts()
     }

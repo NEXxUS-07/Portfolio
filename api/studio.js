@@ -1,5 +1,6 @@
 const {randomUUID,timingSafeEqual}=require('node:crypto')
 const {url,token,hash,db,prefix,limited,rude,link}=require('./_shared.js')
+const {everything,waitingCount,decide}=require('./_wall.js')
 const env=process.env
 const password=env.PORTFOLIO_ADMIN_PASSWORD
 const day=i=>new Date(Date.now()-86400000*i).toISOString().slice(0,10)
@@ -124,6 +125,13 @@ module.exports=async(req,res)=>{
  if(entry)await db(...(kind?['ZREM',scoresKey,entry]:['LREM',whispersKey,0,entry]))
  if(entry&&kind)await db('HDEL',ghostsKey,body.id)
  return send(200,await community(true))
+ }
+ if(op==='wall')return send(200,await everything())
+ if(op==='waiting')return send(200,{waiting:await waitingCount()})
+ if(op==='decide'){
+ const ids=Array.isArray(body.ids)?body.ids.filter(v=>/^[0-9a-f-]{36}$/.test(v)).slice(0,150):[]
+ await decide(ids,body.approve===true)
+ return send(200,await everything())
  }
  if(op==='upload'){
  const {base64,type}=body

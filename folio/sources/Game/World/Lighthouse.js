@@ -157,6 +157,8 @@ export class Lighthouse
         lighting.beamPower.value = this.power.value ** 2 * 1.5
 
         const x = camera.position.x - LIGHTHOUSE.x, z = camera.position.z - LIGHTHOUSE.z
+        // The high camera of a rider in front of the visitor wall is where the lamp is: never look out from the inside
+        this.group.visible = Math.hypot(x, z) > 5 || camera.position.y > LAMP + 5
         const facing = Math.abs(x * Math.cos(angle) - z * Math.sin(angle)) / Math.max(1, Math.hypot(x, z))
         this.glow.scale.setScalar(5 + 13 * facing ** 60)
     }

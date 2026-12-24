@@ -33,6 +33,7 @@ export class Map
         { name: 'Airfield', respawnName: 'airfield', offset: { x: 0.03, y: 0 } },
         { name: 'Lighthouse', respawnName: 'lighthouse', offset: { x: 0, y: 0 } },
         { name: 'Project worlds', icon: 'portal', respawnName: 'worlds', offset: { x: -0.005, y: 0.02 } },
+        { name: 'Visitor Wall', respawnName: 'wall', offset: { x: 0, y: 0 } },
         { name: 'Bomb drop', icon: 'bomb', respawnName: 'timeMachine', offset: { x: 0, y: 0 } },
     ]
 

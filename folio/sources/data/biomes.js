@@ -17,6 +17,7 @@ export const respawns = [
     [ 'airfield', 176, - 7, 0 ],
     [ 'lighthouse', 110, 17, 0.5 ],
     [ 'worlds', 90, 45, 2.36 ],
+    [ 'wall', 102.5, - 1.7, 2.79 ],
 ]
 
 export const signs = [
