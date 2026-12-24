@@ -1,4 +1,4 @@
-"""Builds the large terrain: one big round island around Bruno Simon's (terrain-base.png), with a canyon and a night city.
+"""Builds the large terrain: one big round island around the first one (terrain-base.png), with a canyon and a night city.
 
     python3 folio/scripts/terrain.py          needs numpy, scipy and Pillow
 
@@ -50,7 +50,7 @@ DESERT_ROAD = [(122, 44), (160, 31), (200, 45), (240, 32), (263, 58), (243, 88),
 LINKS = [[(70, 12), (84, 22), (104, 36), (122, 44)]]
 OASIS = (166, 116)
 VOLCANO = (200, 92)
-# Neon City: a grid of streets on its own island, reached from the bridge and from the canyon
+# Tokyo: a grid of streets on its own island, reached from the bridge and from the canyon
 CITY = (196, -92)
 CITY_LINKS = [[(88, 24), (100, 14), (112, -8), (126, -32), (140, -48)], [(172, 33), (169, 12), (168, -20), (168, -48)],
     # Around the island: north and south of the first part, and along the east coast
@@ -230,7 +230,7 @@ for k in range(4):
 for k in range(9): tower(140 + k * 14, -147, 11, 9, 9, 28)
 for z_ in (-131, -96, -83): tower(127, z_, 10, 11, 8, 20)
 json.dump(city, open(f'{HERE}/../sources/data/cityLayout.json', 'w'), separators=(',', ':'))
-# Bruno's own trees, bushes, flowers and lamps, planted in both lands: kind: [x, z, rotation, scale]
+# The first island's trees, bushes, flowers and lamps, planted in both lands: kind: [x, z, rotation, scale]
 wild = np.random.default_rng(41)
 plants = {k: [] for k in ('birch', 'oak', 'cherry', 'bushes', 'flowers', 'poleLights', 'lanterns', 'benches')}
 used = [(i[1], i[2], 2.2 + (LARGE := {'mesa': 4, 'volcano': 13, 'pyramid': 9, 'tent': 2, 'cannon': 2, 'arch': 4}).get(i[0], 0) * i[4]) for i in items]

@@ -13,6 +13,7 @@ export const respawns = [
     [ 'oasis', 166, 138, 1.57 ],
     [ 'city', 168, - 34, 1.57 ],
     [ 'rooftops', 132, - 70, 0 ],
+    [ 'dragRace', 247, - 92, 0 ],
     [ 'airfield', 176, - 7, 0 ],
     [ 'lighthouse', 110, 17, 0.5 ],
     [ 'worlds', 90, 45, 2.36 ],
@@ -20,7 +21,7 @@ export const respawns = [
 
 export const signs = [
     { type: 'sign', x: 80, z: 27, title: 'Fire canyon', text: 'A volcano, mines, cannons and a bomber plane. Race three rivals, survive the bombing or blow everything up.' },
-    { type: 'sign', x: 84, z: 13, title: 'Neon City', text: 'It is always night there. Jump from roof to roof through the neon rings, and read my skills on the walls.' },
+    { type: 'sign', x: 84, z: 13, title: 'Tokyo', text: 'It is always night there. Cross Shibuya, jump from roof to roof, read my skills on the walls and win the drag race.' },
 ]
 
 // Ramps for tricks on the home island, on flat ground with nothing around. Forward is the way up

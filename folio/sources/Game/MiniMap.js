@@ -4,7 +4,7 @@ const TEXTURE = 'ui/map/map-day.webp?cb=6'
 const THEMES = {
     home: { title: 'Home', accent: '#ffb98f' },
     desert: { title: 'Fire canyon', accent: '#ff7a3c' },
-    city: { title: 'Neon City', accent: '#25e6ff' }
+    city: { title: 'Tokyo', accent: '#25e6ff' }
 }
 
 /**
@@ -122,7 +122,7 @@ export class MiniMap
 
         const unit = size / css
         const half = size / 2
-        this.metres += ((plane ? 120 : chase.isRacing ? 58 : 44) - this.metres) * 0.1
+        this.metres += ((plane ? 120 : chase.isRacing ? 58 : 44) - this.metres) * (1 - Math.exp(- 6 * this.game.ticker.delta))
         const scale = half / this.metres
         const theta = plane ? plane.cameraYaw - Math.PI / 2 : chase.theta ?? this.game.view.spherical.theta
         const cos = Math.cos(theta), sin = Math.sin(theta)
@@ -178,8 +178,14 @@ export class MiniMap
         }
 
         // Places
-        for(const { position } of this.places)
-            dot(position.x, position.z, 3.5, '#ffffff')
+        for(const { position, isGame } of this.places)
+            dot(position.x, position.z, isGame ? 4.5 : 2.5, isGame ? '#d5ff95' : '#ffffff')
+
+        // Coins that are left
+        const { coins } = this.game.world.biomes
+        for(const { key, position } of coins.list)
+            if(!coins.found.has(key))
+                dot(position.x, position.z, 1.5, '#ffc62c')
 
         const land = arena?.land ? arena.lands[arena.land] : null
         if(land)

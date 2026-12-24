@@ -144,7 +144,7 @@ export class Climate
     {
         const { notifications, inputs, reveal, worlds } = this.game
         this.isNews = false
-        const text = { rain: [ 'Light rain', 'The neon city shines when it is wet' ], thunder: [ 'Thunderstorm', 'Lightning hunts you: turn away from the blue ring' ] }[this.sky]
+        const text = { rain: [ 'Light rain', 'Tokyo shines when it is wet' ], thunder: [ 'Thunderstorm', 'Lightning hunts you: turn away from the blue ring' ] }[this.sky]
         if(!text || reveal.step < 2 || worlds.current || !inputs.filters.has('wandering'))
             return
         notifications.show(`<div class="top"><div class="title">${text[0]}</div></div><div class="bottom"><div class="description">${text[1]}</div></div>`, 'achievement', 3, null, 'climate')

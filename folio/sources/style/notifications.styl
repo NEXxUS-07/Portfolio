@@ -11,6 +11,16 @@
     right 0
     width var(--max-width)
 
+    // A phone held upright: under the map and the goal
+    html.is-mode-touch &
+        @media (max-aspect-ratio: 1/1)
+            top calc(180px + env(safe-area-inset-top))
+            left calc(14px + env(safe-area-inset-left))
+
+    html.input-filter-modal &
+        opacity 0
+        pointer-events none
+
     .items
         position absolute
         top 0

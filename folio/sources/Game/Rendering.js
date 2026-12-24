@@ -1,11 +1,21 @@
 import * as THREE from 'three/webgpu'
-import { pass, mrt, output, emissive, renderOutput, vec4 } from 'three/tsl'
+import { pass, mrt, output, emissive, renderOutput, vec4, Fn, vec3, mix } from 'three/tsl'
 import { bloom } from 'three/addons/tsl/display/BloomNode.js'
 import { Game } from './Game.js'
 import { Menu } from './Menu.js'
 import { cheapDOF } from './Passes/cheapDOF.js'
 import { fxaa } from 'three/addons/tsl/display/FXAANode.js'
 import { Inspector } from 'three/addons/inspector/Inspector.js'
+
+// Deeper shadows and richer colours, around a middle grey
+const CONTRAST = 1.12, SATURATION = 1.03
+const grade = (node) => Fn(() =>
+{
+    const colour = node.toVar()
+    const deep = colour.rgb.max(0).div(0.55).pow(CONTRAST).mul(0.55).toVar()
+    const grey = deep.dot(vec3(0.3, 0.55, 0.15))
+    return vec4(mix(vec3(grey), deep, SATURATION).max(0), colour.a)
+})()
 
 export class Rendering
 {
@@ -166,11 +176,11 @@ export class Rendering
         const outputs = [
             () =>
             {
-                const node = scenePassColor.add(this.bloomPass)
+                const node = grade(scenePassColor.add(this.bloomPass))
                 // The small pixels of phones don't need it
                 return this.game.quality.isMobile ? node : fxaa(renderOutput(node, this.renderer.toneMapping, this.renderer.outputColorSpace))
             },
-            () => this.focusPass.add(this.bloomPass)
+            () => grade(this.focusPass.add(this.bloomPass))
         ]
         const nodes = []
         const update = () =>

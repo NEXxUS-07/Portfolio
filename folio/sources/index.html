@@ -122,13 +122,16 @@
             <button class="js-arena-bomb bomb" aria-label="Drop a bomb"><span class="icon"></span><span class="js-arena-count count">3</span><span class="key">X</span></button>
         </div>
 
+        <!-- Coins, when one is found -->
+        <div class="js-coins coins" role="status"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="10.500" fill="#ffb31c"/><circle cx="12" cy="12" r="7" fill="#fff0a0"/></svg><span></span></div>
+
         <!-- Touch controls behind the bike -->
         <div class="js-stick stick" aria-hidden="true"><div class="js-stick-knob knob"></div></div>
         <div class="js-ride-buttons ride-buttons">
-            <button class="trick" data-ride="trick" aria-label="Trick">Trick</button>
-            <button class="jump" data-ride="jump" aria-label="Jump">Jump</button>
-            <button class="brake" data-ride="brake" aria-label="Brake">Brake</button>
-            <button class="boost" data-ride="boost" aria-label="Boost">Boost</button>
+            <button class="trick" data-ride="trick" aria-label="Trick"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M19.500 13a7.700 7.700 0 1 1-2-6.500"/><path d="M19.800 2.500v4.800H15"/><path fill="currentColor" stroke="none" d="M12 8.300l1.300 2.700 2.900.4-2.100 2 .5 2.900-2.600-1.400-2.600 1.400.5-2.900-2.100-2 2.900-.4z"/></svg></button>
+            <button class="jump" data-ride="jump" aria-label="Jump"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path stroke-width="2.600" d="M6 10.500l6-6 6 6M6 16.500l6-6 6 6"/><path d="M5 21h14"/></svg></button>
+            <button class="brake" data-ride="brake" aria-label="Brake"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="6.200"/><circle cx="12" cy="12" r="1.800"/><path stroke-width="2.600" d="M4.300 5.500a10 10 0 0 0 0 13M19.700 5.500a10 10 0 0 1 0 13"/><path d="M12 7.700v.1M12 16.200v.1M7.800 12h.1M16.200 12h.1"/></svg></button>
+            <button class="boost" data-ride="boost" aria-label="Nitro boost"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.700" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><g transform="rotate(32 12 12)"><rect x="7.500" y="7.500" width="9" height="13.500" rx="3.500"/><path d="M10 7.500V5h4v2.500M12 5V2.500M9.800 2.500h4.400"/><path fill="currentColor" stroke="none" d="M13 9.800l-3.400 4.900h2.200l-.8 4 3.500-5.200h-2.300z"/></g></svg></button>
         </div>
         <div class="js-ride-pads ride-pads">
             <button class="left" data-ride="left" aria-label="Turn left"><svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M16 4v16L5 12z"/></svg></button>
@@ -242,7 +245,7 @@
         <div class="js-party-hint party-hint" role="status">
             <button class="js-party-hint-close hint-close" aria-label="Close"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" aria-hidden="true"><path d="M5 5l14 14M19 5L5 19"/></svg></button>
             <h2>Play together</h2>
-            <ul><li><strong>Crown Chase</strong> Take the crown and ride away</li><li><strong>Canyon race</strong> Up to 8 riders</li><li><strong>Free ride</strong> Emojis, honks and friends by QR code</li></ul>
+            <ul><li><strong>Crown Chase</strong> Take the crown and ride away</li><li><strong>Tokyo drag race</strong> One button, 360 metres</li><li><strong>Canyon race</strong> Up to 8 riders</li><li><strong>Free ride</strong> Emojis, honks and friends by QR code</li></ul>
             <button class="hint-open" data-party>See the games</button>
         </div>
 
@@ -975,17 +978,17 @@
                                     <br />Here is what this world is made of.
                                 </p>
 
-                                <h2 class="title">Bruno Simon</h2>
+                                <h2 class="title">The ride</h2>
 
                                 <p class="text">
-                                    This world is based on <a href="https://bruno-simon.com" target="_blank" rel="noreferrer">Bruno Simon's portfolio</a>. He designed and built it, and shared the <a href="https://github.com/brunosimon/folio-2025" target="_blank" rel="noreferrer">source code</a> under the <a href="/folio/license.md" target="_blank" rel="noreferrer">MIT license</a>. Thank you, Bruno!
-                                    <br />If you want to learn how to make worlds like this, he teaches it in <a href="https://threejs-journey.com" target="_blank" rel="noreferrer">Three.js Journey</a>.
+                                    The NEXXUS29 dirt bike and its rider, the fire canyon, Tokyo and its drag race, the plane, the small worlds of the projects, the story and the games with other riders were made for this portfolio.
+                                    <br />Whispers, lap times and the riders online are shared by everybody. Coins, colours and best times stay in your own browser.
                                 </p>
 
-                                <h2 class="title">What I changed</h2>
+                                <h2 class="title">Open source</h2>
 
                                 <p class="text">
-                                    The car is now a dirt bike with a rider, and the letters, timeline, projects, skills and links are mine. Whispers, lap times and cookies are saved in your own browser.
+                                    The home island and the engine under it are built on open source code, used under the <a href="/folio/license.md" target="_blank" rel="noreferrer">MIT license</a>.
                                 </p>
 
                                 <h2 class="title">Three.js</h2>
@@ -997,7 +1000,7 @@
                                 <h2 class="title">Musics</h2>
 
                                 <p class="text">
-                                    The music was made for the original portfolio by Kounine (<a href="https://linktr.ee/Kounine" target="_blank" rel="noreferrer">Linktree</a>) and shared under the <a href="https://choosealicense.com/licenses/cc0-1.0/" target="_blank" rel="noreferrer">CC0 license</a>.
+                                    Music by Kounine (<a href="https://linktr.ee/Kounine" target="_blank" rel="noreferrer">Linktree</a>), shared under the <a href="https://choosealicense.com/licenses/cc0-1.0/" target="_blank" rel="noreferrer">CC0 license</a>, and three tracks made for this ride: Neon Rider, Full Throttle and Deep Packet.
                                 </p>
 
                                 <h2 class="title">Some more links</h2>
@@ -1131,6 +1134,7 @@
                     <img class="js-texture texture" loading="lazy">
                     <div class="js-player player"></div>
                 </div>
+                <div class="games"><h2>Games</h2><div class="js-map-games list"></div></div>
             </div>
 
         </div>

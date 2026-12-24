@@ -57,6 +57,14 @@ export class Engine
             return
 
         const delta = this.game.ticker.delta
+        // The drag race has a gearbox of its own
+        if(this.forced)
+        {
+            this.gear = 0
+            this.throttle += (this.forced.throttle - this.throttle) * Math.min(1, delta * 14)
+            this.rpm += (this.forced.rpm - this.rpm) * Math.min(1, delta * 16)
+            return
+        }
         const wanted = Math.min(1, Math.abs(player.accelerating) * (player.boosting ? 1 : 0.72))
         const speed = vehicle.xzSpeed
         const inAir = vehicle.wheels.inContactCount === 0

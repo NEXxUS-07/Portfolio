@@ -5,7 +5,7 @@ import { Game } from '../Game.js'
 const UP = new THREE.Vector3(0, 1, 0)
 
 /**
- * Pieces of the places that load on their own: Neon City and the small worlds.
+ * Pieces of the places that load on their own: Tokyo and the small worlds.
  * They share the materials of CityGate.js, whose shaders are ready before the ride starts.
  */
 export class Kit
@@ -106,6 +106,17 @@ export class Kit
             this.addNeon(x, y, z + side * d / 2, w + thickness, thickness, thickness, colour, beat)
             this.addNeon(x + side * w / 2, y, z, thickness, thickness, d + thickness, colour, beat)
         }
+    }
+
+    // Something that moves or is used again: the walls made by "draw", as one geometry of their own
+    getPiece(draw)
+    {
+        const { parts } = this
+        this.parts = { ...parts, walls: [] }
+        draw()
+        const geometry = mergeGeometries(this.parts.walls)
+        this.parts = parts
+        return geometry
     }
 
     finish(name)

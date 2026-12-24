@@ -152,15 +152,6 @@ html.input-filter-studio
         right 90px
         top -50px
 
-    html.is-mode-touch &
-        .photo-button
-            right -86px
-            top 0
-
-        .garage-button
-            right -86px
-            top 50px
-
 // Races put their panel there
 html.input-filter-racing .minimap .garage-button,
 .arena:has(.panel.is-visible) ~ .minimap .garage-button,
@@ -600,3 +591,54 @@ html.has-ride-pads
 
 .menu .navigation [data-name="garage"] .icon-container
     color #ffffff !important
+
+/**
+ * Coins
+ */
+.coins
+    display flex
+    align-items center
+    gap 9px
+    position absolute
+    left 50%
+    top calc(112px + env(safe-area-inset-top))
+    z-index 11
+    padding 6px 16px 7px 8px
+    transform translateX(-50%)
+    background radial-gradient(ellipse at top left, #251f2b, #1d1721)
+    color #ffffff
+    font-family "Nunito", sans-serif
+    font-size 19px
+    font-weight 800
+    font-variant-numeric tabular-nums
+    opacity 0
+    visibility hidden
+    pointer-events none
+
+    svg
+        width 28px
+        height 28px
+
+    &.is-visible
+        animation coins-show 2.2s ease-out both
+
+        svg
+            animation coins-spin 0.5s ease-out
+
+@keyframes coins-show
+    0%
+        visibility visible
+        opacity 1
+        transform translateX(-50%) scale(1.25)
+    12%, 80%
+        visibility visible
+        opacity 1
+        transform translateX(-50%)
+    100%
+        visibility hidden
+        opacity 0
+        transform translateX(-50%) translateY(-10px)
+
+@keyframes coins-spin
+    from
+        transform rotateY(360deg) scale(1.4)

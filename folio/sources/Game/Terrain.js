@@ -10,7 +10,7 @@ export class Terrain
     {
         this.game = Game.getInstance()
 
-        // World square. Bruno's island is the 192 x 192 part around 0, 0.
+        // World square. The home island is the 192 x 192 part around 0, 0.
         this.size = 480
         this.center = { x: 120, z: 0 }
         this.rows = 321

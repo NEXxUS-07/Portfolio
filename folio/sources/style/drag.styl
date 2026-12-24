@@ -1,0 +1,319 @@
+@import './panels.styl'
+
+/**
+ * Drag race: lights, the bar of the engine and two buttons
+ */
+.drag
+    display none
+    position absolute
+    inset 0
+    z-index 10
+    pointer-events none
+    color #ffffff
+    font-family "Nunito", sans-serif
+    user-select none
+    -webkit-user-select none
+
+    &.is-visible
+        display block
+
+    html.input-filter-menu &,
+    html.input-filter-modal &
+        opacity 0
+
+    .lights
+        display flex
+        gap 8px
+        position absolute
+        left 50%
+        top calc(18px + env(safe-area-inset-top))
+        transform translateX(-50%)
+        padding 8px 12px
+        background #1d1721
+        border-radius 24px
+
+        i
+            width 22px
+            height 22px
+            border-radius 50%
+            background #40364a
+
+        .is-amber
+            background #ffb31c
+            box-shadow 0 0 14px #ffb31c
+
+        .is-green
+            background #6dff8f
+            box-shadow 0 0 18px #6dff8f
+
+        .is-red
+            background #ff3b26
+            box-shadow 0 0 18px #ff3b26
+
+    // From the start to the line
+    .way
+        position absolute
+        left 50%
+        top calc(66px + env(safe-area-inset-top))
+        width 34vw
+        max-width 300px
+        height 4px
+        transform translateX(-50%)
+        border-radius 2px
+        background alpha(#1d1721, 0.75)
+
+        &::after
+            content ''
+            position absolute
+            right -2px
+            top -5px
+            width 3px
+            height 14px
+            background #ffffff
+
+        i
+            position absolute
+            top -3px
+            width 10px
+            height 10px
+            margin-left -5px
+            border-radius 50%
+            background #ff8a5c
+
+        .is-me
+            z-index 1
+            top -5px
+            width 14px
+            height 14px
+            margin-left -7px
+            background #d5ff95
+            box-shadow 0 0 0 2px #1d1721
+
+    .dash
+        display flex
+        align-items center
+        gap 16px
+        position absolute
+        left 50%
+        bottom calc(20px + env(safe-area-inset-bottom))
+        width calc(100vw - 330px)
+        max-width 620px
+        box-sizing border-box
+        padding 12px 18px
+        transform translateX(-50%)
+        panel()
+
+        span
+            display block
+            color #ffceca
+            font-size 12px
+            font-weight 700
+            line-height 1
+
+        strong
+            display block
+            font-family "Amatic SC", sans-serif
+            font-size 42px
+            line-height 0.95
+            font-variant-numeric tabular-nums
+
+    .gear
+        min-width 30px
+        text-align center
+
+    .speed
+        min-width 56px
+        text-align right
+
+    .revs
+        position relative
+        flex 1
+        height 30px
+        overflow hidden
+        background #0f0b13
+
+        .zone
+            position absolute
+            top 0
+            bottom 0
+            right 5.300%
+            background #6dff8f
+            opacity 0.9
+
+            // The best moment
+            &::after
+                content ''
+                position absolute
+                top 0
+                bottom 0
+                right 0
+                width 9.200vmin
+                max-width 52%
+                background #ffffff
+
+        .fill
+            position absolute
+            inset 0
+            transform-origin 0 50%
+            transform scaleX(0)
+            background linear-gradient(90deg, #ff8a5c, #d1441f)
+            opacity 0.82
+
+        .needle
+            position absolute
+            inset 0
+
+            &::before
+                content ''
+                position absolute
+                left -2px
+                top 0
+                bottom 0
+                width 4px
+                background #ffffff
+                box-shadow 0 0 0 2px #1d1721
+
+    .tip
+        position absolute
+        left 50%
+        bottom calc(112px + env(safe-area-inset-bottom))
+        margin 0
+        padding 5px 14px 6px
+        transform translateX(-50%)
+        background #1d1721e6
+        font-size 15px
+        font-weight 700
+        text-align center
+        white-space nowrap
+
+        &:empty
+            display none
+
+    button
+        display flex
+        flex-direction column
+        align-items center
+        justify-content center
+        position absolute
+        bottom calc(20px + env(safe-area-inset-bottom))
+        border-radius 50%
+        color #ffffff
+        pointer-events auto
+        cursor pointer
+        touch-action none
+        -webkit-touch-callout none
+
+        &::after
+            content ''
+            position absolute
+            inset 4px
+            border 1px solid alpha(#ffffff, 0.4)
+            border-radius 50%
+            pointer-events none
+
+        &:active
+            transform scale(0.93)
+
+    .shift
+        right calc(20px + env(safe-area-inset-right))
+        width 116px
+        height 116px
+        background radial-gradient(ellipse at top right, #C21515, #46123B)
+
+        strong
+            font-family "Amatic SC", sans-serif
+            font-size 38px
+            line-height 1
+
+    .nitro
+        left calc(20px + env(safe-area-inset-left))
+        width 92px
+        height 92px
+        background radial-gradient(ellipse at top right, #1f7fc2, #1c1d4a)
+
+        svg
+            width 46px
+            height 46px
+
+        &.is-empty
+            opacity 0.4
+
+    .key
+        color #ffceca
+        font-size 12px
+        font-weight 700
+
+        html.is-mode-touch &
+            display none
+
+    // The results are on the screen
+    &.is-over
+        .dash,
+        .tip,
+        button,
+        .lights,
+        .way
+            display none
+
+    &.is-in .shift
+        background #3fbf5e
+        box-shadow 0 0 0 5px alpha(#6dff8f, 0.5)
+
+    &.is-late .shift
+        background #ff3b26
+
+    &.is-perfect .dash
+        animation drag-perfect 0.45s ease-out
+
+    @media (max-height: 500px)
+        .dash
+            width calc(100vw - 300px)
+            max-width 520px
+            padding 7px 14px
+            bottom calc(10px + env(safe-area-inset-bottom))
+
+            strong
+                font-size 32px
+
+        .tip
+            bottom calc(76px + env(safe-area-inset-bottom))
+            font-size 14px
+
+        .lights i
+            width 16px
+            height 16px
+
+        .way
+            top calc(56px + env(safe-area-inset-top))
+
+    @media (max-aspect-ratio: 1/1)
+        .lights
+            top calc(118px + env(safe-area-inset-top))
+
+        .way
+            top calc(172px + env(safe-area-inset-top))
+            width 60vw
+            max-width none
+
+        .dash
+            width calc(100vw - 24px)
+            bottom calc(150px + env(safe-area-inset-bottom))
+
+        .tip
+            bottom calc(240px + env(safe-area-inset-bottom))
+
+@keyframes drag-perfect
+    30%
+        box-shadow 0 0 0 6px #6dff8f
+
+// One hand of buttons is enough
+html.is-drag
+    .ride-buttons,
+    .ride-pads,
+    .stick,
+    .bomb,
+    .notifications,
+    .party-trigger,
+    .js-touch-buttons,
+    .stunt
+        display none !important

@@ -89,20 +89,46 @@
 
     // Thumbs steer at the bottom
     html.is-mode-touch &
-        --size 100px
-        top calc(16px + env(safe-area-inset-top))
-        left calc(14px + env(safe-area-inset-left))
+        --size 88px
+        top calc(12px + env(safe-area-inset-top))
+        left calc(12px + env(safe-area-inset-left))
         bottom auto
 
+        .disc
+            border-width 3px
+
+        // Under the map, not on it
         .place
-            font-size 12px
+            bottom auto
+            top calc(var(--size) + 5px)
+            max-width none
+            padding 1px 8px 2px
+            font-size 11px
 
+        // Two even rows beside the map
         .camera
-            right -36px
-            top 0
+            right auto
+            left calc(var(--size) + 8px)
+            top 1px
+            width 40px
+            height 40px
 
-        .drone
-            top 50px
+            svg
+                width 21px
+                height 21px
+
+            &.drone
+                top 47px
+
+            &.photo-button
+                left calc(var(--size) + 54px)
+
+            &.garage-button
+                left calc(var(--size) + 54px)
+                top 47px
+
+            &.plane-button
+                left calc(var(--size) + 100px)
 
 // Phones: map, race panel, warning, then the big message
 html.is-mode-touch .arena
@@ -122,7 +148,7 @@ html.is-mode-touch .arena .panel
 
     @media (max-height: 500px)
         top calc(16px + env(safe-area-inset-top))
-        left calc(150px + env(safe-area-inset-left))
+        left calc(160px + env(safe-area-inset-left))
 
 .drone-finder
     position absolute

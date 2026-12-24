@@ -35,6 +35,7 @@ export class Biomes
         this.addItems(layout.map(([ type, x, z, rotation, scale ]) => ({ type, x, z, rotation, scale })))
         this.addItems(signs)
         this.addItems(ramps)
+        this.coinGoal = new THREE.Vector3()
         this.setCoins()
         this.setDetail()
         this.loadOwnerItems()
@@ -309,7 +310,9 @@ export class Biomes
         const list = this.triggers.filter(record => record.type === 'coin')
         let saved = []
         try { saved = JSON.parse(localStorage.getItem(Biomes.COINS_KEY)) || [] } catch(error) {}
-        this.coins = { list, found: new Set(), streak: 0, lastTime: 0 }
+        this.coins = { list, found: new Set(), streak: 0, lastTime: 0, flying: new Set() }
+        this.coins.element = this.game.domElement.querySelector('.js-coins')
+        this.coins.text = this.coins.element.querySelector('span')
         const key = (record) => `${record.item.x},${record.item.z},${record.position.y.toFixed(1)}`
 
         for(const record of list)
@@ -329,9 +332,11 @@ export class Biomes
     {
         this.coins.found.clear()
         this.coins.save()
+        this.coins.flying.clear()
         for(const record of this.coins.list)
         {
             record.amount = 1
+            record.collected = false
             this.setMatrix(record)
         }
     }
@@ -377,7 +382,11 @@ export class Biomes
             this.coins.found.add(record.key)
             this.coins.save()
             record.collected = true
+            this.coins.flying.add(record)
             groups.get('coin').play()
+            this.game.haptics?.play('land')
+            this.game.world.effects.burst('spark', record.position, 7, 2.6, 2.2, 0.7)
+            this.showCoins()
 
             const left = this.coins.list.length - this.coins.found.size
             if(left === 0)
@@ -385,11 +394,6 @@ export class Biomes
                 groups.get('fanfare').play()
                 this.game.world.confetti.pop(this.game.player.position.clone())
                 this.notify('Every coin found!', 'coins')
-            }
-            else if(this.coins.found.size % 10 === 0)
-            {
-                groups.get('fanfare').play()
-                this.notify(`${this.coins.found.size} / ${this.coins.list.length} coins`, 'coins')
             }
         }
         else if(record.prop.trigger === 'note')
@@ -417,6 +421,38 @@ export class Biomes
         }
     }
 
+    // Counter on the screen, for a moment
+    showCoins()
+    {
+        const { element, text, found, list } = this.coins
+        text.textContent = `${found.size} / ${list.length}`
+        element.classList.remove('is-visible')
+        void element.offsetWidth
+        element.classList.add('is-visible')
+    }
+
+    // A coin that was touched flies into the rider. All of them, also when the bike is already far away
+    updateFlying(player, delta, elapsed)
+    {
+        for(const record of this.coins.flying)
+        {
+            record.time += delta
+            const t = Math.min(1, record.time / 0.38)
+            record.amount = 1 - t * t * t
+            const place = this.dummy.position.copy(record.position)
+            place.y += Math.sin(t * Math.PI) * 1.1
+            place.lerp(this.coinGoal.copy(player).setY(player.y + 0.7), t * t)
+            this.dummy.quaternion.setFromAxisAngle(up, elapsed * 18)
+            if(t === 1)
+            {
+                record.amount = 0
+                record.collected = false
+                this.coins.flying.delete(record)
+            }
+            this.setMatrix(record, this.dummy.position.clone(), this.dummy.quaternion.clone())
+        }
+    }
+
     update()
     {
         const player = this.game.player.position
@@ -431,6 +467,9 @@ export class Biomes
                 this.setMatrix(record)
             record.wasAwake = awake || record.object.reseting
         }
+
+        if(this.coins.flying.size)
+            this.updateFlying(player, delta, elapsed)
 
         // Only look closely at what is around
         if(this.nearCenter.distanceTo(player) > 6)
@@ -462,18 +501,13 @@ export class Biomes
                 record.isIn = isIn
             }
 
-            if(record.type === 'coin' && record.amount > 0)
+            if(record.type === 'coin')
             {
-                if(record.collected)
-                {
-                    record.time += delta
-                    record.amount = Math.max(0, 1 - record.time * 2.5)
-                    record.collected = record.amount > 0
-                }
-                const spin = elapsed * (record.collected ? 16 : 2.4) + position.x
-                this.dummy.quaternion.setFromAxisAngle(up, spin)
+                if(record.amount === 0 || record.collected)
+                    continue
+                this.dummy.quaternion.setFromAxisAngle(up, elapsed * 2.4 + position.x)
                 const lifted = this.dummy.position.copy(position)
-                lifted.y += Math.sin(elapsed * 2 + position.z) * 0.12 + (1 - record.amount) * 2.2
+                lifted.y += Math.sin(elapsed * 2 + position.z) * 0.12
                 this.setMatrix(record, lifted.clone(), this.dummy.quaternion.clone())
             }
             else if(typeof record.time === 'number')
@@ -492,7 +526,7 @@ export class Biomes
 
         // Say hello on arrival
         const biome = this.game.terrain.getBiome(player.x, player.z)
-        const name = biome.city > 0.5 ? 'Neon City' : biome.desert > 0.5 ? 'Fire canyon' : null
+        const name = biome.city > 0.5 ? 'Tokyo' : biome.desert > 0.5 ? 'Fire canyon' : null
         if(name && name !== this.lastBiome && this.game.reveal.step === 2)
             this.notify(name, `biome${name}`)
         this.lastBiome = name

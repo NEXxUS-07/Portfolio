@@ -1,21 +1,18 @@
 import * as THREE from 'three/webgpu'
-import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'
 import { Kit } from './Kit.js'
+import { Tokyo, RED, PINK, CYAN, GOLD, LINE, WALLS, VERMILION, INK, STEEL, CREAM, GLOW, WET, PICTURES, BIG_SHOPS, SMALL_SHOPS } from './Tokyo.js'
+import { InteractivePoints } from '../InteractivePoints.js'
 import layout from '../../data/cityLayout.json'
 
-const RED = [ 3, 0.32, 0.12 ], PINK = [ 3, 0.35, 1.3 ], CYAN = [ 0.3, 1.7, 3 ], GOLD = [ 3, 1.5, 0.35 ], WARM = [ 2.2, 1.5, 0.75 ]
-const LINE = [ 0.85, 0.82, 0.78 ]
-const WALLS = [ '#6a6470', '#7c6a62', '#4e5468', '#8a7f78', '#5d4a56', '#73757e' ]
-const VERMILION = '#e23a1e', INK = '#241c2c', TILE = '#2f3a4c', STEEL = '#8d8a96'
 const STREETS_X = [ 140, 168, 196, 224, 252 ], STREETS_Z = [ - 136, - 92, - 48 ]
 const FRONT = { [ - 147 ]: 1, [ - 127 ]: - 1, [ - 101 ]: 1, [ - 83 ]: - 1, [ - 57 ]: 1 }      // Side of the closest street
-const GLOW = - 2, WET = - 1
+const RAIL = { z: - 38.6, y: 6.7, x0: 122, x1: 271 }          // Middle and height of the elevated line, and its two tunnels
 
 /**
- * Neon City, a Japanese night of signs and drifting cars, loaded by CityGate.js.
- * Everything that doesn't move is three meshes: walls, neon and signs. The signs are made by scripts/signs.py.
+ * Tokyo at night, loaded by CityGate.js: the crossing of Shibuya, the gate and the pagoda of Asakusa, Tokyo Tower,
+ * the green trains, and cars that drift. Everything that doesn't move is three meshes: walls, neon and signs.
  */
-export class City extends Kit
+export class City extends Tokyo(Kit)
 {
     constructor(gate)
     {
@@ -36,17 +33,25 @@ export class City extends Kit
             () => { this.addStreets() },
             () => { this.addPoles() },
             () => { this.addLanterns() },
-            () => { this.addTorii(168, - 27, 0) },
+            () => { this.addKaminarimon(168, - 20) },
             () => { this.addTorii(124, - 28, 0.55) },
-            () => { this.addRadioTower(196, - 172) },
+            () => { this.addTokyoTower(196, - 172, this.game.terrain.getHeight(196, - 172), 1.3) },
+            () => { this.addSolid(196, this.game.terrain.getHeight(196, - 172) - 1, - 172, 14, 14, 14) },
+            () => { this.addPagoda(125.5, - 58) },
+            () => { this.addRailway() },
+            () => { this.addCrossing() },
+            () => { this.addLuckyCat() },
+            () => { this.addMotorway(263, - 92) },
             () => { this.addShops() },
             () => { this.finish('walls') },
             () => { this.finish('neon') },
             () => { this.finish('signs') },
             () => { this.setRings() },
+            () => { this.setScreens() },
+            () => { this.setTrain() },
             () => { this.setCars() }
         ]
-        const letters = new THREE.TextureLoader().loadAsync('city/signs.webp')
+        const letters = this.loadSigns()
         let start = performance.now()
         for(const step of steps)
         {
@@ -58,10 +63,7 @@ export class City extends Kit
             }
         }
 
-        const map = await letters
-        map.colorSpace = THREE.SRGBColorSpace
-        map.anisotropy = 4
-        this.gate.letters.value = map
+        await letters
 
         // To the graphics card one after the other
         this.game.scene.add(this.group)
@@ -80,30 +82,6 @@ export class City extends Kit
     /**
      * Pieces
      */
-    // kind: 'tall' ( 16 of them ), 'wide' ( 8 ) or 'board' ( 2 )
-    addSign(kind, index, x, y, z, height, rotation = 0, isDouble = false)
-    {
-        const ratio = { tall: 0.25, wide: 4, board: 1 }[kind]
-        const [ u, v, du, dv ] = {
-            tall: [ index % 8 / 16, 0.5 - Math.floor(index / 8) * 0.5, 1 / 16, 0.5 ],
-            wide: [ 0.5 + index % 2 * 0.25, 0.875 - Math.floor(index / 2) * 0.125, 0.25, 0.125 ],
-            board: [ 0.5 + index * 0.25, 0, 0.25, 0.5 ]
-        }[kind]
-        for(const side of isDouble ? [ 0, 1 ] : [ 0 ])
-        {
-            const geometry = new THREE.PlaneGeometry(height * ratio, height)
-            const { uv } = geometry.attributes
-            for(let i = 0; i < 4; i++)
-                uv.setXY(i, u + uv.getX(i) * du, v + uv.getY(i) * dv)
-            geometry.deleteAttribute('normal')
-            geometry.translate(0, 0, 0.09)
-            geometry.rotateY(rotation + side * Math.PI)
-            geometry.translate(x, y, z)
-            this.parts.signs.push(geometry)
-        }
-        this.addBox(x, y, z, height * ratio * 0.97, height * 0.98, 0.15, INK, 0, [ 0, rotation, 0 ])
-    }
-
     addSolid(x, y, z, w, h, d, options = {})
     {
         this.game.objects.add(null, {
@@ -117,112 +95,98 @@ export class City extends Kit
     addTower([ x, z, w, d, h ])
     {
         const i = this.count
+        const isWest = x < 130, isBehind = z < - 140
+        // The back row is the skyline
+        if(isBehind)
+            h *= 1.55
         const colour = WALLS[i % 6]
-        const isWest = x < 130
         const front = isWest ? 0 : FRONT[z]
         const face = z + front * d / 2
         this.towers = (this.towers ?? 0) + 1
         const n = this.towers
+        const isAt = (a, b) => Math.abs(x - a) < 1 && Math.abs(z - b) < 1
+        const hasScreen = isAt(186.9, - 83) || isAt(205.1, - 83)
+        const hasCat = isAt(186.9, - 101)
+        const rotation = isWest ? Math.PI / 2 : front > 0 ? 0 : Math.PI
         this.addSolid(x, - 0.5, z, w, h + 0.5, d)
-        if(h < 8)
+        const place = (side, out) => isWest ? [ x + w / 2 + out, z + side ] : [ x + side, face + front * out ]
+
+        if(h < 8 && !hasCat)
         {
             // Little restaurants under a tiled roof, with lanterns at the door
-            this.addWall(x, - 0.4, z, w, h + 0.4, d, n % 2 ? '#7a4a34' : '#d9c8a8', 1.2)
-            this.addTiles(x, h, z, w + 1.6, d + 1.6)
+            const wide = w - 0.2, shop = SMALL_SHOPS[n % 3]
+            this.addWall(x, - 0.4, z, w, h + 0.4, d, n % 2 ? '#8a5038' : '#e6d3b0')
+            this.addTiles(x, h, z, w + 1.6, d + 1.6, n % 4 === 1 ? '#3f5f58' : undefined)
+            this.addPicture(shop, x, 0.12 + Math.min(1.5, h * 0.42), face + front * 0.06, wide, Math.min(3, h * 0.84), rotation)
             this.addSign('tall', [ 0, 1, 3, 5, 11, 13 ][n % 6], x - w / 2 + 0.8, 2.6, face + front * 1.05, 2.7, Math.PI / 2, true)
             for(let k = 0; k < 4; k++)
-                this.addLantern(x - w * 0.2 + k * w * 0.18, h - 0.75, face + front * 0.62, 0.24)
-            // Short curtain over the door
-            this.addBox(x + 0.6, 2.35, face + front * 0.08, w * 0.6, 0.5, 0.05, n % 2 ? VERMILION : '#25427a')
+                this.addLantern(x - w * 0.2 + k * w * 0.18, h - 0.45, face + front * 0.72, 0.24)
+            if(h > 5)
+                this.addPattern(n % 4, x, h - 1.25, face + front * 0.05, wide, 1.1, rotation, 0, n % 2)
             return
         }
 
-        const low = h > 13 ? h * 0.7 : h
-        this.addWall(x, - 0.4, z, w, low + 0.4, d, colour, 1.22 + (i * 0.13 % 0.3))
+        const low = h > 13 && !hasScreen ? h * 0.7 : h
+        this.addWall(x, - 0.4, z, w, low + 0.4, d, colour, 0.26 + (i * 0.13 % 0.34))
         this.addBox(x, low + 0.12, z, w + 0.25, 0.4, d + 0.25, INK)
         if(low < h)
             this.addWall(x, low, z, w * 0.74, h - low, d * 0.74, WALLS[(i + 2) % 6], 0.35)
 
         // Tanks and machines on the roof
         const top = low < h ? h : low
-        const tank = new THREE.CylinderGeometry(0.75, 0.75, 1.5, 9)
-        tank.translate(x + 1.4, top + 1.2, z - 0.8)
-        this.addPart(tank, STEEL)
-        this.addBox(x - 1.4, top + 0.5, z + 0.9, 1.6, 1, 1.2, STEEL)
-        this.addBeam([ x, top, z ], [ x, top + 3.4, z ], 0.1, STEEL)
-        this.addNeon(x, top + 3.4, z, 0.26, 0.26, 0.26, RED, 0.6)
+        if(!hasCat)
+        {
+            this.addTube(x + 1.4, top + 1.2, z - 0.8, 0.75, 0.75, 1.5, STEEL, 0, 9)
+            this.addBox(x - 1.4, top + 0.5, z + 0.9, 1.6, 1, 1.2, STEEL)
+            this.addBeam([ x, top, z ], [ x, top + 3.4, z ], 0.1, STEEL)
+            this.addNeon(x, top + 3.4, z, 0.26, 0.26, 0.26, RED, 0.6)
+        }
 
-        // Awning over the shops
-        const awning = n % 3 ? VERMILION : '#2a6a5e'
-        if(isWest)
-            this.addBox(x + w / 2 + 0.5, 3.05, z, 1.1, 0.14, d * 0.9, awning, 0, [ 0, 0, - 0.22 ])
-        else
-            this.addBox(x, 3.05, face + front * 0.5, w * 0.92, 0.14, 1.1, awning, 0, [ front * 0.22, 0, 0 ])
+        // Shop below, with an awning in an old pattern
+        const wide = (isWest ? d : w) - 0.3
+        {
+            const [ sx, sz ] = place(0, 0.06)
+            this.addPicture(BIG_SHOPS[(n * 5 + 1) % 6], sx, 1.62, sz, wide, 3.2, rotation)
+            const [ ax, az ] = place(0, 0.55)
+            this.addPattern(n % 4, ax, 3.42, az, wide, 1.15, rotation, 1.05, (n >> 1) % 2)
+        }
 
         // Signs: along the wall over the shops, and out over the street one above the other
-        const rotation = isWest ? Math.PI / 2 : front > 0 ? 0 : Math.PI
-        const place = (side, out) => isWest ? [ x + w / 2 + out, z + side ] : [ x + side, face + front * out ]
         {
             const [ sx, sz ] = place(0, 0.12)
-            this.addSign('wide', n % 8, sx, 4, sz, 1.5, rotation)
+            this.addSign('wide', n % 8, sx, 4.75, sz, 1.4, rotation)
         }
-        let y = 5.4
-        for(let k = 0; y + 4.6 < low + 2 && k < 3; k++)
+        let y = 5.9
+        for(let k = 0; y + 4.2 < low + 2 && k < 3; k++)
         {
-            const size = 4.4 - k * 0.5
+            const size = 4.2 - k * 0.5
             const [ sx, sz ] = place((k % 2 ? 1 : - 1) * (n % 2 ? 1 : - 1) * (w / 2 - 0.7), 0.85)
             this.addSign('tall', (n * 5 + k * 3) % 16, sx, y + size / 2, sz, size, rotation + Math.PI / 2, true)
             y += size * 0.75
         }
-        if(low > 11)
+        if(low > 11 && !hasScreen)
         {
             const [ sx, sz ] = place(0, 0.14)
-            this.addSign('board', n % 2, sx, low - 3.6, sz, 5.4, rotation)
+            const size = isBehind ? 7.4 : 5.4
+            this.addBox(sx, low - size * 0.68, sz - front * 0.06, size + 0.4, size + 0.4, 0.1, INK, 0, [ 0, rotation, 0 ])
+            this.addPicture([ 'fuji', 'wave', 'drift', 'cat' ][n % 4], sx, low - size * 0.68, sz, size, size, rotation)
         }
         // The other street, around the corner
         const street = STREETS_X.reduce((a, b) => Math.abs(a - x) < Math.abs(b - x) ? a : b)
-        if(!isWest && Math.abs(street - x) < 12)
+        if(!isWest && !isBehind && Math.abs(street - x) < 12)
         {
             const out = Math.sign(street - x)
             const wall = x + out * w / 2
-            this.addSign('wide', (n + 3) % 8, wall + out * 0.12, 4, z, 1.5, out * Math.PI / 2)
-            for(let k = 0; k < (low > 9 ? 2 : 1); k++)
-                this.addSign('tall', (n * 3 + k * 5 + 2) % 16, wall + out * 0.85, 7.3 + k * 1.2, z + (k ? 2.6 : - 2.6), 3.8, 0, true)
+            this.addPicture(n % 5 === 2 ? 'koban' : BIG_SHOPS[(n * 5 + 3) % 6], wall + out * 0.06, 1.62, z, d - 0.3, 3.2, out * Math.PI / 2)
+            this.addPattern((n + 1) % 4, wall + out * 0.55, 3.42, z, d - 0.3, 1.15, out * Math.PI / 2, 1.05, n % 2)
+            this.addSign('wide', (n + 3) % 8, wall + out * 0.12, 4.75, z, 1.4, out * Math.PI / 2)
+            for(let k = 0; k < (low > 9 ? 2 : 0); k++)
+                this.addSign('tall', (n * 3 + k * 5 + 2) % 16, wall + out * 0.85, 7.7 + k * 1.2, z + (k ? 2.6 : - 2.6), 3.8, 0, true)
         }
         // Strips of light on the corners of the tall ones
-        if(h > 15 && n % 2)
+        if(h > 15 && n % 2 && !hasScreen)
             for(const side of [ - 1, 1 ])
                 this.addNeon(x + side * w * 0.37, low + (h - low) / 2, z + (front || 1) * d * 0.37, 0.12, h - low, 0.12, n % 4 === 1 ? PINK : CYAN)
-    }
-
-    // Japanese roof: wide eaves, turned up at the corners
-    addTiles(x, y, z, w, d)
-    {
-        const geometry = new THREE.CylinderGeometry(0.36, 0.7072, 1, 4, 3)
-        geometry.rotateY(Math.PI / 4)
-        const { position } = geometry.attributes
-        for(let i = 0; i < position.count; i++)
-        {
-            const t = position.getY(i) + 0.5
-            const px = position.getX(i), pz = position.getZ(i)
-            const corner = Math.min(1, Math.abs(px * pz) * 4.2)
-            const bend = 1 - t * (1 - t) * 0.55
-            position.setXYZ(i, px * bend * w, (t * t * 0.6 + t * 0.4) * 1.5 + corner * (1 - t) * 0.42, pz * bend * d)
-        }
-        geometry.translate(x, y - 0.1, z)
-        this.addPart(geometry, TILE)
-        this.addBox(x, y + 1.5, z, w * 0.56, 0.24, 0.4, '#465469')
-        this.addBox(x, y - 0.12, z, w * 0.86, 0.16, d * 0.86, '#8a3a24')
-    }
-
-    addLantern(x, y, z, radius = 0.32)
-    {
-        const geometry = new THREE.SphereGeometry(radius, 8, 6)
-        geometry.scale(1, 1.25, 1)
-        geometry.translate(x, y, z)
-        this.addPart(geometry, [ 1.7, 0.13, 0.035 ], GLOW)
-        for(const side of [ - 1, 1 ])
-            this.addBox(x, y + side * radius * 1.18, z, radius * 1.05, radius * 0.24, radius * 1.05, INK)
     }
 
     // Low building made to land on: a boost in the middle, a small jump at the end
@@ -230,7 +194,12 @@ export class City extends Kit
     {
         const direction = z > - 92 ? 1 : - 1
         const index = this.roofs = (this.roofs ?? 0) + 1
-        this.addWall(x, - 0.4, z, w, h + 0.4, d, WALLS[(index + 1) % 6], 1.3)
+        this.addWall(x, - 0.4, z, w, h + 0.4, d, WALLS[(index + 1) % 6])
+        for(const side of [ - 1, 1 ])
+            for(const k of [ - 1, 1 ])
+                this.addPicture(BIG_SHOPS[(index * 2 + side + k + 2) % 6], x + k * w / 4, 1.5, z + side * (d / 2 + 0.06), w / 2 - 0.4, 2.9, side > 0 ? 0 : Math.PI)
+        for(const side of [ - 1, 1 ])
+            this.addPicture(SMALL_SHOPS[(index + side + 1) % 3], x + side * (w / 2 + 0.06), 1.5, z, d - 1, 2.9, side * Math.PI / 2)
         this.addSolid(x, - 0.5, z, w, h + 0.5, d, { onCollision: null })
         this.addBox(x, h + 0.01, z, w - 0.3, 0.05, d - 0.3, '#4a4652', WET)
         for(const side of [ - 1, 1 ])
@@ -250,7 +219,7 @@ export class City extends Kit
         this.addWedge(x + direction * (w / 2 - 2), h, z, 4, 0.75, d - 0.6, direction)
         for(const side of [ - 1, 1 ])
         {
-            this.addSign('wide', (index * 3 + (side > 0 ? 1 : 4)) % 8, x + side * 4.6, 3.6, z + side * (d / 2 + 0.12), 1.5, side > 0 ? 0 : Math.PI)
+            this.addSign('wide', (index * 3 + (side > 0 ? 1 : 4)) % 8, x + side * 4.6, 3.7, z + side * (d / 2 + 0.12), 1.2, side > 0 ? 0 : Math.PI)
             this.addSign('tall', (index * 3 + side + 8) % 16, x + side * (w / 2 + 0.62), 2.6, z + side * (d / 2 - 0.8), 3.2, 0, true)
         }
         this.solids.push([ x - w / 2, x + w / 2, z - d / 2, z + d / 2, h ])
@@ -335,6 +304,27 @@ export class City extends Kit
                             line(x + k * 1.15, z + side * 6.4, 0.55, 2.4)
                     }
 
+        // Shibuya: everybody crosses at once, also from corner to corner
+        for(const turn of [ Math.PI / 4, - Math.PI / 4 ])
+            for(let k = - 5; k <= 5; k++)
+                if(k)
+                    this.addBox(196 + Math.cos(turn) * k * 1.15, 0.045, - 92 - Math.sin(turn) * k * 1.15, 0.55, 0.02, 2.6, LINE, GLOW, [ 0, turn, 0 ])
+
+        // Pavement, with the yellow line for blind people that every Japanese street has
+        for(let i = 0; i < 4; i++)
+            for(let j = 0; j < 2; j++)
+            {
+                const x = STREETS_X[i] + 14, z = STREETS_Z[j] + 22
+                this.addBox(x, - 0.04, z, 18.4, 0.14, 34.2, '#a59ca6')
+                for(let k = - 8; k <= 8; k++)
+                    this.addBox(x, 0.032, z + k * 2, 18.4, 0.01, 0.06, '#7d7484')
+                for(const side of [ - 1, 1 ])
+                {
+                    this.addBox(x, 0.036, z + side * 16.35, 17.4, 0.02, 0.34, '#ffc53d')
+                    this.addBox(x + side * 8.75, 0.036, z, 0.34, 0.02, 32.4, '#ffc53d')
+                }
+            }
+
         // Kerbs, white and red in the corners like on a track
         for(let i = 0; i < 4; i++)
             for(let j = 0; j < 2; j++)
@@ -414,74 +404,6 @@ export class City extends Kit
                 hang([ x, 6.6, z - 5 ], [ x + 6, 6.6, z + 5 ], 6)
     }
 
-    // Red gate over a road
-    addTorii(x, z, rotation)
-    {
-        const cos = Math.cos(rotation), sin = Math.sin(rotation)
-        const at = (side, y, out = 0) => [ x + side * cos + out * sin, y, z - side * sin + out * cos ]
-        for(const side of [ - 1, 1 ])
-        {
-            const post = new THREE.CylinderGeometry(0.42, 0.52, 9, 10)
-            const [ px, , pz ] = at(side * 6.2, 0)
-            post.translate(px, 4, pz)
-            this.addPart(post, VERMILION)
-            const foot = new THREE.CylinderGeometry(0.72, 0.78, 1.5, 10)
-            foot.translate(px, 0.2, pz)
-            this.addPart(foot, INK)
-            this.addSolid(px, - 1, pz, 1.1, 9, 1.1)
-            this.addLantern(...at(side * 4.6, 5.8), 0.5)
-        }
-        const beam = (y, half, h, d, colour, rise = 0) =>
-        {
-            for(let k = 0; k < 6; k++)
-            {
-                const a = - half + k * half / 3, b = a + half / 3
-                const lift = (t) => Math.pow(Math.abs(t) / half, 3) * rise
-                const [ cx, , cz ] = at((a + b) / 2, 0)
-                this.addBox(cx, y + (lift(a) + lift(b)) / 2, cz, half / 3 + 0.12, h, d, colour, 0, [ 0, rotation, Math.atan2(lift(b) - lift(a), half / 3), 'YXZ' ])
-            }
-        }
-        beam(6.9, 7.2, 0.6, 0.55, VERMILION)
-        beam(8.5, 8.2, 0.6, 0.8, VERMILION, 0.5)
-        beam(8.95, 8.7, 0.4, 1.15, INK, 0.6)
-        const [ sx, , sz ] = at(0, 0, 0)
-        this.addSign('wide', 6, sx, 7.75, sz, 1.35, rotation, true)
-        for(const out of [ - 0.5, 0.5 ])
-        {
-            const [ lx, , lz ] = at(0, 0, out)
-            this.addNeon(lx, 6.55, lz, 12, 0.07, 0.07, RED, 0, [ 0, rotation, 0 ])
-        }
-    }
-
-    // Red and white tower over the roofs
-    addRadioTower(x, z)
-    {
-        const ground = this.game.terrain.getHeight(x, z)
-        const width = (y) => 0.5 + 5.2 * Math.pow(1 - y / 52, 2.6)
-        const levels = [ 0, 5, 10, 14.5, 19, 23.5, 28, 33, 38, 44 ]
-        const corner = (k, y) => [ x + (k === 0 || k === 3 ? - 1 : 1) * width(y), ground + y, z + (k < 2 ? - 1 : 1) * width(y) ]
-        for(let i = 0; i < levels.length - 1; i++)
-        {
-            const colour = i % 2 ? [ 1.15, 0.95, 0.8 ] : [ 1.6, 0.24, 0.07 ]
-            const y0 = levels[i], y1 = levels[i + 1]
-            for(let k = 0; k < 4; k++)
-            {
-                this.addBeam(corner(k, y0), corner(k, y1), 0.5 - i * 0.03, colour, GLOW)
-                this.addBeam(corner(k, y1), corner((k + 1) % 4, y1), 0.22, colour, GLOW)
-                this.addBeam(corner(k, y0), corner((k + 1) % 4, y1), 0.16, colour, GLOW)
-                this.addBeam(corner((k + 1) % 4, y0), corner(k, y1), 0.16, colour, GLOW)
-            }
-        }
-        for(const [ y, w, h ] of [ [ 20, 5.4, 2.4 ], [ 34.4, 2.8, 1.5 ] ])
-        {
-            this.addBox(x, ground + y, z, w, h, w, '#d9d2cc')
-            this.addBox(x, ground + y, z, w + 0.06, h * 0.45, w + 0.06, WARM, GLOW)
-        }
-        this.addBeam([ x, ground + 44, z ], [ x, ground + 54, z ], 0.2, [ 1.4, 1.2, 1 ], GLOW)
-        this.addNeon(x, ground + 54, z, 0.6, 0.6, 0.6, RED, 0.6)
-        this.addSolid(x, ground - 1, z, 11, 12, 11)
-    }
-
     // Machines with drinks on the pavement, flags of the restaurants, cars at the side
     addShops()
     {
@@ -497,61 +419,397 @@ export class City extends Kit
             }
             this.addSolid(x, 0, z, 3.7, 1.9, 0.8)
         }
-        for(const [ x, z, index ] of [ [ 152, - 40.5, 6 ], [ 180, - 40.5, 7 ], [ 208, - 40.5, 12 ], [ 236, - 40.5, 6 ], [ 260, - 92, 15 ], [ 260, - 108, 6 ], [ 260, - 62, 7 ], [ 133, - 64, 6 ], [ 133, - 76, 12 ] ])
+        for(const [ x, z, index ] of [ [ 260, - 108, 6 ], [ 260, - 62, 7 ], [ 133, - 64, 6 ], [ 133, - 76, 12 ] ])
         {
             this.addBeam([ x, 0, z ], [ x, 4.7, z ], 0.09, '#d8d0c8')
             this.addSign('tall', index, x + 0.62, 2.9, z, 3.4, 0, true)
             this.addSolid(x, 0, z, 0.3, 4, 0.3)
         }
-        for(const [ x, z, rotation, colour ] of [ [ 150.5, - 43.2, 0.05, '#b4b8c6' ], [ 157, - 43, 0, '#e8b81c' ], [ 215, - 43.1, Math.PI, '#e23a1e' ], [ 257, - 80, 1.6, '#3a57c8' ], [ 257.2, - 120, - 1.55, '#b4b8c6' ] ])
+        for(const [ x, z, rotation, colour, isTaxi ] of [ [ 150.5, - 43.2, 0.05, '#b4b8c6' ], [ 157, - 43, 0, '#ffb31c', true ], [ 215, - 43.1, Math.PI, '#22407a', true ], [ 257, - 80, 1.6, '#3a57c8' ], [ 257.2, - 120, - 1.55, '#b4b8c6' ] ])
         {
-            const geometry = this.getCar(colour)
+            const geometry = this.getCar(colour, isTaxi)
             geometry.applyMatrix4(new THREE.Matrix4().makeRotationY(rotation).setPosition(x, 0, z))
             this.parts.walls.push(geometry)
             const isAlong = Math.abs(Math.sin(rotation)) < 0.5
             this.addSolid(x, 0, z, isAlong ? 4.4 : 1.9, 1.1, isAlong ? 1.9 : 4.4)
         }
+        // Noodle stalls on wheels
+        for(const [ x, z, turn ] of [ [ 179, - 29, 0 ], [ 157, - 28.5, 0 ], [ 262, - 74, 0 ] ])
+        {
+            this.addBox(x, 0.75, z, 3, 0.9, 1.5, '#8a4a26')
+            this.addBox(x, 1.24, z, 3.4, 0.1, 1.9, '#c98a4a')
+            for(const side of [ - 1, 1 ])
+            {
+                this.addBeam([ x + side * 1.45, 1.2, z - 0.6 ], [ x + side * 1.45, 2.7, z - 0.6 ], 0.09, INK)
+                this.addBeam([ x + side * 1.45, 1.2, z + 0.6 ], [ x + side * 1.45, 2.7, z + 0.6 ], 0.09, INK)
+                this.addTube(x + side * 0.5, 1.38, z, 0.2, 0.12, 0.2, CREAM, 0, 8)
+                this.addBox(x + side * 1.1, 0.3, z + 0.78, 0.6, 0.6, 0.1, INK)
+                this.addPattern(0, x, 2.45, z + side * 0.92, 3.2, 0.55, side > 0 ? 0 : Math.PI, 0, 1)
+                this.addPattern(0, x, 2.45, z + side * 0.9, 3.2, 0.55, side > 0 ? Math.PI : 0, 0, 1)
+            }
+            this.addTiles(x, 2.8, z, 4.2, 2.7, VERMILION, 0.8)
+            this.addLantern(x + 1.9, 2.2, z + 0.9, 0.3)
+            this.addSolid(x, 0, z, 3, 2.6, 1.5)
+        }
     }
 
-    // Low coupe of the eighties and nineties, with a wing. Forward is +x
-    getCar(colour)
+    /**
+     * Landmarks
+     */
+    // Gate of the thunder, in Asakusa, with its paper lantern of 700 kilos
+    addKaminarimon(x, z)
     {
-        const keep = this.parts?.walls
-        this.parts ??= {}
-        this.parts.walls = []
-        const body = (points, half, paint, kind = 0) =>
-        {
-            const shape = new THREE.Shape(points.map(([ x, y ]) => new THREE.Vector2(x, y)))
-            const geometry = new THREE.ExtrudeGeometry(shape, { depth: half * 2, bevelEnabled: false })
-            geometry.translate(0, 0, - half)
-            this.addPart(geometry, paint, kind)
-        }
-        body([ [ - 2.15, 0.28 ], [ 2.15, 0.24 ], [ 2.2, 0.55 ], [ 1.9, 0.74 ], [ 0.75, 0.86 ], [ - 1.5, 0.92 ], [ - 2.15, 0.86 ] ], 0.88, colour)
-        body([ [ 0.85, 0.84 ], [ 0.15, 1.28 ], [ - 0.95, 1.3 ], [ - 1.7, 0.9 ] ], 0.72, '#1a1622')
-        body([ [ 0.12, 1.25 ], [ - 0.95, 1.27 ], [ - 0.95, 1.34 ], [ 0.08, 1.32 ] ], 0.74, colour)
-        this.addBox(0, 0.24, 0, 4, 0.14, 1.86, INK)
-        this.addBox(- 1.98, 1.2, 0, 0.4, 0.05, 1.7, colour)
         for(const side of [ - 1, 1 ])
         {
-            this.addBox(- 1.95, 1.05, side * 0.6, 0.1, 0.32, 0.06, INK)
-            this.addBox(2.16, 0.55, side * 0.58, 0.1, 0.16, 0.42, [ 3, 2.7, 2.1 ], GLOW)
-            this.addBox(- 2.16, 0.68, side * 0.56, 0.06, 0.16, 0.5, [ 3, 0.15, 0.08 ], GLOW)
-            for(const x of [ - 1.35, 1.35 ])
+            const bay = x + side * 7.2
+            for(const [ dx, dz ] of [ [ - 1.6, - 1.4 ], [ 1.6, - 1.4 ], [ - 1.6, 1.4 ], [ 1.6, 1.4 ] ])
             {
-                const wheel = new THREE.CylinderGeometry(0.34, 0.34, 0.26, 12)
-                wheel.rotateX(Math.PI / 2)
-                wheel.translate(x, 0.34, side * 0.8)
-                this.addPart(wheel, INK)
-                const rim = new THREE.CylinderGeometry(0.21, 0.21, 0.28, 6)
-                rim.rotateX(Math.PI / 2)
-                rim.translate(x, 0.34, side * 0.8)
-                this.addPart(rim, '#e6e0d8')
+                this.addTube(bay + dx, 2.9, z + dz, 0.3, 0.34, 6, VERMILION)
+                this.addTube(bay + dx, 0.15, z + dz, 0.48, 0.52, 0.5, STEEL)
             }
+            this.addBox(bay, 2.5, z, 3, 4.6, 2.4, CREAM)
+            for(const out of [ - 1, 1 ])
+            {
+                // Lattice, where the gods of wind and thunder stand
+                this.addBox(bay, 2.5, z + out * 1.24, 2.4, 3.4, 0.05, '#5a2c18')
+                for(let k = - 4; k <= 4; k++)
+                    this.addBox(bay + k * 0.28, 2.5, z + out * 1.29, 0.07, 3.4, 0.05, VERMILION)
+                this.addLantern(bay - side * 2.2, 4.4, z + out * 1.5, 0.42)
+            }
+            this.addSolid(bay, - 0.5, z, 3.9, 6.5, 3.4)
         }
-        this.addBox(0.1, 0.15, 0, 3, 0.05, 1.5, [ 1.6, 0.2, 1.1 ], GLOW)
-        const geometry = mergeGeometries(this.parts.walls)
-        this.parts.walls = keep
-        return geometry
+        for(const [ y, w, h, d, colour ] of [ [ 5.7, 19.4, 0.55, 3.4, VERMILION ], [ 6.2, 18.8, 0.5, 3, CREAM ], [ 6.65, 20, 0.45, 3.8, VERMILION ] ])
+            this.addBox(x, y, z, w, h, d, colour)
+        for(let k = - 8; k <= 8; k++)
+            this.addBox(x + k * 1.12, 6.2, z, 0.22, 0.5, 3.1, VERMILION)
+        this.addTiles(x, 7, z, 23, 7.4, undefined, 2.6)
+        for(const side of [ - 1, 1 ])
+        {
+            this.addBox(x + side * 6.6, 9.75, z, 0.3, 0.9, 0.5, GOLD, GLOW)
+            this.addNeon(x, 5.36, z + side * 1.7, 18.6, 0.08, 0.08, GOLD)
+        }
+
+        // Lantern: a barrel, black rims, golden rings
+        const lantern = new THREE.CylinderGeometry(1, 1, 3.1, 24, 6, true)
+        const { position } = lantern.attributes
+        for(let i = 0; i < position.count; i++)
+        {
+            const k = 1.32 + Math.sqrt(Math.max(0, 1 - Math.pow(position.getY(i) / 1.75, 2))) * 0.42
+            position.setXYZ(i, position.getX(i) * k, position.getY(i), position.getZ(i) * k)
+        }
+        // A sign on each side of the road
+        lantern.rotateY(- Math.PI / 2)
+        lantern.translate(x, 4.55, z)
+        this.addPrint(lantern, PICTURES.lantern)
+        this.addTube(x, 6, z, 1.1, 1.35, 0.3, INK)
+        this.addTube(x, 3, z, 1.35, 1.1, 0.28, INK)
+        this.addTube(x, 2.84, z, 0.8, 0.7, 0.1, GOLD, GLOW)
+    }
+
+    // Five roofs, one above the other
+    addPagoda(x, z)
+    {
+        this.addBox(x, 0.35, z, 9.4, 0.9, 9.4, '#a59ca6')
+        this.addBox(x, 0.82, z, 8.6, 0.1, 8.6, STEEL)
+        let y = 0.8
+        for(let i = 0; i < 5; i++)
+        {
+            const w = 6 - i * 0.62, h = 2.5 - i * 0.12
+            this.addBox(x, y + h / 2, z, w, h, w, CREAM)
+            for(const a of [ - 1, 1 ])
+                for(let k = - 1; k <= 1; k++)
+                {
+                    this.addBox(x + k * w / 2, y + h / 2, z + a * w / 2, 0.34, h, 0.34, VERMILION)
+                    this.addBox(x + a * w / 2, y + h / 2, z + k * w / 2, 0.34, h, 0.34, VERMILION)
+                }
+            for(const a of [ - 1, 1 ])
+            {
+                this.addBox(x, y + h * 0.48, z + a * (w / 2 + 0.03), w * 0.62, h * 0.5, 0.06, [ 1.7, 0.95, 0.4 ], GLOW)
+                this.addBox(x + a * (w / 2 + 0.03), y + h * 0.48, z, 0.06, h * 0.5, w * 0.62, [ 1.7, 0.95, 0.4 ], GLOW)
+                // Balcony
+                this.addBox(x, y + 0.3, z + a * (w / 2 + 0.5), w + 1.1, 0.1, 0.1, VERMILION)
+                this.addBox(x + a * (w / 2 + 0.5), y + 0.3, z, 0.1, 0.1, w + 1.1, VERMILION)
+            }
+            y += h
+            this.addTiles(x, y, z, w + 3.6, w + 3.6, undefined, 1.25)
+            for(const a of [ - 1, 1 ])
+                for(const b of [ - 1, 1 ])
+                    this.addBox(x + a * (w / 2 + 1.55), y + 0.02, z + b * (w / 2 + 1.55), 0.16, 0.3, 0.16, GOLD, GLOW)
+            y += 0.95
+        }
+        this.addBeam([ x, y, z ], [ x, y + 5.4, z ], 0.16, GOLD, GLOW)
+        for(let k = 0; k < 6; k++)
+            this.addTube(x, y + 1.1 + k * 0.52, z, 0.52 - k * 0.05, 0.52 - k * 0.05, 0.12, '#c98a2a')
+        this.addSolid(x, - 0.5, z, 8.8, 20, 8.8)
+    }
+
+    // The elevated line around Tokyo, with a station
+    addRailway()
+    {
+        const { x0, x1, z, y } = RAIL
+        const length = x1 - x0, middle = (x0 + x1) / 2
+        this.addBox(middle, y - 0.45, z, length, 0.7, 4.6, '#b3aab0')
+        this.addBox(middle, y - 0.95, z, length, 0.3, 3.2, '#7d7484')
+        for(const side of [ - 1, 1 ])
+        {
+            this.addBox(middle, y + 0.2, z + side * 2.25, length, 0.75, 0.16, CREAM)
+            this.addNeon(middle, y - 0.72, z + side * 2.34, length, 0.1, 0.06, [ 0.5, 2.2, 0.5 ])
+            this.addBox(middle, y - 0.04, z + side * 0.62, length, 0.12, 0.1, STEEL)
+        }
+        for(let x = x0 + 5; x < x1; x += 14)
+        {
+            // The road goes through
+            if(Math.abs(x - 168) < 7)
+                continue
+            for(const side of [ - 1, 1 ])
+                this.addBox(x, (y - 1) / 2, z + side * 1.5, 1.1, y - 1, 0.9, '#a59ca6')
+            this.addBox(x, y - 1.25, z, 1.3, 0.5, 4.4, '#a59ca6')
+            this.addSolid(x, 0, z, 1.2, y - 1.4, 4)
+            // Wires
+            this.addBox(x, y + 1.9, z + 2.1, 0.14, 4.2, 0.14, STEEL)
+            this.addBox(x, y + 3.8, z + 0.9, 0.1, 0.1, 2.5, STEEL)
+        }
+        this.addBox(middle, y + 3.6, z, length, 0.04, 0.04, INK)
+        for(const x of [ x0 - 1, x1 + 1 ])
+        {
+            // The trains come out of a building at each end
+            this.addWall(x, - 0.4, z, 11, y + 6.6, 7.4, WALLS[x < 200 ? 0 : 3], 0.4)
+            const side = x < 200 ? 1 : - 1
+            this.addBox(x + side * 5.52, y + 1.9, z, 0.06, 4, 3.9, INK)
+            this.addNeon(x + side * 5.56, y + 4, z, 0.08, 0.14, 4.1, [ 0.5, 2.2, 0.5 ])
+            this.addPicture('station', x + side * 5.6, y + 5, z, 5.6, 1.4, side * Math.PI / 2)
+            this.addTiles(x, y + 6.2, z, 12.6, 9)
+            this.addSolid(x, - 0.5, z, 11, y + 6, 7.4)
+        }
+        // Station
+        this.addBox(222, y + 0.35, z - 3.6, 26, 0.5, 2.6, '#cfc6cc')
+        this.addBox(222, y + 0.62, z - 2.6, 26, 0.03, 0.3, '#ffc53d')
+        this.addBox(222, y + 4.4, z - 3.4, 27, 0.22, 3.6, CREAM)
+        this.addPattern(2, 222, y + 4.4, z - 5.24, 27, 0.6, Math.PI, 0, 1)
+        this.addPattern(2, 222, y + 4.4, z - 1.56, 27, 0.6, 0, 0, 1)
+        for(let k = - 2; k <= 2; k++)
+        {
+            this.addBox(222 + k * 6, y + 2.4, z - 4.2, 0.2, 3.9, 0.2, STEEL)
+            this.addBox(222 + k * 6, 3.1, z - 4.2, 0.7, 6.2, 0.7, '#a59ca6')
+            this.addSolid(222 + k * 6, 0, z - 4.2, 0.8, 5, 0.8)
+        }
+        for(const x of [ 215, 229 ])
+            for(const side of [ 0, 1 ])
+                this.addPicture('station', x, y + 3.1, z - 3.4 + (side ? - 0.04 : 0.04), 4, 1, side * Math.PI)
+        for(const x of [ 180, 252 ])
+            for(const side of [ - 1, 1 ])
+                this.addSign('wide', x < 200 ? 6 : 0, x, y - 0.3, z + side * 2.45, 1.1, side > 0 ? 0 : Math.PI)
+    }
+
+    // Round tower at the crossing, traffic lights that lie on their side
+    addCrossing()
+    {
+        const x = 205.4, z = - 101.4
+        this.addTube(x, 11, z, 4.2, 4.2, 23, '#e6e2ea', 0, 28)
+        for(let k = 0; k < 8; k++)
+            this.addTube(x, 5.6 + k * 2.1, z, 4.26, 4.26, 0.9, k % 3 ? [ 1.5, 1.1, 0.6 ] : [ 0.5, 0.95, 1.4 ], GLOW, 28)
+        for(const [ y, colour ] of [ [ 4.3, PINK ], [ 22.6, CYAN ] ])
+            for(let k = 0; k < 28; k++)
+            {
+                const angle = k / 28 * Math.PI * 2
+                this.addNeon(x + Math.cos(angle) * 4.35, y, z + Math.sin(angle) * 4.35, 0.12, 0.2, 1.02, colour, 0, [ 0, - angle, 0 ])
+            }
+        for(let k = 0; k < 4; k++)
+        {
+            const angle = k * Math.PI / 2 - Math.PI / 4
+            this.addPicture([ 'cafe', 'flowers', 'books', 'game' ][k], x + Math.sin(angle) * 4.1, 1.6, z + Math.cos(angle) * 4.1, 6, 3, angle)
+        }
+        this.addSolid(x, - 0.5, z, 7.6, 24, 7.6)
+        const away = 4.7
+        this.addBox(x - Math.SQRT1_2 * away, 13.4, z + Math.SQRT1_2 * away, 6.6, 6.6, 0.5, INK, 0, [ 0, - Math.PI / 4, 0 ])
+
+        for(const [ a, b ] of [ [ - 1, - 1 ], [ 1, 1 ], [ - 1, 1 ], [ 1, - 1 ] ])
+        {
+            const px = 196 + a * 5.5, pz = - 92 + b * 5.5
+            this.addTube(px, 2.8, pz, 0.09, 0.12, 5.6, '#d8d0c8', 0, 8)
+            this.addBeam([ px, 5.4, pz ], [ px - a * 2.4, 5.6, pz ], 0.09, '#d8d0c8')
+            this.addBox(px - a * 2.4, 5.6, pz, 1.7, 0.56, 0.3, INK)
+            for(const side of [ - 1, 1 ])
+                for(let k = 0; k < 3; k++)
+                    this.addBox(px - a * 2.4 + (k - 1) * 0.5, 5.6, pz + side * 0.17, 0.34, 0.34, 0.04, k === 2 ? [ 3, 0.2, 0.1 ] : k ? [ 0.3, 0.22, 0.04 ] : [ 0.03, 0.25, 0.2 ], GLOW)
+            this.addSolid(px, 0, pz, 0.3, 5, 0.3)
+        }
+    }
+
+    // The cat that calls the guests, on a roof at the crossing. Its paw is moved by updateScreens()
+    addLuckyCat()
+    {
+        const at = new THREE.Matrix4().makeRotationY(Math.PI / 4).setPosition(187.2, 6.5, - 100.7)
+        const WHITE = '#fff6ea'
+        const body = this.getPiece(() =>
+        {
+            this.addTube(0, 0.25, 0, 2.7, 2.9, 0.5, VERMILION, 0, 20)
+            this.addBall(0, 2.3, 0, 2.2, WHITE, 0, [ 1, 1.05, 0.9 ])
+            this.addBall(0, 5.2, 0.1, 1.95, WHITE, 0, [ 1.14, 0.92, 0.95 ])
+            this.addTube(0, 3.75, 0.05, 1.55, 1.7, 0.42, '#c81e18', 0, 20)
+            this.addBall(0, 3.55, 1.72, 0.42, GOLD, GLOW)
+            this.addBall(0, 1.9, 1.75, 0.95, [ 2, 1.2, 0.25 ], GLOW, [ 0.8, 1.15, 0.3 ])
+            this.addBall(0, 5.02, 1.98, 0.17, [ 1.6, 0.4, 0.6 ], GLOW, [ 1.2, 0.8, 0.8 ])
+            for(const side of [ - 1, 1 ])
+            {
+                const ear = (size, z, colour) =>
+                {
+                    const geometry = new THREE.ConeGeometry(size, size * 1.5, 4)
+                    geometry.rotateY(Math.PI / 4)
+                    geometry.scale(1, 1, 0.55)
+                    geometry.rotateZ(- side * 0.32)
+                    geometry.translate(side * 1.32, 6.85, z)
+                    this.addPart(geometry, colour)
+                }
+                ear(0.85, 0, WHITE)
+                ear(0.5, 0.24, '#ff9db0')
+                // Smiling eyes and mouth
+                const line = (radius, x, y, z, turn, colour = INK) =>
+                {
+                    const geometry = new THREE.TorusGeometry(radius, 0.075, 5, 10, Math.PI)
+                    geometry.rotateZ(turn)
+                    geometry.rotateY(side * 0.3)
+                    geometry.translate(x, y, z)
+                    this.addPart(geometry, colour)
+                }
+                line(0.32, side * 0.86, 5.4, 1.78, 0)
+                line(0.2, side * 0.2, 4.82, 1.95, Math.PI)
+                this.addBall(side * 1.25, 0.75, 1.35, 0.75, WHITE, 0, [ 1, 0.7, 1.2 ])
+                this.addBall(side * 1.42, 4.85, 1.45, 0.3, '#ff9d9d', 0, [ 1, 0.7, 0.4 ])
+            }
+            this.addBall(1.75, 2.6, 0.9, 0.62, WHITE, 0, [ 0.8, 1.5, 0.9 ])
+        })
+        body.applyMatrix4(at)
+        this.parts.walls.push(body)
+        this.catPlace = at
+    }
+
+    // Way to the drag race, at the end of the main street
+    addMotorway(x, z)
+    {
+        for(const side of [ - 1, 1 ])
+        {
+            this.addTube(x, 4, z + side * 6, 0.32, 0.38, 8, STEEL)
+            this.addSolid(x, 0, z + side * 6, 0.8, 8, 0.8)
+            for(let k = 0; k < 5; k++)
+                this.addNeon(x, 1.2 + k * 1.3, z + side * 5.62, 0.1, 0.9, 0.1, k % 2 ? CYAN : PINK, 0.8)
+        }
+        this.addBox(x, 7.6, z, 0.4, 0.4, 13, STEEL)
+        this.addBox(x, 6.7, z, 0.2, 2.8, 11, INK)
+        this.addPicture('motorway', x - 0.14, 6.7, z, 10.6, 2.65, - Math.PI / 2)
+        this.addPicture('motorway', x + 0.14, 6.7, z, 10.6, 2.65, Math.PI / 2)
+        for(let k = 0; k < 3; k++)
+            for(const side of [ - 1, 1 ])
+                this.addNeon(x - 3.6 + k * 1.3, 0.06, z + side * 0.75, 2.1, 0.06, 0.4, CYAN, 0.8, [ 0, side * 0.75, 0 ])
+        const { interactivePoints, inputs } = this.game
+        interactivePoints.create(
+            new THREE.Vector3(x - 1, 2.2, z), 'Drag race', InteractivePoints.ALIGN_LEFT, InteractivePoints.STATE_CONCEALED,
+            async () => { (await import('../Party/Party.js')).Party.play('drag') },
+            () => { inputs.interactiveButtons.addItems([ 'interact' ]) },
+            () => { inputs.interactiveButtons.removeItems([ 'interact' ]) },
+            () => { inputs.interactiveButtons.removeItems([ 'interact' ]) }
+        )
+    }
+
+    /**
+     * Big screens, the paw of the cat and the train
+     */
+    setScreens()
+    {
+        this.screens = [ [ 186.9, 9.6, - 87.76, 7.4, 7.4, Math.PI, 0 ], [ 205.1, 7.9, - 87.76, 6, 6, Math.PI, 2 ], [ 205.4 - Math.SQRT1_2 * 5, 13.4, - 101.4 + Math.SQRT1_2 * 5, 6.2, 6.2, - Math.PI / 4, 1 ] ].map(([ x, y, z, w, h, rotation, first ]) =>
+        {
+            const geometry = new THREE.PlaneGeometry(w, h)
+            const mesh = new THREE.Mesh(geometry, this.gate.materials.signs)
+            mesh.position.set(x, y, z)
+            mesh.rotation.y = rotation
+            mesh.visible = false
+            this.group.add(mesh)
+            return { mesh, first, shown: null }
+        })
+        this.screenTime = 0
+
+        const paw = this.getPiece(() =>
+        {
+            this.addBall(0, 1.05, 0, 0.66, '#fff6ea', 0, [ 0.85, 1.9, 0.85 ])
+            this.addBall(0, 2.25, 0.12, 0.74, '#fff6ea')
+            this.addBall(0, 2.2, 0.72, 0.26, '#ff9db0', 0, [ 1, 1, 0.5 ])
+        })
+        this.paw = new THREE.Mesh(paw, this.gate.materials.walls)
+        this.paw.position.set(- 2.05, 3.1, 0.55).applyMatrix4(this.catPlace)
+        this.paw.quaternion.setFromRotationMatrix(this.catPlace)
+        this.paw.rotation.reorder('YXZ')
+        this.paw.castShadow = true
+        this.paw.visible = false
+        this.group.add(this.paw)
+    }
+
+    updateScreens(delta)
+    {
+        this.screenTime += delta
+        this.paw.rotation.x = Math.max(0, Math.sin(this.screenTime * 2.6)) * 0.62
+        const names = [ 'wave', 'drift', 'cat', 'fuji' ]
+        for(const screen of this.screens)
+        {
+            // The next picture slides up
+            const at = this.screenTime / 6 + screen.first * 1.3
+            const index = Math.floor(at)
+            if(screen.shown === index)
+                continue
+            screen.shown = index
+            const [ x, y, w, h ] = PICTURES[names[index % 4]]
+            const { uv } = screen.mesh.geometry.attributes
+            const u = (x + 1) / 2048, v = 1 - (y + h - 1) / 2048, du = (w - 2) / 2048, dv = (h - 2) / 2048
+            uv.setXY(0, u, v + dv)
+            uv.setXY(1, u + du, v + dv)
+            uv.setXY(2, u, v)
+            uv.setXY(3, u + du, v)
+            uv.needsUpdate = true
+        }
+    }
+
+    setTrain()
+    {
+        const GREEN = [ 0.5, 1.7, 0.35 ]
+        const geometry = this.getPiece(() =>
+        {
+            this.addBox(0, 1.75, 0, 9.4, 2.7, 2.5, '#d8dde2')
+            this.addBox(0, 3.2, 0, 9.2, 0.3, 2.1, '#a7aecb')
+            this.addBox(0, 0.32, 0, 8.6, 0.4, 2, INK)
+            for(const side of [ - 1, 1 ])
+            {
+                this.addBox(0, 1, side * 1.26, 9.42, 0.36, 0.03, GREEN, GLOW)
+                this.addBox(0, 2.85, side * 1.26, 9.42, 0.14, 0.03, GREEN, GLOW)
+                for(let k = - 3; k <= 3; k++)
+                    this.addBox(k * 1.28, 2.05, side * 1.27, k % 2 ? 0.98 : 0.7, 1, 0.03, [ 1.9, 1.5, 0.95 ], GLOW)
+                this.addBox(side * 4.72, 1.95, 0, 0.04, 1.4, 2.1, INK)
+                this.addBox(side * 4.74, 0.95, 0.85, 0.05, 0.2, 0.36, side > 0 ? [ 3, 2.8, 2.2 ] : [ 3, 0.2, 0.1 ], GLOW)
+                this.addBox(side * 4.74, 0.95, - 0.85, 0.05, 0.2, 0.36, side > 0 ? [ 3, 2.8, 2.2 ] : [ 3, 0.2, 0.1 ], GLOW)
+            }
+        })
+        this.train = { at: 30, cars: [ 0, 1, 2, 3 ].map(() =>
+        {
+            const mesh = new THREE.Mesh(geometry, this.gate.materials.walls)
+            mesh.position.set(222, RAIL.y, RAIL.z)
+            mesh.castShadow = true
+            mesh.visible = false
+            this.group.add(mesh)
+            return mesh
+        }) }
+    }
+
+    updateTrain(delta)
+    {
+        const { train } = this
+        // Slow through the station, then a rest in the tunnel
+        const middle = RAIL.x0 + train.at - 15
+        train.at += delta * (middle > 185 && middle < 250 ? Math.max(5, Math.abs(middle - 220) * 0.45) : 19)
+        if(train.at > 260)
+            train.at = - 20
+        train.cars.forEach((mesh, i) =>
+        {
+            mesh.position.x = RAIL.x0 + train.at - i * 9.8
+            mesh.visible = mesh.position.x > RAIL.x0 - 1 && mesh.position.x < RAIL.x1 + 1
+        })
     }
 
     /**
@@ -639,9 +897,9 @@ export class City extends Kit
     // Street racers around the blocks, sideways in every corner
     setCars()
     {
-        this.cars = [ [ '#b4b8c6', 0, 15 ], [ '#e8b81c', 0.09, 15.4 ], [ '#3a57c8', 0.52, 14 ], [ '#e23a1e', 0.3, 13.5, true ], [ '#2c2a34', 0.75, 14.5, true ] ].map(([ colour, start, speed, isInner ]) =>
+        this.cars = [ [ '#b4b8c6', 0, 15 ], [ '#ffb31c', 0.09, 15.4, false, true ], [ '#3a57c8', 0.52, 14 ], [ '#e23a1e', 0.3, 13.5, true ], [ '#22407a', 0.75, 14.5, true, true ] ].map(([ colour, start, speed, isInner, isTaxi ]) =>
         {
-            const mesh = new THREE.Mesh(this.getCar(colour), this.gate.materials.walls)
+            const mesh = new THREE.Mesh(this.getCar(colour, isTaxi), this.gate.materials.walls)
             mesh.castShadow = true
             mesh.visible = false
             mesh.rotation.reorder('YXZ')
@@ -780,6 +1038,8 @@ export class City extends Kit
         this.updatePads(delta)
         this.updateRings(delta)
         this.updateCars(delta)
+        this.updateScreens(delta)
+        this.updateTrain(delta)
         this.updateDrift(delta)
     }
 }

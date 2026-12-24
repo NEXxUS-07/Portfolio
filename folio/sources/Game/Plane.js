@@ -27,7 +27,7 @@ const PLACES = [
     [ 'Circuit', 'circuit', 'Three laps against the clock' ],
     [ 'Bowling', 'bowling', 'Knock the pins down with the bike' ],
     [ 'Bomb Drop', 'timeMachine', 'Bombs away' ],
-    [ 'Neon City', 'city', 'Always night, drifting cars and lanterns', [ 196, - 92 ] ],
+    [ 'Tokyo', 'city', 'Shibuya crossing, green trains and drifting cars', [ 196, - 92 ] ],
     [ 'Rooftops', 'rooftops', 'Jump from roof to roof through the rings' ],
     [ 'Fire canyon', 'desert', 'Races, traps and a volcano', [ 190, 52 ] ],
     [ 'Oasis', 'oasis', 'The quiet side of the canyon' ],

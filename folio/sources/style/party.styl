@@ -487,3 +487,9 @@
     to
         opacity 0
         transform translateY(-110px) scale(1)
+
+// Low screens: room for the buttons under the thumb
+.party-hint
+    @media (max-height: 500px)
+        li:last-child
+            display none

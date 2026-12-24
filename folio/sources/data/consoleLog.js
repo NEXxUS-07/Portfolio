@@ -9,8 +9,7 @@ const text = `
 ╚═══════════════════════╝
 
 ╔═ Credits ═════════════╗
-║ This world is based on the portfolio of Bruno Simon, shared under MIT license.
-║ https://github.com/brunosimon/folio-2025
+║ Built on open source code under the MIT license ⇒ /folio/license.md
 ║ Music by Kounine, CC0 ⇒ https://linktr.ee/Kounine
 ║ Three.js (release: ${THREE.REVISION}) ⇒ https://threejs.org/
 ║ Rapier ⇒ https://rapier.rs/   Howler.js ⇒ https://howlerjs.com/

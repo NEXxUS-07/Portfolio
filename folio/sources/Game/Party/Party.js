@@ -4,6 +4,7 @@ import { Player } from '../Player.js'
 import { Warmup } from '../Warmup.js'
 import { WORLDS } from '../Worlds/Worlds.js'
 import { Crown } from './Crown.js'
+import { Drag } from './Drag.js'
 import { buildRival } from '../World/Props.js'
 import { clamp } from '../utilities/maths.js'
 import { Link } from './Link.js'
@@ -15,7 +16,7 @@ const LATE = 0.14, LATE_SLOW = 1.5      // Seconds behind, so that there is alwa
 const HEIGHT = 0.87                     // From the middle of the bike to the ground
 const COUNTDOWN = 5
 const FLYING = 1
-const PLACES = { scanner: 720, camera: 940, vault: 1160, rooftop: 1400, crown: 1640 }      // Small worlds, from their origin
+const PLACES = { scanner: 720, camera: 940, vault: 1160, rooftop: 1400, crown: 1640, drag: 1900 }      // Small worlds, from their origin
 
 const escape = (text) => String(text).replace(/[&<>"']/g, character => `&#${character.charCodeAt(0)};`)
 
@@ -29,6 +30,14 @@ export class Party
         const { game } = Party
         game.party ??= new Party()
         game.party.show(room)
+    }
+
+    // Straight into a game, from the map or a place of the city
+    static play(name)
+    {
+        const { game } = Party
+        game.party ??= new Party()
+        game.party.play(name)
     }
 
     static get game()
@@ -59,6 +68,7 @@ export class Party
         }, () => this.getSlowState())
 
         this.crown = new Crown(this)
+        this.drag = new Drag(this)
         this.setPanel()
         this.game.inputs.events.on('honk', (action) => { if(action.active && this.isOn) this.link.say({ e: 'honk' }) })
         this.game.ticker.events.on('tick', () => { this.update() }, 12)
@@ -99,14 +109,16 @@ export class Party
                     <div class="more"><button class="private">Private room</button><form class="by-number"><input name="room" inputmode="numeric" pattern="[1-9][0-9]{4}" maxlength="5" placeholder="Friend's number" aria-label="Number of a friend's room"><button type="submit">Join</button></form></div>
                     <p class="error" role="alert"></p>
                     <ul class="list"></ul>
-                    <div class="play"><div><strong>Crown Chase</strong><span>Try it now against computer riders</span></div><button class="crown">Play</button></div>
+                    <div class="play"><div><strong>Crown Chase</strong><span>Try it now against computer riders</span></div><button data-game="crown">Play</button></div>
+                    <div class="play"><div><strong>Tokyo drag race</strong><span>One button, 360 metres</span></div><button data-game="drag">Race</button></div>
                     <p class="note">Riders in your room see your name and where you are. The devices connect directly, so another rider's device can see your internet address.</p>
                 </div>
                 <div class="in">
                     <div class="room"><canvas class="qr" role="img" aria-label="QR code to join this room"></canvas><div><p class="kind"></p><p class="number"></p><button class="copy">Copy the link</button></div></div>
                     <p class="hint">Friends scan the code, or type the number.</p>
                     <ul class="list"></ul>
-                    <div class="play"><div><strong>Crown Chase</strong><span>Keep the crown for 40 seconds while all hunt you</span></div><button class="crown is-main">Play</button></div>
+                    <div class="play"><div><strong>Crown Chase</strong><span>Keep the crown for 40 seconds while all hunt you</span></div><button data-game="crown" class="is-main">Play</button></div>
+                    <div class="play"><div><strong>Tokyo drag race</strong><span>Start at green, change gear at the right moment</span></div><button data-game="drag" class="is-main">Race</button></div>
                     <div class="play"><div><strong>Canyon race</strong><span>First around the fire canyon</span></div><button class="race">Race</button></div>
                     <div class="more"><button class="leave">Leave the room</button></div>
                 </div>
@@ -127,8 +139,8 @@ export class Party
         get('.private').addEventListener('click', () => { this.join({ isPrivate: true }) })
         get('.leave').addEventListener('click', () => { this.leave() })
         this.ui.copy.addEventListener('click', () => { this.share() })
-        for(const button of element.querySelectorAll('.crown'))
-            button.addEventListener('click', () => { this.playCrown() })
+        for(const button of element.querySelectorAll('[data-game]'))
+            button.addEventListener('click', () => { this.play(button.dataset.game) })
         this.ui.race.addEventListener('click', () => { this.callRace() })
         this.ui.emojis.addEventListener('click', (event) =>
         {
@@ -620,9 +632,13 @@ export class Party
         else if(message.e === 'race' && !this.race)
             this.invite(`${peer.name} starts a race`, 'Race!', () => { this.startRace(1 + [ ...this.link.peers.keys() ].indexOf(peer.id) % 3) })
         else if(message.e === 'crown-invite' && this.game.worlds.current?.item.name !== 'crown')
-            this.invite(`${peer.name} starts Crown Chase`, 'Play!', () => { this.enterCrown() })
+            this.invite(`${peer.name} starts Crown Chase`, 'Play!', () => { this.enterGame('crown') })
         else if(message.e === 'crown' || message.e === 'again')
             this.crown.hear(peer.number, message)
+        else if(message.e === 'drag-invite' && this.game.worlds.current?.item.name !== 'drag')
+            this.invite(`${peer.name} starts a drag race`, 'Race!', () => { this.enterGame('drag') })
+        else if(message.e === 'drag' || message.e === 'drag-done' || message.e === 'drag-again')
+            this.drag.hear(peer.number, message)
         else if(message.e === 'finish' && this.race && Number.isFinite(message.t) && message.t > 5 && message.t < 3600)
         {
             rider.finish = message.t
@@ -643,27 +659,28 @@ export class Party
         this.startRace(0)
     }
 
-    playCrown()
+    // "crown" or "drag": a small world, and who is in the room is asked to come
+    play(name)
     {
-        if(this.game.worlds.current?.item.name === 'crown')
+        if(this.game.worlds.current?.item.name === name)
             return this.hide()
         const hasFriends = [ ...this.link.peers.values() ].some(peer => peer.isOpen)
-        if(!this.enterCrown(hasFriends))
+        if(!this.enterGame(name, hasFriends))
             return
         this.hide()
         if(hasFriends)
-            this.link.say({ e: 'crown-invite' })
+            this.link.say({ e: `${name}-invite` })
     }
 
-    enterCrown(isWaiting = false)
+    enterGame(name, isWaiting = false)
     {
         const { worlds, story } = this.game
-        this.crown.isWaiting = isWaiting
+        this[name].isWaiting = isWaiting
         if(!worlds.canMove)
             return false
         this.stopRace()
         story?.isActive && story.stop()
-        return worlds.enter('crown')
+        return worlds.enter(name)
     }
 
     invite(title, label, action)

@@ -1,5 +1,15 @@
 import { clamp } from 'three/src/math/MathUtils.js'
 import { Game } from './Game.js'
+import { Inputs } from './Inputs/Inputs.js'
+
+// Drawn on the pins and in the list of the games
+const ICONS = {
+    flag: '<path d="M6 21V4h12l-3 4 3 4H6"/>', pin: '<circle cx="12" cy="12" r="9"/><path d="M9 8v.1M14 7v.1M12.500 11.500v.1"/>',
+    flame: '<path d="M12 3c1 4 5 5.500 5 10.500a5 5 0 0 1-10 0c0-2 1-3.500 2-4.500 0 2 1 3 2 3 1-3-1-5 1-9z"/>', bolt: '<path fill="currentColor" d="M13 2 5 13.500h6L10 22l9-12h-6z"/>',
+    bomb: '<circle cx="10" cy="14" r="7"/><path d="M15 9l2.500-2.500M19 2.500v2M22 5.500h-2"/>', portal: '<circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="4"/>',
+    roofs: '<path d="M3 21V11h7v10M14 21V5h7v16"/>', crown: '<path d="M3 8l4.500 4L12 5l4.500 7L21 8l-2 11H5z"/>'
+}
+const getIcon = (name) => `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${ICONS[name]}</svg>`
 
 export class Map
 {
@@ -7,22 +17,23 @@ export class Map
         { name: 'Achievements', respawnName: 'achievements', offset: { x: 0, y: -0.005 } },
         { name: 'Altar', respawnName: 'altar', offset: { x: 0, y: -0.025 } },
         { name: 'Behind<br /> the scene', respawnName: 'behindTheScene', offset: { x: 0.005, y: 0 } },
-        { name: 'Bowling', respawnName: 'bowling', offset: { x: -0.04, y: 0.015 } },
+        { name: 'Bowling', icon: 'pin', respawnName: 'bowling', offset: { x: -0.04, y: 0.015 } },
         { name: 'Career', respawnName: 'career', offset: { x: 0, y: -0.03 } },
-        { name: 'Circuit', respawnName: 'circuit', offset: { x: -0.04, y: -0.025 } },
+        { name: 'Circuit', icon: 'flag', respawnName: 'circuit', offset: { x: -0.04, y: -0.025 } },
         { name: 'Cookie', respawnName: 'cookie', offset: { x: -0.01, y: -0.005 } },
         { name: 'Lab', respawnName: 'lab', offset: { x: -0.015, y: 0 } },
         { name: 'Landing', respawnName: 'landing', offset: { x: 0.01, y: 0 } },
         { name: 'Projects', respawnName: 'projects', offset: { x: 0, y: -0.01 } },
         { name: 'Social', respawnName: 'social', offset: { x: -0.005, y: -0.02 } },
-        { name: 'Desert', respawnName: 'desert', offset: { x: 0, y: 0 } },
+        { name: 'Canyon race and bombs', icon: 'flame', respawnName: 'desert', offset: { x: 0.05, y: -0.015 } },
         { name: 'Oasis', respawnName: 'oasis', offset: { x: 0, y: 0 } },
-        { name: 'Neon City', respawnName: 'city', offset: { x: 0, y: 0 } },
-        { name: 'Rooftops', respawnName: 'rooftops', offset: { x: 0, y: 0 } },
+        { name: 'Tokyo', respawnName: 'city', offset: { x: 0, y: 0 } },
+        { name: 'Rooftop jumps', icon: 'roofs', respawnName: 'rooftops', offset: { x: 0, y: 0 } },
+        { name: 'Drag race', icon: 'bolt', respawnName: 'dragRace', offset: { x: 0, y: 0 } },
         { name: 'Airfield', respawnName: 'airfield', offset: { x: 0.03, y: 0 } },
         { name: 'Lighthouse', respawnName: 'lighthouse', offset: { x: 0, y: 0 } },
-        { name: 'Project worlds', respawnName: 'worlds', offset: { x: 0.005, y: 0 } },
-        { name: 'Bomb Drop', respawnName: 'timeMachine', offset: { x: 0, y: 0 } },
+        { name: 'Project worlds', icon: 'portal', respawnName: 'worlds', offset: { x: -0.005, y: 0.02 } },
+        { name: 'Bomb drop', icon: 'bomb', respawnName: 'timeMachine', offset: { x: 0, y: 0 } },
     ]
 
     constructor()
@@ -70,7 +81,7 @@ export class Map
 
             // HTML
             const html = /* html */`
-                <div class="pin"></div>
+                <div class="pin">${item.icon ? getIcon(item.icon) : ''}</div>
                 <div class="name-container">
                     <div class="name">${item.name}</div>
                 </div>
@@ -78,6 +89,7 @@ export class Map
 
             const element = document.createElement('div')
             element.classList.add('location')
+            element.classList.toggle('is-game', !!item.icon)
             element.innerHTML = html
             element.style.left = `${(mapPosition.x + item.offset.x)* 100}%`
             element.style.top = `${(mapPosition.y + item.offset.y)* 100}%`
@@ -85,21 +97,58 @@ export class Map
             
             this.element.append(element)
 
+            // With a finger: the first tap shows the name, the second one goes there
             element.addEventListener('click', () =>
             {
-                this.game.player.respawn(item.respawnName, () =>
-                {
-                    this.game.view.focusPoint.isTracking = true
-                })
-                this.game.modals.close()
+                if(this.game.inputs.mode === Inputs.MODE_TOUCH && this.selected !== element)
+                    return this.select(element)
+                this.go(item)
             })
         }
+        this.setGames()
+    }
+
+    select(element)
+    {
+        this.selected?.classList.remove('is-selected')
+        this.selected = element
+        element.classList.add('is-selected')
+    }
+
+    go(item)
+    {
+        this.game.player.respawn(item.respawnName, () =>
+        {
+            this.game.view.focusPoint.isTracking = true
+        })
+        this.game.modals.close()
+    }
+
+    // All the games beside the map
+    setGames()
+    {
+        const list = this.modal.element.querySelector('.js-map-games')
+        const add = (name, icon, action) =>
+        {
+            const button = document.createElement('button')
+            button.innerHTML = `${getIcon(icon)}<span>${name}</span>`
+            button.addEventListener('click', action)
+            list.append(button)
+        }
+        for(const item of this.locations.items)
+            if(item.icon)
+                add(item.name, item.icon, () => { this.go(item) })
+        add('Crown Chase', 'crown', async () =>
+        {
+            this.game.modals.close()
+            ;(await import('./Party/Party.js')).Party.play('crown')
+        })
     }
     
     // Names and positions, for the mini map
     getPlaces()
     {
-        return Map.LOCATIONS.map(item => ({ name: item.name.replace(/<br \/>/g, ''), position: this.game.respawns.getByName(item.respawnName).position }))
+        return Map.LOCATIONS.map(item => ({ name: item.name.replace(/<br \/>/g, ''), isGame: !!item.icon, position: this.game.respawns.getByName(item.respawnName).position }))
     }
 
     setPlayer()

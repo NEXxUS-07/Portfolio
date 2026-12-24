@@ -1,4 +1,4 @@
-// Builds world/areas/areas-compressed.glb from the original folio-2025 model:
+// Builds world/areas/areas-compressed.glb from the model of the first island:
 // name letters, career timeline and social sculptures.
 // Usage: node scripts/areas.mjs <original areas-compressed.glb> <output.glb>
 import fs from 'node:fs'

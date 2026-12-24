@@ -60,31 +60,50 @@
     @media (max-height: 500px)
         bottom calc(20px + env(safe-area-inset-bottom))
 
+    // Dark and red discs with a thin line inside, like the panels
     button
-        width 64px
-        height 64px
+        display flex
+        align-items center
+        justify-content center
+        position relative
+        width 62px
+        height 62px
         border-radius 50%
-        background #1d1721cc
-        border 3px solid #ffffff99
+        background radial-gradient(ellipse at top left, #3a3044e6, #1d1721e6)
         color #ffffff
-        font-family "Nunito", sans-serif
-        font-size 13px
-        font-weight 800
         pointer-events auto
         touch-action none
         user-select none
         -webkit-user-select none
         -webkit-touch-callout none
+        transition transform 0.1s
+
+        &::after
+            content ''
+            position absolute
+            inset 4px
+            border 1px solid alpha(#ffceca, 0.45)
+            border-radius 50%
+            pointer-events none
+
+        svg
+            width 32px
+            height 32px
+            pointer-events none
 
         &.is-held
-            background #ffffff
+            transform scale(0.92)
+            background #ffceca
             color #1d1721
 
     .boost
         width 84px
         height 84px
-        font-size 16px
-        background #d1441fe6
+        background radial-gradient(ellipse at top right, #ff5a26, #8f1530)
+
+        svg
+            width 48px
+            height 48px
 
     .jump
         grid-column 2

@@ -8,7 +8,7 @@ const NEAR = 75             // Metres before the coast where the city starts to 
 const FAR = 130
 
 /**
- * Neon City only exists once the bike comes near: its code, buildings and lights are in a separate file.
+ * Tokyo only exists once the bike comes near: its code, buildings and lights are in a separate file.
  * The materials are here, so their shaders are built behind the loading screen and nothing freezes on arrival.
  */
 export class CityGate
@@ -58,11 +58,14 @@ export class CityGate
             // Windows
             const isShop = seed.y.greaterThan(1)
             const share = isShop.select(seed.y.sub(1), seed.y).toVar()
-            const cell = uv().div(vec2(1.55, 1.9)).toVar()
+            // Three kinds: squares, long bands, and narrow ones
+            const style = seed.x.mul(5.3).fract().toVar()
+            const isBand = style.greaterThan(0.62), isNarrow = style.lessThan(0.28)
+            const cell = uv().div(isBand.select(vec2(3.1, 2.3), isNarrow.select(vec2(1.05, 1.9), vec2(1.55, 1.9)))).toVar()
             const id = cell.floor().add(seed.x.mul(97).round())
             const random = id.dot(vec2(12.9898, 78.233)).sin().mul(43758.5453).fract().toVar()
             const inside = cell.fract().sub(0.5).abs().toVar()
-            const isWindow = share.greaterThan(0.01).and(inside.x.lessThan(0.36)).and(inside.y.lessThan(0.3))
+            const isWindow = share.greaterThan(0.01).and(inside.x.lessThan(isBand.select(0.47, 0.34))).and(inside.y.lessThan(isBand.select(0.24, 0.3)))
             const pane = random.div(share.max(0.01)).toVar()
             const tint = pane.lessThan(0.62).select(color('#ffb765'), pane.lessThan(0.86).select(color('#fff0d2'), color('#7fd4ff')))
             const lit = tint.mul(pane.mul(0.5).add(0.45)).mul(inside.y.mul(- 0.9).add(1.1))

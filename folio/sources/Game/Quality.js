@@ -14,13 +14,13 @@ export class Quality
 {
     static STORAGE_KEY = 'ride-graphics'
 
-    // The two settings of folio-2025: High on computers, Low on phones
+    // Two settings: High on computers, Low on phones
     static TIERS = [
         { name: 'Low',  ratio: 2, pixels: 2.1e6, shadows: 512, focus: false },
         { name: 'High', ratio: 2, pixels: 8.3e6, shadows: 2048, focus: true }
     ]
 
-    // Phones, as in folio-2025, leave out the soft top and bottom: it reads the picture 25 times for every pixel
+    // Phones leave out the soft top and bottom: it reads the picture 25 times for every pixel
     static MOBILE_TIERS = [
         { name: 'Low',  ratio: 2, pixels: 2.1e6, shadows: 512, focus: false },
         { name: 'High', ratio: 2, pixels: 3.5e6, shadows: 1024, focus: false }
