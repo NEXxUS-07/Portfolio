@@ -19,6 +19,7 @@ export class CityGate
         this.city = null
         this.loading = null
 
+        this.wetness = uniform(0)
         this.setMaterials()
         this.setSamples()
         this.game.ticker.events.on('tick', () => { this.update() }, 10)
@@ -77,12 +78,12 @@ export class CityGate
             // Rain on the streets: the signs in the puddles
             const { xz } = positionWorld
             const view = cameraPosition.sub(positionWorld).normalize()
-            const wet = texture(perlin, xz.mul(0.045)).r.smoothstep(0.4, 0.75)
+            const wet = texture(perlin, xz.mul(0.045)).r.smoothstep(this.wetness.mul(- 0.3).add(0.4), this.wetness.mul(- 0.35).add(0.75))
             const hue = texture(perlin, xz.mul(0.017).add(0.37)).r.toVar()
             const streak = texture(perlin, xz.mul(vec2(0.11, 0.09)).add(ticker.elapsedUniform.mul(0.004))).r
             const shine = mix(mix(color('#ff2a66'), color('#ff9a3c'), hue.smoothstep(0.35, 0.5)), color('#2fa8ff'), hue.smoothstep(0.52, 0.62))
-            const mirror = view.y.oneMinus().clamp(0, 1).pow(1.6).mul(wet.mul(0.7).add(0.3)).mul(streak.smoothstep(0.2, 0.8))
-            const road = result.rgb.mul(wet.mul(- 0.25).add(1.15)).add(shine.mul(mirror).mul(0.3).mul(fog.strength.oneMinus()))
+            const mirror = view.y.oneMinus().clamp(0, 1).pow(1.6).mul(wet.mul(0.7).add(0.3)).mul(mix(streak.smoothstep(0.2, 0.8), float(0.75), this.wetness.mul(0.6)))
+            const road = result.rgb.mul(wet.mul(- 0.25).add(1.15)).add(shine.mul(mirror).mul(this.wetness.mul(0.25).add(0.3)).mul(fog.strength.oneMinus()))
             result.rgb.assign(seed.y.lessThan(- 1.5).select(mix(paint, fog.color, fog.strength), seed.y.lessThan(- 0.5).select(road, result.rgb)))
 
             result.rgb.assign(mix(result.rgb, vec3(3, 0.35, 0.25), open(positionWorld.y.greaterThan(this.bike.height))))

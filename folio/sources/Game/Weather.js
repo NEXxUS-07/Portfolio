@@ -171,6 +171,9 @@ export class Weather
                         value = lerp(value, target, this.biomes[name].strength)
                 }
                 
+                if(this.game.climate)
+                    value = this.game.climate.apply(property.name, value)
+
                 if(this.override.strength > 0 && property.overrideValue !== null)
                 {
                     value = lerp(value, property.overrideValue, this.override.strength)

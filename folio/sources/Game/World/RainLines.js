@@ -170,6 +170,7 @@ export class RainLines
 
         this.thickness = uniform(0.015)
         this.elevation = uniform(20)
+        this.right = uniform(vec2(0.707, - 0.707))
         this.incline = uniform(0.2)
         this.size = uniform(this.game.view.optimalArea.radius * 2)
         this.center = uniform(vec2())
@@ -193,7 +194,7 @@ export class RainLines
             newPosition.xz.addAssign(this.center)
 
             // Thickness
-            newPosition.xz.addAssign(tangent.mul(offset.x.mul(this.thickness)))
+            newPosition.xz.addAssign(this.right.mul(offset.x.mul(this.thickness)))
 
             // Elevation
             const progress = this.localTime.add(random).mod(1)
@@ -220,6 +221,10 @@ export class RainLines
         this.mesh.frustumCulled = false
         this.mesh.renderOrder = 1
         this.game.scene.add(this.mesh)
+        // Half the drops on phones
+        const update = () => { this.geometry.setDrawRange(0, this.count * 6 * (this.game.quality.level === 0 ? 1 : 0.45) | 0) }
+        update()
+        this.game.quality.events.on('change', update)
     }
 
     update()
@@ -235,6 +240,11 @@ export class RainLines
         if(this.mesh.visible)
         {
             this.center.value.set(this.game.view.optimalArea.position.x, this.game.view.optimalArea.position.z)
+            // Seen from its flat side by any camera, a bit thicker behind the bike
+            const { matrixWorld } = this.game.view.camera
+            const x = matrixWorld.elements[0], z = matrixWorld.elements[2], length = Math.hypot(x, z) || 1
+            this.right.value.set(x / length, z / length)
+            this.thickness.value = lerp(0.015, 0.03, this.game.view.chase.amount)
             this.localTime.value += this.game.ticker.deltaScaled * this.speed
 
             // Achievement

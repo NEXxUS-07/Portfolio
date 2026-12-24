@@ -14,7 +14,7 @@ export const WORLDS = [
     { name: 'scanner', title: 'Scanner lab', project: 'SkinFair AI', colour: '#2fe0c0', x: 88, z: 31, load: () => import('./ScannerLab.js') },
     { name: 'camera', title: 'Giant camera', project: 'NEXXSNAP', colour: '#ffb02e', x: 83, z: 36.5, load: () => import('./GiantCamera.js') },
     { name: 'vault', title: 'Hacker vault', project: 'Security tools', colour: '#b46bff', x: 80, z: 44, load: () => import('./HackerVault.js') },
-    { name: 'rooftop', title: 'Rooftop', project: null, load: () => import('./Rooftop.js') }
+    { name: 'rooftop', title: 'GLITCH', project: null, load: () => import('./Rooftop.js') }
 ]
 
 /**
@@ -147,10 +147,8 @@ export class Worlds
     {
         const element = this.game.domElement.querySelector('.js-world')
         const get = (name) => element.querySelector(`.js-world-${name}`)
-        this.hud = { element, title: get('title'), goal: get('goal'), dots: get('dots'), leave: get('leave'), card: get('card'), cardTitle: get('card-title'), cardText: get('card-text'), facts: get('facts'), open: get('open'), stay: get('stay'), out: get('out'), flash: get('flash') }
+        this.hud = { element, title: get('title'), goal: get('goal'), dots: get('dots'), leave: get('leave'), card: get('card'), cardTitle: get('card-title'), cardText: get('card-text'), facts: get('facts'), actions: get('actions'), hearts: get('hearts'), flash: get('flash') }
         this.hud.leave.addEventListener('click', () => { this.leave() })
-        this.hud.out.addEventListener('click', () => { this.leave() })
-        this.hud.stay.addEventListener('click', () => { this.hud.card.classList.remove('is-visible') })
         element.addEventListener('keydown', (event) => { if(event.code === 'Space') event.preventDefault() })
         for(const button of this.game.domElement.querySelectorAll('[data-world]'))
             button.addEventListener('click', () => { button.blur(); this.game.menu.close(); this.enter(button.dataset.world) })
@@ -273,6 +271,7 @@ export class Worlds
         this.show(false)
         world.group.visible = true
         hud.card.classList.remove('is-visible')
+        hud.element.classList.remove('is-card')
         hud.title.textContent = world.item.title
         hud.element.classList.add('is-visible')
         document.documentElement.classList.add('is-in-world')
@@ -353,20 +352,66 @@ export class Worlds
         game.audio.groups.get('fanfare')?.play()
         game.haptics?.play('win')
         game.world.confetti?.pop(game.player.position.clone())
-        hud.cardTitle.textContent = card.title
-        hud.cardText.textContent = card.text
-        hud.facts.replaceChildren(...card.facts.map(([ value, text ]) =>
+        card.buttons ??= [ { label: card.label ?? 'Open the project', href: card.link, isMain: true }, { label: 'Keep riding' }, { label: 'Leave', action: () => { this.leave() } } ]
+        gsap.delayedCall(1.1, () => { if(this.current === world) this.showCard(card) })
+        return isNew
+    }
+
+    // "facts" are [ name, text, link ], "buttons" are { label, isMain, href, download, action }
+    showCard({ title, text, facts, buttons, isGold = false })
+    {
+        const { hud } = this
+        hud.cardTitle.textContent = title
+        hud.cardText.textContent = text
+        hud.facts.replaceChildren(...facts.map(([ value, line, href ]) =>
         {
             const item = document.createElement('li')
             const strong = document.createElement('strong')
             strong.textContent = value
-            item.append(strong, text)
+            item.append(strong)
+            if(href)
+            {
+                const link = document.createElement('a')
+                link.href = href
+                link.textContent = line
+                link.target = '_blank'
+                link.rel = 'noreferrer'
+                item.append(link)
+            }
+            else
+                item.append(line)
             return item
         }))
-        hud.open.href = card.link
-        hud.open.textContent = card.label ?? 'Open the project'
-        gsap.delayedCall(1.1, () => { if(this.current === world) hud.card.classList.add('is-visible') })
-        return isNew
+        hud.actions.replaceChildren(...buttons.map(({ label, isMain, href, download, action }) =>
+        {
+            const button = document.createElement(href ? 'a' : 'button')
+            button.textContent = label
+            button.classList.toggle('is-main', !!isMain)
+            if(download)
+                button.download = download
+            else if(href)
+            {
+                button.target = '_blank'
+                button.rel = 'noreferrer'
+            }
+            if(href)
+                button.href = href
+            else
+                button.addEventListener('click', () => { this.hideCard(); action?.() })
+            return button
+        }))
+        hud.card.classList.toggle('is-gold', isGold)
+        hud.element.classList.toggle('is-card', !this.current)
+        hud.element.classList.add('is-visible')
+        hud.card.classList.add('is-visible')
+    }
+
+    hideCard()
+    {
+        const { hud } = this
+        hud.card.classList.remove('is-visible')
+        if(!this.current)
+            hud.element.classList.remove('is-visible')
     }
 
     /**

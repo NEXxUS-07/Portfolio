@@ -1,14 +1,24 @@
-"""Neon Rider: the track of the city, made from nothing but sums. Loops without a gap.
+"""The tracks made for this world, from nothing but sums. They loop without a gap.
 
-    python3 folio/scripts/music.py            ( needs numpy and ffmpeg )
+    python3 folio/scripts/music.py NeonRider|FullThrottle|DeepPacket            ( needs numpy and ffmpeg )
 """
-import os, subprocess
+import os, subprocess, sys
 import numpy as np
 
-SR, BPM = 44100, 118
-BEAT = 60 / BPM; BARS = 36; N = int(BARS * 4 * BEAT * SR)
-OUT = os.path.join(os.path.dirname(os.path.abspath(__file__)), '../../world/sounds/musics/NeonRider.mp3')
-rng = np.random.default_rng(29)
+AM = [(45, [57, 60, 64, 71]), (41, [57, 60, 65, 69]), (48, [55, 60, 64, 71]), (43, [55, 59, 62, 69])]     # Am9 F C^7 Gadd9
+EM = [(40, [52, 55, 59, 64]), (41, [53, 57, 60, 65]), (40, [52, 55, 59, 62]), (38, [50, 53, 57, 65])]     # Em F Em7 Dm: low and tense
+DM = [(38, [53, 57, 60, 64]), (38, [53, 57, 62, 64]), (34, [53, 58, 62, 65]), (43, [55, 58, 62, 65])]     # Dm9 Bb Gm7
+# Tempo, bars, chords, notes of the line, parts with a line, quiet parts, brightness of the bass, kicks on every beat, seed
+SONGS = {
+    'NeonRider': (118, 36, AM, [76, 72, 71, 69, 65, 64], (2, 3, 6, 7, 8), (5,), 520, True, 29),
+    'FullThrottle': (152, 32, EM, [76, 77, 74, 71, 72, 64], (3, 5, 7), (), 1100, True, 7),
+    'DeepPacket': (96, 24, DM, [74, 77, 72, 69, 65, 62], (2, 4), (3,), 420, False, 13)
+}
+NAME = sys.argv[1] if len(sys.argv) > 1 else 'NeonRider'
+BPM, BARS, chords, KOTO, LEADS, QUIET, TOP, FOUR, SEED = SONGS[NAME]
+SR = 44100; BEAT = 60 / BPM; N = int(BARS * 4 * BEAT * SR)
+OUT = os.path.join(os.path.dirname(os.path.abspath(__file__)), '../../world/sounds/musics', NAME + '.mp3')
+rng = np.random.default_rng(SEED)
 mix = np.zeros((N, 2)); wet = np.zeros((N, 2)); duck = np.ones(N)
 hz = lambda m: 440 * 2 ** ((m - 69) / 12)
 
@@ -22,17 +32,15 @@ def saw(f, n, top, phase=0.0):                 # Band limited, "top": brightness
 def env(n, a, d, s, r):
     t = np.arange(n) / SR; e = np.minimum(1, t / a) * (s + (1 - s) * np.exp(-t / d)); m = int(r * SR); e[-m:] *= np.linspace(1, 0, m); return e
 
-chords = [(45, [57, 60, 64, 71]), (41, [57, 60, 65, 69]), (48, [55, 60, 64, 71]), (43, [55, 59, 62, 69])]     # Am9 F C^7 Gadd9
-KOTO = [76, 72, 71, 69, 65, 64]                 # Notes of the Japanese "in" scale over Am
 kick_n = int(.34 * SR); t = np.arange(kick_n) / SR
 kick = np.sin(2 * np.pi * (46 * t + 7.2 * (1 - np.exp(-t * 32)))) * np.exp(-t * 9) + .25 * rng.normal(size=kick_n) * np.exp(-t * 400)
 t = np.arange(int(.26 * SR)) / SR; noise = rng.normal(size=len(t)); snare = (noise - np.convolve(noise, np.ones(9) / 9, 'same')) * np.exp(-t * 17) * .55 + np.sin(2 * np.pi * 190 * t) * np.exp(-t * 26) * .6
 t = np.arange(int(.06 * SR)) / SR; hat = np.diff(rng.normal(size=len(t) + 1)) * np.exp(-t * 80)
 for bar in range(BARS):
     part = bar // 4; root, notes = chords[bar % 4]; b0 = bar * 4
-    full = part not in (0, 5); lead = part in (2, 3, 6, 7, 8); quiet = part == 5
+    full = part not in (0, *QUIET); lead = part in LEADS; quiet = part in QUIET
     for b in range(4):
-        if not quiet:
+        if not quiet and (FOUR or b % 2 == 0):
             add(mix, b0 + b, kick, .8); i = int((b0 + b) * BEAT * SR); m = int(.3 * SR); duck[i:i + m] = np.minimum(duck[i:i + m], .35 + .65 * np.linspace(0, 1, len(duck[i:i + m])) ** .7)
         if b % 2 and full: add(mix, b0 + b, snare, .5); add(wet, b0 + b, snare, .22)
     if part:
@@ -40,7 +48,7 @@ for bar in range(BARS):
     if not quiet:
         for s in range(8):                      # Driving bass in eighths
             n = int(BEAT * .5 * SR * .92); note = root - 12 + (12 if s in (3, 6) else 0)
-            add(mix, b0 + s / 2, saw(hz(note), n, 520 + 60 * part) * env(n, .004, .16, .45, .02), .34)
+            add(mix, b0 + s / 2, saw(hz(note), n, TOP + 60 * part) * env(n, .004, .16, .45, .02), .34)
     n = int(4 * BEAT * SR)
     for j, m in enumerate(notes):               # Wide pad
         for det, pan in ((-.06, -.8), (.06, .8)):

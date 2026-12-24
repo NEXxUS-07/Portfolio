@@ -44,6 +44,18 @@
             font-weight 700
             line-height 1.3
 
+    .hearts
+        color #ff6a7c !important
+        font-size 21px !important
+        letter-spacing 2px
+        line-height 1 !important
+
+        &:empty
+            display none
+
+    &.is-card .head
+        display none
+
     .leave
         red-button()
 
@@ -121,6 +133,19 @@
             color #d5ff95
             font-weight 800
 
+        li a
+            margin-left 10px
+            color #ffffff
+
+        &.is-gold
+            background radial-gradient(ellipse at top left, #6b4a1c, #1d1721 75%)
+
+            &::before
+                border-color #ffd98a
+
+            strong
+                color #ffd98a
+
     .actions
         position relative
         display flex
@@ -178,3 +203,12 @@ html.is-in-world
         opacity 0
         visibility hidden
         pointer-events none
+
+// The story shows its goal, also in the plane
+html.is-in-story.input-filter-flying .mission
+    z-index 13
+    opacity 1
+    pointer-events auto
+
+html.is-in-story .plane .hint
+    display none

@@ -12,6 +12,7 @@ export class Options
         this.setQuality()
         this.setControls()
         this.setRadio()
+        this.setWeather()
         this.setHaptics()
         this.setGhosts()
         this.setRespawn()
@@ -58,6 +59,14 @@ export class Options
         const text = element.querySelector('span')
         this.game.radio.onChange(() => { text.textContent = this.game.radio.title })
         element.addEventListener('click', () => { this.game.radio.next() })
+    }
+
+    setWeather()
+    {
+        const element = this.element.querySelector('.js-weather-toggle')
+        const text = element.querySelector('span')
+        this.game.menu.items.get('options').events.on('open', () => { text.textContent = this.game.climate.title })
+        element.addEventListener('click', () => { this.game.climate.toggle(); text.textContent = this.game.climate.title })
     }
 
     // Only where the phone can do it

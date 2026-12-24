@@ -22,7 +22,7 @@ export class Missions
         this.title = this.element.querySelector('.js-mission-title')
         this.sub = this.element.querySelector('.js-mission-sub')
         this.list = this.game.menu.items.get('garage').contentElement.querySelector('.js-missions')
-        this.element.addEventListener('click', () => { this.game.menu.open('garage') })
+        this.element.addEventListener('click', () => { this.game.story?.isActive ? this.game.story.press() : this.game.menu.open('garage') })
         this.element.addEventListener('keydown', (event) => { event.preventDefault() })
 
         this.setEvents()
@@ -150,6 +150,7 @@ export class Missions
 
         const { world, view, terrain, player } = this.game
         const { position } = player
+        const story = this.game.story?.isActive ? this.game.story : null
         const isBusy = view.chase.isRacing || !!world.arena?.mode
         if(isBusy !== this.wasBusy)
         {
@@ -157,6 +158,13 @@ export class Missions
             this.element.classList.toggle('is-busy', isBusy)
         }
         this.element.classList.add('is-visible')
+        if(story)
+        {
+            this.element.classList.remove('is-over')
+            if(this.title.textContent !== story.title)
+                this.title.textContent = story.title
+            return this.point(story.target, story.text, true)
+        }
         const mission = this.current
         if(!mission)
             return
@@ -177,25 +185,32 @@ export class Missions
         if(mission !== this.current || isBusy)
             return
 
-        let text = mission.help
-        if(this.target)
+        this.point(this.target, mission.help, false, mission.count ? `${this.seen.size} of ${mission.count} · ` : '')
+    }
+
+    // The arrow and the second line
+    point(target, help, isBoth = false, before = '')
+    {
+        const { view, plane } = this.game
+        const position = plane?.isActive ? plane.position : this.game.player.position
+        let text = help
+        if(target)
         {
-            const x = this.target.x - position.x, z = this.target.z - position.z
+            const x = target.x - position.x, z = target.z - position.z
             const distance = Math.hypot(x, z)
             const isFar = distance > 14
             this.arrow.classList.toggle('is-hidden', !isFar)
             if(isFar)
             {
                 // Up on the screen is away from the camera
-                const theta = view.chase.theta ?? view.spherical.theta
+                const theta = plane?.isActive ? plane.cameraYaw - Math.PI / 2 : view.chase.theta ?? view.spherical.theta
                 this.arrow.style.transform = `rotate(${Math.atan2(x, - z) + theta}rad)`
-                text = `${Math.round(distance)} m`
+                text = isBoth ? `${help} · ${Math.round(distance)} m` : `${Math.round(distance)} m`
             }
         }
         else
             this.arrow.classList.add('is-hidden')
-        if(mission.count)
-            text = `${this.seen.size} of ${mission.count} · ${text}`
+        text = before + text
         if(text !== this.lastText)
             this.sub.textContent = this.lastText = text
     }

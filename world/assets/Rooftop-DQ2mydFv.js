@@ -1,1 +1,0 @@
-import{t as e}from"./World-BAES-B0H.js";var t=class extends e{constructor(e,t){super(e,t,[0,0,1400],{spawn:[-20,0,0],fog:{a:`#000`,b:`#000`,near:20,far:60}})}async build(){this.addGround(50,50)}};export{t as default};

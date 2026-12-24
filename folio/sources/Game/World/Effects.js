@@ -225,7 +225,10 @@ export class Effects
         const biome = game.terrain.getBiome(game.view.place.x, game.view.place.z)
         const wanted = biome.desert + biome.city * 0.6
         air.land = biome.desert > 0.5 ? 'desert' : null
-        air.strength += (wanted * 0.22 - air.strength) * Math.min(1, delta * 1.5)
+        const { climate, worlds } = game
+        const dust = worlds?.current ? 0 : climate?.dust ?? 0
+        const grains = dust * (climate?.grains ?? 1)
+        air.strength += (Math.max(worlds?.current ? 0 : wanted * 0.22, grains) - air.strength) * Math.min(1, delta * 1.5)
         air.amount.value = air.strength
         air.mesh.visible = air.strength > 0.01
         if(!air.mesh.visible)
@@ -233,10 +236,18 @@ export class Effects
         const wind = game.weather.wind.value
         air.color.value.setRGB(3 - biome.city * 1.1, 0.9, 0.15 + biome.city * 1.2)       // Embers in the canyon, cherry petals in the city
         air.scale.value = 0.045 + biome.city * 0.035
+        if(dust > 0.02)
+        {
+            // Sand: the colour of the fog, a bit lighter
+            const { colorA } = game.fog
+            const k = Math.min(1, dust * 2)
+            air.color.value.lerp((this.sand ??= new THREE.Color()).copy(colorA.value).multiplyScalar(1.25).addScalar(0.05), k)
+            air.scale.value += dust * 0.03
+        }
         air.time.value += delta
-        air.travel.value.x += delta * (1 + wind * 3)
-        air.travel.value.y += delta * 1.5
-        air.travel.value.z += delta * (0.5 + wind * 2)
+        air.travel.value.x += delta * (1 + wind * 3 + dust * 15)
+        air.travel.value.y += delta * (1.5 - dust)
+        air.travel.value.z += delta * (0.5 + wind * 2 + dust * 6)
 
         const { camera, optimalArea, chase, focusPoint } = game.view
         const k = chase.amount * 0.55

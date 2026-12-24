@@ -435,6 +435,8 @@ export class Lightnings
 
         gsap.delayedCall(this.anticipationParticles.duration, () =>
         {
+            this.game.climate?.strike()
+
             // Sound
             this.sounds.near[Math.floor(Math.random() * this.sounds.near.length)].play(coordinates)
 
@@ -485,6 +487,7 @@ export class Lightnings
                 const rng = alea(this.currentSecond + 999)
                 if(rng() < this.hitChances)
                 {
+                    this.game.climate?.strike()
                     this.sounds.distant[Math.floor(Math.random() * this.sounds.distant.length)].play()
                 }
             }

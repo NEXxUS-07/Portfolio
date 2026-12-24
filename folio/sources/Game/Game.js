@@ -21,6 +21,7 @@ import { Culling } from './Culling.js'
 import { Fog } from './Fog.js'
 import { DayCycles } from './Cycles/DayCycles.js'
 import { Weather } from './Weather.js'
+import { Climate } from './Climate.js'
 import { Noises } from './Noises.js'
 import { Wind } from './Wind.js'
 import { Terrain } from './Terrain.js'
@@ -237,6 +238,7 @@ export class Game
         this.tour = new Tour()
         this.plane = new Plane()
         this.worlds = new Worlds()
+        this.climate = new Climate()
 
         // Pre-render if quality high
         if(this.quality.level === 0 && this.rendering.renderer.backend.isWebGPUBackend)
