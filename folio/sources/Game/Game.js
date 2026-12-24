@@ -57,6 +57,9 @@ import { Map } from './Map.js'
 import { Stunts } from './Stunts.js'
 import { Missions } from './Missions.js'
 import { Garage } from './Garage.js'
+import { Tour } from './Tour.js'
+import { Radio } from './Radio.js'
+import { Haptics } from './Haptics.js'
 import { Studio } from './Studio.js'
 import { Controls } from './Inputs/Controls.js'
 import { MiniMap } from './MiniMap.js'
@@ -120,11 +123,11 @@ export class Game
             [ 'paletteTexture',             `palette.${compressedTextureExtension}${cb}`,                   compressedTextureFormat, (resource) => { resource.minFilter = THREE.NearestFilter; resource.magFilter = THREE.NearestFilter; resource.generateMipmaps = false; resource.colorSpace = THREE.SRGBColorSpace; } ],
 
         ])
-        this.options = new Options()
         this.respawns = new Respawns(import.meta.env.VITE_PLAYER_SPAWN || 'landing')
         this.view = new View()
         this.stick = new Stick()
         this.controls = new Controls()
+        this.radio = new Radio()
         this.rendering.setPostprocessing()
         this.rendering.start()
         this.reveal = new Reveal()
@@ -166,7 +169,7 @@ export class Game
                 [ 'bikeColorTexture', 'bike/color.webp?cb=1', 'texture', (resource) => { resource.flipY = false; resource.colorSpace = THREE.SRGBColorSpace; resource.anisotropy = 8 } ],
                 [ 'bikeSurfaceTexture', 'bike/orm.webp?cb=1', 'texture', (resource) => { resource.flipY = false; resource.anisotropy = 4 } ],
                 [ 'bikeDecalsTexture', 'bike/decals.webp?cb=1', 'texture', (resource) => { resource.flipY = false; resource.colorSpace = THREE.SRGBColorSpace; resource.anisotropy = 16 } ],
-                [ 'terrainTexture', 'terrain/terrain-large.png?cb=4', 'texture', (resource) => { resource.flipY = false; resource.minFilter = THREE.LinearFilter; resource.magFilter = THREE.LinearFilter; resource.generateMipmaps = false } ],
+                [ 'terrainTexture', 'terrain/terrain-large.png?cb=6', 'texture', (resource) => { resource.flipY = false; resource.minFilter = THREE.LinearFilter; resource.magFilter = THREE.LinearFilter; resource.generateMipmaps = false } ],
                 [ 'floorSlabsTexture',                     `floor/slabs.${compressedTextureExtension}`,                                     compressedTextureFormat, (resource) => { resource.wrapS = THREE.RepeatWrapping; resource.wrapT = THREE.RepeatWrapping; resource.minFilter = THREE.LinearFilter; resource.magFilter = THREE.LinearFilter; resource.generateMipmaps = false } ],
                 [ 'birchTreesVisualModel',                 `birchTrees/birchTreesVisual${compressedModelSuffix}.glb${cb}`,                       'gltf' ],
                 [ 'birchTreesReferencesModel',             `birchTrees/birchTreesReferences${compressedModelSuffix}.glb${cb}`,                   'gltf' ],
@@ -201,7 +204,7 @@ export class Game
             }
         )
 
-        const heightsPromise = fetch('terrain/heights.bin?cb=4').then(response => response.arrayBuffer())
+        const heightsPromise = fetch('terrain/heights.bin?cb=6').then(response => response.arrayBuffer())
         const [ newResources, RAPIER, terrainHeights ] = await Promise.all([ resourcesPromise, rapierPromise, heightsPromise ])
         this.RAPIER = RAPIER
         this.resources = { ...newResources, ...this.resources, terrainHeights }
@@ -224,9 +227,12 @@ export class Game
         // this.monitoring = new Monitoring()
         this.world.step(1)
         this.overlay = new Overlay()
+        this.haptics = new Haptics()
+        this.options = new Options()
         this.missions = new Missions()
         this.garage = new Garage()
         this.studio = new Studio()
+        this.tour = new Tour()
 
         // Pre-render if quality high
         if(this.quality.level === 0 && this.rendering.renderer.backend.isWebGPUBackend)

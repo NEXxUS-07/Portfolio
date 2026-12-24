@@ -3,7 +3,7 @@ import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'
 
 // Low poly objects for the desert, the snow land and the map editor.
 // Every object stands on y = 0. Forward is +x. Colors are stored in the vertices.
-const part = (geometry, color, position = [ 0, 0, 0 ], rotation = [ 0, 0, 0 ], scale = [ 1, 1, 1 ]) =>
+export const part = (geometry, color, position = [ 0, 0, 0 ], rotation = [ 0, 0, 0 ], scale = [ 1, 1, 1 ]) =>
 {
     const g = geometry.index ? geometry.toNonIndexed() : geometry
     g.applyMatrix4(new THREE.Matrix4().compose(new THREE.Vector3(...position), new THREE.Quaternion().setFromEuler(new THREE.Euler(...rotation)), new THREE.Vector3(...scale)))
@@ -16,10 +16,10 @@ const part = (geometry, color, position = [ 0, 0, 0 ], rotation = [ 0, 0, 0 ], s
     g.setAttribute('color', new THREE.BufferAttribute(colors, 3))
     return g
 }
-const box = (w, h, d, ...rest) => part(new THREE.BoxGeometry(w, h, d), ...rest)
-const tube = (top, bottom, h, sides, ...rest) => part(new THREE.CylinderGeometry(top, bottom, h, sides), ...rest)
+export const box = (w, h, d, ...rest) => part(new THREE.BoxGeometry(w, h, d), ...rest)
+export const tube = (top, bottom, h, sides, ...rest) => part(new THREE.CylinderGeometry(top, bottom, h, sides), ...rest)
 const cone = (r, h, sides, ...rest) => part(new THREE.ConeGeometry(r, h, sides), ...rest)
-const ball = (r, ...rest) => part(new THREE.IcosahedronGeometry(r, 2), ...rest)
+export const ball = (r, ...rest) => part(new THREE.IcosahedronGeometry(r, 2), ...rest)
 const rock = (r, ...rest) => part(new THREE.DodecahedronGeometry(r, 0), ...rest)
 
 const cuboid = (x, y, z, position = [ 0, y, 0 ]) => ({ shape: 'cuboid', size: [ x, y, z ], position })
@@ -54,8 +54,8 @@ export const props = {
     // Desert
     cactus: { build: () => cactus(2.8, [ [ 1, 1.2, 1.1 ], [ - 1, 1.7, 0.8 ] ]), colliders: [ post(0.4, 1.5) ] },
     cactusSmall: { build: () => [ ball(0.45, '#5aa650', [ 0, 0.36, 0 ], [ 0, 0, 0 ], [ 1, 0.95, 1 ]), ball(0.28, '#4f9a4a', [ 0.5, 0.2, 0.2 ]), ball(0.13, '#ffb03c', [ 0, 0.82, 0 ]) ], colliders: [ sphere(0.4, 0.35) ] },
-    rock: { build: () => [ rock(1, '#c9824f', [ 0, 0.45, 0 ], [ 0.4, 0.3, 0 ], [ 1.2, 0.8, 1 ]), rock(0.5, '#b06a40', [ 1.1, 0.2, 0.4 ], [ 1, 0, 0.5 ]) ], colliders: [ sphere(0.95, 0.35) ] },
-    mesa: { build: () => [ tube(2.7, 3.7, 2.6, 8, '#b5563a', [ 0, 1.3, 0 ]), tube(2.4, 2.75, 0.7, 8, '#e08a55', [ 0, 2.95, 0 ], [ 0, 0.3, 0 ]), tube(1.7, 2.3, 2.2, 7, '#c4643f', [ 0.2, 4.3, 0 ]), tube(1.4, 1.75, 0.5, 7, '#eda268', [ 0.2, 5.6, 0 ]) ], colliders: [ post(3.1, 2.8) ] },
+    rock: { build: () => [ rock(1, '#c3aef2', [ 0, 0.45, 0 ], [ 0.4, 0.3, 0 ], [ 1.2, 0.8, 1 ]), rock(0.5, '#9f86d8', [ 1.1, 0.2, 0.4 ], [ 1, 0, 0.5 ]) ], colliders: [ sphere(0.95, 0.35) ] },
+    mesa: { build: () => [ tube(2.7, 3.7, 2.6, 8, '#9a7ad6', [ 0, 1.3, 0 ]), tube(2.4, 2.75, 0.7, 8, '#d2bdfb', [ 0, 2.95, 0 ], [ 0, 0.3, 0 ]), tube(1.7, 2.3, 2.2, 7, '#ab8fe2', [ 0.2, 4.3, 0 ]), tube(1.4, 1.75, 0.5, 7, '#decdff', [ 0.2, 5.6, 0 ]) ], colliders: [ post(3.1, 2.8) ] },
     palm: { build: () => [ ...[ 0, 1, 2, 3 ].map(i => tube(0.17, 0.24, 1.15, 6, i % 2 ? '#a86f42' : '#93603a', [ i * i * 0.09, 0.55 + i * 1.02, 0 ], [ 0, 0, - i * 0.12 ])),
         ...[ 0, 1, 2, 3, 4, 5, 6 ].flatMap(i => { const a = i * 0.9; return [ box(1.5, 0.07, 0.5, i % 2 ? '#4c9a45' : '#5fb34f', [ 0.85 + Math.cos(a) * 0.75, 4.3, Math.sin(a) * 0.75 ], [ 0, - a, 0.15 ]), box(1.1, 0.07, 0.36, '#3f8a3f', [ 0.85 + Math.cos(a) * 1.85, 4.05, Math.sin(a) * 1.85 ], [ 0, - a, - 0.6 ]) ] }),
         ball(0.2, '#7a4a2a', [ 1.05, 4.05, 0.15 ]), ball(0.2, '#7a4a2a', [ 0.75, 4.02, - 0.18 ]) ], colliders: [ post(0.28, 2.2) ] },
@@ -64,7 +64,7 @@ export const props = {
     skull: { build: () => [ box(0.7, 0.55, 0.6, '#f3e6cc', [ 0, 0.35, 0 ]), box(0.5, 0.35, 0.36, '#e8d8b8', [ 0.5, 0.22, 0 ]), box(0.1, 0.18, 0.14, '#4a2a22', [ 0.33, 0.42, 0.17 ]), box(0.1, 0.18, 0.14, '#4a2a22', [ 0.33, 0.42, - 0.17 ]), ...[ - 1, 1 ].flatMap(s => [ tube(0.09, 0.12, 0.6, 5, '#d9c39a', [ - 0.05, 0.55, s * 0.55 ], [ s * 1.3, 0, 0 ]), cone(0.09, 0.5, 5, '#c7ad80', [ - 0.05, 0.82, s * 0.85 ], [ s * 0.3, 0, 0 ]) ]) ], colliders: [ cuboid(0.4, 0.3, 0.35) ], mass: 0.1, sound: 'hitDefault' },
     bones: { build: () => [ 0, 1, 2, 3, 4 ].flatMap(i => [ - 1, 1 ].map(s => part(new THREE.TorusGeometry(1.5 - Math.abs(i - 2) * 0.18, 0.13, 5, 7, Math.PI * 0.46), '#f3e6cc', [ i * 1.3 - 2.6, 0, 0 ], [ 0, s * Math.PI / 2, 0 ]))).concat(tube(0.16, 0.16, 6.4, 6, '#e8d8b8', [ 0, 1.4, 0 ], [ 0, 0, Math.PI / 2 ])), colliders: [] },
     torch: { build: () => [ tube(0.1, 0.14, 2.2, 6, '#7a4a2a', [ 0, 1.1, 0 ]), tube(0.26, 0.14, 0.35, 6, '#4a2a22', [ 0, 2.3, 0 ]) ], glow: [ [ 0.2, 2.65, '#ff9a3c' ] ], colliders: [ post(0.15, 1.2) ] },
-    arch: { build: () => [ - 1, 1 ].flatMap(s => [ rock(1.5, '#c4643f', [ 0, 0.8, s * 6 ], [ 0.3, s, 0 ]), tube(0.9, 1.3, 3, 7, '#d67a4a', [ 0, 2.6, s * 6 ]), rock(1.15, '#c4643f', [ 0, 4.4, s * 5.3 ], [ s, 0.4, 0 ]) ]).concat([ - 3, - 1.1, 1.1, 3 ].map((z, i) => rock(1.35, i % 2 ? '#d67a4a' : '#e08a55', [ 0, 5.1 + (i % 3 ? 0.3 : 0), z ], [ i, i * 2, 0 ]))), colliders: [ cuboid(1, 2.4, 1, [ 0, 2.4, 6 ]), cuboid(1, 2.4, 1, [ 0, 2.4, - 6 ]) ] },
+    arch: { build: () => [ - 1, 1 ].flatMap(s => [ rock(1.5, '#a88ade', [ 0, 0.8, s * 6 ], [ 0.3, s, 0 ]), tube(0.9, 1.3, 3, 7, '#c3aef2', [ 0, 2.6, s * 6 ]), rock(1.15, '#a88ade', [ 0, 4.4, s * 5.3 ], [ s, 0.4, 0 ]) ]).concat([ - 3, - 1.1, 1.1, 3 ].map((z, i) => rock(1.35, i % 2 ? '#c3aef2' : '#e08a55', [ 0, 5.1 + (i % 3 ? 0.3 : 0), z ], [ i, i * 2, 0 ]))), colliders: [ cuboid(1, 2.4, 1, [ 0, 2.4, 6 ]), cuboid(1, 2.4, 1, [ 0, 2.4, - 6 ]) ] },
     campfire: { build: () => [ 0, 1, 2, 3, 4, 5 ].map(i => rock(0.25, '#8a7a70', [ Math.cos(i * 1.05) * 0.8, 0.12, Math.sin(i * 1.05) * 0.8 ])).concat([ 0, 1, 2 ].map(i => tube(0.1, 0.1, 1.1, 5, '#7a4a2a', [ 0, 0.25, 0 ], [ 0.9, i * 2.1, 0 ]))), glow: [ [ 0.38, 0.55, '#ff7a2c' ], [ 0.22, 1, '#ffd04a' ] ], colliders: [ post(0.5, 0.25) ] },
     domino: { build: () => [ box(0.3, 2.2, 1.2, '#f0ba6c', [ 0, 1.1, 0 ]), ball(0.17, '#7a3a24', [ - 0.15, 1.65, 0 ]), ball(0.17, '#7a3a24', [ - 0.15, 0.6, 0.25 ]), ball(0.17, '#7a3a24', [ - 0.15, 0.6, - 0.25 ]) ], colliders: [ cuboid(0.15, 1.1, 0.6) ], mass: 0.12, sound: 'hitBrick' },
     barrel: { build: () => [ tube(0.5, 0.5, 1.3, 10, '#d8432f', [ 0, 0.65, 0 ]), tube(0.53, 0.53, 0.1, 10, '#ffffff', [ 0, 0.4, 0 ]), tube(0.53, 0.53, 0.1, 10, '#ffffff', [ 0, 0.9, 0 ]) ], colliders: [ post(0.5, 0.65) ], mass: 0.12, sound: 'hitMetal' },
@@ -82,9 +82,9 @@ export const props = {
     iceArch: { build: () => [ - 1, 1 ].flatMap(s => [ tube(0.9, 1.2, 4.4, 6, '#a8dcf8', [ 0, 2.2, s * 6 ]), rock(1.3, '#f4faff', [ 0, 0.5, s * 6 ]) ]).concat([ - 2, - 1, 0, 1, 2 ].map(i => box(1.5, 1.3, 2.6, i % 2 ? '#c8ecff' : '#8fd0f4', [ 0, 5.4 - i * i * 0.28, i * 2.55 ], [ i * 0.2, 0, 0 ]))), colliders: [ cuboid(0.9, 2.2, 0.9, [ 0, 2.2, 6 ]), cuboid(0.9, 2.2, 0.9, [ 0, 2.2, - 6 ]) ] },
 
     // Fire canyon
-    volcano: { build: () => [ tube(3.4, 11.5, 9, 12, '#5a2230', [ 0, 4.5, 0 ]), tube(3.7, 5.2, 2, 12, '#8c3230', [ 0, 8.4, 0 ]), tube(3, 3, 0.3, 12, '#ff6a1c', [ 0, 9.3, 0 ]),
+    volcano: { build: () => [ tube(3.4, 11.5, 9, 12, '#5b3f94', [ 0, 4.5, 0 ]), tube(3.7, 5.2, 2, 12, '#8a63c4', [ 0, 8.4, 0 ]), tube(3, 3, 0.3, 12, '#ff6a1c', [ 0, 9.3, 0 ]),
         ...[ 0.3, 1.7, 2.9, 4.1, 5.4 ].map((a, i) => box(6.5 - i % 2 * 2, 0.35, 0.8, i % 2 ? '#ffb02c' : '#ff6a1c', [ Math.cos(a) * (6.3 - i % 2), 6.1 + i % 2 * 0.8, Math.sin(a) * (6.3 - i % 2) ], [ 0, - a, - 0.84 ])),
-        ...[ 0, 1, 2, 3, 4, 5, 6 ].map(i => rock(1.5 + i % 3 * 0.5, '#3d1a26', [ Math.cos(i * 0.9) * 11.5, 0.5, Math.sin(i * 0.9) * 11.5 ], [ i, i * 2, 0 ])) ],
+        ...[ 0, 1, 2, 3, 4, 5, 6 ].map(i => rock(1.5 + i % 3 * 0.5, '#7a5cb8', [ Math.cos(i * 0.9) * 11.5, 0.5, Math.sin(i * 0.9) * 11.5 ], [ i, i * 2, 0 ])) ],
         glow: [ [ 1.9, 9, '#ff7a1c' ] ], colliders: [ { shape: 'cylinder', size: [ 1.5, 11 ], position: [ 0, 1.5, 0 ] }, { shape: 'cylinder', size: [ 1.5, 8 ], position: [ 0, 4.5, 0 ] }, { shape: 'cylinder', size: [ 2, 4.6 ], position: [ 0, 8, 0 ] } ] },
     peak: { build: () => [ cone(9, 15, 7, '#7f9cc8', [ 0, 7.4, 0 ]), cone(6, 10.2, 7, '#f6fbff', [ 0, 10.2, 0 ], [ 0, 0.25, 0 ]), cone(5.5, 8, 6, '#6c8bbb', [ 6, 3.9, 3 ]), cone(3.4, 5.1, 6, '#f6fbff', [ 6, 5.7, 3 ], [ 0, 0.3, 0 ]), cone(4.6, 6.6, 6, '#7f9cc8', [ - 5.5, 3.2, 4 ]), cone(2.7, 4, 6, '#f6fbff', [ - 5.5, 4.8, 4 ], [ 0, 0.3, 0 ]) ],
         colliders: [ { shape: 'cylinder', size: [ 2, 8 ], position: [ 0, 2, 0 ] }, { shape: 'cylinder', size: [ 2, 4 ], position: [ 6, 2, 3 ] }, { shape: 'cylinder', size: [ 2, 3.4 ], position: [ - 5.5, 2, 4 ] } ] },
@@ -97,7 +97,7 @@ export const props = {
     // Traps
     spikes: { build: () => [ - 1.5, - 0.5, 0.5, 1.5 ].flatMap(z => [ - 0.9, 0, 0.9 ].map(x => cone(0.24, 1.5, 6, '#d9d3cc', [ x, 0.75, z * 1.35 ]))), arena: 'spikes', radius: 1.7, halfWidth: 2.9 },
     iceSpikes: { build: () => [ - 1.5, - 0.5, 0.5, 1.5 ].flatMap(z => [ - 0.9, 0, 0.9 ].map((x, i) => cone(0.34, 1.7 + i % 2 * 0.5, 5, i % 2 ? '#5cc8ff' : '#d5f6ff', [ x, 0.85, z * 1.35 ]))), arena: 'spikes', radius: 1.7, halfWidth: 2.9, shine: 1.2 },
-    roller: { build: () => [ - 1, 1 ].flatMap(s => [ box(1.6, 0.7, 3.2, '#8c3f2c', [ 0, 0.35, s * 12 ]), box(0.3, 2.2, 0.3, '#5a3320', [ 0, 1.1, s * 10.3 ]), cone(0.5, 0.7, 4, '#ffe14a', [ 0, 2.5, s * 10.3 ]) ]), arena: 'roller' },
+    roller: { build: () => [ - 1, 1 ].flatMap(s => [ box(1.6, 0.7, 3.2, '#9a7ad6', [ 0, 0.35, s * 12 ]), box(0.3, 2.2, 0.3, '#5a3320', [ 0, 1.1, s * 10.3 ]), cone(0.5, 0.7, 4, '#ffe14a', [ 0, 2.5, s * 10.3 ]) ]), arena: 'roller' },
     avalanche: { build: () => [ - 1, 1 ].flatMap(s => [ box(1.6, 0.7, 3.2, '#dcebfa', [ 0, 0.35, s * 12 ]), box(0.3, 2.2, 0.3, '#35405e', [ 0, 1.1, s * 10.3 ]), cone(0.5, 0.7, 4, '#ff5a7a', [ 0, 2.5, s * 10.3 ]) ]), arena: 'roller' },
     cannon: { build: () => [ box(1.8, 0.7, 1.6, '#7a4a2a', [ 0, 0.55, 0 ]), ...[ - 1, 1 ].map(s => tube(0.6, 0.6, 0.25, 10, '#4a2a22', [ - 0.1, 0.6, s * 0.95 ], [ Math.PI / 2, 0, 0 ])), tube(0.42, 0.62, 2.6, 10, '#2a2433', [ 0.6, 1.6, 0 ], [ 0, 0, - 0.9 ]), tube(0.52, 0.52, 0.3, 10, '#ff4d3a', [ 1.55, 2.35, 0 ], [ 0, 0, - 0.9 ]) ], colliders: [ cuboid(1, 0.9, 1) ], arena: 'cannon' },
 
@@ -134,7 +134,7 @@ export const machines = {
     lava: () => [ rock(0.6, '#ff5a1c'), rock(0.42, '#ffc02c', [ 0.2, 0.25, 0.1 ]) ],
     ice: () => [ rock(0.55, '#8be4ff'), rock(0.4, '#ffffff', [ 0.2, 0.25, 0.1 ]) ],
     rocket: () => [ tube(0.16, 0.16, 1.1, 8, '#ffffff', [ 0, 0, 0 ], [ 0, 0, - Math.PI / 2 ]), cone(0.16, 0.4, 8, '#ff3a3a', [ 0.75, 0, 0 ], [ 0, 0, - Math.PI / 2 ]), box(0.35, 0.7, 0.05, '#ff3a3a', [ - 0.4, 0, 0 ]), box(0.35, 0.05, 0.7, '#ff3a3a', [ - 0.4, 0, 0 ]), ball(0.2, '#ffc02c', [ - 0.65, 0, 0 ]) ],
-    boulder: () => [ part(new THREE.IcosahedronGeometry(1.5, 1), '#a8502f'), rock(0.7, '#c4643f', [ 0.9, 0.7, 0 ]), rock(0.6, '#8c3f2c', [ - 0.8, - 0.5, 0.8 ]) ],
+    boulder: () => [ part(new THREE.IcosahedronGeometry(1.5, 1), '#9a7ad6'), rock(0.7, '#c3aef2', [ 0.9, 0.7, 0 ]), rock(0.6, '#8c3f2c', [ - 0.8, - 0.5, 0.8 ]) ],
     snowBoulder: () => [ part(new THREE.IcosahedronGeometry(1.7, 2), '#ffffff'), rock(0.7, '#cfe3fb', [ 1, 0.8, 0.2 ]), rock(0.6, '#b4d2f7', [ - 0.9, - 0.6, 0.9 ]) ]
 }
 export const buildMachine = (name, ...options) =>
@@ -167,4 +167,19 @@ export const buildRival = (model, main, second) =>
     return geometry
 }
 
-export const buildProp = (name) => mergeGeometries(props[name].build())
+// Lighter at the top, more purple at the bottom, like the models of the first island
+export const buildProp = (name) =>
+{
+    const geometry = mergeGeometries(props[name].build())
+    const { position, color } = geometry.attributes
+    geometry.computeBoundingBox()
+    const { min, max } = geometry.boundingBox
+    if(props[name].flat || max.y - min.y < 0.7 || props[name].trigger)
+        return geometry
+    for(let i = 0; i < position.count; i++)
+    {
+        const k = Math.sqrt((position.getY(i) - min.y) / (max.y - min.y))
+        color.setXYZ(i, color.getX(i) * (0.7 + k * 0.36), color.getY(i) * (0.5 + k * 0.54), color.getZ(i) * (0.82 + k * 0.2) + (1 - k) * 0.05)
+    }
+    return geometry
+}

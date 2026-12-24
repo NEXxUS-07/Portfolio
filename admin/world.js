@@ -1,5 +1,5 @@
 // World map and community tabs. Uses the helpers of studio.js (node, edited, run, api, upload, msg).
-const WORLD={size:384,x:-96,z:-192,max:200}
+const WORLD={size:480,x:-120,z:-240,max:250}
 const things={
  'Words and pictures':{sign:'Sign',picture:'Picture board'},
  'Play':{ramp:'Ramp',boost:'Boost pad',bounce:'Bounce pad',coin:'Coin',ball:'Giant ball',block0:'Block, red',block1:'Block, yellow',block2:'Block, blue',block3:'Block, other',note0:'Music tile 1',note1:'Music tile 2',note2:'Music tile 3',note3:'Music tile 4',note4:'Music tile 5',note5:'Music tile 6',note6:'Music tile 7',note7:'Music tile 8'},
@@ -43,7 +43,7 @@ function drawWorld(){
  const panel=node(split,'div');panel.className='box'
  const place=e=>{
  const box=map.getBoundingClientRect()
- return {x:round(clamp((e.clientX-box.left)/box.width*WORLD.size+WORLD.x,-94,286)),z:round(clamp((e.clientY-box.top)/box.height*WORLD.size+WORLD.z,-190,190))}
+ return {x:round(clamp((e.clientX-box.left)/box.width*WORLD.size+WORLD.x,-118,358)),z:round(clamp((e.clientY-box.top)/box.height*WORLD.size+WORLD.z,-238,238))}
  }
  const pins=new Map()
  const setPin=item=>{

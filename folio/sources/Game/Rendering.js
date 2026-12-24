@@ -2,6 +2,7 @@ import * as THREE from 'three/webgpu'
 import { pass, mrt, output, emissive, renderOutput, vec4 } from 'three/tsl'
 import { bloom } from 'three/addons/tsl/display/BloomNode.js'
 import { Game } from './Game.js'
+import { Menu } from './Menu.js'
 import { cheapDOF } from './Passes/cheapDOF.js'
 import { fxaa } from 'three/addons/tsl/display/FXAANode.js'
 import { Inspector } from 'three/addons/inspector/Inspector.js'
@@ -35,6 +36,7 @@ export class Rendering
             this.resize()
         })
 
+        this.game.quality.events.on('change', () => { this.awake = 8 })
         this.setResolution()
     }
 
@@ -70,7 +72,7 @@ export class Rendering
         // Make the renderer control the ticker
         this.renderer.setAnimationLoop((elapsedTime) =>
         {
-            if(!this.isTooSoon(elapsedTime))
+            if(!this.isTooSoon(elapsedTime) && !this.isResting())
                 this.game.ticker.update(elapsedTime)
         })
 
@@ -102,15 +104,33 @@ export class Rendering
         }
     }
 
-    // A phone that can't reach more than about 30 images gets them at an even rhythm
+    // An even rhythm, slower than the screen, when the device can't follow it
     isTooSoon(time)
     {
-        if(!this.game.quality.isSteady)
+        const { quality } = this.game
+        quality.watch((time - (this.lastTime ?? time)) / 1000)
+        this.lastTime = time
+        const { rhythm } = quality
+        if(!rhythm || this.isResized)
+        {
+            this.lastDrawn = time
             return false
-        if(time - (this.lastDrawn ?? 0) < 1000 / 30 - 3)
+        }
+        if(time - (this.lastDrawn ?? 0) < rhythm * 1000 - Math.min(quality.period ?? 0.016, 0.016) * 500)
             return true
         this.lastDrawn = time
         return false
+    }
+
+    // Behind an open menu, phones keep the last picture: nothing is drawn or calculated until it closes.
+    // Drawing only some of the images made the picture flicker
+    isResting()
+    {
+        const { menu, reveal, quality } = this.game
+        const isResting = quality.isMobile && reveal?.step === 2 && menu?.state === Menu.OPEN
+        if(!isResting || this.isResized)
+            this.awake = 8
+        return isResting && -- this.awake < 0
     }
 
     setPostprocessing()
@@ -238,12 +258,6 @@ export class Rendering
 
     async render()
     {
-        // Behind a menu the world moves slowly on phones, the menu gets the time
-        const { filters } = this.game.inputs
-        this.skipped = (this.skipped ?? 0) + 1
-        if(this.game.quality.isMobile && !this.isResized && this.skipped < 4 && (filters.has('menu') || filters.has('modal')))
-            return
-        this.skipped = 0
         this.isResized = false
 
         // Behind the bike the road ahead stays sharp

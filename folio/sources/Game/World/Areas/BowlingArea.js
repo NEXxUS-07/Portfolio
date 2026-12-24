@@ -487,7 +487,7 @@ export class BowlingArea extends Area
                 if(this.game.audio.mute.active)
                     this.game.audio.mute.deactivate()
 
-                this.game.audio.playlist.next()
+                this.game.radio.next(false)
             },
             () =>
             {

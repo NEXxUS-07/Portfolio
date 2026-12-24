@@ -1,9 +1,10 @@
 import { Game } from './Game.js'
 
-const TEXTURE = 'ui/map/map-day.webp?cb=4'
+const TEXTURE = 'ui/map/map-day.webp?cb=6'
 const THEMES = {
-    home: { title: 'Home island', accent: '#ffb98f' },
-    desert: { title: 'Fire canyon', accent: '#ff7a3c' }
+    home: { title: 'Home', accent: '#ffb98f' },
+    desert: { title: 'Fire canyon', accent: '#ff7a3c' },
+    city: { title: 'Neon City', accent: '#25e6ff' }
 }
 
 /**
@@ -32,10 +33,10 @@ export class MiniMap
         this.image.decoding = 'async'
         this.image.addEventListener('load', () =>
         {
-            // A small copy: the full map is 1536 pixels wide, the disc about 150
+            // A small copy: the full map is 1920 pixels wide, the disc about 150
             const small = document.createElement('canvas')
-            small.width = small.height = 768
-            small.getContext('2d').drawImage(this.image, 0, 0, 768, 768)
+            small.width = small.height = 960
+            small.getContext('2d').drawImage(this.image, 0, 0, 960, 960)
             this.picture = small
         })
         this.game.viewport.events.on('change', () => { this.size = 0 })
@@ -76,7 +77,7 @@ export class MiniMap
     setPlace(player)
     {
         const biome = this.game.terrain.getBiome(player.x, player.z)
-        const name = biome.desert > 0.5 ? 'desert' : 'home'
+        const name = biome.city > 0.5 ? 'city' : biome.desert > 0.5 ? 'desert' : 'home'
         if(this.theme !== name)
         {
             this.theme = name

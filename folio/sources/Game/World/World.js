@@ -1,7 +1,6 @@
 import * as THREE from 'three/webgpu'
 import { Game } from '../Game.js'
 import { Floor } from './Floor.js'
-import { Grid } from './Grid.js'
 import { Grass } from './Grass.js'
 import { color, float, Fn, instance, normalWorld, positionLocal, texture, vec3, vec4 } from 'three/tsl'
 import { WaterSurface } from './WaterSurface.js'
@@ -23,6 +22,8 @@ import { Fireballs } from './Fireballs.js'
 import { ExplosiveCrates } from './ExplosiveCrates.js'
 import { RainLines } from './RainLines.js'
 import { Confetti } from './Confetti.js'
+import { Animals } from './Animals.js'
+import { Grid } from './Grid.js'
 import { Intro } from './Intro.js'
 import { PoleLights } from './PoleLights.js'
 import { Lanterns } from './Lanterns.js'
@@ -33,6 +34,8 @@ import { Arena } from './Arena.js'
 import { Effects } from './Effects.js'
 import { Ghosts } from './Ghosts.js'
 import { Biomes } from './Biomes.js'
+import { CityGate } from './CityGate.js'
+import { plant } from './Plants.js'
 
 export class World
 {
@@ -58,6 +61,7 @@ export class World
         }
         else if(step === 1)
         {
+            plant(this.game)
             this.visualVehicle = new VisualVehicle(createBike())
             this.floor = new Floor()
             this.waterSurface = new WaterSurface()
@@ -84,8 +88,10 @@ export class World
             this.scenery = new Scenery()
             this.areas = new Areas()
             this.biomes = new Biomes()
+            this.cityGate = new CityGate()
             this.arena = new Arena()
             this.effects = new Effects()
+            this.animals = new Animals()
             this.ghosts = new Ghosts()
         }
         else if(step === 2)

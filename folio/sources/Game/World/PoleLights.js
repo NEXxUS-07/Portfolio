@@ -124,13 +124,15 @@ export class PoleLights
         {
             if(inInterval)
             {
-                this.glass.visible = true
+                this.glass.userData.isOff = false
+                this.instancedGroup.culling.isDirty = true
 
                 gsap.to(this.firefliesScale, { value: 1, duration: 5, overwrite: true })
             }
             else
             {
-                this.glass.visible = false
+                this.glass.userData.isOff = true
+                this.instancedGroup.culling.isDirty = true
 
                 gsap.to(this.firefliesScale, { value: 0, duration: 5, overwrite: true })
             }

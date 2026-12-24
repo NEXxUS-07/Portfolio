@@ -492,7 +492,7 @@ export class Biomes
 
         // Say hello on arrival
         const biome = this.game.terrain.getBiome(player.x, player.z)
-        const name = biome.desert > 0.5 ? 'Fire canyon' : null
+        const name = biome.city > 0.5 ? 'Neon City' : biome.desert > 0.5 ? 'Fire canyon' : null
         if(name && name !== this.lastBiome && this.game.reveal.step === 2)
             this.notify(name, `biome${name}`)
         this.lastBiome = name

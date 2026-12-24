@@ -105,6 +105,7 @@ export class PhysicsVehicle
             waterGravityMultiplier: 0,
             onCollision: (force, position) =>
             {
+                this.game.haptics?.crash(force)
                 this.game.audio.groups.get('hitDefault').playRandomNext(force, position)
             }
         })

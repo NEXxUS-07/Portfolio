@@ -739,6 +739,7 @@ export class View
             this.defaultCamera.quaternion.slerp(this.cinematic.dummy.quaternion, this.cinematic.progress)
         }
         this.game.studio?.apply(this.defaultCamera)
+        this.game.tour?.apply(this.defaultCamera)
 
         // Apply to final camera
         if(this.mode === View.MODE_DEFAULT)

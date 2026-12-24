@@ -11,6 +11,7 @@ const KINDS = {
     boost: { from: [ 1.9, 0.78, 0.07 ], to: [ 1.2, 0.07, 0.02 ], life: [ 0.35, 0.75 ], size: [ 0.18, 0.42 ], gravity: 5, drag: 2 },     // Colour of the garage
     spark: { from: [ 4, 2.6, 0.8 ], to: [ 3, 0.6, 0.1 ], life: [ 0.5, 1 ], size: [ 0.07, 0.14 ], gravity: - 14, drag: 0.4 },
     snow: { from: [ 0.95, 1, 1.05 ], to: [ 0.75, 0.88, 1.05 ], life: [ 0.35, 0.7 ], size: [ 0.1, 0.24 ], gravity: - 9, drag: 1 },
+    splash: { from: [ 1.1, 1.15, 1.2 ], to: [ 0.45, 0.8, 1.05 ], life: [ 0.35, 0.75 ], size: [ 0.07, 0.17 ], gravity: - 13, drag: 0.8 },
     dust: { from: [ 0.95, 0.42, 0.2 ], to: [ 0.7, 0.27, 0.14 ], life: [ 0.35, 0.75 ], size: [ 0.14, 0.34 ], gravity: - 1, drag: 2, grows: true }
 }
 
@@ -222,16 +223,16 @@ export class Effects
     {
         const { air, game } = this
         const biome = game.terrain.getBiome(game.player.position.x, game.player.position.z)
-        const wanted = biome.desert
-        air.land = wanted > 0.5 ? 'desert' : null
+        const wanted = biome.desert + biome.city * 0.6
+        air.land = biome.desert > 0.5 ? 'desert' : null
         air.strength += (wanted * 0.22 - air.strength) * Math.min(1, delta * 1.5)
         air.amount.value = air.strength
         air.mesh.visible = air.strength > 0.01
         if(!air.mesh.visible)
             return
         const wind = game.weather.wind.value
-        air.color.value.setRGB(3, 0.9, 0.15)
-        air.scale.value = 0.045
+        air.color.value.setRGB(3 - biome.city * 1.1, 0.9, 0.15 + biome.city * 1.2)       // Embers in the canyon, cherry petals in the city
+        air.scale.value = 0.045 + biome.city * 0.035
         air.time.value += delta
         air.travel.value.x += delta * (1 + wind * 3)
         air.travel.value.y += delta * 1.5

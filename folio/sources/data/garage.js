@@ -8,6 +8,7 @@ export default {
         [ 'pink', 'Hot pink', '#ff4fa3', 'mission' ],
         [ 'teal', 'Teal', '#12c7b4', 'mission' ],
         [ 'gold', 'Champion gold', '#ffb400', 'mission' ],
+        [ 'violet', 'Neon violet', '#8d4dff', 'mission' ],
         [ 'orange', 'Orange', '#ff8a1c', 'reward' ],
         [ 'white', 'White', '#ffffff', 'reward' ],
         [ 'black', 'Black', '#3a3a40', 'reward' ],
@@ -27,6 +28,7 @@ export default {
         [ 'orange', 'Orange', '#ff8a1c' ],
         [ 'blue', 'Blue', '#2f8bff', 'mission' ],
         [ 'green', 'Green', '#3fe06a', 'mission' ],
-        [ 'pink', 'Pink', '#ff4fc3', 'mission' ]
+        [ 'pink', 'Pink', '#ff4fc3', 'mission' ],
+        [ 'white', 'White', '#e8f4ff', 'mission' ]
     ]
 }

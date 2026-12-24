@@ -17,6 +17,8 @@ export class Map
         { name: 'Social', respawnName: 'social', offset: { x: -0.005, y: -0.02 } },
         { name: 'Desert', respawnName: 'desert', offset: { x: 0, y: 0 } },
         { name: 'Oasis', respawnName: 'oasis', offset: { x: 0, y: 0 } },
+        { name: 'Neon City', respawnName: 'city', offset: { x: 0, y: 0 } },
+        { name: 'Rooftops', respawnName: 'rooftops', offset: { x: 0, y: 0 } },
         { name: 'Bomb Drop', respawnName: 'timeMachine', offset: { x: 0, y: 0 } },
     ]
 
@@ -117,7 +119,7 @@ export class Map
         
         this.texture.update = () =>
         {
-            const url = this.game.dayCycles.intervalEvents.get('night').inInterval ? 'ui/map/map-night.webp?cb=4' : 'ui/map/map-day.webp?cb=4'
+            const url = this.game.dayCycles.intervalEvents.get('night').inInterval ? 'ui/map/map-night.webp?cb=6' : 'ui/map/map-day.webp?cb=6'
 
             if(url !== this.texture.previousUrl)
             {

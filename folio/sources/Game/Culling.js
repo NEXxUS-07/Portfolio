@@ -21,7 +21,7 @@ export class Culling
     }
 
     /**
-     * "meshes" are { mesh, attribute }, the attribute holds the matrices. They share the same instances
+     * "meshes" are { mesh, attribute }, the attribute holds the matrices. They share the same instances, or have their own "matrices"
      * "attributes" are [ attribute, size ] following the instances, besides the matrices
      */
     add(meshes, matrices, radii, attributes = [])
@@ -75,8 +75,8 @@ export class Culling
         {
             if(!item.visible[i])
                 continue
-            for(const { attribute } of item.meshes)
-                attribute.array.set(item.matrices.subarray(i * 16, i * 16 + 16), index * 16)
+            for(const { attribute, matrices = item.matrices } of item.meshes)
+                attribute.array.set(matrices.subarray(i * 16, i * 16 + 16), index * 16)
             for(const { attribute, source } of item.attributes)
                 attribute.array.set(source.subarray(i * attribute.itemSize, (i + 1) * attribute.itemSize), index * attribute.itemSize)
             index++
@@ -84,7 +84,7 @@ export class Culling
         for(const { mesh, attribute } of item.meshes)
         {
             mesh.count = index
-            mesh.visible = index > 0
+            mesh.visible = index > 0 && !mesh.userData.isOff
             attribute.needsUpdate = true
         }
         for(const { attribute } of item.attributes)

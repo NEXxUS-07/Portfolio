@@ -6,7 +6,7 @@ import { ramps } from '../data/biomes.js'
 const STORAGE_KEY = 'ride-missions'
 
 /**
- * Ten small goals, one after the other. Each one unlocks a colour in the garage.
+ * Small goals, one after the other. Each one unlocks a colour in the garage.
  */
 export class Missions
 {
@@ -100,7 +100,7 @@ export class Missions
             row.classList.toggle('is-current', index === this.index)
         })
         this.element.classList.toggle('is-over', !this.current)
-        this.places ??= { ramp: ramps[0], ...Object.fromEntries([ 'projects', 'career', 'landing', 'lab', 'desert' ].map(name => [ name, this.game.respawns.getByName(name).position ])) }
+        this.places ??= { ramp: ramps[0], ...Object.fromEntries([ 'projects', 'career', 'landing', 'lab', 'desert', 'city', 'rooftops' ].map(name => [ name, this.game.respawns.getByName(name).position ])) }
         this.target = this.current?.place ? this.places[this.current.place] : null
         if(this.current)
             this.title.textContent = this.current.title
@@ -129,6 +129,7 @@ export class Missions
         this.show()
 
         this.game.audio.groups.get('fanfare')?.play()
+        this.game.haptics?.play('win')
         this.game.world.confetti?.pop(this.game.player.position.clone())
         this.game.notifications.show(/* html */`
             <div class="top">
@@ -169,6 +170,8 @@ export class Missions
         }
         else if(mission.event[0] === 'desert' && terrain.getBiome(position.x, position.z).desert > 0.6)
             this.report('desert')
+        else if(mission.event[0] === 'city' && terrain.getBiome(position.x, position.z).city > 0.6 && position.z < - 45)
+            this.report('city')
         else if(mission.event[0] === 'race' && world.arena?.mode?.name === 'race' && world.arena.mode.state === 'done')
             this.report('race')
         if(mission !== this.current || isBusy)

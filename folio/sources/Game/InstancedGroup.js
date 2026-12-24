@@ -23,11 +23,32 @@ export class InstancedGroup
         }
         
         this.update()
+        this.setCulling()
+    }
+
+    // Only draw the ones in view
+    setCulling()
+    {
+        const matrices = new Float32Array(this.count * 16)
+        this.culling = this.game.culling.add(this.meshes.map(mesh => ({ mesh: mesh.instance, attribute: mesh.instance.instanceMatrix, matrices: mesh.matrices })), matrices, new Float32Array(this.count))
+        this.measure()
+    }
+
+    measure()
+    {
+        this.references.forEach((reference, i) =>
+        {
+            reference.matrixWorld.toArray(this.culling.matrices, i * 16)
+            const scale = reference.matrixWorld.getMaxScaleOnAxis()
+            this.culling.radii[i] = scale === 0 ? 0 : this.reach * scale
+        })
+        this.culling.isDirty = true
     }
 
     setMeshes()
     {
         this.meshes = []
+        this.reach = 0      // From the origin to the farthest point
 
         this.group.traverse((_child) =>
         {
@@ -44,7 +65,11 @@ export class InstancedGroup
                 mesh.instance.name = _child.name
                 mesh.instance.castShadow = _child.castShadow
                 mesh.instance.receiveShadow = _child.receiveShadow
-                mesh.instance.frustumCulled = _child.frustumCulled
+                mesh.instance.frustumCulled = false
+                mesh.matrices = new Float32Array(this.count * 16)
+                _child.geometry.computeBoundingSphere()
+                const sphere = _child.geometry.boundingSphere.clone().applyMatrix4(_child.matrix)
+                this.reach = Math.max(this.reach, sphere.center.length() + sphere.radius)
                 this.game.scene.add(mesh.instance)
 
                 this.meshes.push(mesh)
@@ -104,16 +129,15 @@ export class InstancedGroup
                 for(const instancedMesh of this.meshes)
                 {
                     const finalMatrix = instancedMesh.localMatrix.clone().premultiply(_reference.matrixWorld)
-                    instancedMesh.instance.setMatrixAt(i, finalMatrix)
+                    finalMatrix.toArray(instancedMesh.matrices, i * 16)
                 }
             }
 
             i++
         }
 
-        if(updated)
-            for(const instancedMesh of this.meshes)
-                instancedMesh.instance.instanceMatrix.needsUpdate = true
+        if(updated && this.culling)
+            this.measure()
 
         this.needsUpdate = false
     }

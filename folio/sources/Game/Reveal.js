@@ -143,6 +143,7 @@ export class Reveal
             // { name: 'forward',               categories: [ 'wandering', 'racing', 'cinematic' ], keys: [ 'Keyboard.ArrowUp', 'Keyboard.KeyW', 'Gamepad.up', 'Gamepad.r2' ] },
             // { name: 'right',                 categories: [ 'wandering', 'racing', 'cinematic' ], keys: [ 'Keyboard.ArrowRight', 'Keyboard.KeyD', 'Gamepad.right' ] },
                     this.game.inputs.events.on('introStart', inputCallback)
+                    this.game.tour.showIntro(next)
                 }
             })
         }
@@ -166,6 +167,8 @@ export class Reveal
                     }
                 }
             )
+
+            this.game.tour.leaveIntro()
 
             // Intro loader => Hide label
             this.game.world.intro.hideLabel()
@@ -222,6 +225,7 @@ export class Reveal
             this.game.server.start()
 
             this.game.menu.preopen()
+            this.game.tour.startAfterIntro()
 
             this.game.ticker.events.off('tick', this.update)
         }

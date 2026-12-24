@@ -11,6 +11,8 @@ export class Options
         this.setSound()
         this.setQuality()
         this.setControls()
+        this.setRadio()
+        this.setHaptics()
         this.setGhosts()
         this.setRespawn()
         this.setReset()
@@ -47,7 +49,29 @@ export class Options
         const update = () => { text.textContent = this.game.controls.title }
         this.game.menu.items.get('options').events.on('open', update)
         this.game.inputs.events.on('modeChange', update)
-        element.addEventListener('click', () => { this.game.controls.toggle(); update() })
+        element.addEventListener('click', async () => { await this.game.controls.toggle(); update() })
+    }
+
+    setRadio()
+    {
+        const element = this.element.querySelector('.js-radio-toggle')
+        const text = element.querySelector('span')
+        this.game.radio.onChange(() => { text.textContent = this.game.radio.title })
+        element.addEventListener('click', () => { this.game.radio.next() })
+    }
+
+    // Only where the phone can do it
+    setHaptics()
+    {
+        const { haptics } = this.game
+        const row = this.element.querySelector('.js-haptics-row')
+        if(!haptics.isSupported)
+            return row.remove()
+        const element = row.querySelector('button')
+        const text = element.querySelector('span')
+        const update = () => { text.textContent = haptics.isOn ? 'On' : 'Off' }
+        update()
+        element.addEventListener('click', () => { haptics.toggle(); update() })
     }
 
     setGhosts()

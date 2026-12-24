@@ -25,12 +25,17 @@
 - **Lab:** skills, certificates and awards.
 - **Social:** links to the resume, GitHub, LinkedIn, email and more.
 - **Fire canyon:** a volcano that throws lava, mines, TNT, spikes, rolling boulders, cannons and a bomber plane.
+- **Neon City:** a Japanese night of signs, lanterns, wet streets and drifting cars, with rooftop jumps through neon rings. It only loads when you ride there. Drift for points.
+- **One round island:** the home of folio-2025, the canyon and the city are joined by roads you can ride in a circle.
+- **60-second tour:** for people in a hurry. The bike rides alone past the projects, skills and career, and ends at the resume and contact links. Button on the first screen and in the menu.
+- **Radio:** four stations that open up with speed and hit harder with the boost.
+- **Animals:** birds that fly away, fish that jump, and a dog that follows the bike.
 - **Three games in the canyon:** race three computer riders, survive 45 seconds of bombs, or blow up the crates before time runs out. Collect bombs to drop behind you, and ride over a rocket pad to shoot the aircraft down.
 - **The bike:** NEXXUS29, with working suspension, steering, unlockable paints and the recorded sound of a real two-stroke, with gears.
 - **A real rider:** sculpted for this bike, with moving joints. Hands stay on the bars, the body leans over the bike, the inside foot comes out in tight turns. [Picture](docs/rider.jpg)
 - **Ghost racing:** a see-through replay of your best ride in every race, and of the fastest visitor on the circuit, with the time gap live.
 - **Stunts:** backflips, front flips and 360s, with points and combos. Two red ramps on the home island give room for two tricks in one jump.
-- **Ten missions:** small goals with an arrow and the distance. Each one unlocks a colour.
+- **Twelve missions:** small goals with an arrow and the distance. Each one unlocks a colour.
 - **Garage:** colours for the bike, the rider and the boost fire.
 - **Photo mode:** freezes the world, even in the middle of a flip. Turn around the bike, pick a filter and the time of day, then save the picture. [Example](docs/photo.jpg)
 - **Three cameras and a live map:** behind the bike, from above or a drone, with a mini-map that turns with the screen.
@@ -48,21 +53,22 @@
 | Drop a bomb | `X` |
 | Camera behind the bike / from above | `C` |
 | Drone view | `V` |
+| Next radio station | `N` |
 | Garage | `G` |
 | Photo | `P` |
 | Interact | `Enter` |
 | Map | `M` |
 | Respawn | `R` |
 
-**Two ways to ride**, under Menu → Options → Controls. On a computer: the keyboard, or the mouse (move to steer, left button for gas, right button to go back). On a phone: the thumb stick, or buttons. Gamepads work too. The full list is in the in-game menu.
+**Ways to ride**, under Menu → Options → Controls. On a computer: the keyboard, or the mouse (move to steer, left button for gas, right button to go back). On a phone: the thumb stick, buttons, or tilt: turn the phone like a handlebar. Gamepads work too. The full list is in the in-game menu.
 
 ## On a phone
 
-Hold anywhere for the thumb stick: slide sideways to turn, pull down to go back. Boost, brake and jump are on the right. The site asks you to turn the phone sideways and then goes full screen. iPhones allow that only from the Home Screen: Share → Add to Home Screen.
+Hold anywhere for the thumb stick: slide sideways to turn, pull down to go back. Boost, brake and jump are on the right. Android phones buzz on landings, crashes and boosts (Options → Vibration). The site asks you to turn the phone sideways and then goes full screen. iPhones allow that only from the Home Screen: Share → Add to Home Screen.
 
 ## Smooth on every device
 
-- **Two graphics settings**, as in folio-2025, under Menu → Options: High (computers) and Low (phones). The sharpness follows the frame rate. On phones High is sharper with finer shadows, without the blur at the top and bottom.
+- **Two graphics settings**, as in folio-2025, under Menu → Options: High (computers) and Low (phones). The game settles in the first seconds, then holds: Low and High never change by themselves while you ride, and a screen the device can't follow gets an even 60 or 30 images per second instead of a changing number. On phones High is sharper with finer shadows, without the blur at the top and bottom.
 - **No long freezes while riding:** everything is drawn once behind the loading screen, so almost no shader is left to build on the road (`folio/sources/Game/Warmup.js`).
 - **The faster way of drawing for each device:** WebGPU on computers, WebGL on Android phones. Add `#webgl` or `#webgpu` to the address to compare.
 - **Drawn together:** the hundreds of separate objects seen from behind the bike are packed in a few batches (`folio/sources/Game/Batches.js`).
@@ -96,10 +102,10 @@ npm run dev
 | `admin/`, `api/` | Owner dashboard: place signs, traps and objects on the world map, remove whispers and lap times, edit the museum and quick-read page ([setup](docs/admin.md)) |
 | `assets/` | Resume, project images and fonts |
 
-`folio/scripts/` rebuilds the terrain and map (`terrain.py`), the sounds (`sounds.py`, `engine.py`), the bike (`bike.py`) and the rider (`rider.py`).
+`folio/scripts/` rebuilds the terrain and map (`terrain.py`), the sounds (`sounds.py`, `engine.py`), the city track (`music.py`) and signs (`signs.py`), the bike (`bike.py`) and the rider (`rider.py`).
 
 Whispers and lap times are stored in Redis through `api/studio.js`. Cookies, coins and achievements stay in each visitor's own browser.
 
 ## Credits
 
-The world is based on [folio-2025](https://github.com/brunosimon/folio-2025) by [Bruno Simon](https://bruno-simon.com), used under the [MIT license](folio/license.md). The fire canyon and its games, the NEXXUS29 bike and the content are Kaushik's version. Music by Kounine, CC0. Engine recordings by [martian](https://freesound.org/s/148868/) and [craigsmith](https://freesound.org/s/675214/), CC0.
+The world is based on [folio-2025](https://github.com/brunosimon/folio-2025) by [Bruno Simon](https://bruno-simon.com), used under the [MIT license](folio/license.md). The fire canyon and its games, the NEXXUS29 bike and the content are Kaushik's version. Music by Kounine, CC0, and Neon Rider, made for this site by `folio/scripts/music.py`. City signs drawn with Dela Gothic One and Reggae One (SIL Open Font License). Engine recordings by [martian](https://freesound.org/s/148868/) and [craigsmith](https://freesound.org/s/675214/), CC0.

@@ -51,10 +51,10 @@ export class Stunts
     // Scaled seconds before the wheels touch the ground
     getFlightLeft()
     {
-        const { physicalVehicle: vehicle, terrain, water, physics } = this.game
+        const { physicalVehicle: vehicle, terrain, water, physics, world } = this.game
         const { position } = vehicle
         const fall = Math.abs(physics.world.gravity.y)
-        const height = Math.max(0, position.y - Math.max(terrain.getHeight(position.x, position.z), water?.surfaceElevation ?? 0) - 1.05)
+        const height = Math.max(0, position.y - Math.max(terrain.getHeight(position.x, position.z), water?.surfaceElevation ?? 0, world.cityGate?.getRoof(position.x, position.z) ?? 0) - 1.05)
         const speed = vehicle.chassis.physical.body.linvel().y
         return { height, speed, fall, time: (speed + Math.sqrt(speed * speed + 2 * fall * height)) / fall }
     }

@@ -246,6 +246,12 @@ html.has-ride-pads
     &.input-filter-intro .ride-pads
         display none
 
+    // The phone itself turns the bike
+    &.has-ride-tilt .ride-pads
+        .left,
+        .right
+            display none
+
     // Room for the gas in the corner
     .ride-buttons
         right calc(120px + env(safe-area-inset-right))

@@ -59,6 +59,17 @@
 
         <canvas class="js-canvas"></canvas>
 
+        <!-- One minute tour -->
+        <button class="js-intro-tour intro-tour">60-second tour</button>
+        <div class="js-tour tour">
+            <div class="js-tour-cards cards" aria-live="polite"></div>
+            <div class="bar"><i class="js-tour-bar"></i></div>
+            <div class="tools">
+                <button class="js-tour-pause" aria-label="Pause"><svg viewBox="0 0 24 24" aria-hidden="true"><path class="on" fill="currentColor" d="M6 4h4v16H6zM14 4h4v16h-4z"/><path class="off" fill="currentColor" d="M7 4l13 8-13 8z"/></svg></button>
+                <button class="js-tour-close" aria-label="Leave the tour"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" aria-hidden="true"><path d="M5 5l14 14M19 5L5 19"/></svg></button>
+            </div>
+        </div>
+
         <!-- Games of the two lands -->
         <div class="js-arena arena">
             <div class="js-arena-panel panel">
@@ -330,6 +341,7 @@
                         <div class="js-content content home-content">
                             <div class="content-inner">
                                 <div class="title">Kaushik's Home</div>
+                                <div class="buttons"><button class="button is-small" data-tour>60-second tour</button></div>
                                 <p class="text">Welcome!</p>
                                 <p class="text">My name is <strong>Kaushik DB</strong>. I'm a final-year <strong>B.Tech Information Science</strong> student from Puttur, India, graduating in 2027.</p>
                                 <p class="text">I'm looking for an entry-level role in <strong>software, AI/ML or cybersecurity</strong>.</p>
@@ -373,8 +385,30 @@
                                             </td>
                                             <td>
                                                 <button class="js-controls-toggle button is-small has-tooltip">
-                                                    <div class="tooltip">Two ways to ride: tap to change</div>
+                                                    <div class="tooltip">Tap for another way to ride</div>
                                                     <span>Keyboard</span>
+                                                </button>
+                                            </td>
+                                        </tr>
+                                        <tr>
+                                            <td>
+                                                Radio
+                                            </td>
+                                            <td>
+                                                <button class="js-radio-toggle button is-small has-tooltip">
+                                                    <div class="tooltip">Next station. It gets stronger when you boost</div>
+                                                    <span>Neon Rider</span>
+                                                </button>
+                                            </td>
+                                        </tr>
+                                        <tr class="js-haptics-row">
+                                            <td>
+                                                Vibration
+                                            </td>
+                                            <td>
+                                                <button class="button is-small has-tooltip">
+                                                    <div class="tooltip">Small buzzes on landings, crashes and boosts</div>
+                                                    <span>On</span>
                                                 </button>
                                             </td>
                                         </tr>
@@ -514,6 +548,10 @@
                                                             <td>Mute</td>
                                                         </tr>
                                                         <tr>
+                                                            <td><span class="key">N</span></td>
+                                                            <td>Next radio station</td>
+                                                        </tr>
+                                                        <tr>
                                                             <td><span class="key">T</span></td>
                                                             <td>Post a whisper</td>
                                                         </tr>
@@ -570,6 +608,10 @@
                                                         <tr>
                                                             <td><span class="key">One finger</span></td>
                                                             <td>Ride the bike</td>
+                                                        </tr>
+                                                        <tr>
+                                                            <td><span class="key">Tilt</span></td>
+                                                            <td>Turn the phone like a handlebar (choose it in Options, Controls)</td>
                                                         </tr>
                                                         <tr>
                                                             <td><span class="key">Trick</span></td>

@@ -51,7 +51,7 @@ export class Trees
     {
         this.game.materials.updateObject(this.modelParts.body)
         this.bodies = new THREE.InstancedMesh(this.modelParts.body.geometry, this.modelParts.body.material, this.references.length)
-        this.bodies.instanceMatrix.setUsage(THREE.StaticDrawUsage)
+        this.bodies.instanceMatrix.setUsage(THREE.DynamicDrawUsage)
         this.bodies.castShadow = true
         this.bodies.receiveShadow = true
         
@@ -63,6 +63,13 @@ export class Trees
         }
 
         this.game.scene.add(this.bodies)
+
+        // Only draw the ones in view
+        const { geometry, instanceMatrix } = this.bodies
+        geometry.computeBoundingSphere()
+        this.bodies.frustumCulled = false
+        const reach = geometry.boundingSphere.center.length() + geometry.boundingSphere.radius
+        this.game.culling.add([ { mesh: this.bodies, attribute: instanceMatrix } ], instanceMatrix.array.slice(), this.references.map(reference => reference.matrix.getMaxScaleOnAxis() * reach))
     }
 
     setLeaves()

@@ -463,13 +463,16 @@ export class Player
 
     respawn(respawnName = null, callback = null)
     {
-        this.game.overlay.show(() =>
+        this.game.overlay.show(async () =>
         {
             if(typeof callback === 'function')
                 callback()
 
             // Find respawn
             let respawn = respawnName ? this.game.respawns.getByName(respawnName) : this.game.respawns.getClosest(this.position)
+
+            // The city may still have to load
+            await this.game.world.cityGate?.prepare(respawn.position)
 
             // Update physical vehicle
             this.game.physicalVehicle.moveTo(
@@ -605,7 +608,7 @@ export class Player
                 this.accelerating = 1
             if(stick.boost)
                 this.boosting = 1
-            this.steering = (stick.left ? 1 : 0) - (stick.right ? 1 : 0)
+            this.steering = this.game.controls.isTilt ? this.game.controls.tiltSteering : (stick.left ? 1 : 0) - (stick.right ? 1 : 0)
 
             // The brake goes back once the bike has stopped
             if(stick.brake)
