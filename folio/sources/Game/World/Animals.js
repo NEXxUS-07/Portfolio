@@ -13,6 +13,9 @@ const smooth = (t) => t * t * (3 - 2 * t)
 const FLOCKS = [ [ 47, 33 ], [ 31, 21 ], [ 15, 2 ], [ 52, - 14 ], [ - 14, 30 ], [ 6, - 40 ], [ 62, 44 ], [ 100, 6 ], [ 130, 60 ], [ 176, 128 ], [ 232, 74 ], [ 60, - 112 ], [ - 40, - 84 ], [ 30, 130 ], [ 284, 0 ], [ 270, - 100 ], [ 196, - 30 ] ]
 const BIRDS = 6
 
+// The dog lives where the ride begins. It never goes farther than the first radius, and sees the bike come back at the second
+const HOME = { x: 41, z: 37, leave: 17, greet: 23 }
+
 const shape = (geometry, colour, { position = [ 0, 0, 0 ], rotation = [ 0, 0, 0 ], scale = [ 1, 1, 1 ], joint = [ 0, 0, 0, 0 ] } = {}) =>
 {
     if(geometry.index)
@@ -28,8 +31,8 @@ const shape = (geometry, colour, { position = [ 0, 0, 0 ], rotation = [ 0, 0, 0 
 }
 
 /**
- * Birds that fly away, fish that jump, and a dog that runs behind the bike.
- * Three draw calls. The wings, the tails and the legs move in the shader.
+ * Birds that fly away, fish that jump, and a dog that waits at the start.
+ * Four draw calls. The wings, the tails and the legs move in the shader.
  */
 export class Animals
 {
@@ -331,12 +334,13 @@ export class Animals
         mesh.castShadow = true
         mesh.scale.setScalar(1.15)
         this.game.scene.add(mesh)
-        this.dog = { mesh, step, swing, sit, wag, look, trail: [], yaw: 0, speed: 0, hop: 0, hopSpeed: 0, bored: 0, isPlaced: false }
+        this.dog = { mesh, step, swing, sit, wag, look, trail: [], yaw: 0, speed: 0, hop: 0, hopSpeed: 0, bored: 0, spin: 0, pitch: 1, isPlaced: false, state: 'play', time: 0, next: 0 }
+        this.setHearts()
 
-        this.barking = this.game.audio.register({ group: 'dog', path: 'sounds/dog/bark.mp3', autoplay: false, loop: false, volume: 0.35, antiSpam: 1.2, positions: new THREE.Vector3(), distanceFade: 30, onPlay: (item) =>
+        this.barking = this.game.audio.register({ group: 'dog', path: 'sounds/dog/bark.mp3', autoplay: false, loop: false, volume: 0.4, antiSpam: 0.3, positions: new THREE.Vector3(), distanceFade: 48, onPlay: (item) =>
         {
             item.positions[0].copy(mesh.position)
-            item.rate = random(0.94, 1.1)
+            item.rate = this.dog.pitch * random(0.95, 1.05)
         } })
     }
 
@@ -345,6 +349,7 @@ export class Animals
         const { dog } = this
         if(!dog.mesh.visible || dog.mesh.position.distanceTo(this.game.player.position) > 25)
             return
+        dog.pitch = 1
         this.game.ticker.wait(20, () => { this.barking.play(); this.hop(3) })
     }
 
@@ -354,71 +359,207 @@ export class Animals
             this.dog.hopSpeed = speed
     }
 
-    // The dog runs where the bike has been: no wall and no river on the way
+    // Above the dog when it is happy
+    setHearts()
+    {
+        const heart = new THREE.Shape()
+        heart.moveTo(0, - 0.5).bezierCurveTo(- 0.9, 0.1, - 0.5, 0.75, 0, 0.3).bezierCurveTo(0.5, 0.75, 0.9, 0.1, 0, - 0.5)
+        const geometry = new THREE.ExtrudeGeometry(heart, { depth: 0.2, bevelEnabled: false, curveSegments: 5 })
+        const material = new MeshDefaultMaterial({ colorNode: vec3(1.5, 0.16, 0.3), hasWater: false, hasLightBounce: false, hasCoreShadows: false, hasDropShadows: false })
+        const mesh = new THREE.InstancedMesh(geometry, material, 10)
+        mesh.frustumCulled = false
+        this.game.scene.add(mesh)
+        this.hearts = { mesh, index: 0, items: Array.from({ length: 10 }, () => ({ time: 9, x: 0, y: 0, z: 0, side: 0 })), dummy: new THREE.Object3D() }
+    }
+
+    love()
+    {
+        const { hearts, dog } = this
+        const { position } = dog.mesh
+        Object.assign(hearts.items[hearts.index++ % hearts.items.length], { time: 0, x: position.x + random(- 0.4, 0.4), y: position.y + 1.2, z: position.z + random(- 0.4, 0.4), side: random(0, 6) })
+    }
+
+    updateHearts(delta)
+    {
+        const { mesh, items, dummy } = this.hearts
+        let isSome = false
+        items.forEach((item, i) =>
+        {
+            item.time += delta
+            const t = item.time / 1.5
+            isSome ||= t < 1
+            dummy.position.set(item.x + Math.sin(item.time * 4 + item.side) * 0.18, item.y + t * 1.5, item.z)
+            dummy.rotation.y = this.game.view.chase.theta + Math.sin(item.time * 3 + item.side) * 0.5
+            dummy.scale.setScalar(t < 1 ? 0.34 * Math.min(1, t * 6) * Math.min(1, (1 - t) * 3) : 0)
+            dummy.updateMatrix()
+            mesh.setMatrixAt(i, dummy.matrix)
+        })
+        if(isSome || mesh.visible)
+            mesh.instanceMatrix.needsUpdate = true
+        mesh.visible = isSome
+    }
+
+    setDogState(state)
+    {
+        this.dog.state = state
+        this.dog.time = 0
+        this.dog.next = 0
+        this.dog.count = 0
+    }
+
+    // Plays with the bike at home, says goodbye at the edge, waits, and goes mad when the bike is back
     updateDog(delta)
     {
-        const { player, physicalVehicle: vehicle, terrain, water, world, ticker } = this.game
+        const { player, physicalVehicle: vehicle, terrain, water, world, ticker, view } = this.game
         const { dog } = this
         const { mesh, trail } = dog
-        const target = player.position
-        const getGround = (x, z) => terrain.getHeight(x, z)
+        const target = view.place           // The bike, or the plane
+        const isFlying = target !== player.position
+        const distance = Math.hypot(target.x - HOME.x, target.z - HOME.z)
+        const far = Math.hypot(target.x - mesh.position.x, target.z - mesh.position.z)
+        dog.time += delta
 
-        // Steps of the bike, on dry ground
-        const last = trail[trail.length - 1]
-        const ground = getGround(target.x, target.z)
-        const isOnGround = vehicle.wheels.inContactCount > 1 && ground > water.surfaceElevation - 0.35
-        if(isOnGround && (!last || Math.hypot(target.x - last.x, target.z - last.z) > 0.9))
+        if(!dog.isPlaced)
         {
-            // Roofs and ramps are higher than the ground
-            const above = target.y - ground
-            trail.push({ x: target.x, z: target.z, y: above > 1.9 ? target.y - 0.95 : null })
-            if(trail.length > 70)
+            dog.isPlaced = true
+            const isHere = distance < HOME.leave
+            mesh.position.set(isHere ? target.x + vehicle.sideward.x * 1.7 : HOME.x, 0, isHere ? target.z + vehicle.sideward.z * 1.7 : HOME.z)
+            dog.yaw = Math.atan2(- vehicle.forward.z, vehicle.forward.x)
+            dog.height = null
+            this.setDogState(isHere ? 'play' : 'wait')
+        }
+
+        const { state } = dog
+        const isAway = distance > HOME.leave || isFlying
+        dog.wasFar ||= isFlying || distance > HOME.greet + 6
+        if(state === 'play' && isAway || state === 'greet' && (isFlying || distance > HOME.greet + 4))
+            this.setDogState('goodbye')
+        else if(state === 'goodbye' && !isAway)
+            this.setDogState('play')
+        else if(state === 'goodbye' && dog.time > 6)
+            this.setDogState('home')
+        else if((state === 'wait' || state === 'home') && distance < (dog.wasFar ? HOME.greet : HOME.leave - 2) && !isFlying)
+        {
+            this.setDogState(dog.wasFar ? 'greet' : 'play')
+            dog.wasFar = false
+        }
+        else if(state === 'greet' && dog.time > 8)
+            this.setDogState('play')
+
+        // Nobody can see it
+        mesh.visible = far < 70
+        if(!mesh.visible)
+        {
+            if(dog.state === 'home' || dog.state === 'goodbye')
+            {
+                mesh.position.set(HOME.x, 0, HOME.z)
+                dog.height = null
+                this.setDogState('wait')
+            }
+            trail.length = 0
+            dog.speed = 0
+            return
+        }
+
+        // Steps of the bike at home, on dry ground: no wall on the way
+        const last = trail[trail.length - 1]
+        const isOnGround = !isFlying && vehicle.wheels.inContactCount > 1 && terrain.getHeight(target.x, target.z) > water.surfaceElevation - 0.35
+        if(isOnGround && distance < HOME.leave && (!last || Math.hypot(target.x - last.x, target.z - last.z) > 0.9))
+        {
+            trail.push({ x: target.x, z: target.z })
+            if(trail.length > 60)
                 trail.shift()
         }
 
-        const far = Math.hypot(target.x - mesh.position.x, target.z - mesh.position.z)
-        if(!dog.isPlaced || far > 60)
+        // Where to, and how fast
+        let next = null, wanted = 0, isResting = false, isHappy = false
+        if(dog.state === 'play')
         {
-            // Comes out from behind the camera
-            const point = trail[Math.max(0, trail.length - 14)]
-            const isFirst = !dog.isPlaced
-            if(!point || (!isFirst && trail.length < 14))
-                return
-            dog.isPlaced = true
-            if(isFirst)
-                mesh.position.set(target.x + vehicle.sideward.x * 1.7, 0, target.z + vehicle.sideward.z * 1.7)
-            else
-                mesh.position.set(point.x, 0, point.z)
-            dog.yaw = Math.atan2(- vehicle.forward.z, vehicle.forward.x)
-            dog.height = null
-            trail.splice(0, isFirst ? trail.length : Math.max(0, trail.length - 14))
+            while(trail.length > 1 && Math.hypot(trail[0].x - mesh.position.x, trail[0].z - mesh.position.z) < 1.4)
+                trail.shift()
+            next = trail[0]
+            isResting = vehicle.xzSpeed < 1.5 && far < 4.2
+            wanted = isResting ? 0 : clamp((far + Math.max(0, trail.length - 6) * 0.5 - 3.2) * 2.1, 0, 27)
         }
-
-        // The next step to reach
-        while(trail.length > 1 && (Math.hypot(trail[0].x - mesh.position.x, trail[0].z - mesh.position.z) < 1.4))
-            trail.shift()
-        const next = trail[0] ?? { x: mesh.position.x, z: mesh.position.z, y: null }
-        const isResting = vehicle.xzSpeed < 1.5 && far < 4.2
+        else if(dog.state === 'goodbye')
+        {
+            // A few steps after the bike, then barks that get slower
+            trail.length = 0
+            const reach = Math.hypot(mesh.position.x - HOME.x, mesh.position.z - HOME.z)
+            if(!isFlying && reach < HOME.leave - 2 && dog.time < 1.6)
+            {
+                next = target
+                wanted = 11
+            }
+            else if(dog.time > dog.next && dog.count < 6)
+            {
+                dog.count++
+                dog.next = dog.time + 0.42 + dog.count * 0.09
+                dog.pitch = 1.08 - dog.count * 0.025
+                this.barking.play()
+                this.hop(2.2)
+            }
+            isResting = dog.time > 4.2
+        }
+        else if(dog.state === 'home')
+        {
+            next = HOME
+            const left = Math.hypot(mesh.position.x - HOME.x, mesh.position.z - HOME.z)
+            wanted = left > 1.2 ? 3.2 : 0
+            if(left <= 1.2)
+                this.setDogState('wait')
+        }
+        else if(dog.state === 'wait')
+            isResting = true
+        else
+        {
+            // Runs to the bike, then around it, jumps, turns in the air
+            isHappy = true
+            const isClose = far < 5
+            dog.circle = (dog.circle ?? 0) + delta * 2.6
+            next = isClose ? { x: target.x + Math.cos(dog.circle) * 2.7, z: target.z + Math.sin(dog.circle) * 2.7 } : target
+            wanted = isClose ? 7.5 : clamp(8 + vehicle.xzSpeed, 8, 24)
+            if(dog.time > dog.next)
+            {
+                dog.next = dog.time + random(0.45, 0.7)
+                dog.count++
+                dog.pitch = 1.2
+                if(dog.count % 2)
+                    this.barking.play()
+                this.hop(isClose ? 4.4 : 3)
+                if(isClose && dog.count % 3 === 0 && !dog.spin)
+                    dog.spin = 1
+                if(isClose)
+                    this.love()
+            }
+        }
+        next ??= mesh.position
         dog.bored = isResting ? dog.bored + delta : 0
-        const rest = far + Math.max(0, trail.length - 6) * 0.5
-        const wanted = isResting ? 0 : clamp((rest - 3.2) * 2.1, 0, 27)
         dog.speed += (wanted - dog.speed) * Math.min(1, delta * 5)
         const dx = next.x - mesh.position.x, dz = next.z - mesh.position.z
         const away = Math.hypot(dx, dz)
-        if(dog.speed > 0.25 && away > 0.05)
+        const isMoving = dog.speed > 0.25 && away > 0.05
+        if(isMoving)
         {
             const move = Math.min(away, dog.speed * delta)
             mesh.position.x += dx / away * move
             mesh.position.z += dz / away * move
-            dog.yaw += wrap(Math.atan2(- dz, dx) - dog.yaw) * Math.min(1, delta * 9)
         }
+        // Without anywhere to go it turns to the bike
+        const isLooking = dog.state === 'goodbye' || dog.state === 'wait'
+        if(isMoving || isLooking)
+        {
+            const yaw = isMoving ? Math.atan2(- dz, dx) : Math.atan2(- (target.z - mesh.position.z), target.x - mesh.position.x)
+            dog.yaw += wrap(yaw - dog.yaw) * Math.min(1, delta * (isMoving ? 9 : 5))
+        }
+        dog.spin = Math.max(0, dog.spin - delta / 0.62)
 
         // A hop now and then, and when the rider lands a trick
         dog.hop += dog.hopSpeed * delta
         dog.hopSpeed -= 13 * delta
         if(dog.hop <= 0)
             dog.hop = dog.hopSpeed = 0
-        const floor = next.y !== null && Math.abs(next.y - (dog.height ?? next.y)) < 6 ? next.y : Math.max(getGround(mesh.position.x, mesh.position.z), water.surfaceElevation - 0.25)
+        const floor = Math.max(terrain.getHeight(mesh.position.x, mesh.position.z), water.surfaceElevation - 0.25)
         dog.height = dog.height === null || dog.height === undefined ? floor : dog.height + (floor - dog.height) * Math.min(1, delta * 16)
 
         const run = clamp(dog.speed / 9, 0, 1)
@@ -426,7 +567,8 @@ export class Animals
         const swing = dog.speed > 0.25 ? 0.35 + run * 0.6 : 0
         dog.swing.value += (swing - dog.swing.value) * Math.min(1, delta * 10)
         dog.sit.value += ((dog.bored > 1.1 ? 1 : 0) - dog.sit.value) * Math.min(1, delta * 6)
-        dog.wag.value = Math.sin(ticker.elapsed * (dog.bored > 1.1 ? 11 : 17)) * 0.55
+        dog.wagging = (dog.wagging ?? 0) + delta * (isHappy ? 30 : dog.state === 'wait' ? 5 : dog.bored > 1.1 ? 11 : 17)
+        dog.wag.value = Math.sin(dog.wagging) * (isHappy ? 0.95 : 0.55)
 
         // Looks at the rider while sitting
         const facing = dog.bored > 0.4 ? clamp(wrap(Math.atan2(- (target.z - mesh.position.z), target.x - mesh.position.x) - dog.yaw), - 0.9, 0.9) : 0
@@ -434,8 +576,7 @@ export class Animals
         dog.look.value.y = (dog.bored > 0.4 ? 0.12 : 0) + Math.sin(ticker.elapsed * 9) * 0.025
 
         mesh.position.y = dog.height + dog.hop + Math.abs(Math.sin(dog.step.value * 0.5)) * 0.14 * run
-        mesh.rotation.set(0, dog.yaw, Math.sin(dog.step.value) * 0.1 * run)
-        mesh.visible = far < 70
+        mesh.rotation.set(0, dog.yaw + smooth(dog.spin) * Math.PI * 2, Math.sin(dog.step.value) * 0.1 * run)
         dog.dust = (dog.dust ?? 0) - delta
         if(dog.speed > 9 && dog.dust < 0 && dog.hop === 0)
         {
@@ -455,5 +596,6 @@ export class Animals
         this.updateBirds(delta)
         this.updateFishes(delta)
         this.updateDog(delta)
+        this.updateHearts(delta)
     }
 }

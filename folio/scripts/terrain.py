@@ -56,9 +56,13 @@ CITY_LINKS = [[(88, 24), (100, 14), (112, -8), (126, -32), (140, -48)], [(172, 3
     # Around the island: north and south of the first part, and along the east coast
     [(140, -114), (116, -114), (84, -130), (40, -126), (4, -142), (-30, -136), (-54, -118)],
     [(118, 122), (94, 134), (56, 124), (16, 140), (-22, 130), (-52, 114)],
-    [(252, -70), (276, -56), (292, -14), (286, 28), (263, 58)]]
+    [(252, -70), (276, -56), (292, -14), (286, 28), (263, 58)],
+    [(169, -6), (177, -8), (188, -9)]]
+AIRFIELD = (186, 258, -9)      # The runway: from x, to x, z
+HANGAR = (206, 7)
+LIGHTHOUSE = (120, 12)
 ROUND = 212         # Radius of the island, around the middle of the world
-LAKES = [(30, -176, 26, 13), (-14, -112, 14, 9), (88, -168, 15, 11), (30, 178, 28, 13), (76, 160, 13, 10), (-10, 108, 13, 8), (136, -4, 14, 11), (222, -8, 30, 9), (308, 62, 11, 22), (306, -64, 10, 20), (290, 120, 12, 14), (120, 186, 20, 10)]
+LAKES = [(30, -176, 26, 13), (-14, -112, 14, 9), (88, -168, 15, 11), (30, 178, 28, 13), (76, 160, 13, 10), (-10, 108, 13, 8), (136, -4, 14, 11), (308, 62, 11, 22), (306, -64, 10, 20), (290, 120, 12, 14), (120, 186, 20, 10)]
 STREETS_X, STREETS_Z = (140, 168, 196, 224, 252), (-136, -92, -48)
 
 def island(c, rx, rz, seed):
@@ -74,13 +78,14 @@ streets = np.min([street(a, -136, a, -48) for a in STREETS_X] + [street(140, a, 
 land |= links < 8 + (noise(8, 5) - .5) * 5
 land |= road < 9
 corner = np.hypot(np.maximum(np.abs(X - CITY[0]) - 58, 0), np.maximum(np.abs(Z - CITY[1]) - 38, 0))
+strip = np.maximum(street(AIRFIELD[0], AIRFIELD[2], AIRFIELD[1], AIRFIELD[2]) - 5, 0)
 land |= corner < 21 + (noise(14, 71) - .5) * 9
 land |= city_links < 8 + (noise(8, 5) - .5) * 5
 whole = ROUND - np.hypot(X - CX, Z) + (noise(40, 81) - .5) * 22 + (noise(13, 82) - .5) * 9
 land |= whole > 0
 to_home = np.hypot(np.maximum(np.abs(X) - 96, 0), np.maximum(np.abs(Z) - 96, 0))
 lakes = np.min([(np.hypot((X - c[0]) / c[2], (Z - c[1]) / c[3]) - 1) * min(c[2], c[3]) for c in LAKES], axis=0) + (noise(12, 83) - .5) * 9
-lakes = np.maximum(lakes, 6.5 - np.minimum(np.minimum(road, links), city_links))
+lakes = np.maximum(lakes, 6.5 - np.minimum(np.minimum(np.minimum(road, links), city_links), strip))
 land &= lakes > 0
 land[:, :6] = land[:, -6:] = land[:6] = land[-6:] = False
 inside = distance_transform_edt(land) / PX
@@ -99,7 +104,7 @@ b = np.where(to_home > 0, b, old[..., 2] * (1 - opened) + np.minimum(b, old[...,
 was_sea = smooth(1, 5, distance_transform_edt(old[..., 2] > .12) / PX) * opened
 
 desert_roads = np.minimum(road, links)
-roads = np.minimum(np.minimum(desert_roads, city_links), streets)
+roads = np.minimum(np.minimum(np.minimum(desert_roads, city_links), streets), strip)
 edge = (noise(3, 41) - .5) * 1.6
 paving = 1 - smooth(3.2, 5.0, roads + edge)
 r = np.maximum(old[..., 0], paving * (b < .1))
@@ -119,7 +124,7 @@ g = np.maximum(g * (1 - paving), old[..., 1] * smooth(2.8, 4.6, np.minimum(links
 g *= b < .1
 
 # Hills: flat on roads, shores and the first island
-flat = smooth(5, 17, roads) * smooth(4, 20, inside) * smooth(4, 24, to_home) * smooth(26, 44, corner)
+flat = smooth(5, 17, roads) * smooth(4, 20, inside) * smooth(4, 24, to_home) * smooth(26, 44, corner) * smooth(6, 20, np.hypot(X - LIGHTHOUSE[0], Z - LIGHTHOUSE[1])) * smooth(8, 20, np.hypot(X - HANGAR[0], Z - HANGAR[1]))
 dunes = (1 - np.abs(noise(24, 61) * 2 - 1)) ** 1.5 * 4.6 + noise(11, 62) * 1.2
 h = gaussian_filter(dunes * smooth(17, 30, pond) * smooth(14, 26, np.hypot(X - VOLCANO[0], Z - VOLCANO[1])) * flat, 3)
 
@@ -194,6 +199,7 @@ if True:
     for wx, wz in ((178, 58), (214, 66)): put('ball', wx, wz, 0, 1, 2)
     for wx, wz in ((180, 90), (182, 91.3), (218, 84), (219.4, 85), (196, 118), (150, 78), (224, 100), (238, 108)): put('tnt', wx, wz, wx, 1, 1)
     for wx, wz in ((214, 74), (178, 100), (202, 114), (226, 74), (186, 76)): put('mine', wx, wz, 0, 1, 1)
+taken += [(*LIGHTHOUSE, 8), (*HANGAR, 10), (179, -16, 3)]
 def scatter(kind, count, area, gap, clear, lo=.8, hi=1.3, box_=(104, 6, 276, 180)):
     done = tries = 0
     while done < count and tries < count * 60:
@@ -228,6 +234,7 @@ json.dump(city, open(f'{HERE}/../sources/data/cityLayout.json', 'w'), separators
 wild = np.random.default_rng(41)
 plants = {k: [] for k in ('birch', 'oak', 'cherry', 'bushes', 'flowers', 'poleLights', 'lanterns', 'benches')}
 used = [(i[1], i[2], 2.2 + (LARGE := {'mesa': 4, 'volcano': 13, 'pyramid': 9, 'tent': 2, 'cannon': 2, 'arch': 4}).get(i[0], 0) * i[4]) for i in items]
+used += [(*LIGHTHOUSE, 7), (*HANGAR, 9), (179, -16, 3)]
 def plant(kind, wx, wz, rot=None, scale=1, radius=1.5):
     plants[kind].append([round(float(wx), 2), round(float(wz), 2), round(float(wild.uniform(0, 6.28) if rot is None else rot), 2), round(float(scale), 2)]); used.append((wx, wz, radius))
 def grow(kind, count, box_, gap, clear, lo=1, hi=1, near=None):
@@ -333,6 +340,11 @@ def sprites():
     for j, (px, pz, bw, bd, bh, *_) in enumerate(city['towers'] + city['roofs'] + city['ramps']):
         square(px, pz, bw, bd, (112, 92, 140) if bh > 5 else (158, 136, 176), neon[j % 4], 5 if bh > 5 else 3)
         if bh > 8: square(px, pz, bw * .6, bd * .6, (136, 114, 164), None, 2)
+    x0, x1, sz_ = AIRFIELD
+    square((x0 + x1) / 2, sz_, x1 - x0 + 4, 12, (84, 74, 92), None, 1)
+    for j in range(9): square(x0 + 8 + j * 7, sz_, 3.4, .7, (250, 240, 226), None, 0)
+    square(*HANGAR, 10, 9, (226, 84, 54))
+    ball(*LIGHTHOUSE, 4, (240, 232, 222)); ball(*LIGHTHOUSE, 2, (226, 60, 44))
     small = lambda im: np.asarray(im.resize((MAP, MAP), Image.BOX)).astype(float)
     return small(layer), gaussian_filter(small(shadow), 2) / 255
 SPRITES, SHADOW = sprites()

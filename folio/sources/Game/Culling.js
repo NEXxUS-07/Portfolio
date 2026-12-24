@@ -15,6 +15,7 @@ export class Culling
         this.matrix = new THREE.Matrix4()
         this.sphere = new THREE.Sphere()
         this.room = 5
+        this.minSize = 0        // Size over distance. What is smaller is not drawn
 
         // After the camera and everything that moves, before the drawing
         this.game.ticker.events.on('tick', () => { this.update() }, 20)
@@ -55,7 +56,7 @@ export class Culling
                 center.set(matrices[at], matrices[at + 1], matrices[at + 2])
                 this.sphere.radius = radii[i] + this.room
                 const isNear = center.distanceTo(camera.position) < far + this.sphere.radius || Math.hypot(center.x - focusPoint.position.x, center.z - focusPoint.position.z) < optimalArea.radius
-                const isVisible = isNear && this.frustum.intersectsSphere(this.sphere) ? 1 : 0
+                const isVisible = isNear && (this.minSize === 0 || radii[i] > this.minSize * center.distanceTo(camera.position)) && this.frustum.intersectsSphere(this.sphere) ? 1 : 0
                 if(isVisible !== visible[i])
                 {
                     visible[i] = isVisible

@@ -70,6 +70,26 @@
             </div>
         </div>
 
+        <!-- Plane -->
+        <div class="js-plane plane" aria-label="Plane">
+            <div class="js-plane-labels labels"></div>
+            <p class="js-plane-hint hint"><span class="keys">Arrows or drag to fly · Shift for speed</span><span class="touch">Drag anywhere to fly</span></p>
+            <div class="place" aria-live="polite">
+                <div><h2 class="js-plane-title"></h2><p class="js-plane-text"></p></div>
+                <button class="js-plane-land">Ride here</button>
+            </div>
+            <div class="landed">
+                <h2>Landed</h2>
+                <button class="js-plane-switch main">Switch to bike</button>
+                <button class="js-plane-again">Fly again</button>
+            </div>
+            <div class="tools">
+                <button class="js-plane-strip whole">Land</button>
+                <button class="js-plane-whole whole" aria-pressed="false">Whole map</button>
+                <button class="js-plane-close leave" aria-label="Back to the bike"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" aria-hidden="true"><path d="M5 5l14 14M19 5L5 19"/></svg></button>
+            </div>
+        </div>
+
         <!-- Games of the two lands -->
         <div class="js-arena arena">
             <div class="js-arena-panel panel">
@@ -148,6 +168,9 @@
             </button>
             <button class="camera garage-button" data-studio="garage" aria-label="Open the garage" title="Garage (G)">
                 <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" stroke-linecap="round" aria-hidden="true"><path d="M3 20V9l9-5 9 5v11M7 20v-8h10v8M7 16h10"/></svg>
+            </button>
+            <button class="camera plane-button" data-plane aria-label="Fly the plane" title="Plane (L)">
+                <svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M22 12c0-1-1-1.7-2.4-1.7h-5L9.500 3H7.300l2.500 7.300H5.400L3.700 8H2l1.100 4L2 16h1.700l1.700-2.300h4.400L7.300 21h2.200l5.100-7.300h5C21 13.700 22 13 22 12z"/></svg>
             </button>
         </div>
 
@@ -341,7 +364,7 @@
                         <div class="js-content content home-content">
                             <div class="content-inner">
                                 <div class="title">Kaushik's Home</div>
-                                <div class="buttons"><button class="button is-small" data-tour>60-second tour</button></div>
+                                <div class="buttons"><button class="button is-small" data-tour>60-second tour</button> <button class="button is-small" data-plane>Fly over the map</button></div>
                                 <p class="text">Welcome!</p>
                                 <p class="text">My name is <strong>Kaushik DB</strong>. I'm a final-year <strong>B.Tech Information Science</strong> student from Puttur, India, graduating in 2027.</p>
                                 <p class="text">I'm looking for an entry-level role in <strong>software, AI/ML or cybersecurity</strong>.</p>
@@ -594,6 +617,10 @@
                                                         <tr>
                                                             <td><span class="key">V</span></td>
                                                             <td>Drone view</td>
+                                                        </tr>
+                                                        <tr>
+                                                            <td><span class="key">L</span></td>
+                                                            <td>Fly the plane</td>
                                                         </tr>
                                                     </tbody>
                                                 </table>

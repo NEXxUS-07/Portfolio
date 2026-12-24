@@ -36,7 +36,7 @@ export class Engine
                     else if(index < loops.length - 1 && this.rpm > rpm)
                         weight = clamp(1 - (this.rpm - rpm) / (loops[index + 1] - rpm), 0, 1)
 
-                    const loudness = (0.16 + this.throttle * 0.34) * remapClamp(this.rpm, 1900, 9000, 0.75, 1)
+                    const loudness = (0.16 + this.throttle * 0.34) * remapClamp(this.rpm, 1900, 9000, 0.75, 1) * (1 - (this.game.plane?.progress ?? 0))
                     item.volume = Math.sin(weight * Math.PI * 0.5) * loudness
                     item.rate = clamp(this.rpm / rpm, 0.55, 1.9)
                 }

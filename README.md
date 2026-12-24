@@ -28,8 +28,10 @@
 - **Neon City:** a Japanese night of signs, lanterns, wet streets and drifting cars, with rooftop jumps through neon rings. It only loads when you ride there. Drift for points.
 - **One round island:** the home of folio-2025, the canyon and the city are joined by roads you can ride in a circle.
 - **60-second tour:** for people in a hurry. The bike rides alone past the projects, skills and career, and ends at the resume and contact links. Button on the first screen and in the menu.
+- **Plane:** a small red biplane with a guided flight around the island. Drag or use the arrows to fly it yourself, see the whole map from above, land on the runway of the airfield and switch to the bike, or drop into any place.
+- **NEXXUS lighthouse:** in the middle of the island, with a turning lamp that lights up the ground, the trees and your bike as it passes.
 - **Radio:** four stations that open up with speed and hit harder with the boost.
-- **Animals:** birds that fly away, fish that jump, and a dog that follows the bike.
+- **Animals:** birds that fly away, fish that jump, and a dog that lives at the start: it barks when you leave and jumps for joy when you come back.
 - **Three games in the canyon:** race three computer riders, survive 45 seconds of bombs, or blow up the crates before time runs out. Collect bombs to drop behind you, and ride over a rocket pad to shoot the aircraft down.
 - **The bike:** NEXXUS29, with working suspension, steering, unlockable paints and the recorded sound of a real two-stroke, with gears.
 - **A real rider:** sculpted for this bike, with moving joints. Hands stay on the bars, the body leans over the bike, the inside foot comes out in tight turns. [Picture](docs/rider.jpg)
@@ -54,6 +56,7 @@
 | Camera behind the bike / from above | `C` |
 | Drone view | `V` |
 | Next radio station | `N` |
+| Plane | `L`. In the air: arrows to steer, `F` to land, `M` for the whole map |
 | Garage | `G` |
 | Photo | `P` |
 | Interact | `Enter` |

@@ -32,6 +32,7 @@ export class Floor
     {
         // Cells line up with the physical ground
         this.cellSize = 1.5
+        this.aerial = uniform(0)     // 1 from the plane
         const createGeometry = () =>
         {
             this.subdivisions = Math.ceil((this.game.view.optimalArea.radius * 2 + 1) / this.cellSize / 2) * 2
@@ -66,14 +67,17 @@ export class Floor
             // return vec3(slab)
             
             const finalColor = mix(baseColor, slabColor, slab)
-            return finalColor
+
+            // From the plane the grass is not drawn, only its colour
+            const meadow = texture(this.game.noises.perlin, positionWorld.xz.mul(0.045)).r.mul(0.7).add(0.62)
+            return mix(finalColor, finalColor.mul(meadow), terrainData.g.mul(this.aerial))
         })()
 
         // Material
         const material = new MeshDefaultMaterial({
             colorNode: colorNode,
             normalNode: varying(this.game.terrain.normalNode(positionWorld.xz)).normalize(),
-            shadowNode: terrainData.g,
+            shadowNode: terrainData.g.mul(this.aerial.oneMinus()),
             hasWater: false,
             hasLightBounce: false,
             wireframe: false

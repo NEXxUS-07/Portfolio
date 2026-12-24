@@ -241,8 +241,8 @@ export class Weather
         // Follow the rider from one region to the next
         if(this.game.terrain && this.game.player)
         {
-            const biome = this.game.terrain.getBiome(this.game.player.position.x, this.game.player.position.z)
-            const { x, z } = this.game.player.position
+            const biome = this.game.terrain.getBiome(this.game.view.place.x, this.game.view.place.z)
+            const { x, z } = this.game.view.place
             // At once when the rider has just been moved by the map or a respawn
             const jumped = !this.lastPlace || Math.hypot(x - this.lastPlace.x, z - this.lastPlace.z) > 15
             const easing = jumped ? 1 : Math.min(1, this.game.ticker.delta * 1.2)

@@ -222,7 +222,7 @@ export class Effects
     updateAir(delta)
     {
         const { air, game } = this
-        const biome = game.terrain.getBiome(game.player.position.x, game.player.position.z)
+        const biome = game.terrain.getBiome(game.view.place.x, game.view.place.z)
         const wanted = biome.desert + biome.city * 0.6
         air.land = biome.desert > 0.5 ? 'desert' : null
         air.strength += (wanted * 0.22 - air.strength) * Math.min(1, delta * 1.5)

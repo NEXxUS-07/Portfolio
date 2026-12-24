@@ -19,6 +19,8 @@ export class Map
         { name: 'Oasis', respawnName: 'oasis', offset: { x: 0, y: 0 } },
         { name: 'Neon City', respawnName: 'city', offset: { x: 0, y: 0 } },
         { name: 'Rooftops', respawnName: 'rooftops', offset: { x: 0, y: 0 } },
+        { name: 'Airfield', respawnName: 'airfield', offset: { x: 0.03, y: 0 } },
+        { name: 'Lighthouse', respawnName: 'lighthouse', offset: { x: 0, y: 0 } },
         { name: 'Bomb Drop', respawnName: 'timeMachine', offset: { x: 0, y: 0 } },
     ]
 

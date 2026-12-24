@@ -184,12 +184,12 @@ export class CityGate
     update()
     {
         const { player, view, viewport } = this.game
-        const distance = this.getDistance(player.position)
-        if(distance < NEAR && !this.loading && this.game.reveal.step === 2)
+        const distance = this.getDistance(view.place)
+        if((distance < NEAR || this.game.plane?.isActive) && !this.loading && this.game.reveal.step === 2)
             this.load()
         if(!this.city)
             return
-        this.city.group.visible = distance < FAR
+        this.city.group.visible = distance < FAR || !!this.game.plane?.isShown
         if(!this.city.group.visible)
             return
 

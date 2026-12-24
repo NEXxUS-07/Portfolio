@@ -567,6 +567,13 @@ export class View
         }
     }
 
+    // Where the visitor is: on the bike, or in the plane
+    get place()
+    {
+        const { plane, player } = this.game
+        return plane?.isActive ? plane.position : player.position
+    }
+
     resize()
     {
         this.ratioOverflow = Math.max(1, this.idealRatio / this.game.viewport.ratio) - 1
@@ -740,6 +747,7 @@ export class View
         }
         this.game.studio?.apply(this.defaultCamera)
         this.game.tour?.apply(this.defaultCamera)
+        this.game.plane?.apply(this.defaultCamera)
 
         // Apply to final camera
         if(this.mode === View.MODE_DEFAULT)
@@ -773,6 +781,7 @@ export class View
             point.offseted.y = point.base.y + this.focusPoint.position.z
         }
         this.chase.applyArea(this.optimalArea, this.focusPoint.smoothedPosition)
+        this.game.plane?.applyArea(this.optimalArea)
 
         // Helper
         if(this.optimalArea.quad2Helper && this.optimalArea.quad2Helper.visible)

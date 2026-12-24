@@ -13,6 +13,8 @@ export const respawns = [
     [ 'oasis', 166, 138, 1.57 ],
     [ 'city', 168, - 34, 1.57 ],
     [ 'rooftops', 132, - 70, 0 ],
+    [ 'airfield', 176, - 7, 0 ],
+    [ 'lighthouse', 110, 17, 0.5 ],
 ]
 
 export const signs = [

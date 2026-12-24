@@ -103,7 +103,8 @@ export class MiniMap
     {
         const now = this.game.ticker.elapsed
         const { context, canvas } = this
-        const player = this.game.player.position
+        const player = this.game.view.place
+        const plane = this.game.plane?.isActive ? this.game.plane : null
         const { arena, areas } = this.game.world
 
         // Same places as on the big map
@@ -121,9 +122,9 @@ export class MiniMap
 
         const unit = size / css
         const half = size / 2
-        this.metres += ((chase.isRacing ? 58 : 44) - this.metres) * 0.1
+        this.metres += ((plane ? 120 : chase.isRacing ? 58 : 44) - this.metres) * 0.1
         const scale = half / this.metres
-        const theta = chase.theta ?? this.game.view.spherical.theta
+        const theta = plane ? plane.cameraYaw - Math.PI / 2 : chase.theta ?? this.game.view.spherical.theta
         const cos = Math.cos(theta), sin = Math.sin(theta)
         const place = (x, z) =>
         {
@@ -246,7 +247,7 @@ export class MiniMap
             dot(target.position.x, target.position.z, 5, '#ffe14a', true)
 
         // Rider
-        const { forward } = this.game.physicalVehicle
+        const forward = plane ? plane.velocity : this.game.physicalVehicle.forward
         context.save()
         context.translate(half, half)
         context.rotate(Math.atan2(forward.z, forward.x) + theta + Math.PI / 2)

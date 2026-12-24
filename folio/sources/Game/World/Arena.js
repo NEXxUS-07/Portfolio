@@ -1067,9 +1067,11 @@ export class Arena
 
         this.jumps ??= Object.fromEntries(Object.keys(this.lands).map(name => [ name, this.biomes.groups.flatMap(group => group.items).filter(item => /^(ramp|skiJump|spikes|iceSpikes|block)/.test(item.type)) ]))
 
+        // Not at the airfield, nor in the plane
+        const isQuiet = player.z < 15 || this.game.plane?.isActive
         const biome = this.game.terrain.getBiome(player.x, player.z)
         const isPlaying = this.mode && player.x > 60
-        const name = this.game.reveal.step !== 2 ? null : isPlaying ? this.mode.land.name : biome.desert > 0.5 ? 'desert' : null
+        const name = this.game.reveal.step !== 2 ? null : isPlaying ? this.mode.land.name : biome.desert > 0.5 && !isQuiet ? 'desert' : null
         if(name !== this.land)
             this.enter(name)
 

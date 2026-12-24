@@ -1,6 +1,7 @@
 import * as THREE from 'three/webgpu'
 import { Game } from './Game.js'
-import { uniform, color, float, Fn, vec4, positionWorld, vec3, mix, max, If, frontFacing } from 'three/tsl'
+import { LIGHTHOUSE } from './World/lighthousePlace.js'
+import { uniform, color, float, Fn, vec4, positionWorld, vec2, vec3, mix, max, If, frontFacing } from 'three/tsl'
 
 export class Lighting
 {
@@ -35,6 +36,7 @@ export class Lighting
             })
         }
 
+        this.setBeam()
         this.setNodes()
         this.setLight()
         this.updateShadow()
@@ -82,6 +84,19 @@ export class Lighting
                 mapSizes[size] = size
             }
         }
+    }
+
+    // The two beams of the lighthouse, on everything they pass. A few operations, no real light and no shadow
+    setBeam()
+    {
+        this.beamDirection = uniform(new THREE.Vector2(1, 0))
+        this.beamPower = uniform(0)
+        const from = positionWorld.xz.sub(vec2(LIGHTHOUSE.x, LIGHTHOUSE.z))
+        const distance = from.length()
+        const across = from.x.mul(this.beamDirection.y).sub(from.y.mul(this.beamDirection.x)).abs()
+        const spot = across.div(distance.mul(0.1).add(0.8)).oneMinus().clamp(0, 1)
+        const reach = distance.div(72).oneMinus().clamp(0, 1).mul(distance.smoothstep(3, 7))
+        this.beamNode = vec3(1, 0.8, 0.46).mul(spot.mul(spot.oneMinus().add(1)).mul(reach).mul(this.beamPower))
     }
 
     setNodes()

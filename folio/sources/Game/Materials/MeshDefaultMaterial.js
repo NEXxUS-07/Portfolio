@@ -118,6 +118,9 @@ export class MeshDefaultMaterial extends THREE.MeshLambertNodeMaterial
                 outputColor.assign(mix(outputColor, shadowColor, combinedShadowMix))
             }
             
+            // Lamp of the lighthouse
+            outputColor.addAssign(baseColor.rgb.mul(this.game.lighting.beamNode))
+
             // Fog
             if(this.hasFog)
                 outputColor.assign(this.game.fog.strength.mix(outputColor, this.game.fog.color))

@@ -22,6 +22,8 @@ import { Fireballs } from './Fireballs.js'
 import { ExplosiveCrates } from './ExplosiveCrates.js'
 import { RainLines } from './RainLines.js'
 import { Confetti } from './Confetti.js'
+import { Airfield } from './Airfield.js'
+import { Lighthouse } from './Lighthouse.js'
 import { Animals } from './Animals.js'
 import { Grid } from './Grid.js'
 import { Intro } from './Intro.js'
@@ -92,6 +94,8 @@ export class World
             this.arena = new Arena()
             this.effects = new Effects()
             this.animals = new Animals()
+            this.lighthouse = new Lighthouse()
+            this.airfield = new Airfield()
             this.ghosts = new Ghosts()
         }
         else if(step === 2)
