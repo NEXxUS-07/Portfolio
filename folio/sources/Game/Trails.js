@@ -1,6 +1,6 @@
 import * as THREE from 'three/webgpu'
 import { Game } from './Game.js'
-import { attribute, cross, dot, float, Fn, mat3, modelViewMatrix, positionGeometry, texture, uniform, vec2, vec3, vec4 } from 'three/tsl'
+import { attribute, cross, dot, float, Fn, mat3, mix, modelViewMatrix, positionGeometry, texture, uniform, vec2, vec3, vec4 } from 'three/tsl'
 
 const getRotationMatrix = Fn(([u, v]) =>
 {
@@ -41,6 +41,8 @@ export class Trails
         this.emissiveMultiplier = uniform(5)
         this.fresnelOffset = uniform(0.25)
         this.decay = 0.2
+        this.tint = uniform(new THREE.Color())
+        this.tintMix = uniform(0)
         this.items = []
 
         this.setGeometry()
@@ -56,6 +58,14 @@ export class Trails
             this.debugPanel.addBinding(this.fresnelOffset, 'value', { label: 'fresnelOffset', min: 0, max: 1, step: 0.01 })
             this.debugPanel.addBinding(this, 'decay', { min: 0, max: 1, step: 0.001 })
         }
+    }
+
+    // Null for the usual orange
+    setColour(colour)
+    {
+        this.tintMix.value = colour ? 1 : 0
+        if(colour)
+            this.tint.value.set(colour)
     }
 
     setGeometry()
@@ -125,7 +135,8 @@ export class Trails
                 0.5,
                 ratio.oneMinus().sub(fresnel.oneMinus().mul(this.fresnelOffset))
             )
-            const baseColor = texture(this.game.materials.gradientTexture, gradientUv).rgb.mul(this.emissiveMultiplier)
+            const gradient = texture(this.game.materials.gradientTexture, gradientUv).rgb
+            const baseColor = mix(gradient, this.tint.mul(gradient.r.max(gradient.g).add(0.15)), this.tintMix).mul(this.emissiveMultiplier)
             
             return vec4(vec3(baseColor), ratio.oneMinus().mul(alpha))
         })()

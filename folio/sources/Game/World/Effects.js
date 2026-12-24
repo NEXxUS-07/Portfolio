@@ -8,6 +8,7 @@ const random = (min, max) => min + Math.random() * (max - min)
 const KINDS = {
     flame: { from: [ 1.9, 0.78, 0.07 ], to: [ 1.2, 0.07, 0.02 ], life: [ 0.35, 0.75 ], size: [ 0.18, 0.42 ], gravity: 5, drag: 2 },
     smoke: { from: [ 0.2, 0.15, 0.19 ], to: [ 0.07, 0.06, 0.09 ], life: [ 0.5, 1.1 ], size: [ 0.25, 0.5 ], gravity: 2, drag: 1.6, grows: true },
+    boost: { from: [ 1.9, 0.78, 0.07 ], to: [ 1.2, 0.07, 0.02 ], life: [ 0.35, 0.75 ], size: [ 0.18, 0.42 ], gravity: 5, drag: 2 },     // Colour of the garage
     spark: { from: [ 4, 2.6, 0.8 ], to: [ 3, 0.6, 0.1 ], life: [ 0.5, 1 ], size: [ 0.07, 0.14 ], gravity: - 14, drag: 0.4 },
     snow: { from: [ 0.95, 1, 1.05 ], to: [ 0.75, 0.88, 1.05 ], life: [ 0.35, 0.7 ], size: [ 0.1, 0.24 ], gravity: - 9, drag: 1 },
     dust: { from: [ 0.95, 0.42, 0.2 ], to: [ 0.7, 0.27, 0.14 ], life: [ 0.35, 0.75 ], size: [ 0.14, 0.34 ], gravity: - 1, drag: 2, grows: true }
@@ -33,6 +34,15 @@ export class Effects
         this.game.quality.events.on('change', () => { this.setAmount() })
         this.setAmount()
         this.game.ticker.events.on('tick', () => { this.update() }, 11)
+    }
+
+    // Fire of the exhaust. Null for the usual orange
+    setFire(colour)
+    {
+        const { flame, boost } = KINDS
+        const c = colour && new THREE.Color(colour)
+        boost.from = c ? [ c.r * 1.6 + 0.35, c.g * 1.6 + 0.35, c.b * 1.6 + 0.35 ] : flame.from
+        boost.to = c ? [ c.r, c.g, c.b ] : flame.to
     }
 
     setAmount()
@@ -188,7 +198,7 @@ export class Effects
 
         if(isPushing && player.boosting || this.burn > 0)
         {
-            const kind = 'flame'
+            const kind = 'boost'
             const [ x, z ] = back(1.25, 0.12)
             this.emit(kind, x, position.y + 0.1, z, - forward.x * 4 + random(- 0.6, 0.6), random(0, 1.4), - forward.z * 4 + random(- 0.6, 0.6), 0.5)
         }
@@ -198,7 +208,7 @@ export class Effects
             for(const side of [ - 0.25, 0.25 ])
             {
                 const [ x, z ] = back(1, side)
-                this.emit('flame', x, position.y - 0.45, z, 0, random(1, 3), 0, 0.6)
+                this.emit('boost', x, position.y - 0.45, z, 0, random(1, 3), 0, 0.6)
             }
         const land = this.air.land
         if(land && speed > 6)

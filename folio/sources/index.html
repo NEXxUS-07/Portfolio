@@ -79,9 +79,43 @@
         <!-- Touch controls behind the bike -->
         <div class="js-stick stick" aria-hidden="true"><div class="js-stick-knob knob"></div></div>
         <div class="js-ride-buttons ride-buttons">
+            <button class="trick" data-ride="trick" aria-label="Trick">Trick</button>
             <button class="jump" data-ride="jump" aria-label="Jump">Jump</button>
             <button class="brake" data-ride="brake" aria-label="Brake">Brake</button>
             <button class="boost" data-ride="boost" aria-label="Boost">Boost</button>
+        </div>
+        <div class="js-ride-pads ride-pads">
+            <button class="left" data-ride="left" aria-label="Turn left"><svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M16 4v16L5 12z"/></svg></button>
+            <button class="right" data-ride="right" aria-label="Turn right"><svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M8 4v16l11-8z"/></svg></button>
+            <button class="gas" data-ride="gas" aria-label="Gas">Gas</button>
+        </div>
+        <div class="js-mouse-guide mouse-guide" aria-hidden="true"><i></i></div>
+
+        <!-- Stunts and missions -->
+        <div class="js-stunt stunt" role="status"><span class="js-stunt-name name"></span><strong class="js-stunt-points points"></strong></div>
+        <button class="js-mission mission" aria-label="Missions">
+            <span class="js-mission-arrow arrow is-hidden" aria-hidden="true"><svg viewBox="0 0 24 24"><path fill="currentColor" d="M12 2l8 19-8-5-8 5z"/></svg></span>
+            <span class="lines"><span class="js-mission-title title"></span><span class="js-mission-sub sub"></span></span>
+        </button>
+
+        <!-- Garage and photos -->
+        <div class="js-studio studio">
+            <svg class="photo-filters" width="0" height="0" aria-hidden="true"><filter id="photo-filter" color-interpolation-filters="sRGB" x="0" y="0" width="100%" height="100%"><feColorMatrix type="matrix" values="1 0 0 0 0 0 1 0 0 0 0 0 1 0 0 0 0 0 1 0"/></filter></svg>
+            <div class="js-studio-stage stage"></div>
+            <button class="js-studio-close studio-close" aria-label="Close"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" aria-hidden="true"><path d="M5 5l14 14M19 5L5 19"/></svg></button>
+            <div class="js-garage garage">
+                <div class="title">Garage</div>
+                <div class="js-garage-rows"></div>
+                <p class="js-garage-note note" role="status"></p>
+            </div>
+            <div class="photo">
+                <div class="choices"><div class="js-photo-filters choice" role="group" aria-label="Filter"></div><div class="js-photo-times choice" role="group" aria-label="Time of day"></div></div>
+                <button class="js-photo-take take" aria-label="Take the photo"></button>
+            </div>
+            <div class="js-photo-result result">
+                <img alt="Your photo">
+                <div class="actions"><button class="js-photo-save main">Save</button><button class="js-photo-share main" hidden>Share</button><button class="js-photo-again">Take another</button></div>
+            </div>
         </div>
 
         <!-- Ghost -->
@@ -97,6 +131,12 @@
             </button>
             <button class="js-drone-toggle camera drone" aria-label="Drone view" title="Drone (V)">
                 <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 6h7M15 6h7M5.5 6v3l3.5 2M18.5 6v3L15 11M9 10h6v4H9zM9.5 14 7 18M14.5 14 17 18"/></svg>
+            </button>
+            <button class="camera photo-button" data-studio="photo" aria-label="Take a photo" title="Photo (P)">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" aria-hidden="true"><path d="M3 8h4l2-3h6l2 3h4v11H3z"/><circle cx="12" cy="13" r="3.5"/></svg>
+            </button>
+            <button class="camera garage-button" data-studio="garage" aria-label="Open the garage" title="Garage (G)">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" stroke-linecap="round" aria-hidden="true"><path d="M3 20V9l9-5 9 5v11M7 20v-8h10v8M7 16h10"/></svg>
             </button>
         </div>
 
@@ -183,6 +223,15 @@
                         </div>
                     </button>
 
+                    <!-- Garage and missions -->
+                    <button class="js-navigation-item item" data-name="garage" aria-label="Garage and missions">
+                        <div class="button-inner">
+                            <div class="icon-container">
+                                <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" stroke-linecap="round" aria-hidden="true"><path d="M3 20V9l9-5 9 5v11M7 20v-8h10v8M7 16h10"/></svg>
+                            </div>
+                        </div>
+                    </button>
+
                     <!-- Controls -->
                     <button class="js-navigation-item item" data-name="controls">
                         <div class="button-inner">
@@ -241,6 +290,11 @@
                         <!-- Options -->
                         <div class="js-preview preview options-preview">
                             <img class="background" src="ui/previews/options.webp" loading="lazy" draggable="false">
+                        </div>
+
+                        <!-- Garage and missions -->
+                        <div class="js-preview preview garage-preview">
+                            <img class="background" src="ui/previews/garage.webp" loading="lazy" draggable="false">
                         </div>
 
                         <!-- Controls -->
@@ -315,6 +369,17 @@
                                         </tr>
                                         <tr>
                                             <td>
+                                                Controls
+                                            </td>
+                                            <td>
+                                                <button class="js-controls-toggle button is-small has-tooltip">
+                                                    <div class="tooltip">Two ways to ride: tap to change</div>
+                                                    <span>Keyboard</span>
+                                                </button>
+                                            </td>
+                                        </tr>
+                                        <tr>
+                                            <td>
                                                 Ghosts
                                             </td>
                                             <td>
@@ -370,6 +435,19 @@
                                         </tr>
                                     </tbody>
                                 </table>
+                            </div>
+                        </div>
+
+                        <!-- Garage and missions -->
+                        <div class="js-content content garage-content">
+                            <div class="content-inner">
+                                <div class="title">Missions</div>
+                                <div class="buttons">
+                                    <button class="button is-small" data-studio="garage">Garage</button>
+                                    <button class="button is-small" data-studio="photo">Photo mode</button>
+                                </div>
+                                <p class="text">Each mission unlocks a colour for the bike, the rider or the boost fire.</p>
+                                <ol class="js-missions missions"></ol>
                             </div>
                         </div>
 
@@ -464,6 +542,18 @@
                                                             <td>Camera behind the bike</td>
                                                         </tr>
                                                         <tr>
+                                                            <td><span class="key">Q</span> or <span class="key">SPACE</span> in the air<span></span></td>
+                                                            <td>Trick: steer for a 360, brake for a front flip</td>
+                                                        </tr>
+                                                        <tr>
+                                                            <td><span class="key">G</span></td>
+                                                            <td>Garage</td>
+                                                        </tr>
+                                                        <tr>
+                                                            <td><span class="key">P</span></td>
+                                                            <td>Photo</td>
+                                                        </tr>
+                                                        <tr>
                                                             <td><span class="key">V</span></td>
                                                             <td>Drone view</td>
                                                         </tr>
@@ -480,6 +570,10 @@
                                                         <tr>
                                                             <td><span class="key">One finger</span></td>
                                                             <td>Ride the bike</td>
+                                                        </tr>
+                                                        <tr>
+                                                            <td><span class="key">Trick</span></td>
+                                                            <td>Flip. Steer for a 360, brake for a front flip</td>
                                                         </tr>
                                                         <tr>
                                                             <td><span class="key">Two fingers</span></td>

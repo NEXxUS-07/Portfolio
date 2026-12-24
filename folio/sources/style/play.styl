@@ -1,0 +1,597 @@
+// Everything else goes away in the garage and for a photo
+html.input-filter-studio
+    .minimap,
+    .menu-trigger,
+    .map-trigger,
+    .screen-trigger,
+    .touch-buttons,
+    .arena,
+    .ghost,
+    .drone-finder,
+    .notifications,
+    .ride-buttons,
+    .ride-pads,
+    .stunt,
+    .mission
+        opacity 0 !important
+        visibility hidden
+        pointer-events none !important
+
+.stunt
+    position absolute
+    top max(24%, 130px)
+    left 0
+    width 100%
+    padding 0 20px
+    box-sizing border-box
+    display flex
+    flex-direction column
+    align-items center
+    text-align center
+    color #ffffff
+    pointer-events none
+    opacity 0
+    transition opacity 0.3s
+
+    &.is-visible
+        opacity 1
+
+    .name
+        font-family "Amatic SC", sans-serif
+        font-weight 700
+        font-size clamp(38px, 6vw, 68px)
+        line-height 1
+        text-shadow 0 3px 0 #1d1721, 0 0 20px #1d1721aa
+
+    .points
+        font-family "Nunito", sans-serif
+        font-size 20px
+        font-weight 800
+        text-shadow 0 2px 6px #1d1721
+        font-variant-numeric tabular-nums
+
+    &.is-done
+        animation arena-pop 0.25s ease-out
+
+        .points
+            color #ffe14a
+            font-size 28px
+
+.mission
+    display none
+    align-items center
+    gap 12px
+    position absolute
+    top calc(20px + env(safe-area-inset-top))
+    left calc(20px + env(safe-area-inset-left))
+    max-width 300px
+    padding 9px 18px 10px 14px
+    border-radius 14px
+    background #1d1721e0
+    color #ffffff
+    font-family "Nunito", sans-serif
+    text-align left
+    cursor pointer
+    transition opacity 0.3s
+
+    &.is-visible
+        display flex
+
+    &.is-busy,
+    &.is-over,
+    html.input-filter-menu &,
+    html.input-filter-modal &,
+    html.input-filter-cinematic &,
+    html.input-filter-intro &
+        opacity 0
+        pointer-events none
+
+    .arrow
+        flex none
+        width 26px
+        height 26px
+        color #ffe14a
+
+        &.is-hidden
+            display none
+
+        svg
+            display block
+
+    .lines
+        display flex
+        flex-direction column
+
+    .title
+        font-family inherit
+        font-size 16px
+        font-weight 800
+        line-height 1.25
+
+    .sub
+        font-size 13px
+        font-weight 600
+        line-height 1.3
+        color #ffceca
+        font-variant-numeric tabular-nums
+
+    &:focus-visible
+        outline 3px solid #ffffff
+
+    // Between the map and the menu
+    html.is-mode-touch &
+        top calc(14px + env(safe-area-inset-top))
+        left 50%
+        width max-content
+        max-width calc(100vw - 420px)
+        padding 6px 14px 7px 10px
+        transform translateX(-50%)
+
+        @media (max-aspect-ratio: 1/1)
+            left calc(14px + env(safe-area-inset-left))
+            top calc(150px + env(safe-area-inset-top))
+            max-width calc(100vw - 100px)
+            transform none
+
+        .title
+            font-size 14px
+
+        .sub
+            font-size 12px
+
+        .arrow
+            width 22px
+            height 22px
+
+.minimap
+    .photo-button
+        right 34px
+        top -46px
+
+    .garage-button
+        right 90px
+        top -50px
+
+    html.is-mode-touch &
+        .photo-button
+            right -86px
+            top 0
+
+        .garage-button
+            right -86px
+            top 50px
+
+// Races put their panel there
+html.input-filter-racing .minimap .garage-button,
+.arena:has(.panel.is-visible) ~ .minimap .garage-button,
+html.is-mode-touch.input-filter-racing .minimap .photo-button,
+html.is-mode-touch .arena:has(.panel.is-visible) ~ .minimap .photo-button
+    display none
+
+/**
+ * Buttons under the thumbs
+ */
+.ride-pads
+    display none
+    pointer-events none
+
+    button
+        position absolute
+        display flex
+        align-items center
+        justify-content center
+        border-radius 50%
+        background #1d1721cc
+        border 3px solid #ffffff99
+        color #ffffff
+        font-family "Nunito", sans-serif
+        font-weight 800
+        pointer-events auto
+        touch-action none
+        user-select none
+        -webkit-user-select none
+        -webkit-touch-callout none
+
+        &.is-held
+            background #ffffff
+            color #1d1721
+
+    svg
+        width 34px
+        height 34px
+        pointer-events none
+
+    .left,
+    .right
+        width 78px
+        height 78px
+        bottom calc(22px + env(safe-area-inset-bottom))
+
+    .left
+        left calc(20px + env(safe-area-inset-left))
+
+    .right
+        left calc(112px + env(safe-area-inset-left))
+
+    .gas
+        width 92px
+        height 92px
+        right calc(16px + env(safe-area-inset-right))
+        bottom calc(20px + env(safe-area-inset-bottom))
+        font-size 18px
+        background #2f9e44e6
+
+    @media (max-aspect-ratio: 1/1)
+        .left,
+        .right
+            bottom calc(max(120px, 20vh) + 8px + env(safe-area-inset-bottom))
+            width 68px
+            height 68px
+
+        .right
+            left calc(96px + env(safe-area-inset-left))
+
+        .gas
+            bottom calc(max(120px, 20vh) + 8px + env(safe-area-inset-bottom))
+            width 84px
+            height 84px
+
+html.has-ride-pads
+    .ride-pads.is-visible
+        display block
+
+    &.input-filter-menu .ride-pads,
+    &.input-filter-modal .ride-pads,
+    &.input-filter-cinematic .ride-pads,
+    &.input-filter-intro .ride-pads
+        display none
+
+    // Room for the gas in the corner
+    .ride-buttons
+        right calc(120px + env(safe-area-inset-right))
+        grid-template-columns 64px 64px
+
+        .boost
+            width 64px
+            height 64px
+            font-size 13px
+
+        @media (max-aspect-ratio: 1/1)
+            right calc(16px + env(safe-area-inset-right))
+            bottom calc(max(120px, 20vh) + 104px + env(safe-area-inset-bottom))
+
+.mouse-guide
+    position absolute
+    left 50%
+    bottom 26px
+    width 160px
+    height 6px
+    margin-left -80px
+    border-radius 3px
+    background #1d172199
+    opacity 0
+    pointer-events none
+    transition opacity 0.3s
+
+    &.is-visible
+        opacity 1
+
+    i
+        position absolute
+        left 50%
+        top -4px
+        width 14px
+        height 14px
+        margin-left -7px
+        border-radius 50%
+        background #ffffff
+
+/**
+ * Garage and photos
+ */
+.studio
+    display none
+    position absolute
+    inset 0
+    color #ffffff
+    font-family "Nunito", sans-serif
+
+    &.is-visible
+        display block
+
+    .photo-filters
+        position absolute
+
+    .stage
+        position absolute
+        inset 0
+        cursor grab
+        touch-action none
+
+        &:active
+            cursor grabbing
+
+    .studio-close
+        position absolute
+        top calc(16px + env(safe-area-inset-top))
+        left calc(16px + env(safe-area-inset-left))
+        width 48px
+        height 48px
+        padding 12px
+        border-radius 50%
+        background #1d1721e6
+        color #ffffff
+        cursor pointer
+
+        svg
+            display block
+
+    button:focus-visible
+        outline 3px solid #ffffff
+        outline-offset 3px
+
+    .garage,
+    .photo
+        display none
+
+    &[data-mode="garage"] .garage
+        display block
+
+    &[data-mode="photo"]:not(.has-result) .photo
+        display flex
+
+    .garage
+        position absolute
+        top 0
+        right 0
+        bottom 0
+        width min(380px, 46vw)
+        padding 28px calc(28px + env(safe-area-inset-right)) 24px 28px
+        box-sizing border-box
+        overflow-y auto
+        background #1d1721ee
+
+        .title
+            margin-bottom 10px
+            font-family "Amatic SC", sans-serif
+            font-weight 700
+            font-size 46px
+            line-height 1
+
+        .row
+            margin-bottom 20px
+
+        .kind
+            margin-bottom 8px
+            font-size 16px
+            font-weight 800
+
+        .colours
+            display flex
+            flex-wrap wrap
+            gap 10px
+
+        .note
+            margin 0
+            min-height 1.4em
+            font-size 15px
+            font-weight 600
+            color #ffceca
+
+        @media (max-height: 500px)
+            padding-top 14px
+
+            .title
+                font-size 34px
+                margin-bottom 4px
+
+            .row
+                margin-bottom 12px
+
+        @media (max-aspect-ratio: 1/1)
+            top auto
+            left 0
+            width 100%
+            max-height 54%
+            padding 18px 20px calc(18px + env(safe-area-inset-bottom))
+
+    .colour
+        position relative
+        width 44px
+        height 44px
+        border-radius 50%
+        background var(--colour)
+        border 3px solid #1d1721
+        box-shadow 0 0 0 2px #ffffff55
+        cursor pointer
+
+        &.is-active
+            box-shadow 0 0 0 3px #ffffff
+
+        &.is-locked::after
+            content ''
+            position absolute
+            inset -1px
+            border-radius 50%
+            background #1d1721b8 url('../ui/lock.svg') center / 13px no-repeat
+
+    .photo
+        position absolute
+        left 0
+        right 0
+        bottom 0
+        align-items center
+        justify-content center
+        gap 26px
+        padding 16px 20px calc(20px + env(safe-area-inset-bottom))
+        pointer-events none
+
+        > *
+            pointer-events auto
+
+        @media (max-aspect-ratio: 1/1)
+            flex-direction column-reverse
+            gap 16px
+
+    .choices
+        display flex
+        flex-direction column
+        gap 8px
+        max-width 100%
+
+    .choice
+        display flex
+        flex-wrap wrap
+        gap 4px
+        padding 4px
+        border-radius 14px
+        background #1d1721d9
+
+        @media (max-aspect-ratio: 1/1)
+            justify-content center
+
+        button
+            min-height 38px
+            padding 0 13px
+            border-radius 10px
+            color #ffffff
+            font-family inherit
+            font-size 14px
+            font-weight 700
+            cursor pointer
+
+            &.is-active
+                background #ffffff
+                color #1d1721
+
+    .take
+        flex none
+        width 74px
+        height 74px
+        border-radius 50%
+        background #ffffff
+        border 5px solid #1d1721
+        box-shadow 0 0 0 4px #ffffff
+        cursor pointer
+        transition transform 0.1s
+
+        &:active
+            transform scale(0.92)
+
+    .result
+        display none
+        position absolute
+        inset 0
+        flex-direction column
+        align-items center
+        justify-content center
+        gap 18px
+        padding 20px
+        box-sizing border-box
+        background #1d1721d9
+
+        &.is-visible
+            display flex
+
+        img
+            display block
+            min-height 0
+            max-width 92%
+            max-height calc(100% - 80px)
+            border 6px solid #ffffff
+            border-radius 4px
+            box-sizing border-box
+
+        .actions
+            display flex
+            flex-wrap wrap
+            justify-content center
+            gap 10px
+
+        button
+            min-height 46px
+            padding 0 22px
+            border-radius 23px
+            background #ffffff22
+            color #ffffff
+            font-family inherit
+            font-size 16px
+            font-weight 800
+            cursor pointer
+
+            &.main
+                background #ffffff
+                color #1d1721
+
+            &[hidden]
+                display none
+
+.menu .contents .garage-content
+    .title
+        text-align center
+
+    .buttons
+        display flex
+        justify-content center
+        gap 12px
+        margin-bottom 1em
+
+    .missions
+        margin 0
+        padding 0
+        list-style none
+
+        li
+            display flex
+            align-items center
+            gap 14px
+            padding 9px 0
+            opacity 0.6
+
+            &.is-current
+                opacity 1
+
+                .number
+                    background #ffe14a
+                    color #1d1721
+
+            &.is-done
+                opacity 1
+
+                .number
+                    background #d5ff95
+                    color #1d1721
+
+                .help
+                    display none
+
+            > div
+                flex 1
+
+        strong
+            display block
+            line-height 1.25
+
+        .help
+            font-size 0.8em
+
+        .number
+            flex none
+            width 28px
+            height 28px
+            border-radius 50%
+            background #ffffff22
+            font-size 14px
+            font-weight 800
+            line-height 28px
+            text-align center
+
+        .colour
+            flex none
+            width 24px
+            height 24px
+            border-radius 50%
+            box-shadow 0 0 0 2px #ffffff55
+
+.menu .navigation [data-name="garage"] .icon-container
+    color #ffffff !important

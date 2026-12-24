@@ -3,7 +3,7 @@ import { attribute, float, texture, uv, vertexColor } from 'three/tsl'
 import { Game } from '../Game.js'
 import { InteractivePoints } from '../InteractivePoints.js'
 import { MeshDefaultMaterial } from '../Materials/MeshDefaultMaterial.js'
-import { layout, signs } from '../../data/biomes.js'
+import { layout, ramps, signs } from '../../data/biomes.js'
 import { props, buildProp } from './Props.js'
 import { remapClamp } from '../utilities/maths.js'
 
@@ -34,6 +34,7 @@ export class Biomes
 
         this.addItems(layout.map(([ type, x, z, rotation, scale ]) => ({ type, x, z, rotation, scale })))
         this.addItems(signs)
+        this.addItems(ramps)
         this.setCoins()
         this.setDetail()
         this.loadOwnerItems()

@@ -246,6 +246,10 @@ export class Player
             if(this.state !== Player.STATE_DEFAULT)
                 return
 
+            // Jump again in the air: a trick
+            if(this.game.inputs.actions.get('suspensions').active && this.game.stunts?.startFromJump())
+                return
+
             const activeSuspensions = [
                 this.game.inputs.actions.get('suspensions').active || this.game.inputs.actions.get('suspensionsFront').active || this.game.inputs.actions.get('suspensionsRight').active || this.game.inputs.actions.get('suspensionsFrontRight').active, // front right
                 this.game.inputs.actions.get('suspensions').active || this.game.inputs.actions.get('suspensionsFront').active || this.game.inputs.actions.get('suspensionsLeft').active || this.game.inputs.actions.get('suspensionsFrontLeft').active, // front left
@@ -293,6 +297,8 @@ export class Player
         let nippleJumpTimeout = null
         const jump = (isStick = false) =>
         {
+            if(this.game.stunts?.startFromJump())
+                return
             if(isStick !== true)
                 this.game.inputs.nipple.jump()
 
@@ -593,7 +599,23 @@ export class Player
          * Touch stick, behind the bike
          */
         const { stick } = this.game
-        if(stick.isUsable)
+        if(stick.isUsable && this.game.controls.isButtons)
+        {
+            if(stick.gas || stick.boost)
+                this.accelerating = 1
+            if(stick.boost)
+                this.boosting = 1
+            this.steering = (stick.left ? 1 : 0) - (stick.right ? 1 : 0)
+
+            // The brake goes back once the bike has stopped
+            if(stick.brake)
+            {
+                const isRolling = this.game.physicalVehicle.forwardSpeed > 1.5
+                this.accelerating = isRolling ? 0 : - 1
+                this.braking = isRolling ? 1 : 0
+            }
+        }
+        else if(stick.isUsable)
         {
             if(stick.active || stick.boost)
                 this.accelerating = stick.boost ? 1 : stick.throttle
@@ -606,6 +628,20 @@ export class Player
                 this.accelerating = 0
                 this.braking = 1
             }
+        }
+
+        /**
+         * Mouse, behind the bike
+         */
+        const { controls } = this.game
+        if(controls.isMouse)
+        {
+            if(this.steering === 0)
+                this.steering = controls.steering
+            if(controls.mouse.back)
+                this.accelerating = - 1
+            else if(controls.mouse.gas && !this.braking)
+                this.accelerating = 1
         }
 
         // The handlebar turns fast, but never jumps from one side to the other

@@ -738,6 +738,7 @@ export class View
             this.defaultCamera.position.lerp(this.cinematic.dummy.position, this.cinematic.progress)
             this.defaultCamera.quaternion.slerp(this.cinematic.dummy.quaternion, this.cinematic.progress)
         }
+        this.game.studio?.apply(this.defaultCamera)
 
         // Apply to final camera
         if(this.mode === View.MODE_DEFAULT)

@@ -10,6 +10,7 @@ export class Options
 
         this.setSound()
         this.setQuality()
+        this.setControls()
         this.setGhosts()
         this.setRespawn()
         this.setReset()
@@ -37,6 +38,16 @@ export class Options
 
         element.addEventListener('click', () => { quality.choose(1 - quality.tier) })
         quality.events.on('change', update)
+    }
+
+    setControls()
+    {
+        const element = this.element.querySelector('.js-controls-toggle')
+        const text = element.querySelector('span')
+        const update = () => { text.textContent = this.game.controls.title }
+        this.game.menu.items.get('options').events.on('open', update)
+        this.game.inputs.events.on('modeChange', update)
+        element.addEventListener('click', () => { this.game.controls.toggle(); update() })
     }
 
     setGhosts()
@@ -80,6 +91,12 @@ export class Options
         if(this.game.rendering.renderer.backend.isWebGLBackend)
         {
             const element = this.element.querySelector('.js-renderer')
+            if(this.game.quality.isWebGL)
+            {
+                element.querySelector('span').textContent = 'WebGL'
+                element.querySelector('.js-tooltip').textContent = 'The fastest on this device'
+                return
+            }
             element.classList.remove('is-success')
             element.classList.add('is-danger')
 

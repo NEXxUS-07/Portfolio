@@ -16,3 +16,9 @@ export const respawns = [
 export const signs = [
     { type: 'sign', x: 80, z: 27, title: 'Fire canyon', text: 'A volcano, mines, cannons and a bomber plane. Race three rivals, survive the bombing or blow everything up.' },
 ]
+
+// Ramps for tricks on the home island, on flat ground with nothing around. Forward is the way up
+export const ramps = [
+    { type: 'ramp', x: 5, z: 23, rotation: 0, scale: 1.15 },
+    { type: 'ramp', x: 50, z: - 34, rotation: 3.93, scale: 1.15 },
+]

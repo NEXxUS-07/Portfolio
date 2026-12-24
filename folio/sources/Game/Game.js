@@ -54,6 +54,11 @@ import { PreRenderer } from './PreRenderer.js'
 import { Options } from './Options.js'
 import gsap from 'gsap'
 import { Map } from './Map.js'
+import { Stunts } from './Stunts.js'
+import { Missions } from './Missions.js'
+import { Garage } from './Garage.js'
+import { Studio } from './Studio.js'
+import { Controls } from './Inputs/Controls.js'
 import { MiniMap } from './MiniMap.js'
 
 export class Game
@@ -119,6 +124,7 @@ export class Game
         this.respawns = new Respawns(import.meta.env.VITE_PLAYER_SPAWN || 'landing')
         this.view = new View()
         this.stick = new Stick()
+        this.controls = new Controls()
         this.rendering.setPostprocessing()
         this.rendering.start()
         this.reveal = new Reveal()
@@ -213,10 +219,14 @@ export class Game
         this.tornado = new Tornado()
         this.map = new Map()
         this.miniMap = new MiniMap(this.map)
+        this.stunts = new Stunts()
         this.title = new Title()
         // this.monitoring = new Monitoring()
         this.world.step(1)
         this.overlay = new Overlay()
+        this.missions = new Missions()
+        this.garage = new Garage()
+        this.studio = new Studio()
 
         // Pre-render if quality high
         if(this.quality.level === 0 && this.rendering.renderer.backend.isWebGPUBackend)

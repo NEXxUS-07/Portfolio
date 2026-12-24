@@ -78,7 +78,8 @@ const createMaterials = (game) =>
     if(game.materials.list.has('bike'))
         return
     const { bikeColorTexture, bikeSurfaceTexture, bikeDecalsTexture, riderTexture } = game.resources
-    const paint = { color: uniform(color('#ffffff')), mix: uniform(0), flames: uniform(0), stars: uniform(0) }
+    const createPaint = () => ({ color: uniform(color('#ffffff')), mix: uniform(0), flames: uniform(0), stars: uniform(0) })
+    const paints = { bike: createPaint(), rider: createPaint() }
 
     // Highlights from the sun, sharper on metal
     const shine = (roughness, metal) => Fn(() =>
@@ -91,8 +92,13 @@ const createMaterials = (game) =>
         return game.lighting.colorUniform.mul(spot.add(rim))
     })()
 
-    // Bike and rider: the green parts of the texture follow the chosen paint
-    const createPainted = (map, brightness, roughness, metal) =>
+    // Lamp of the garage: turned on by Studio.js
+    const lamp = uniform(0)
+    game.materials.bikeLamp = lamp
+    const light = (result, base) => mix(result, base.mul(cameraPosition.sub(positionWorld).normalize().dot(normalWorld).remapClamp(0, 1, 0.7, 2.1)), lamp)
+
+    // Bike and rider: the green parts of the texture follow the chosen paints
+    const createPainted = (paint, map, brightness, roughness, metal) =>
     {
         const body = map.g.sub(max(map.r, map.b)).smoothstep(0.03, 0.12)
         const painted = paint.color.mul(map.g.mul(2.6).clamp(0.4, 1.2))
@@ -101,6 +107,7 @@ const createMaterials = (game) =>
         material.outputNode = Fn(() =>
         {
             const result = output.toVar()
+            result.rgb.assign(light(result.rgb, material._colorNode))
             result.rgb.addAssign(shine(roughness, metal))
 
             // Unlockable paints
@@ -115,10 +122,10 @@ const createMaterials = (game) =>
         return material
     }
     const surface = texture(bikeSurfaceTexture, uv())
-    game.materials.save('bike', createPainted(texture(bikeColorTexture, uv()).rgb, 1.3, surface.g, surface.b))
+    game.materials.save('bike', createPainted(paints.bike, texture(bikeColorTexture, uv()).rgb, 1.3, surface.g, surface.b))
     const gear = texture(riderTexture, uv())
     const gloss = gear.a.sub(0.25).div(0.75).clamp(0, 1)
-    game.materials.save('rider', createPainted(gear.rgb, 1.15, gloss.oneMinus().max(0.12), gloss.mul(0.6)))
+    game.materials.save('rider', createPainted(paints.rider, gear.rgb, 1.15, gloss.oneMinus().max(0.12), gloss.mul(0.6)))
 
     const rect = attribute('_rect', 'vec4')
     const decal = texture(bikeDecalsTexture, uv())
@@ -127,7 +134,7 @@ const createMaterials = (game) =>
     decalMaterial.outputNode = Fn(() =>
     {
         uv().x.lessThan(rect.x).or(uv().y.lessThan(rect.y)).or(uv().x.greaterThan(rect.z)).or(uv().y.greaterThan(rect.w)).discard()
-        return vec4(decalOutput.rgb.add(shine(vec3(0.45).x, vec3(0).x)), decalOutput.a)
+        return vec4(light(decalOutput.rgb, decal.rgb).add(shine(vec3(0.45).x, vec3(0).x)), decalOutput.a)
     })()
     decalMaterial.polygonOffset = true
     decalMaterial.polygonOffsetFactor = - 2
@@ -135,9 +142,11 @@ const createMaterials = (game) =>
     game.materials.save('decal', decalMaterial)
 
     game.materials.createGradient('greenGradient', '#7fe04c', '#12683a')
-    game.materials.bikePaint = (name) =>
+    game.materials.bikePaint = (name, colour = null, part = 'bike') =>
     {
-        const choice = { orange: '#ff8a1c', white: '#ffffff', black: '#3a3a40', flames: '#c81408', abyssal: '#0b0a2a' }[name]
+        const paint = paints[part]
+        const isFactory = name === 'factory' || name === 'red' && part === 'bike'
+        const choice = isFactory ? null : { orange: '#ff8a1c', white: '#ffffff', black: '#3a3a40', flames: '#c81408', abyssal: '#0b0a2a' }[name] ?? colour
         paint.mix.value = choice ? 1 : 0
         if(choice)
             paint.color.value.set(choice)

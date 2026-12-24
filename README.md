@@ -29,6 +29,10 @@
 - **The bike:** NEXXUS29, with working suspension, steering, unlockable paints and the recorded sound of a real two-stroke, with gears.
 - **A real rider:** sculpted for this bike, with moving joints. Hands stay on the bars, the body leans over the bike, the inside foot comes out in tight turns. [Picture](docs/rider.jpg)
 - **Ghost racing:** a see-through replay of your best ride in every race, and of the fastest visitor on the circuit, with the time gap live.
+- **Stunts:** backflips, front flips and 360s, with points and combos. Two red ramps on the home island give room for two tricks in one jump.
+- **Ten missions:** small goals with an arrow and the distance. Each one unlocks a colour.
+- **Garage:** colours for the bike, the rider and the boost fire.
+- **Photo mode:** freezes the world, even in the middle of a flip. Turn around the bike, pick a filter and the time of day, then save the picture. [Example](docs/photo.jpg)
 - **Three cameras and a live map:** behind the bike, from above or a drone, with a mini-map that turns with the screen.
 - **Shared by everyone:** whispers left around the map, and the ten best lap times.
 - **To find:** a race circuit, bowling, achievements, bike paints, whispers, weather, day and night, and secrets.
@@ -40,14 +44,17 @@
 | Ride | `W` `A` `S` `D` or arrows |
 | Boost | `Shift` |
 | Jump | `Space` |
+| Trick | `Q`, or `Space` again in the air. Steer for a 360, brake for a front flip |
 | Drop a bomb | `X` |
 | Camera behind the bike / from above | `C` |
 | Drone view | `V` |
+| Garage | `G` |
+| Photo | `P` |
 | Interact | `Enter` |
 | Map | `M` |
 | Respawn | `R` |
 
-Gamepads work too. The full list is in the in-game menu.
+**Two ways to ride**, under Menu → Options → Controls. On a computer: the keyboard, or the mouse (move to steer, left button for gas, right button to go back). On a phone: the thumb stick, or buttons. Gamepads work too. The full list is in the in-game menu.
 
 ## On a phone
 
@@ -59,6 +66,7 @@ Hold anywhere for the thumb stick: slide sideways to turn, pull down to go back.
 - **No long freezes while riding:** everything is drawn once behind the loading screen, so almost no shader is left to build on the road (`folio/sources/Game/Warmup.js`).
 - **The faster way of drawing for each device:** WebGPU on computers, WebGL on Android phones. Add `#webgl` or `#webgpu` to the address to compare.
 - **Drawn together:** the hundreds of separate objects seen from behind the bike are packed in a few batches (`folio/sources/Game/Batches.js`).
+- **Even steps:** small differences in the browser's clock from image to image are averaged out, so movement doesn't jerk.
 - **Lighter bike and rider on phones** (`folio/scripts/bike-lite.mjs`), and only what the camera can see is drawn.
 - **Check a device:** open [kaushiknexx.vercel.app/#fps](https://kaushiknexx.vercel.app/#fps) to see its real frame rate, freezes and resolution.
 

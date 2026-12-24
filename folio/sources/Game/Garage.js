@@ -1,0 +1,130 @@
+import { Game } from './Game.js'
+import { Missions } from './Missions.js'
+import choices from '../data/garage.js'
+
+const STORAGE_KEY = 'ride-garage'
+const TITLES = { bike: 'Bike', rider: 'Rider', fire: 'Boost fire' }
+
+/**
+ * Colours of the bike, the rider and the fire. The panel is shown by Studio.js, next to the turning bike.
+ */
+export class Garage
+{
+    constructor()
+    {
+        this.game = Game.getInstance()
+        this.chosen = { bike: null, rider: 'factory', fire: 'orange' }      // Without a bike colour, the achievements decide
+        try { Object.assign(this.chosen, JSON.parse(localStorage.getItem(STORAGE_KEY))) } catch(error) {}
+        for(const kind in choices)
+            if(this.chosen[kind] && (!choices[kind].some(item => item[0] === this.chosen[kind]) || !this.game.missions.isUnlocked(kind, this.chosen[kind])))
+                this.chosen[kind] = { bike: null, rider: 'factory', fire: 'orange' }[kind]
+
+        this.element = this.game.domElement.querySelector('.js-garage')
+        this.note = this.element.querySelector('.js-garage-note')
+        this.setButtons()
+
+        // Rewards picked in the achievements replace the colour of the garage
+        this.game.achievements.events.on('rewardActiveChange', () =>
+        {
+            if(this.isChoosing)
+                return
+            this.chosen.bike = null
+            this.save()
+            this.update()
+        })
+        for(const kind in choices)
+            this.apply(kind)
+        this.update()
+    }
+
+    save()
+    {
+        try { localStorage.setItem(STORAGE_KEY, JSON.stringify(this.chosen)) } catch(error) {}
+    }
+
+    getCurrent(kind)
+    {
+        return this.chosen[kind] ?? this.game.achievements.rewards.current.name
+    }
+
+    getLock(kind, [ name, , , from ])
+    {
+        if(from === 'mission' && !this.game.missions.isUnlocked(kind, name))
+            return `Finish mission ${Missions.getNumber(kind, name)}`
+        const reward = this.game.achievements.rewards.items.get(name)
+        if(from === 'reward' && reward?.locked)
+            return `Get ${reward.threshold} achievements`
+        return null
+    }
+
+    setButtons()
+    {
+        this.buttons = []
+        const rows = this.element.querySelector('.js-garage-rows')
+        for(const kind in choices)
+        {
+            const row = document.createElement('div')
+            row.className = 'row'
+            row.innerHTML = /* html */`<div class="kind">${TITLES[kind]}</div><div class="colours" role="group" aria-label="${TITLES[kind]}"></div>`
+            for(const choice of choices[kind])
+            {
+                const button = document.createElement('button')
+                button.className = 'colour'
+                button.style.setProperty('--colour', choice[2])
+                button.addEventListener('click', () => { this.choose(kind, choice) })
+                row.lastElementChild.append(button)
+                this.buttons.push({ kind, choice, button })
+            }
+            rows.append(row)
+        }
+    }
+
+    choose(kind, choice)
+    {
+        const lock = this.getLock(kind, choice)
+        this.note.textContent = lock ? `${choice[1]}: ${lock.toLowerCase()} to unlock it` : choice[1]
+        if(lock)
+            return
+        const [ name ] = choice
+        const { rewards, sounds } = this.game.achievements
+        if(kind === 'bike' && rewards.items.has(name))
+        {
+            this.isChoosing = true
+            rewards.set(name)
+            this.isChoosing = false
+            this.chosen.bike = null
+        }
+        else
+            this.chosen[kind] = name
+        this.apply(kind)
+        sounds.paint.play()
+        this.save()
+        this.update()
+    }
+
+    apply(kind)
+    {
+        const name = this.getCurrent(kind)
+        const colour = choices[kind].find(item => item[0] === name)?.[2]
+        if(kind === 'fire')
+            this.game.world.effects.setFire(name === 'orange' ? null : colour)
+        else
+            this.game.materials.bikePaint(name, colour, kind)
+        if(kind === 'fire')
+            this.game.world.visualVehicle.boostTrails.instance.setColour(name === 'orange' ? null : colour)
+    }
+
+    update()
+    {
+        for(const { kind, choice, button } of this.buttons)
+        {
+            const lock = this.getLock(kind, choice)
+            const isActive = this.getCurrent(kind) === choice[0]
+            button.classList.toggle('is-locked', !!lock)
+            button.classList.toggle('is-active', isActive)
+            button.setAttribute('aria-pressed', isActive)
+            button.setAttribute('aria-label', lock ? `${choice[1]}, locked. ${lock}` : choice[1])
+            button.title = lock ? `${choice[1]}: ${lock}` : choice[1]
+        }
+    }
+}

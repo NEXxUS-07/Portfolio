@@ -10,6 +10,9 @@ export class Ticker
         this.game = Game.getInstance()
 
         this.elapsed = 0
+        this.last = 0               // Clock of the browser
+        this.owed = 0               // Time kept back to even out the images
+        this.isFrozen = false       // Photos: only the camera and the drawing go on
         this.delta = 1 / 60
         this.maxDelta = 1 / 30
         this.scale = 2
@@ -29,8 +32,15 @@ export class Ticker
     update(elapsed)
     {
         const elapsedSeconds = elapsed / 1000
-        this.delta = Math.min(elapsedSeconds - this.elapsed, this.maxDelta)
-        this.elapsed = elapsedSeconds
+        const real = Math.max(0, elapsedSeconds - this.last)
+        this.last = elapsedSeconds
+        this.delta = this.getEven(Math.min(real, this.maxDelta))
+        if(this.isFrozen)
+        {
+            this.updateFrozen()
+            return
+        }
+        this.elapsed += real
         this.deltaScaled = this.delta * this.scale
         this.elapsedScaled += this.deltaScaled
 
@@ -49,6 +59,42 @@ export class Ticker
         this.elapsedScaledUniform.value = this.elapsedScaled
         this.deltaScaledUniform.value = this.deltaScaled
 
+        this.updateWaits()
+        this.events.trigger('tick')
+    }
+
+    // The clock trembles a little from image to image, which shows as small jerks. Even steps hide it, without losing time
+    getEven(delta)
+    {
+        const average = this.deltaAverage ?? delta
+        if(Math.abs(delta - average) > average * 0.45)
+        {
+            // Never zero, speeds are divided by it
+            const all = Math.max(0.001, delta + this.owed)
+            this.owed = 0
+            return Math.min(all, this.maxDelta)
+        }
+        this.owed += delta
+        const even = Math.max(0.001, average + (this.owed - average) * 0.12)
+        this.owed -= even
+        return even
+    }
+
+    updateFrozen()
+    {
+        this.updateWaits()
+        const callbacks = this.events.callbacks.tick
+        for(const order of [ 0, 7, 14, 20, 996, 998, 999 ])
+        {
+            for(const callback of callbacks[order] ?? [])
+                callback()
+            if(order === 7)
+                Game.getInstance().studio?.follow()
+        }
+    }
+
+    updateWaits()
+    {
         for(let i = 0; i < this.waits.length; i++)
         {
             const wait = this.waits[i]
@@ -61,8 +107,6 @@ export class Ticker
                 i--
             }
         }
-        
-        this.events.trigger('tick')
     }
 
     wait(frames, callback)

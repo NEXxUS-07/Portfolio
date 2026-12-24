@@ -22,11 +22,16 @@ export class Stick
         this.throttle = 0
         this.boost = false
         this.brake = false
+        this.gas = this.left = this.right = false      // Only with the buttons
         this.origin = { x: 0, y: 0 }
 
         this.element = this.game.domElement.querySelector('.js-stick')
         this.knob = this.element.querySelector('.js-stick-knob')
         this.buttons = this.game.domElement.querySelector('.js-ride-buttons')
+        this.pads = this.game.domElement.querySelector('.js-ride-pads')
+        this.held = {}
+        for(const button of [ ...this.buttons.children, ...this.pads.children ])
+            this.held[button.dataset.ride] = button
 
         this.setTouches()
         this.setButtons()
@@ -46,7 +51,7 @@ export class Stick
 
         element.addEventListener('touchstart', (event) =>
         {
-            if(this.active || !this.isUsable)
+            if(this.active || !this.isUsable || this.game.controls.isButtons)
                 return
             const touch = event.changedTouches[0]
             this.identifier = touch.identifier
@@ -112,16 +117,16 @@ export class Stick
 
     setHeld(name, isHeld)
     {
-        for(const item of name ? [ name ] : [ 'boost', 'brake' ])
+        for(const item of name ? [ name ] : [ 'boost', 'brake', 'gas', 'left', 'right' ])
         {
             this[item] = isHeld
-            this.buttons.querySelector(`[data-ride="${item}"]`).classList.toggle('is-held', isHeld)
+            this.held[item].classList.toggle('is-held', isHeld)
         }
     }
 
     setButtons()
     {
-        for(const button of this.buttons.querySelectorAll('button'))
+        for(const button of Object.values(this.held))
         {
             const name = button.dataset.ride
             button.addEventListener('contextmenu', event => event.preventDefault())
@@ -130,13 +135,15 @@ export class Stick
                 event.preventDefault()
                 if(name === 'jump')
                     this.events.trigger('tap')
+                else if(name === 'trick')
+                    this.game.stunts?.start()
                 else
                 {
                     button.setPointerCapture?.(event.pointerId)
                     this.setHeld(name, true)
                 }
             })
-            if(name !== 'jump')
+            if(name !== 'jump' && name !== 'trick')
                 for(const type of [ 'pointerup', 'pointercancel', 'lostpointercapture' ])
                     button.addEventListener(type, () => { this.setHeld(name, false) })
         }
@@ -149,6 +156,7 @@ export class Stick
         {
             this.wasUsable = isUsable
             this.buttons.classList.toggle('is-visible', isUsable)
+            this.pads.classList.toggle('is-visible', isUsable)
             if(!isUsable)
             {
                 this.release()

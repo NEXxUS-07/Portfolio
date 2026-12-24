@@ -224,7 +224,7 @@ export class Rendering
             const delta = (now - last) / 1000
             last = now
             const { filters } = this.game.inputs
-            if(!document.hidden && this.game.reveal?.step === 2 && !filters.has('menu') && !filters.has('modal'))
+            if(!document.hidden && !this.game.ticker.isFrozen && this.game.reveal?.step === 2 && !filters.has('menu') && !filters.has('modal'))
                 this.game.quality.follow(delta)
         }, 0)
     }
