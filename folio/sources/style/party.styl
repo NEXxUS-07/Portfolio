@@ -1,0 +1,373 @@
+@import './panels.styl'
+
+// Buttons on the right, under the map
+.party-trigger
+    red-button()
+    display none
+    position absolute
+    right env(safe-area-inset-right)
+    top 120px
+    z-index 9
+
+    html.is-started &
+        display block
+
+    &.is-emoji
+        top 170px
+
+    html.is-started &.is-emoji:not(.is-on)
+        display none
+
+    // Next to the column on phones: the riding buttons are below
+    html.is-mode-touch &
+        right calc(50px + env(safe-area-inset-right))
+        top 70px
+
+    html.is-mode-touch &.is-emoji
+        top 120px
+
+    .count
+        position absolute
+        left -7px
+        top -7px
+        min-width 20px
+        height 20px
+        padding 0 5px
+        box-sizing border-box
+        border-radius 10px
+        background #d5ff95
+        color #1d1721
+        font-family "Nunito", sans-serif
+        font-size 13px
+        font-weight 800
+        line-height 20px
+        text-align center
+
+        &:empty
+            display none
+
+    html.input-filter-menu &,
+    html.input-filter-modal &,
+    html.input-filter-cinematic &,
+    html.input-filter-studio &,
+    html.input-filter-tour &,
+    html.input-filter-flying &,
+    html.input-filter-intro &
+        opacity 0
+        pointer-events none
+
+.party
+    position absolute
+    inset 0
+    z-index 14
+    pointer-events none
+    font-family "Nunito", sans-serif
+    color #ffffff
+
+    button
+        font inherit
+
+    .sheet
+        panel()
+        position absolute
+        right calc(16px + env(safe-area-inset-right))
+        top 50%
+        width min(400px, 100% - 32px)
+        max-height calc(100% - 32px)
+        padding 24px
+        box-sizing border-box
+        overflow-y auto
+        overscroll-behavior contain
+        opacity 0
+        visibility hidden
+        transform translate(24px, -50%)
+        transition opacity 0.2s, transform 0.2s, visibility 0.2s
+
+        &::before
+            position absolute
+
+    &.is-open .sheet
+        opacity 1
+        visibility visible
+        pointer-events auto
+        transform translate(0, -50%)
+
+    &.is-busy .sheet
+        cursor progress
+
+        form, .more, .list
+            opacity 0.5
+            pointer-events none
+
+    .in
+        display none
+
+    &.is-on
+        .in
+            display block
+
+        .out
+            display none
+
+    .close
+        red-button()
+        position absolute
+        right 14px
+        top 14px
+        z-index 1
+
+    h2
+        panel-title(42px)
+        padding-right 50px
+
+    p
+        margin 0
+
+    .count
+        margin 4px 0 14px
+        color #d5ff95
+        font-weight 700
+
+    form
+        display flex
+        gap 10px
+        align-items flex-end
+
+    label
+        flex 1
+        min-width 0
+        color #ffceca
+        font-size 14px
+
+    input
+        display block
+        width 100%
+        height 46px
+        margin-top 4px
+        padding 0 12px
+        box-sizing border-box
+        border 1px solid alpha(#ffffff, 0.45)
+        border-radius 8px
+        background alpha(#000000, 0.25)
+        color #ffffff
+        font 600 17px "Nunito", sans-serif
+        -webkit-user-select text
+        user-select text
+
+        &::placeholder
+            color alpha(#ffffff, 0.6)
+
+        &:focus
+            outline 3px solid #ffceca
+
+    form button,
+    .more button,
+    .invite button,
+    .copy
+        line-button()
+        padding 6px 14px
+        font-size 16px
+
+    .more
+        display flex
+        flex-wrap wrap
+        gap 10px
+        margin-top 12px
+
+        form
+            flex 1
+            min-width 200px
+
+        input
+            flex 1
+            min-width 0
+            margin 0
+            font-size 16px
+
+    .error
+        margin-top 10px
+        color #ff9d8a
+        font-weight 700
+
+        &:empty
+            display none
+
+    .note
+        margin-top 14px
+        color alpha(#ffffff, 0.75)
+        font-size 13px
+        line-height 1.4
+
+    .list
+        list-style none
+        margin 14px 0 0
+        padding 0
+
+        &:empty
+            display none
+
+        li
+            display flex
+            align-items center
+            gap 10px
+            min-height 46px
+            border-top 1px solid alpha(#ffceca, 0.18)
+
+        i
+            flex none
+            width 12px
+            height 12px
+            border-radius 50%
+
+        strong
+            overflow hidden
+            text-overflow ellipsis
+            white-space nowrap
+
+        span
+            margin-left auto
+            color alpha(#ffffff, 0.75)
+            font-size 14px
+            white-space nowrap
+
+        button
+            flex none
+            min-height 36px
+            padding 4px 12px
+            border 1px solid alpha(#ffffff, 0.6)
+            border-radius 8px
+            color #ffffff
+            font-size 15px
+            font-weight 600
+            cursor pointer
+
+            &:hover
+                background #ffffff
+                color #1d1721
+
+            &:focus-visible
+                outline 3px solid #ffceca
+
+    .room
+        display flex
+        gap 18px
+        align-items center
+        padding-right 40px
+
+    .qr
+        flex none
+        width 148px
+        height 148px
+        image-rendering pixelated
+
+    .kind
+        color #ffceca
+
+    .number
+        margin-bottom 8px
+        color #d5ff95
+        font 700 52px / 1 "Amatic SC", sans-serif
+        letter-spacing 2px
+        -webkit-user-select text
+        user-select text
+
+    .hint
+        margin-top 10px
+        color alpha(#ffffff, 0.75)
+        font-size 14px
+
+    .emojis
+        panel()
+        position absolute
+        right calc(60px + env(safe-area-inset-right))
+        top 120px
+        display none
+        grid-template-columns repeat(4, 48px)
+        padding 8px
+        pointer-events auto
+
+        &.is-visible
+            display grid
+
+        html.is-mode-touch &
+            right calc(104px + env(safe-area-inset-right))
+
+        button
+            position relative
+            height 48px
+            font-size 28px
+            line-height 48px
+            text-align center
+            cursor pointer
+            touch-action manipulation
+
+            &:hover
+                background alpha(#ffffff, 0.15)
+
+            &:focus-visible
+                outline 3px solid #ffceca
+
+    .sent
+        position absolute
+        right calc(66px + env(safe-area-inset-right))
+        top 170px
+        font-size 44px
+        animation party-sent 1.4s ease-out forwards
+
+    .invite
+        panel()
+        position absolute
+        left 50%
+        top calc(84px + env(safe-area-inset-top))
+        display flex
+        align-items center
+        gap 10px
+        max-width calc(100% - 32px)
+        padding 14px 18px
+        box-sizing border-box
+        transform translateX(-50%)
+        pointer-events auto
+
+        p
+            margin-right 8px
+            font-size 17px
+            font-weight 700
+
+        button
+            position relative
+
+    // Phones held sideways
+    @media (max-height: 450px)
+        .sheet
+            max-height calc(100% - 16px)
+            padding 16px 18px
+
+        .qr
+            width 116px
+            height 116px
+
+        .number
+            font-size 40px
+            margin-bottom 4px
+
+        .hint
+            display none
+
+        .count
+            margin-bottom 8px
+
+        .list,
+        .note
+            margin-top 10px
+
+@keyframes party-sent
+    from
+        opacity 1
+        transform translateY(0) scale(0.6)
+
+    20%
+        transform translateY(-20px) scale(1.15)
+
+    to
+        opacity 0
+        transform translateY(-110px) scale(1)

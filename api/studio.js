@@ -1,15 +1,8 @@
-const {randomUUID,createHash,timingSafeEqual}=require('node:crypto')
-const env=process.env, url=env.KV_REST_API_URL||env.UPSTASH_REDIS_REST_URL, token=env.KV_REST_API_TOKEN||env.UPSTASH_REDIS_REST_TOKEN
+const {randomUUID,timingSafeEqual}=require('node:crypto')
+const {url,token,hash,db,prefix,limited,rude,link}=require('./_shared.js')
+const env=process.env
 const password=env.PORTFOLIO_ADMIN_PASSWORD
-const hash=s=>createHash('sha256').update(s).digest()
-async function db(...cmd){
- const response=await fetch(url,{method:'POST',headers:{Authorization:'Bearer '+token,'Content-Type':'application/json'},body:JSON.stringify(cmd),signal:AbortSignal.timeout(5000)})
- const data=await response.json()
- if(!response.ok||data.error)throw Error('Storage unavailable')
- return data.result
-}
 const day=i=>new Date(Date.now()-86400000*i).toISOString().slice(0,10)
-const prefix='nova:v1:'
 // Shared by every visitor of the 3D world
 const whispersKey=prefix+'whispers',scoresKey=prefix+'scores'
 async function community(all){
@@ -38,15 +31,8 @@ async function keepGhosts(){
  const old=(await db('HKEYS',ghostsKey)).filter(id=>!ids.includes(id))
  if(old.length)await db('HDEL',ghostsKey,...old)
 }
-const visitor=req=>hash((req.headers['x-vercel-forwarded-for']||req.headers['x-forwarded-for']||'unknown').split(',')[0]).toString('hex')
-async function limited(req,name,max){
- const key=prefix+'limit:'+name+':'+visitor(req)+':'+Math.floor(Date.now()/600000)
- return await db('EVAL',"local n=redis.call('INCR',KEYS[1]); if n==1 then redis.call('EXPIRE',KEYS[1],610) end;return n",1,key)>max
-}
 const country=v=>/^[a-z]{2}(-[a-z]{2,3})?$/i.test(v)?String(v).toLowerCase():''
 const between=(v,min,max)=>typeof v==='number'&&Number.isFinite(v)&&v>=min&&v<=max
-const rude=/(f+[\W_]*[uv]+[\W_]*c+[\W_]*k|sh[i1!]t|b[i1!]tch|c[uv]nt|n[i1!]gg|f[a4]gg|wh[o0]re|sl[uv]t|\br[a4]p(e|ist)\b|p[o0]rn|\bd[i1!]ck|\bc[o0]ck\b|\bp[uv]ssy|\bkys\b|kill your|nazi|hitler|chutiy|madarch|b[eh]+nch|bh?osd|randi\b|\bgandu)/i
-const link=/(https?:|www\.|:\/\/|\b[\w-]+\.(com|net|org|io|in|ru|xyz|top|me|co|gg|ly|app|dev|shop|info|biz|tk)\b|@\w+\.)/i
 const text=(v,max)=>v===undefined||typeof v==='string'&&v.length<=max
 // Things the owner places on the map
 const placed=i=>i&&typeof i==='object'&&/^[a-z]+\d?(@\d)?$/i.test(i.type)&&i.type.length<20&&between(i.x,-96,288)&&between(i.z,-192,192)&&between(i.rotation??0,-7,7)&&between(i.scale??1,.3,4)&&text(i.title,40)&&text(i.text,1500)&&text(i.link,500)&&(!i.link||/^https:\/\//i.test(i.link))&&text(i.image,200)&&(!i.image||/^\/?(api\/studio\?op=media&id=|assets\/)/.test(i.image))

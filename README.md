@@ -20,6 +20,18 @@
 | :---: | :---: | :---: |
 | ![The start line of the race circuit](docs/circuit.jpg) | ![Boosting between rows of fire](docs/desert.jpg) | ![A boulder rolling towards the bike](docs/traps.jpg) |
 
+| SkinFair AI: scanner lab | NEXXSNAP: giant camera | Security tools: hacker vault |
+| :---: | :---: | :---: |
+| ![Riding between skin samples to scan](docs/scanner-lab.jpg) | ![Riding over a giant screenshot](docs/giant-camera.jpg) | ![Data packets and red firewalls](docs/hacker-vault.jpg) |
+
+| Boss fight | Ride together | Rain in Neon City |
+| :---: | :---: | :---: |
+| ![GLITCH, the giant robot on the rooftop](docs/boss.jpg) | ![Two visitors at the start of a race in a sandstorm](docs/together.jpg) | ![Rain and wet neon in the city](docs/rain.jpg) |
+
+- **Project worlds:** three portals next to the projects lead into small worlds where you play with what was built. Scan skin samples for SkinFair AI, hide private data on a giant screenshot for NEXXSNAP, and collect packets between firewalls for the security tools. Each world loads only when you enter it.
+- **Ride together:** see other visitors on the island, live. Pick a name, join the open room or make a private one, and invite friends with a QR code, a link or a 5-digit number. Send emojis and honks, ride to a friend, and race together on the canyon road. Up to 8 riders in a room.
+- **Story mode:** five short missions across the canyon, the city, the circuit and the sky, ending on a rooftop against GLITCH, a giant robot. Winning gives you the contact card.
+- **Living weather:** sandstorms, rain with wet neon streets, thunderstorms and clear skies take turns, the same for everyone. Phones get a lighter version. Options → Weather keeps it clear.
 - **Career:** education and internships light up along a road from 2017 to 2027.
 - **Projects:** SkinFair AI, NEXXSNAP, a WiFi security toolkit and a steganography toolkit.
 - **Lab:** skills, certificates and awards.
@@ -30,7 +42,7 @@
 - **60-second tour:** for people in a hurry. The bike rides alone past the projects, skills and career, and ends at the resume and contact links. Button on the first screen and in the menu.
 - **Plane:** a small red biplane with a guided flight around the island. Drag or use the arrows to fly it yourself, see the whole map from above, land on the runway of the airfield and switch to the bike, or drop into any place.
 - **NEXXUS lighthouse:** in the middle of the island, with a turning lamp that lights up the ground, the trees and your bike as it passes.
-- **Radio:** four stations that open up with speed and hit harder with the boost.
+- **Music that follows you:** six tracks. The right one fades in by itself for the place, the time of day, the races, the plane and the storms. It opens up with speed and hits harder with the boost. Press `N` to pick a track yourself.
 - **Animals:** birds that fly away, fish that jump, and a dog that lives at the start: it barks when you leave and jumps for joy when you come back.
 - **Three games in the canyon:** race three computer riders, survive 45 seconds of bombs, or blow up the crates before time runs out. Collect bombs to drop behind you, and ride over a rocket pad to shoot the aircraft down.
 - **The bike:** NEXXUS29, with working suspension, steering, unlockable paints and the recorded sound of a real two-stroke, with gears.
@@ -55,7 +67,9 @@
 | Drop a bomb | `X` |
 | Camera behind the bike / from above | `C` |
 | Drone view | `V` |
-| Next radio station | `N` |
+| Music: automatic, next track or off | `N` |
+| Send an emoji to other riders | `T` |
+| Honk | `H` |
 | Plane | `L`. In the air: arrows to steer, `F` to land, `M` for the whole map |
 | Garage | `G` |
 | Photo | `P` |
@@ -105,10 +119,10 @@ npm run dev
 | `admin/`, `api/` | Owner dashboard: place signs, traps and objects on the world map, remove whispers and lap times, edit the museum and quick-read page ([setup](docs/admin.md)) |
 | `assets/` | Resume, project images and fonts |
 
-`folio/scripts/` rebuilds the terrain and map (`terrain.py`), the sounds (`sounds.py`, `engine.py`), the city track (`music.py`) and signs (`signs.py`), the bike (`bike.py`) and the rider (`rider.py`).
+`folio/scripts/` rebuilds the terrain and map (`terrain.py`), the sounds (`sounds.py`, `engine.py`), the three made tracks (`music.py`) and signs (`signs.py`), the bike (`bike.py`) and the rider (`rider.py`).
 
-Whispers and lap times are stored in Redis through `api/studio.js`. Cookies, coins and achievements stay in each visitor's own browser.
+Whispers and lap times are stored in Redis through `api/studio.js`. `api/play.js` uses the same Redis to introduce riders to each other: names, rooms and the first messages of a connection, forgotten 25 seconds after a rider leaves. After that the browsers talk directly (WebRTC), so riders in a room can technically see each other's internet address, as the join panel says. If a network blocks this, positions go through the server instead, a few seconds apart, without emojis, honks or races. Cookies, coins and achievements stay in each visitor's own browser.
 
 ## Credits
 
-The world is based on [folio-2025](https://github.com/brunosimon/folio-2025) by [Bruno Simon](https://bruno-simon.com), used under the [MIT license](folio/license.md). The fire canyon and its games, the NEXXUS29 bike and the content are Kaushik's version. Music by Kounine, CC0, and Neon Rider, made for this site by `folio/scripts/music.py`. City signs drawn with Dela Gothic One and Reggae One (SIL Open Font License). Engine recordings by [martian](https://freesound.org/s/148868/) and [craigsmith](https://freesound.org/s/675214/), CC0.
+The world is based on [folio-2025](https://github.com/brunosimon/folio-2025) by [Bruno Simon](https://bruno-simon.com), used under the [MIT license](folio/license.md). The fire canyon and its games, the NEXXUS29 bike and the content are Kaushik's version. Music by Kounine, CC0, and Neon Rider, Full Throttle and Deep Packet, made for this site by `folio/scripts/music.py`. City signs drawn with Dela Gothic One and Reggae One (SIL Open Font License). Engine recordings by [martian](https://freesound.org/s/148868/) and [craigsmith](https://freesound.org/s/675214/), CC0.

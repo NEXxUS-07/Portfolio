@@ -45,6 +45,11 @@ export class Climate
         this.game.climate = this
         for(const button of this.game.domElement.querySelectorAll('[data-story]'))
             button.addEventListener('click', async () => { button.blur(); this.game.menu.close(); (await import('./Story.js')).Story.open() })
+        for(const button of this.game.domElement.querySelectorAll('[data-party]'))
+            button.addEventListener('click', async () => { button.blur(); this.game.menu.close(); (await import('./Party/Party.js')).Party.open() })
+        // Link of a friend: #join=12345
+        addEventListener('hashchange', () => { this.wantsParty = true })
+        this.wantsParty = true
         this.follow(true)
         this.game.ticker.events.on('tick', () => { this.update() }, 7)
     }
@@ -158,8 +163,22 @@ export class Climate
         notifications.show(`<div class="top"><div class="title">${text[0]}</div></div><div class="bottom"><div class="description">${text[1]}</div></div>`, 'achievement', 3, null, 'climate')
     }
 
+    async answerLink()
+    {
+        this.wantsParty = false
+        const room = location.hash.match(/join=([1-9]\d{4})(?!\d)/)?.[1]
+        if(!room)
+            return
+        // Reloading doesn't ask again
+        history.replaceState(null, '', location.pathname + location.search)
+        ;(await import('./Party/Party.js')).Party.open(room)
+    }
+
     update()
     {
+        if(this.wantsParty && this.game.reveal.step === 2)
+            this.answerLink()
+
         const { ticker, weather, world, quality } = this.game
         this.follow()
         if(this.isNews)

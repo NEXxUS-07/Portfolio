@@ -1,0 +1,268 @@
+const SERVERS = [ { urls: [ 'stun:stun.l.google.com:19302', 'stun:stun.cloudflare.com:3478' ] } ]
+const PATIENCE = 12             // Seconds to connect directly, then the slow way
+const SLOW = 6, FAST = 1.2      // Seconds between two messages to the server
+
+const post = async (op, body, options = {}) =>
+{
+    const response = await fetch(`/api/play?op=${op}`, { method: 'POST', headers: { 'Content-Type': 'application/json', 'X-Studio': '1' }, body: JSON.stringify(body), signal: AbortSignal.timeout(9000), ...options })
+    const data = await response.json().catch(() => ({}))
+    if(!response.ok)
+        throw Object.assign(new Error(data.error ?? 'No answer. Try again.'), { status: response.status })
+    return data
+}
+
+/**
+ * Riders of one room. They talk directly to each other: the server only introduces them, and passes the positions on
+ * for those whose network doesn't allow it.
+ * "on" gets: change(), state(id, view), message(id, object), gone(id)
+ */
+export class Link
+{
+    constructor(on, getState)
+    {
+        this.on = on
+        this.getState = getState        // Text for the slow way
+        this.me = null
+        this.peers = new Map()
+        this.online = 0
+        this.mail = []
+        addEventListener('pagehide', () => { this.sayGoodbye() })
+        document.addEventListener('visibilitychange', () => { if(!document.hidden && this.me) this.beat() })
+    }
+
+    static async who()
+    {
+        const response = await fetch('/api/play?op=who', { signal: AbortSignal.timeout(6000) })
+        if(!response.ok)
+            throw new Error('No answer')
+        return response.json()
+    }
+
+    async join(options)
+    {
+        const me = await post('join', options)
+        this.close()
+        this.me = me
+        this.options = { ...options, room: me.room }
+        this.update(me.members, me.online)
+        this.plan(0.3)
+        return me
+    }
+
+    sayGoodbye()
+    {
+        if(this.me)
+            post('leave', { id: this.me.id, key: this.me.key }, { keepalive: true, signal: undefined }).catch(() => {})
+    }
+
+    leave()
+    {
+        this.sayGoodbye()
+        this.close()
+    }
+
+    close()
+    {
+        clearTimeout(this.timer)
+        this.me = null
+        this.mail = []
+        for(const id of [ ...this.peers.keys() ])
+            this.remove(id)
+    }
+
+    remove(id)
+    {
+        const peer = this.peers.get(id)
+        if(!peer)
+            return
+        this.peers.delete(id)
+        peer.connection?.close()
+        this.on.gone(id)
+        this.on.change()
+    }
+
+    plan(seconds = null)
+    {
+        clearTimeout(this.timer)
+        const isBusy = [ ...this.peers.values() ].some(peer => !peer.isOpen)
+        this.timer = setTimeout(() => { this.beat() }, (seconds ?? (isBusy && !document.hidden ? FAST : SLOW)) * 1000)
+    }
+
+    async beat()
+    {
+        const { me } = this
+        if(!me || this.isBeating)
+            return
+        clearTimeout(this.timer)
+        this.isBeating = true
+        const mail = this.mail.splice(0, 8)
+        try
+        {
+            const answer = await post('beat', { id: me.id, key: me.key, state: this.getState(), mail })
+            if(this.me !== me)
+                return
+            this.misses = 0
+            this.update(answer.members, answer.online)
+            for(const { from, data } of answer.mail)
+                this.receive(from, data).catch(error => console.warn('Party', error.message))
+        }
+        catch(error)
+        {
+            if(this.me !== me)
+                return
+            // Asleep for a while: the same room again, with new connections
+            if(error.status === 410)
+            {
+                try { await this.join(this.options) }
+                catch(again) { this.close(); this.on.lost?.() }
+            }
+            else
+            {
+                this.mail.unshift(...mail)
+                this.misses = (this.misses ?? 0) + 1
+            }
+        }
+        finally
+        {
+            this.isBeating = false
+            if(this.me)
+                this.plan(this.misses ? Math.min(20, 2 ** this.misses) : null)
+        }
+    }
+
+    update(members, online)
+    {
+        const { me } = this
+        this.online = online
+        const now = performance.now()
+        for(const { id, n, c, j, s } of members)
+        {
+            if(id === me.id)
+                continue
+            let peer = this.peers.get(id)
+            if(!peer)
+            {
+                peer = { id, name: String(n).slice(0, 14), colour: c | 0, number: j, since: now, isOpen: false, tries: 0 }
+                this.peers.set(id, peer)
+                this.on.change()
+                // The last to come calls the others
+                if(me.number > j)
+                    this.call(peer).catch(() => {})
+            }
+            peer.seen = now
+            if(!peer.isOpen && s)
+                this.on.state(id, s)
+            // Tries once more, then stays on the slow way
+            if(!peer.isOpen && me.number > j && now - peer.since > PATIENCE * 1000 && peer.tries < 2)
+                this.call(peer).catch(() => {})
+        }
+        for(const [ id, peer ] of this.peers)
+            if(!members.some(member => member.id === id) && (!peer.isOpen || now - peer.seen > 20000))
+                this.remove(id)
+    }
+
+    /**
+     * Direct connections
+     */
+    open(peer)
+    {
+        peer.connection?.close()
+        peer.isOpen = false
+        peer.since = performance.now()
+        const connection = peer.connection = new RTCPeerConnection({ iceServers: SERVERS })
+        // Positions may get lost, words may not
+        peer.fast = connection.createDataChannel('fast', { negotiated: true, id: 1, ordered: false, maxRetransmits: 0 })
+        peer.safe = connection.createDataChannel('safe', { negotiated: true, id: 2 })
+        peer.fast.binaryType = 'arraybuffer'
+        peer.fast.onmessage = ({ data }) => { if(data instanceof ArrayBuffer && data.byteLength === 20) this.on.state(peer.id, new DataView(data)) }
+        peer.safe.onmessage = ({ data }) =>
+        {
+            if(typeof data !== 'string' || data.length > 300)
+                return
+            // Nobody needs more than a few words per second
+            const now = performance.now()
+            peer.words = (peer.words ?? []).filter(time => now - time < 2000)
+            if(peer.words.push(now) > 12)
+                return
+            try { this.on.message(peer.id, JSON.parse(data)) } catch(error) {}
+        }
+        peer.safe.onopen = () =>
+        {
+            peer.isOpen = true
+            this.on.change()
+        }
+        const end = () =>
+        {
+            if(peer.connection !== connection || !peer.isOpen && connection.connectionState !== 'failed')
+                return
+            peer.isOpen = false
+            this.on.change()
+            if(this.me)
+                this.plan(0.4)
+        }
+        // Left, or lost
+        peer.safe.onclose = end
+        connection.onconnectionstatechange = () => { if(connection.connectionState === 'failed') end() }
+        return connection
+    }
+
+    // The addresses are part of the message: one letter each way is enough
+    async describe(connection)
+    {
+        await connection.setLocalDescription()
+        if(connection.iceGatheringState !== 'complete')
+            await new Promise((resolve) =>
+            {
+                const timer = setTimeout(resolve, 1500)
+                connection.addEventListener('icegatheringstatechange', () => { if(connection.iceGatheringState === 'complete') { clearTimeout(timer); resolve() } })
+            })
+        const { type, sdp } = connection.localDescription
+        return JSON.stringify({ type, sdp })
+    }
+
+    async call(peer)
+    {
+        peer.tries++
+        const connection = this.open(peer)
+        const data = await this.describe(connection)
+        if(peer.connection !== connection || !this.me)
+            return
+        this.mail.push({ to: peer.id, data })
+        this.beat()
+    }
+
+    async receive(from, text)
+    {
+        const { type, sdp } = JSON.parse(text)
+        const peer = this.peers.get(from)
+        if(!peer || typeof sdp !== 'string')
+            return
+        if(type === 'offer')
+        {
+            const connection = this.open(peer)
+            await connection.setRemoteDescription({ type, sdp })
+            const data = await this.describe(connection)
+            if(peer.connection !== connection || !this.me)
+                return
+            this.mail.push({ to: from, data })
+            this.beat()
+        }
+        else if(type === 'answer' && peer.connection?.signalingState === 'have-local-offer')
+            await peer.connection.setRemoteDescription({ type, sdp })
+    }
+
+    sendState(buffer)
+    {
+        for(const { isOpen, fast } of this.peers.values())
+            if(isOpen && fast.readyState === 'open' && fast.bufferedAmount < 2000)
+                fast.send(buffer)
+    }
+
+    say(message)
+    {
+        const text = JSON.stringify(message)
+        for(const { isOpen, safe } of this.peers.values())
+            if(isOpen && safe.readyState === 'open')
+                safe.send(text)
+    }
+}

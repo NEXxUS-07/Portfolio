@@ -237,7 +237,7 @@ export class MiniMap
                 dot(position.x, position.z, 4, tint, true)
 
         // Mission
-        const goal = this.game.story?.isActive ? this.game.story.target : this.game.missions?.target
+        const goal = this.game.party?.race?.target ? this.game.party.race.target : this.game.story?.isActive ? this.game.story.target : this.game.missions?.target
         if(goal && !chase.isRacing)
             dot(goal.x, goal.z, 5, '#ffe14a', true)
 

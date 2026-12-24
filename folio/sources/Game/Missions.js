@@ -22,7 +22,7 @@ export class Missions
         this.title = this.element.querySelector('.js-mission-title')
         this.sub = this.element.querySelector('.js-mission-sub')
         this.list = this.game.menu.items.get('garage').contentElement.querySelector('.js-missions')
-        this.element.addEventListener('click', () => { this.game.story?.isActive ? this.game.story.press() : this.game.menu.open('garage') })
+        this.element.addEventListener('click', () => { this.game.party?.race ? this.game.party.stopRace() : this.game.story?.isActive ? this.game.story.press() : this.game.menu.open('garage') })
         this.element.addEventListener('keydown', (event) => { event.preventDefault() })
 
         this.setEvents()
@@ -150,7 +150,8 @@ export class Missions
 
         const { world, view, terrain, player } = this.game
         const { position } = player
-        const story = this.game.story?.isActive ? this.game.story : null
+        const race = this.game.party?.race
+        const story = race?.text ? race : this.game.story?.isActive ? this.game.story : null
         const isBusy = view.chase.isRacing || !!world.arena?.mode
         if(isBusy !== this.wasBusy)
         {
