@@ -58,7 +58,7 @@ export class Arena
 
         const follow = (group, path, volume, rate = null) => this.game.audio.register({ group, path, autoplay: true, loop: true, volume: 0, onPlaying: (item) =>
         {
-            item.volume += (volume() - item.volume) * 0.12
+            item.volume += (volume() - item.volume) * (1 - Math.exp(- this.game.ticker.delta * 7.7))
             if(rate)
                 item.rate = rate()
         } })

@@ -46,10 +46,10 @@
     <link rel="preload" href="/world/palette.ktx" as="fetch" crossorigin>
     
     <link rel="canonical" href="https://kaushiknexx.vercel.app/">
-  <script type="module" crossorigin src="./assets/index-Cfd2B54N.js"></script>
+  <script type="module" crossorigin src="./assets/index-DdazmMwy.js"></script>
   <link rel="modulepreload" crossorigin href="./assets/dist-ATAcU-ac.js">
-  <link rel="modulepreload" crossorigin href="./assets/Game-dKDtoQ99.js">
-  <link rel="stylesheet" crossorigin href="./assets/index-D7Qoi8AJ.css">
+  <link rel="modulepreload" crossorigin href="./assets/Game-DCECNKbb.js">
+  <link rel="stylesheet" crossorigin href="./assets/index-DK-H-em_.css">
 </head>
 <body>
 
@@ -242,6 +242,14 @@
             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M8 14c1 1.700 2.400 2.500 4 2.500s3-.8 4-2.500M9 9.200v.1M15 9.200v.1"/></svg>
         </button>
 
+        <!-- Games with others, shown after a while -->
+        <div class="js-party-hint party-hint" role="status">
+            <button class="js-party-hint-close hint-close" aria-label="Close"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" aria-hidden="true"><path d="M5 5l14 14M19 5L5 19"/></svg></button>
+            <h2>Play together</h2>
+            <ul><li><strong>Crown Chase</strong> Take the crown and ride away</li><li><strong>Canyon race</strong> Up to 8 riders</li><li><strong>Free ride</strong> Emojis, honks and friends by QR code</li></ul>
+            <button class="hint-open" data-party>See the games</button>
+        </div>
+
         <!-- Turn the phone -->
         <div class="js-turn turn" role="dialog" aria-label="Turn your phone">
             <div class="phone" aria-hidden="true"><i></i></div>
@@ -427,6 +435,17 @@
                                                 <button class="js-quality-toggle quality-toggle button is-small has-tooltip">
                                                     <div class="tooltip">Low is smoother, High is sharper</div>
                                                     <span>Low</span>
+                                                </button>
+                                            </td>
+                                        </tr>
+                                        <tr>
+                                            <td>
+                                                Images per second
+                                            </td>
+                                            <td>
+                                                <button class="js-rate-toggle button is-small has-tooltip">
+                                                    <div class="tooltip">Automatic follows your screen, up to 120 and more. 60 saves the battery</div>
+                                                    <span>Automatic</span>
                                                 </button>
                                             </td>
                                         </tr>

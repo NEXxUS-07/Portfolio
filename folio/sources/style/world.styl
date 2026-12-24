@@ -44,6 +44,39 @@
             font-weight 700
             line-height 1.3
 
+    // Seconds with the crown
+    .scores
+        margin 10px 0 0
+        padding 0
+        list-style none
+
+        &:empty
+            display none
+
+        li
+            position relative
+            display flex
+            justify-content space-between
+            gap 12px
+            width 142px
+            padding 3px 0 6px
+            font-size 14px
+            font-weight 700
+            line-height 1.2
+
+        i
+            position absolute
+            left 0
+            right 0
+            bottom 0
+            height 3px
+            transform-origin left
+            transition transform 0.25s linear
+
+        .is-holder span::after
+            content ' ♛'
+            color #ffd45e
+
     .hearts
         color #ff6a7c !important
         font-size 21px !important

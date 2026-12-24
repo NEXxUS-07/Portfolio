@@ -3,6 +3,7 @@ import { Game } from '../Game.js'
 import { Player } from '../Player.js'
 import { Warmup } from '../Warmup.js'
 import { WORLDS } from '../Worlds/Worlds.js'
+import { Crown } from './Crown.js'
 import { buildRival } from '../World/Props.js'
 import { clamp } from '../utilities/maths.js'
 import { Link } from './Link.js'
@@ -14,6 +15,7 @@ const LATE = 0.14, LATE_SLOW = 1.5      // Seconds behind, so that there is alwa
 const HEIGHT = 0.87                     // From the middle of the bike to the ground
 const COUNTDOWN = 5
 const FLYING = 1
+const PLACES = { scanner: 720, camera: 940, vault: 1160, rooftop: 1400, crown: 1640 }      // Small worlds, from their origin
 
 const escape = (text) => String(text).replace(/[&<>"']/g, character => `&#${character.charCodeAt(0)};`)
 
@@ -56,6 +58,7 @@ export class Party
             message: (id, message) => { this.hear(id, message) }
         }, () => this.getSlowState())
 
+        this.crown = new Crown(this)
         this.setPanel()
         this.game.inputs.events.on('honk', (action) => { if(action.active && this.isOn) this.link.say({ e: 'honk' }) })
         this.game.ticker.events.on('tick', () => { this.update() }, 12)
@@ -96,13 +99,16 @@ export class Party
                     <div class="more"><button class="private">Private room</button><form class="by-number"><input name="room" inputmode="numeric" pattern="[1-9][0-9]{4}" maxlength="5" placeholder="Friend's number" aria-label="Number of a friend's room"><button type="submit">Join</button></form></div>
                     <p class="error" role="alert"></p>
                     <ul class="list"></ul>
+                    <div class="play"><div><strong>Crown Chase</strong><span>Try it now against computer riders</span></div><button class="crown">Play</button></div>
                     <p class="note">Riders in your room see your name and where you are. The devices connect directly, so another rider's device can see your internet address.</p>
                 </div>
                 <div class="in">
                     <div class="room"><canvas class="qr" role="img" aria-label="QR code to join this room"></canvas><div><p class="kind"></p><p class="number"></p><button class="copy">Copy the link</button></div></div>
                     <p class="hint">Friends scan the code, or type the number.</p>
                     <ul class="list"></ul>
-                    <div class="more"><button class="race is-main">Race together</button><button class="leave">Leave the room</button></div>
+                    <div class="play"><div><strong>Crown Chase</strong><span>Keep the crown for 40 seconds while all hunt you</span></div><button class="crown is-main">Play</button></div>
+                    <div class="play"><div><strong>Canyon race</strong><span>First around the fire canyon</span></div><button class="race">Race</button></div>
+                    <div class="more"><button class="leave">Leave the room</button></div>
                 </div>
             </div>
             <div class="emojis" aria-label="Send an emoji">${EMOJIS.map((emoji, i) => `<button data-emoji="${i}" aria-label="Send ${emoji}">${emoji}</button>`).join('')}</div>`
@@ -121,6 +127,8 @@ export class Party
         get('.private').addEventListener('click', () => { this.join({ isPrivate: true }) })
         get('.leave').addEventListener('click', () => { this.leave() })
         this.ui.copy.addEventListener('click', () => { this.share() })
+        for(const button of element.querySelectorAll('.crown'))
+            button.addEventListener('click', () => { this.playCrown() })
         this.ui.race.addEventListener('click', () => { this.callRace() })
         this.ui.emojis.addEventListener('click', (event) =>
         {
@@ -334,7 +342,7 @@ export class Party
     /**
      * Riders
      */
-    addRider({ id, name, colour })
+    addRider({ id, name, colour }, isQuiet = false)
     {
         if(this.riders.has(id))
             return
@@ -366,7 +374,8 @@ export class Party
         this.riders.set(id, rider)
         new Warmup().draw([ mesh, rider.label, rider.emoji.label ])
         mesh.visible = rider.label.visible = rider.emoji.label.visible = false
-        this.tell(`${name} is here`, 'You ride together now', 2.5)
+        if(!isQuiet)
+            this.tell(`${name} is here`, 'You ride together now', 2.5)
     }
 
     // Dark and square like the panels, with the colour of the bike
@@ -405,9 +414,16 @@ export class Party
     // World a rider is in, from the place
     getWorld(rider)
     {
+        const name = this.getWorldName(rider)
+        return name && WORLDS.find(item => item.name === name)
+    }
+
+    getWorldName(rider)
+    {
         if(!rider?.isKnown || rider.position.z < 600)
             return null
-        return WORLDS.find(({ name }) => name === [ 'scanner', 'camera', 'vault', 'rooftop' ][clamp(Math.round((rider.position.z - 700) / 233), 0, 3)])
+        const away = (name) => Math.abs(PLACES[name] - rider.position.z)
+        return Object.keys(PLACES).reduce((best, name) => away(name) < away(best) ? name : best)
     }
 
     getState()
@@ -429,22 +445,29 @@ export class Party
         if(!rider)
             return
         const isSlow = typeof data === 'string'
+        // Computer riders of Crown Chase have another size
+        if(!isSlow && data.byteLength !== 20)
+            return data.byteLength > 4 && (data.byteLength - 4) % 12 === 0 && this.crown.hearBots(this.link.peers.get(id)?.number, data)
         const values = isSlow ? data.split(',').map(Number) : [ data.getFloat32(0), data.getFloat32(4), data.getFloat32(8), ...[ 12, 13, 14, 15 ].map(at => data.getInt8(at) / 127), data.getUint8(16), data.getUint8(17) ]
         if(values.length !== 9 || !values.every(Number.isFinite) || Math.abs(values[0]) > 3000 || Math.abs(values[1]) > 500 || Math.abs(values[2]) > 3000)
             return
         const position = new THREE.Vector3(...values.slice(0, 3)), quaternion = new THREE.Quaternion(...values.slice(3, 7))
         if(quaternion.lengthSq() < 0.1)
             return
-        const time = performance.now() / 1000
         const last = rider.samples.at(- 1)
         if(isSlow && last?.position.distanceTo(position) < 0.05 && rider.isKnown)
             return
-        rider.samples.push({ time, position, quaternion: quaternion.normalize() })
-        if(rider.samples.length > 40)
-            rider.samples.shift()
-        rider.late = isSlow ? LATE_SLOW : LATE
+        this.addSample(rider, position, quaternion.normalize(), isSlow ? LATE_SLOW : LATE)
         rider.isFlying = !!(values[7] & FLYING)
         rider.progress = values[8] <= 251 ? Math.min(1, values[8] / 250) : null
+    }
+
+    addSample(rider, position, quaternion, late = LATE)
+    {
+        rider.samples.push({ time: performance.now() / 1000, position, quaternion })
+        if(rider.samples.length > 40)
+            rider.samples.shift()
+        rider.late = late
         rider.isKnown = true
     }
 
@@ -458,8 +481,16 @@ export class Party
         while(index > 0 && samples[index].time > time)
             index--
         const a = samples[index], b = samples[index + 1]
+        // Was moved here a moment ago, its first message is still on the way
+        if(!rider.direct && !rider.samples.length)
+            return
         const { position, quaternion } = rider
-        if(!b)
+        if(rider.direct)
+        {
+            position.copy(rider.direct.position)
+            quaternion.copy(rider.direct.quaternion)
+        }
+        else if(!b)
         {
             position.lerp(a.position, Math.min(1, delta * 10))
             quaternion.slerp(a.quaternion, Math.min(1, delta * 10))
@@ -492,7 +523,7 @@ export class Party
         rider.lean += (clamp(- turn * 0.2, - 0.5, 0.5) - rider.lean) * Math.min(1, delta * 5)
         group.rotateX(rider.lean)
 
-        label.position.set(position.x, position.y + 2.3, position.z)
+        label.position.set(position.x, position.y + (rider.hasCrown ? 3.1 : 2.3), position.z)
         const size = 5 * clamp(away / 14, 0.9, 3)
         label.scale.set(size, size * 96 / 512, 1)
         rider.emojiTime -= delta
@@ -587,7 +618,11 @@ export class Party
             }
         }
         else if(message.e === 'race' && !this.race)
-            this.invite(peer)
+            this.invite(`${peer.name} starts a race`, 'Race!', () => { this.startRace(1 + [ ...this.link.peers.keys() ].indexOf(peer.id) % 3) })
+        else if(message.e === 'crown-invite' && this.game.worlds.current?.item.name !== 'crown')
+            this.invite(`${peer.name} starts Crown Chase`, 'Play!', () => { this.enterCrown() })
+        else if(message.e === 'crown' || message.e === 'again')
+            this.crown.hear(peer.number, message)
         else if(message.e === 'finish' && this.race && Number.isFinite(message.t) && message.t > 5 && message.t < 3600)
         {
             rider.finish = message.t
@@ -608,7 +643,30 @@ export class Party
         this.startRace(0)
     }
 
-    invite(peer)
+    playCrown()
+    {
+        if(this.game.worlds.current?.item.name === 'crown')
+            return this.hide()
+        const hasFriends = [ ...this.link.peers.values() ].some(peer => peer.isOpen)
+        if(!this.enterCrown(hasFriends))
+            return
+        this.hide()
+        if(hasFriends)
+            this.link.say({ e: 'crown-invite' })
+    }
+
+    enterCrown(isWaiting = false)
+    {
+        const { worlds, story } = this.game
+        this.crown.isWaiting = isWaiting
+        if(!worlds.canMove)
+            return false
+        this.stopRace()
+        story?.isActive && story.stop()
+        return worlds.enter('crown')
+    }
+
+    invite(title, label, action)
     {
         const end = performance.now() + 7000
         if(!this.game.worlds.canMove)
@@ -616,15 +674,16 @@ export class Party
         const card = document.createElement('div')
         card.className = 'invite'
         const text = document.createElement('p'), yes = document.createElement('button'), no = document.createElement('button')
-        text.textContent = `${peer.name} starts a race`
-        yes.textContent = 'Race!'
+        text.textContent = title
+        yes.textContent = label
         yes.className = 'is-main'
         no.textContent = 'Not now'
         card.append(text, yes, no)
         const close = () => { clearTimeout(timer); card.remove() }
         const timer = setTimeout(close, 7000)
-        yes.addEventListener('click', () => { close(); if(performance.now() < end) this.startRace(1 + [ ...this.link.peers.keys() ].indexOf(peer.id) % 3) })
+        yes.addEventListener('click', () => { close(); if(performance.now() < end) action() })
         no.addEventListener('click', close)
+        this.element.querySelector('.invite')?.remove()
         this.element.append(card)
         this.game.audio.groups.get('alarm')?.play(this.game.player.position.clone())
     }
@@ -747,10 +806,10 @@ export class Party
         const delta = Math.min(0.1, ticker.delta)
         if(this.race)
             this.updateRace(delta)
-        if(!this.isOn)
-            return
         for(const rider of this.riders.values())
             this.updateRider(rider, delta)
+        if(!this.isOn)
+            return
 
         // 15 times per second on computers, 10 on phones
         const now = ticker.elapsed

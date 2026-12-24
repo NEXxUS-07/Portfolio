@@ -3,15 +3,16 @@ import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'
 import { attribute, vec3 } from 'three/tsl'
 import { Game } from './Game.js'
 import { MeshDefaultMaterial } from './Materials/MeshDefaultMaterial.js'
-import { ball, box, part, tube } from './World/Props.js'
+import { box, part, tube } from './World/Props.js'
 import { RUNWAY } from './World/Airfield.js'
+import { Rider } from './World/Rider.js'
 import { LIGHTHOUSE } from './World/lighthousePlace.js'
 import { InteractivePoints } from './InteractivePoints.js'
 import { clamp, lerp } from './utilities/maths.js'
 
 const wrap = (angle) => Math.atan2(Math.sin(angle), Math.cos(angle))
 const smooth = (t) => t * t * (3 - 2 * t)
-const RED = '#ff5436', CREAM = '#fff0d8', DARK = '#3a3350', YELLOW = '#ffc53d', WOOD = '#a5663c', GREEN = '#4fc42e'
+const RED = '#ff5436', CREAM = '#fff0d8', DARK = '#3a3350', YELLOW = '#ffc53d', WOOD = '#a5663c'
 
 // Once around the island: x, height, z
 const ROUTE = [ [ 46, 30, 60 ], [ 22, 26, 46 ], [ 6, 25, 22 ], [ - 22, 30, 4 ], [ - 40, 34, - 40 ], [ 8, 30, - 62 ], [ 62, 30, - 52 ], [ 112, 32, - 66 ], [ 164, 31, - 88 ], [ 226, 34, - 100 ], [ 262, 36, - 48 ], [ 246, 32, 18 ], [ 262, 32, 74 ], [ 220, 34, 128 ], [ 166, 30, 132 ], [ 130, 28, 92 ], [ 118, 26, 46 ], [ 82, 28, 34 ] ]
@@ -113,6 +114,7 @@ export class Plane
             part(new THREE.CapsuleGeometry(0.2, 0.24, 4, 10), CREAM, [ - 2.24, 0.56, 0 ], [ 0, 0, 0.35 ], [ 1, 1, 0.34 ]),
             // Seat, small window and the pilot, in the colours of the bike
             part(new THREE.TorusGeometry(0.36, 0.07, 6, 14), WOOD, [ - 0.5, 0.5, 0 ], [ Math.PI / 2, 0, 0.1 ], [ 1.15, 1, 1 ]),
+            part(new THREE.CapsuleGeometry(0.2, 0.5, 4, 10), RED, [ - 1.12, 0.5, 0 ], [ 0, 0, Math.PI / 2 - 0.22 ], [ 1, 1, 0.8 ]),
             part(new THREE.SphereGeometry(0.3, 10, 6, 0, Math.PI * 2, 0, 1.4), '#8fd8ff', [ - 0.02, 0.5, 0 ], [ 0, 0, 0.5 ], [ 0.55, 1.1, 1.1 ]),
             ...[ 0, 1, 2, 3, 4, 5 ].map(i => tube(0.05, 0.05, 0.14, 6, DARK, [ 1.28, Math.sin(i * 1.047) * 0.67, Math.cos(i * 1.047) * 0.67 ], [ i * 1.047, 0, 0 ]))
         ]
@@ -128,16 +130,48 @@ export class Plane
             return mesh
         }
         add(mergeGeometries(parts), this.group)
-        this.pilot = add(mergeGeometries([
-            part(new THREE.CapsuleGeometry(0.2, 0.2, 3, 8), GREEN, [ - 0.52, 0.55, 0 ]),
-            ball(0.24, GREEN, [ - 0.5, 0.95, 0 ]), box(0.16, 0.13, 0.34, DARK, [ - 0.33, 0.96, 0 ]), box(0.03, 0.09, 0.28, YELLOW, [ - 0.245, 0.97, 0 ]),
-            box(0.62, 0.1, 0.16, CREAM, [ - 0.95, 0.76, 0.05 ], [ 0, 0.15, - 0.12 ])
-        ]), this.group)
+        this.setPilot()
         this.propeller = add(mergeGeometries([
             part(new THREE.SphereGeometry(0.19, 10, 8), YELLOW, [ 1.8, 0, 0 ], [ 0, 0, 0 ], [ 1.4, 1, 1 ]),
             ...[ 0, 1, 2 ].map(i => part(new THREE.CapsuleGeometry(0.1, 0.78, 3, 8).translate(0, 0.55, 0), WOOD, [ 1.84, 0, 0 ], [ i * 2.0944, 0, 0 ], [ 0.35, 1, 1 ]))
         ]), this.group)
         this.game.scene.add(this.group)
+    }
+
+    // The rider of the bike, in the same clothes, with both hands on the stick
+    setPilot()
+    {
+        this.pilot = new THREE.Group()
+        this.group.add(this.pilot)
+        const rider = this.game.world.visualVehicle?.model?.userData.rider
+        if(!rider)
+            return
+        this.pilotRider = new Rider(rider.mesh.geometry, rider.mesh.material, { position: new THREE.Vector3(), angle: 0 }, true)
+        this.pilotRider.mesh.castShadow = true
+        this.pilot.add(this.pilotRider.group)
+        this.pilotRider.group.position.set(- 0.1, - 0.57, 0)
+        this.pilotRider.group.scale.setScalar(1)
+
+        // Scarf in the wind
+        const scarf = this.scarf = new THREE.Group()
+        scarf.position.set(- 0.62, 0.72, 0)
+        this.pilot.add(scarf)
+        this.scarfParts = [ 0, 1, 2 ].map(i =>
+        {
+            const mesh = new THREE.Mesh(box(0.3, 0.05, 0.17 - i * 0.02, i % 2 ? CREAM : RED, [ - 0.14, 0, 0 ]), this.material)
+            mesh.frustumCulled = false
+            mesh.position.x = i ? - 0.27 : 0
+            return mesh
+        })
+        scarf.add(this.scarfParts[0])
+        this.scarfParts[0].add(this.scarfParts[1])
+        this.scarfParts[1].add(this.scarfParts[2])
+    }
+
+    updatePilot(delta)
+    {
+        this.pilotRider?.updatePilot(delta, { roll: this.roll, pitch: this.pitch })
+        this.scarfParts?.forEach((mesh, i) => { mesh.rotation.set(0, Math.sin(this.time * 9 - i * 1.3) * 0.2, Math.sin(this.time * 7 - i) * 0.12) })
     }
 
     // White lines behind the wings, stronger in turns
@@ -731,6 +765,7 @@ export class Plane
         this.group.position.y += Math.sin(this.time * 1.7) * 0.12 * float
         this.group.rotation.set(this.roll + Math.sin(this.time * 1.3) * 0.03 * float, this.yaw, this.pitch)
         this.group.scale.setScalar(lerp(1, 5, smooth(this.whole)))
+        this.updatePilot(delta)
         this.propeller.rotation.x += delta * 26 * this.power
         this.clouds.visible = this.whole < 0.3
 

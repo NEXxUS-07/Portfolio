@@ -174,15 +174,15 @@ export class Link
         peer.fast = connection.createDataChannel('fast', { negotiated: true, id: 1, ordered: false, maxRetransmits: 0 })
         peer.safe = connection.createDataChannel('safe', { negotiated: true, id: 2 })
         peer.fast.binaryType = 'arraybuffer'
-        peer.fast.onmessage = ({ data }) => { if(data instanceof ArrayBuffer && data.byteLength === 20) this.on.state(peer.id, new DataView(data)) }
+        peer.fast.onmessage = ({ data }) => { if(data instanceof ArrayBuffer && data.byteLength <= 40) this.on.state(peer.id, new DataView(data)) }
         peer.safe.onmessage = ({ data }) =>
         {
-            if(typeof data !== 'string' || data.length > 300)
+            if(typeof data !== 'string' || data.length > 400)
                 return
             // Nobody needs more than a few words per second
             const now = performance.now()
             peer.words = (peer.words ?? []).filter(time => now - time < 2000)
-            if(peer.words.push(now) > 12)
+            if(peer.words.push(now) > 40)
                 return
             try { this.on.message(peer.id, JSON.parse(data)) } catch(error) {}
         }

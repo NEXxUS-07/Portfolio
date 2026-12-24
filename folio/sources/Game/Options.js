@@ -41,6 +41,15 @@ export class Options
 
         element.addEventListener('click', () => { quality.choose(1 - quality.tier) })
         quality.events.on('change', update)
+
+        // Images per second
+        const rate = this.element.querySelector('.js-rate-toggle')
+        const rateText = rate.querySelector('span')
+        const updateRate = () => { rateText.textContent = quality.isCalm ? 'Up to 60' : `Automatic (${quality.isSteady ? 30 : quality.rate})` }
+        updateRate()
+        rate.addEventListener('click', () => { quality.toggleCalm() })
+        quality.events.on('change', updateRate)
+        this.game.menu.items.get('options').events.on('open', updateRate)
     }
 
     setControls()

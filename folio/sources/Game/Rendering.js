@@ -262,7 +262,7 @@ export class Rendering
 
         // Behind the bike the road ahead stays sharp
         const { amount } = this.focusPass
-        amount.value += ((this.game.view.chase.active ? 0 : this.focus) - amount.value) * 0.1
+        amount.value += ((this.game.view.chase.active ? 0 : this.focus) - amount.value) * (1 - Math.exp(- this.game.ticker.delta * 6.3))
 
         // this.renderer.render(this.game.scene, this.game.view.camera)
         this.postProcessing.render()

@@ -14,7 +14,8 @@ export const WORLDS = [
     { name: 'scanner', title: 'Scanner lab', project: 'SkinFair AI', colour: '#2fe0c0', x: 88, z: 31, load: () => import('./ScannerLab.js') },
     { name: 'camera', title: 'Giant camera', project: 'NEXXSNAP', colour: '#ffb02e', x: 83, z: 36.5, load: () => import('./GiantCamera.js') },
     { name: 'vault', title: 'Hacker vault', project: 'Security tools', colour: '#b46bff', x: 80, z: 44, load: () => import('./HackerVault.js') },
-    { name: 'rooftop', title: 'GLITCH', project: null, load: () => import('./Rooftop.js') }
+    { name: 'rooftop', title: 'GLITCH', project: null, load: () => import('./Rooftop.js') },
+    { name: 'crown', title: 'Crown Chase', project: null, load: () => import('./CrownArena.js') }
 ]
 
 /**

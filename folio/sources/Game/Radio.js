@@ -297,8 +297,8 @@ export class Radio
         const open = this.choice === AUTO ? Radio.SCENES[this.scene].open ?? 0 : 0
         const wanted = menu.state === menu.constructor.OPEN ? 0.1 : isBoosting ? 1 : Math.max(open, speed * 0.6)
         this.level += (wanted - this.level) * Math.min(1, delta * (wanted > this.level ? 5 : 1.4))
-        // Behind the wind and the thunder
-        const storm = this.game.worlds?.current ? 0 : Math.max(climate?.dust ?? 0, (climate?.amounts.thunder ?? 0) * 0.7)
+        // Behind the thunder
+        const storm = this.game.worlds?.current ? 0 : (climate?.amounts.thunder ?? 0) * 0.7
         this.storm += (storm - this.storm) * Math.min(1, delta)
         // A few times per second is enough, the sound card does the rest
         if(!this.gain || ticker.elapsed - (this.last ?? 0) < 0.08)

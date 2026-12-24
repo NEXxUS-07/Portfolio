@@ -25,8 +25,9 @@ const matrix = new THREE.Matrix4(), turn = new THREE.Quaternion(), quaternion = 
 export class Rider
 {
     // "fork" is { position, angle }: the axis the handlebar turns around
-    constructor(geometry, material, fork)
+    constructor(geometry, material, fork, isPilot = false)
     {
+        this.isPilot = isPilot
         this.fork = { position: fork.position, tilt: new THREE.Quaternion().setFromAxisAngle(Z, fork.angle) }
         this.fork.back = this.fork.tilt.clone().invert()
 
@@ -40,7 +41,7 @@ export class Rider
         })
 
         this.state = { steering: 0, lean: 0, back: 0, height: 0, heightSpeed: 0, stand: 0, footOut: 0, look: 0, time: 0, verticalSpeed: 0 }
-        this.pose()
+        this.pose()       // The mesh is modelled on the bike
         this.group.updateMatrixWorld(true)
 
         this.mesh = new THREE.SkinnedMesh(geometry, material)
@@ -48,6 +49,8 @@ export class Rider
         this.mesh.frustumCulled = false
         this.group.add(this.mesh)
         this.mesh.bind(new THREE.Skeleton(this.bones), new THREE.Matrix4())
+        if(isPilot)
+            this.posePilot(0, 0)
     }
 
     // Follows a limb: x along the bone, y toward the side it bends
@@ -71,6 +74,40 @@ export class Rider
         const middle = side.copy(pole).addScaledVector(line, - pole.dot(line)).normalize().multiplyScalar(height).addScaledVector(line, along).add(from).clone()
         this.setLimb(upper, from, middle, pole)
         this.setLimb(lower, middle, to, pole)
+    }
+
+    // Seated in the plane, legs straight ahead under the hood
+    posePilot(roll, pitch)
+    {
+        const { bones, state } = this
+        const [ pelvis, chest, head ] = bones
+        pelvis.position.set(- 0.42, 0.6, 0)
+        pelvis.quaternion.identity()
+        chest.position.copy(pelvis.position)
+        chest.quaternion.setFromAxisAngle(X, - roll * 0.14).multiply(turn.setFromAxisAngle(Z, 0.5 + Math.sin(state.time * 2.1) * 0.01))
+        head.position.subVectors(NECK, PELVIS).applyQuaternion(chest.quaternion).add(chest.position)
+        head.quaternion.setFromAxisAngle(Y, state.look).multiply(turn.setFromAxisAngle(X, - roll * 0.35)).multiply(turn.setFromAxisAngle(Z, 0.12 - pitch * 0.3))
+        for(const sign of [ 1, - 1 ])
+        {
+            const at = sign > 0 ? 3 : 9
+            const mirror = (x, y, z) => new THREE.Vector3(x, y, z * sign)
+            const wrist = mirror(- 0.1 - pitch * 0.05, 0.94 + roll * sign * 0.03, 0.08)
+            bones[at + 2].position.copy(wrist)
+            bones[at + 2].quaternion.setFromAxisAngle(Y, sign * 0.5)
+            this.bend(bones[at], bones[at + 1], mirror(SHOULDER.x, SHOULDER.y, 0.2).sub(PELVIS).applyQuaternion(chest.quaternion).add(chest.position), wrist, ARM, mirror(- 0.4, - 1, - 0.15))
+            const ankle = mirror(0.6, 0.5, 0.12)
+            bones[at + 5].position.copy(ankle)
+            bones[at + 5].quaternion.setFromAxisAngle(Z, 0.6)
+            this.bend(bones[at + 3], bones[at + 4], mirror(- 0.39, 0.56, 0.11), ankle, LEG, mirror(0.1, 1, 0))
+        }
+    }
+
+    updatePilot(delta, { roll, pitch })
+    {
+        this.state.time += delta
+        const wanted = clamp(- roll * 0.7, - 0.6, 0.6) + Math.sin(this.state.time * 0.5) * 0.12
+        this.state.look += (wanted - this.state.look) * (1 - Math.exp(- delta * 4))
+        this.posePilot(roll, pitch)
     }
 
     pose()

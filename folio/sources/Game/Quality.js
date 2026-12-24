@@ -1,8 +1,10 @@
 import { Events } from './Events.js'
 import { Game } from './Game.js'
+import { clamp } from './utilities/maths.js'
 
 // Seconds to settle, and gap between two images of a fast screen
-const SETTLE = { time: 20, fast: 1 / 100 }
+const SETTLE = { time: 20, fast: 1 / 85 }
+const RETRY = 3 * 24 * 3600 * 1000      // Milliseconds
 
 // How much the graphics cost. Each step has a budget of pixels, and the picture is scaled inside that budget.
 // It starts from a guess about the device and settles during the first seconds of riding. Then it holds: Low and High
@@ -53,14 +55,18 @@ export class Quality
             if(!this.isMobile)
                 saved.scale = saved.learned = null
         }
-        else if(saved.version !== 5 && saved.version !== 6)
+        else if(![ 5, 6, 7 ].includes(saved.version))
             saved = {}
 
         // Low or High picked by the visitor stays. Until then it follows the device. Sharpness always follows the frame rate
         this.isAuto = !isTier(saved.choice)
         this.tier = this.isAuto ? (isTier(saved.learned) ? saved.learned : this.guess()) : saved.choice
         this.scale = saved.scale >= 0.45 && saved.scale <= 1 ? saved.scale : this.isMobile ? 0.75 : 1     // Phones start light and get sharper
-        this.isHalf = saved.isHalf === true         // Fast screen that can't be followed: every second image, always
+        // Fast screens: all the images, or every second, third or fourth one when the device can't follow. Tried again after a few days
+        const isRecent = saved.version === 7 && Date.now() - saved.date < RETRY
+        this.divider = isRecent && saved.divider >= 1 && saved.divider <= 4 ? saved.divider : 1
+        this.date = this.divider > 1 ? saved.date : null
+        this.isCalm = saved.isCalm === true         // The visitor asked for 60 images, to save the battery
         this.isLimited = false
         this.canRise = true
         this.rests = [ 45, 240 ]                    // Seconds before trying all the images again
@@ -105,7 +111,9 @@ export class Quality
     choose(tier)
     {
         this.isAuto = false
-        this.isSteady = this.isLimited = this.isHalf = false
+        this.isSteady = this.isLimited = false
+        this.divider = 1
+        this.date = null
         this.canRise = true
         this.state = null
         this.next = null
@@ -128,13 +136,52 @@ export class Quality
     {
         if(this.isTest)
             return
-        try { localStorage.setItem(Quality.STORAGE_KEY, JSON.stringify({ [this.isAuto ? 'learned' : 'choice']: this.next?.tier ?? this.tier, scale: this.next?.scale ?? this.scale, isHalf: !!this.isHalf, version: 6 })) } catch(error) {}
+        try { localStorage.setItem(Quality.STORAGE_KEY, JSON.stringify({ [this.isAuto ? 'learned' : 'choice']: this.next?.tier ?? this.tier, scale: this.next?.scale ?? this.scale, divider: this.divider, date: this.date, isCalm: this.isCalm, version: 7 })) } catch(error) {}
     }
 
     // Seconds between two images. 0 is as fast as the screen
     get rhythm()
     {
-        return this.isSteady ? 1 / 30 : this.isHalf && this.period < SETTLE.fast ? this.period * 2 : 0
+        if(this.isSteady)
+            return 1 / 30
+        if(!(this.period < SETTLE.fast))
+            return 0
+        const divider = Math.max(this.divider, this.isCalm ? Math.max(1, Math.round(1 / 60 / this.period)) : 1)
+        return divider > 1 ? this.period * divider : 0
+    }
+
+    // Images per second of the screen, among the usual ones
+    get hertz()
+    {
+        const real = 1 / (this.period ?? 1 / 60)
+        return [ 30, 48, 60, 72, 75, 90, 100, 120, 144, 165, 180, 200, 240, 360 ].reduce((best, value) => Math.abs(value - real) < Math.abs(best - real) ? value : best)
+    }
+
+    get rate()
+    {
+        return this.rhythm ? Math.round(this.hertz * (this.period ?? 1 / 60) / this.rhythm) : this.hertz
+    }
+
+    toggleCalm()
+    {
+        this.isCalm = !this.isCalm
+        // Asking for all of them again is worth a new try
+        if(!this.isCalm)
+        {
+            this.divider = 1
+            this.date = null
+        }
+        this.state = null
+        this.save()
+        this.events.trigger('change')
+    }
+
+    // The least sharpness a fast rhythm may cost: a picture as fine as the screen counts more than its speed
+    get sharpEnough()
+    {
+        const { width, height } = this.game.viewport
+        const whole = this.getPixelRatio(width, height) / this.scale
+        return clamp((this.isMobile ? 1.1 : Math.min(1.25, window.devicePixelRatio)) / whole, 0.6, 1)
     }
 
     // Called for every image of the screen, drawn or not: the shortest usual gap is the speed of the screen
@@ -194,8 +241,8 @@ export class Quality
             return
         const { length } = state.deltas
         const frame = state.deltas.sort((a, b) => a - b)[Math.floor(length * 0.6)]
-        const late = this.period ? state.deltas.filter(value => value > this.period * 1.5).length / length : 0
-        state.deltas.length = 0
+        const gaps = state.deltas
+        state.deltas = []
         const isSettling = state.age < SETTLE.time
         const change = (tier, scale) =>
         {
@@ -205,16 +252,30 @@ export class Quality
             this.set(tier, scale)
         }
 
-        // Screens of 120 images and more: 84, then 110, then 95 feels worse than 60 all the time
-        if(!this.isHalf && this.period < SETTLE.fast)
+        // Fast screens: 84 images, then 110, then 95 feels worse than an even number. First a bit less sharp, then fewer images.
+        const rhythm = this.rhythm || this.period
+        if(this.period < SETTLE.fast && frame < 1 / 40)
         {
+            const late = gaps.filter(value => value > rhythm + this.period * 0.5).length / length
             state.uneven = late > 0.12 ? state.uneven + 1 : 0
             if(state.uneven >= 3)
             {
-                this.isHalf = true
-                state.wait = 0.5
-                this.save()
-                return
+                state.uneven = 0
+                const least = this.sharpEnough
+                if(!state.isFed && this.scale > least + 0.04)
+                {
+                    state.sharp ??= this.scale
+                    return change(this.tier, Math.max(least, this.scale - 0.15))
+                }
+                // Fewer pixels were not enough: they come back
+                const wanted = Math.max(this.divider + 1, Math.min(4, Math.ceil(frame / this.period - 0.1)))
+                if(this.period * wanted <= 1 / 44)
+                {
+                    this.divider = wanted
+                    this.date = Date.now()
+                    state.isFed = true
+                    return change(this.tier, state.sharp ?? this.scale)
+                }
             }
         }
 

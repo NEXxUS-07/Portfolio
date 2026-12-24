@@ -4,9 +4,13 @@ import { attribute, cameraPosition, cameraProjectionMatrix, cameraViewMatrix, co
 import { LineGeometry } from '../Geometries/LineGeometry.js'
 import gsap from 'gsap'
 import { alea } from 'seedrandom'
-import { remapClamp as mathRemapClamp } from '../utilities/maths.js'
+import { clamp, remapClamp as mathRemapClamp } from '../utilities/maths.js'
 
 const rng = alea('lightning')
+const KINDS = [ 'anticipationParticles', 'arc', 'explosionParticles' ]
+const WARNING = 1.7         // Seconds the ring is seen
+const LOCK = 0.6            // Seconds before, it stops following
+const HIT = 2.6             // Metres
 
 export class Lightnings
 {
@@ -56,6 +60,9 @@ export class Lightnings
         this.setAnticipationParticles()
         this.setArc()
         this.setExplosionParticles()
+        this.setHunt()
+        for(const kind of KINDS)
+            this[kind].items = [ this[kind].build(), this[kind].build() ]
 
         this.game.ticker.events.on('tick', () =>
         {
@@ -190,10 +197,10 @@ export class Lightnings
         })
 
         // Create
-        this.anticipationParticles.create = (coordinates, rng) =>
+        this.anticipationParticles.build = () =>
         {
             // Uniforms
-            const startTime = uniform(this.game.ticker.elapsedScaled)
+            const startTime = uniform(- 100), center = uniform(new THREE.Vector3())
             
             // Material
             const material = new THREE.SpriteNodeMaterial({ transparent: true })
@@ -202,13 +209,9 @@ export class Lightnings
             material.scaleNode = this.anticipationParticles.scaleNode(startTime)
             
             const mesh = new THREE.Mesh(this.anticipationParticles.geometry, material)
-            mesh.position.copy(coordinates)
-            mesh.rotation.y = rng() * Math.PI * 2
             mesh.count = this.anticipationParticles.count
             mesh.renderOrder = 2
-            this.group.add(mesh)
-
-            return mesh
+            return this.pool(mesh, startTime, center)
         }
 
         if(this.game.debug.active)
@@ -283,15 +286,15 @@ export class Lightnings
         })
 
         // Create
-        this.arc.create = (coordinates, rng) =>
+        this.arc.build = () =>
         {
             // Uniforms
-            const startTime = uniform(this.game.ticker.elapsedScaled)
+            const startTime = uniform(- 100), center = uniform(new THREE.Vector3())
 
             // Material
             const material = new THREE.MeshBasicNodeMaterial({ transparent: true })
 
-            const mixStrength = positionWorld.sub(vec3(coordinates.x, coordinates.y, coordinates.z)).length().div(8).min(1)
+            const mixStrength = positionWorld.sub(center).length().div(8).min(1)
             const mixedColor = mix(this.colorA, this.colorB, mixStrength)
             material.colorNode = mixedColor.div(luminance(mixedColor)).mul(this.intensity)
             material.fog = false
@@ -299,12 +302,8 @@ export class Lightnings
             material.vertexNode = this.arc.vertexNode(startTime)
 
             const mesh = new THREE.Mesh(this.arc.geometry, material)
-            mesh.position.copy(coordinates)
-            mesh.rotation.y = rng() * Math.PI * 2
             mesh.renderOrder = 2
-            this.group.add(mesh)
-            
-            return mesh
+            return this.pool(mesh, startTime, center)
         }
 
         if(this.game.debug.active)
@@ -377,13 +376,13 @@ export class Lightnings
         })
 
         // Create
-        this.explosionParticles.create = (coordinates, rng) =>
+        this.explosionParticles.build = () =>
         {
-            const startTime = uniform(this.game.ticker.elapsedScaled)
+            const startTime = uniform(- 100), center = uniform(new THREE.Vector3())
         
             const material = new THREE.SpriteNodeMaterial({ transparent: true })
 
-            const mixStrength = positionWorld.sub(vec3(coordinates.x, coordinates.y, coordinates.z)).length().div(4).min(1)
+            const mixStrength = positionWorld.sub(center).length().div(4).min(1)
             const mixedColor = mix(this.colorA, this.colorB, mixStrength)
             material.colorNode = mixedColor.div(luminance(mixedColor)).mul(this.intensity)
             material.fog = false
@@ -391,15 +390,9 @@ export class Lightnings
             material.scaleNode = this.explosionParticles.scaleNode(startTime)
             
             const mesh = new THREE.Mesh(this.explosionParticles.geometry, material)
-            mesh.position.copy(coordinates)
             mesh.count = this.explosionParticles.count
-            mesh.rotation.y = rng() * Math.PI * 2
             mesh.renderOrder = 2
-            this.group.add(mesh)
-
-            gsap.to(mesh.position, { y: - this.explosionParticles.fallAmplitude, duration: this.explosionParticles.duration })
-            
-            return mesh
+            return this.pool(mesh, startTime, center)
         }
 
         if(this.game.debug.active)
@@ -426,47 +419,156 @@ export class Lightnings
         )
     }
 
-    create(coordinates, rng)
+    pool(mesh, startTime, center)
     {
-        const disposables = []
-        
-        // Anticipation
-        disposables.push(this.anticipationParticles.create(coordinates, rng))
+        mesh.visible = false
+        mesh.frustumCulled = false
+        this.group.add(mesh)
+        return { mesh, startTime, center, end: 0 }
+    }
 
-        gsap.delayedCall(this.anticipationParticles.duration, () =>
+    // Shows one that is free. Everything is built before the start, so that a storm never freezes the picture
+    show(kind, coordinates)
+    {
+        const { items, duration, fallAmplitude } = this[kind]
+        const now = this.game.ticker.elapsedScaled
+        const item = items.reduce((best, item) => item.end < best.end ? item : best)
+        const { mesh, startTime, center } = item
+        item.end = now + duration
+        startTime.value = now
+        center.value.copy(coordinates)
+        mesh.position.copy(coordinates)
+        mesh.rotation.y = Math.random() * Math.PI * 2
+        mesh.visible = true
+        if(fallAmplitude)
+            gsap.fromTo(mesh.position, { y: coordinates.y }, { y: coordinates.y - fallAmplitude, duration, overwrite: true })
+    }
+
+    create(coordinates)
+    {
+        this.show('anticipationParticles', coordinates)
+        gsap.delayedCall(this.anticipationParticles.duration, () => { this.strike(coordinates) })
+    }
+
+    strike(coordinates, strength = 4)
+    {
+        this.game.climate?.strike()
+        this.sounds.near[Math.floor(Math.random() * this.sounds.near.length)].play(coordinates)
+        const vehicleHit = this.game.explosions.explode(coordinates, 7, strength, true)
+        if(this.game.reveal.step === 2 && vehicleHit)
+            this.game.achievements.setProgress('lightning', 1)
+        this.show('arc', coordinates)
+        this.show('explosionParticles', coordinates)
+    }
+
+    /**
+     * Hunt: in a thunderstorm a blue ring follows the rider, stops, and the lightning strikes there.
+     * It aims where the rider will be, so riding straight on is not enough to get away.
+     */
+    setHunt()
+    {
+        const material = new THREE.MeshBasicNodeMaterial({ transparent: true, depthWrite: false })
+        const strength = uniform(0)
+        material.colorNode = this.colorB.div(luminance(this.colorB)).mul(this.intensity)
+        material.opacityNode = strength
+        material.fog = false
+        const mesh = new THREE.Mesh(new THREE.RingGeometry(0.88, 1, 40).rotateX(- Math.PI / 2), material)
+        mesh.visible = false
+        mesh.renderOrder = 2
+        this.group.add(mesh)
+        this.hunt = { mesh, strength, rest: 5, time: 0, volts: 0, position: new THREE.Vector3(), velocity: new THREE.Vector3(), before: new THREE.Vector3() }
+    }
+
+    get canHunt()
+    {
+        const { climate, worlds, inputs, world, menu, party } = this.game
+        return climate?.amounts.thunder > 0.6 && worlds?.canMove && !worlds.current && !party?.race && inputs.filters.has('wandering')
+            && world.arena && !world.arena.hasRest() && menu.state !== menu.constructor.OPEN
+    }
+
+    updateHunt(delta)
+    {
+        const { hunt } = this
+        const { player, world, haptics } = this.game
+        const { arena, effects } = world
+        const { position } = player
+        if(!arena || !delta)
+            return
+
+        const { before, velocity } = hunt
+        if(before.distanceToSquared(position) < 100)
+            velocity.lerp(before.subVectors(position, before).divideScalar(delta), Math.min(1, delta * 8))
+        else
+            velocity.set(0, 0, 0)
+        before.copy(position)
+
+        // Still under current
+        if(hunt.volts > 0)
         {
-            this.game.climate?.strike()
-
-            // Sound
-            this.sounds.near[Math.floor(Math.random() * this.sounds.near.length)].play(coordinates)
-
-            // Game explosion
-            const vehicleHit = this.game.explosions.explode(coordinates, 7, 4, true)
-
-            if(this.game.reveal.step === 2 && vehicleHit)
-                this.game.achievements.setProgress('lightning', 1)
-            
-            // Arc
-            disposables.push(this.arc.create(coordinates, rng))
-
-            // Explosion particles
-            disposables.push(this.explosionParticles.create(coordinates, rng))
-
-            // Wait and destroy
-            const duration = Math.max(this.arc.duration, this.explosionParticles.duration)
-            gsap.delayedCall(duration, () =>
+            hunt.volts -= delta
+            if((hunt.spark = (hunt.spark ?? 0) - delta) < 0)
             {
-                for(const disposable of disposables)
-                {
-                    disposable.removeFromParent()
-                    disposable.material.dispose()
-                }
-            })
-        })
+                hunt.spark = 0.05
+                effects.burst('volt', position, 5, 2.5, 4)
+            }
+        }
+
+        if(!hunt.time)
+        {
+            if(!this.canHunt || (hunt.rest -= delta) > 0)
+                return
+            hunt.rest = 9 + Math.random() * 6
+            hunt.time = WARNING
+            arena.warn('lightning', 'Lightning! Turn away', 1.6, 0)
+        }
+
+        hunt.time = Math.max(0, hunt.time - delta)
+        const { mesh, time } = { mesh: hunt.mesh, time: hunt.time }
+        if(!this.canHunt)
+        {
+            hunt.time = 0
+            mesh.visible = false
+            return
+        }
+        if(time > LOCK)
+        {
+            const x = position.x + clamp(velocity.x * LOCK, - 14, 14), z = position.z + clamp(velocity.z * LOCK, - 14, 14)
+            hunt.position.set(x, arena.getGround(x, z), z)
+        }
+        mesh.visible = time > 0
+        mesh.position.copy(hunt.position)
+        mesh.position.y += 0.25
+        const progress = 1 - time / WARNING
+        mesh.scale.setScalar(HIT * (1.9 - progress * 0.9))
+        hunt.strength.value = 0.35 + progress * 0.65
+        if(time > 0)
+            return
+
+        this.strike(hunt.position.clone(), 2.4)
+        const isHit = Math.hypot(position.x - hunt.position.x, position.z - hunt.position.z) < HIT
+        if(isHit)
+        {
+            hunt.volts = 1.4
+            arena.pushPlayer((Math.random() - 0.5) * 3, 5.5, (Math.random() - 0.5) * 3)
+            effects.burst('volt', position, 40, 9, 9, 1.5)
+            effects.burst('smoke', position, 6, 2, 4)
+            arena.hud.say('Struck by lightning!', 1.4)
+            haptics?.play('crash')
+            this.game.achievements.setProgress('lightning', 1)
+        }
+        else
+            arena.hud.say('Dodged!', 1)
     }
 
     update()
     {
+        const now = this.game.ticker.elapsedScaled
+        for(const kind of KINDS)
+            for(const item of this[kind].items)
+                if(item.mesh.visible && now > item.end)
+                    item.mesh.visible = false
+        this.updateHunt(this.game.ticker.delta)
+
         const currentSecond = Math.floor(Date.now() / 1000)
 
         if(currentSecond !== this.currentSecond)
