@@ -1,6 +1,6 @@
 import { Game } from './Game.js'
 
-const TEXTURE = 'ui/map/map-day.webp?cb=6'
+const TEXTURE = 'ui/map/map-day.webp?cb=7'
 const THEMES = {
     home: { title: 'Home', accent: '#ffb98f' },
     desert: { title: 'Fire canyon', accent: '#ff7a3c' },

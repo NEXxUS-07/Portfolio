@@ -1,6 +1,6 @@
 """Builds the large terrain: one big round island around the first one (terrain-base.png), with a canyon and a night city.
 
-    python3 folio/scripts/terrain.py          needs numpy, scipy and Pillow
+    python3 folio/scripts/terrain.py          needs numpy, scipy and Pillow. Run track.py after it: it lays the railway
 
 Writes world/terrain/terrain-large.png (R paving, G grass, B water depth),
 world/terrain/heights.bin (two 321 x 321 uint16 grids, row = z: hill height in metres, then water depth 0..1, both x 10000)

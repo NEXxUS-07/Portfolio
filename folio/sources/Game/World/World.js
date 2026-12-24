@@ -24,6 +24,7 @@ import { RainLines } from './RainLines.js'
 import { Confetti } from './Confetti.js'
 import { Airfield } from './Airfield.js'
 import { VisitorWall } from './VisitorWall.js'
+import { Train } from './Train.js'
 import { Lighthouse } from './Lighthouse.js'
 import { Animals } from './Animals.js'
 import { Grid } from './Grid.js'
@@ -140,6 +141,8 @@ export class World
         this.airfield = new Airfield()
         await breathe()
         this.visitorWall = new VisitorWall()
+        await breathe()
+        this.train = new Train()
         await breathe()
         this.ghosts = new Ghosts()
     }

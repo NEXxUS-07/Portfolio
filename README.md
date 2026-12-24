@@ -21,6 +21,7 @@
 - **Portfolio:** career road, projects, skills, certificates and contact links. In a hurry? Take the 60-second tour.
 - **Project worlds:** small playable worlds for SkinFair AI, NEXXSNAP and the security tools.
 - **Play together:** up to 8 riders in a room. Tokyo drag race, Crown Chase, canyon race or free ride. The first two also work alone.
+- **Train heist:** a steam train runs around the whole island. Jump on from a ramp, ride along the roofs, grab the gold and reach the safe.
 - **Visitor Wall:** leave a signature, a sticker or a flag. It stays there for everyone once Kaushik approves it.
 - **More games:** story mode with a boss, race circuit, rooftop jumps, bowling, bomb survival, 12 missions and 24 coins.
 - **The island:** home, a fire canyon, Tokyo at night, a lighthouse, and rain and thunderstorms.

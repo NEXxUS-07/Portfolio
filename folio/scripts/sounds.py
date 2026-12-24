@@ -54,3 +54,17 @@ wave('plane', turning(62, 1.5, 500), .8)
 t = T(1.3); wave('whistle', np.sin(2 * np.pi * np.cumsum(1900 - 1050 * (t / 1.3) ** 1.4) / SR) * np.minimum(t * 5, 1) * np.minimum((1.3 - t) * 20, 1), .5)
 t = T(.32); wave('alarm', np.sign(np.sin(2 * np.pi * 1250 * t)) * ((t % .16) < .09) * .5 + 0, .35)
 t = T(.9); r = np.random.default_rng(70); wave('rocket', r.standard_normal(len(t)) * np.minimum(t * 12, 1) * np.exp(-t * 2.5), .6)
+
+# Steam train: four strokes in each turn of the wheels, and its whistle
+TURN = 1.0; y = np.zeros(int(SR * TURN * 4)); r = np.random.default_rng(81)
+for i in range(16):
+    s = int(i * SR * TURN / 4); n = int(SR * .24); q = np.arange(n) / SR
+    puff = np.convolve(r.standard_normal(n), np.ones(7) / 7, 'same') * np.minimum(q * 90, 1) * np.exp(-q * (15 if i % 4 else 11))
+    puff += .5 * np.sin(2 * np.pi * (70 + 4 * (i % 4)) * q) * np.exp(-q * 20)
+    k = (s + np.arange(n)) % len(y); y[k] += puff * (1.0 if i % 4 == 0 else .62)
+for i in range(8):   # Wheels over the joints of the rails
+    for d in (0, .11):
+        s = int((i * TURN / 2 + d) * SR); n = int(SR * .06); q = np.arange(n) / SR; k = (s + np.arange(n)) % len(y); y[k] += .3 * np.sin(2 * np.pi * 410 * q) * np.exp(-q * 70)
+wave('train', y, .8)
+t = T(1.5); blow = np.minimum(t * 14, 1) * np.minimum((1.5 - t) * 5, 1) * (1 + .05 * np.sin(2 * np.pi * 6 * t))
+wave('trainWhistle', (sum(np.sin(2 * np.pi * f * t + .3 * k) + .25 * np.sin(4 * np.pi * f * t) for k, f in enumerate((466, 587, 698))) + .35 * np.random.default_rng(82).standard_normal(len(t))) * blow, .6)

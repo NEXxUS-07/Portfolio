@@ -152,7 +152,7 @@ export class Missions
         const { position } = player
         const race = this.game.party?.race
         const story = race?.text ? race : this.game.story?.isActive ? this.game.story : null
-        const isBusy = view.chase.isRacing || !!world.arena?.mode
+        const isBusy = view.chase.isRacing || !!world.arena?.mode || !!world.train?.isTalking
         if(isBusy !== this.wasBusy)
         {
             this.wasBusy = isBusy
