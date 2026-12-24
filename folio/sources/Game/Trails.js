@@ -1,6 +1,7 @@
 import * as THREE from 'three/webgpu'
 import { Game } from './Game.js'
-import { attribute, cross, dot, float, Fn, mat3, mix, modelViewMatrix, positionGeometry, texture, uniform, vec2, vec3, vec4 } from 'three/tsl'
+import { attribute, cross, dot, float, Fn, mat3, mix, modelViewMatrix, positionGeometry, texture, vec2, vec3, vec4 } from 'three/tsl'
+import { uniform } from './utilities/uniform.js'
 
 const getRotationMatrix = Fn(([u, v]) =>
 {
@@ -177,10 +178,12 @@ export class Trails
             }
 
             // Fade out
+            let light = item.alpha
             for(let i = this.subdivisions - 1; i >= 0; i--)
             {
                 const i4 = i * 4
                 data[i4 + 3] = Math.max(data[i4 + 3] - this.game.ticker.deltaScaled * this.decay, 0)
+                light = Math.max(light, data[i4 + 3])
             }
 
             // Draw new position
@@ -189,7 +192,10 @@ export class Trails
             data[2] = item.position.z
             data[3] = item.alpha
 
-            item.dataTexture.needsUpdate = true
+            // Dark: nothing to send and nothing to draw
+            item.mesh.visible = light > 0
+            if(item.mesh.visible)
+                item.dataTexture.needsUpdate = true
         }
     }
 }

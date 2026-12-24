@@ -2,7 +2,8 @@ import * as THREE from 'three/webgpu'
 import CameraControls from 'camera-controls'
 import { Game } from './Game.js'
 import { clamp, lerp, remap, smoothstep } from './utilities/maths.js'
-import { mix, uniform, vec4, Fn, positionGeometry, attribute } from 'three/tsl'
+import { mix, vec4, Fn, positionGeometry, attribute } from 'three/tsl'
+import { uniform } from './utilities/uniform.js'
 import gsap from 'gsap'
 import { Chase } from './Chase.js'
 import { Pointer } from './Inputs/Pointer.js'
@@ -803,5 +804,6 @@ export class View
         this.speedLines.clipSpaceTarget.value.project(this.camera)
 
         this.speedLines.smoothedStrength.value = lerp(this.speedLines.smoothedStrength.value, this.speedLines.strength, this.game.ticker.delta * 2)
+        this.speedLines.mesh.visible = this.speedLines.smoothedStrength.value > 0.004
     }
 }

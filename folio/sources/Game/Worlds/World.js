@@ -4,7 +4,8 @@ import { Kit } from '../World/Kit.js'
 import { Foliage } from '../World/Foliage.js'
 import { Trees } from '../World/Trees.js'
 import { box } from '../World/Props.js'
-import { color, uniform } from 'three/tsl'
+import { color } from 'three/tsl'
+import { uniform } from '../utilities/uniform.js'
 import { Worlds, withTint } from './Worlds.js'
 
 /**

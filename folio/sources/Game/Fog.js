@@ -1,5 +1,6 @@
 import { lerp } from './utilities/maths.js'
-import { color, float, mix, positionWorld, rangeFogFactor, screenCoordinate, uniform, vec2, vec3, viewportUV } from 'three/tsl'
+import { color, float, mix, positionWorld, rangeFogFactor, screenCoordinate, vec2, vec3, viewportUV } from 'three/tsl'
+import { uniform } from './utilities/uniform.js'
 import { Game } from './Game.js'
 
 export class Fog

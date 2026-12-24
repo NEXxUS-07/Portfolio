@@ -1,6 +1,7 @@
 import * as THREE from 'three/webgpu'
 import { Game } from './Game.js'
-import { bool, color, float, Fn, If, mix, positionGeometry, texture, uniform, vec2, vec3, vec4, viewportCoordinate, viewportSize, screenUV, min, max, mul } from 'three/tsl'
+import { bool, color, float, Fn, If, mix, positionGeometry, texture, vec2, vec3, vec4, viewportCoordinate, viewportSize, screenUV, min, max, mul } from 'three/tsl'
+import { uniform } from './utilities/uniform.js'
 import gsap from 'gsap'
 
 export class Overlay
@@ -67,7 +68,7 @@ export class Overlay
         this.mesh = new THREE.Mesh(geometry, material)
         this.mesh.frustumCulled = false
         this.mesh.renderOrder = 99
-        this.mesh.visible = true
+        this.mesh.visible = false       // It covers every pixel, even when it is empty
         this.game.scene.add(this.mesh)
 
         // Debug

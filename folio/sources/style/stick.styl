@@ -37,19 +37,19 @@
             background #ffffffe6
             border 3px solid #1d1721
 
+// Like the pad of a console: nitro under the thumb, the others on an arc around it, each a short stretch away.
+// The box is only the middle of the nitro, every button is placed from there
 .ride-buttons
     display none
     position absolute
-    right calc(16px + env(safe-area-inset-right))
-    bottom calc(max(120px, 20vh) + 8px + env(safe-area-inset-bottom))
-    grid-template-columns 64px 84px
-    gap 12px
-    align-items end
-    justify-items end
+    right calc(70px + env(safe-area-inset-right))
+    bottom calc(max(120px, 20vh) + 62px + env(safe-area-inset-bottom))
+    width 0
+    height 0
     pointer-events none
 
     &.is-visible
-        display grid
+        display block
 
     html.input-filter-menu &,
     html.input-filter-modal &,
@@ -58,16 +58,19 @@
         display none
 
     @media (max-height: 500px)
-        bottom calc(20px + env(safe-area-inset-bottom))
+        bottom calc(68px + env(safe-area-inset-bottom))
 
     // Dark and red discs with a thin line inside, like the panels
     button
+        --size 62px
         display flex
         align-items center
         justify-content center
-        position relative
-        width 62px
-        height 62px
+        position absolute
+        left calc(var(--x) - var(--size) / 2)
+        top calc(var(--y) - var(--size) / 2)
+        width var(--size)
+        height var(--size)
         border-radius 50%
         background radial-gradient(ellipse at top left, #3a3044e6, #1d1721e6)
         color #ffffff
@@ -76,7 +79,14 @@
         user-select none
         -webkit-user-select none
         -webkit-touch-callout none
-        transition transform 0.1s
+        transition transform 0.12s
+
+        // A thumb is not precise: the button is larger than it looks
+        &::before
+            content ''
+            position absolute
+            inset -7px
+            border-radius 50%
 
         &::after
             content ''
@@ -87,23 +97,35 @@
             pointer-events none
 
         svg
-            width 32px
-            height 32px
+            width 52%
+            height 52%
             pointer-events none
 
         &.is-held
-            transform scale(0.92)
+            transform scale(0.9)
             background #ffceca
             color #1d1721
 
+            &::after
+                border 3px solid #ff5a26
+                inset -9px
+
     .boost
-        width 84px
-        height 84px
+        --size 100px
+        --x 0px
+        --y 0px
         background radial-gradient(ellipse at top right, #ff5a26, #8f1530)
 
-        svg
-            width 48px
-            height 48px
+    .brake
+        --size 70px
+        --x -106px
+        --y 8px
 
     .jump
-        grid-column 2
+        --size 66px
+        --x -77px
+        --y -73px
+
+    .trick
+        --x 0px
+        --y -108px

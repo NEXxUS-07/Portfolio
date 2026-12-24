@@ -1,5 +1,6 @@
 import * as THREE from 'three/webgpu'
-import { float, mix, texture, uniform, uv, vec2, vec4 } from 'three/tsl'
+import { float, mix, texture, uv, vec2, vec4 } from 'three/tsl'
+import { uniform } from '../utilities/uniform.js'
 import { World, textLines } from './World.js'
 import { box, tube, part } from '../World/Props.js'
 import { clamp } from '../utilities/maths.js'

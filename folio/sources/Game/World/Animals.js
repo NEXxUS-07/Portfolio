@@ -1,6 +1,7 @@
 import * as THREE from 'three/webgpu'
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'
-import { attribute, cos, Fn, modelNormalMatrix, positionGeometry, normalGeometry, sin, uniform, vec3, vec4 } from 'three/tsl'
+import { attribute, cos, Fn, modelNormalMatrix, positionGeometry, normalGeometry, sin, vec3, vec4 } from 'three/tsl'
+import { uniform } from '../utilities/uniform.js'
 import { Game } from '../Game.js'
 import { MeshDefaultMaterial } from '../Materials/MeshDefaultMaterial.js'
 import { clamp } from '../utilities/maths.js'

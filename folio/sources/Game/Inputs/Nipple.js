@@ -1,4 +1,5 @@
-import { abs, atan, float, Fn, If, max, min, PI, positionGeometry, positionWorld, step, uniform, vec2, vec3, vec4 } from 'three/tsl'
+import { abs, atan, float, Fn, If, max, min, PI, positionGeometry, positionWorld, step, vec2, vec3, vec4 } from 'three/tsl'
+import { uniform } from '../utilities/uniform.js'
 import * as THREE from 'three/webgpu'
 import { Game } from '../Game.js'
 import { clamp } from 'three/src/math/MathUtils.js'

@@ -1,5 +1,6 @@
 import { hashBlur } from 'three/examples/jsm/tsl/display/hashBlur.js'
-import { convertToTexture, Fn, If, mix, nodeObject, uniform, uv } from 'three/tsl'
+import { convertToTexture, Fn, If, mix, nodeObject, uv } from 'three/tsl'
+import { uniform } from '../utilities/uniform.js'
 import { Node } from 'three/webgpu'
 
 class CheapDOFNode extends Node

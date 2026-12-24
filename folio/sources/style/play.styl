@@ -244,18 +244,34 @@ html.has-ride-pads
             display none
 
     // Room for the gas in the corner
+    // The gas takes the corner, all four go around it
     .ride-buttons
-        right calc(120px + env(safe-area-inset-right))
-        grid-template-columns 64px 64px
-
-        .boost
-            width 64px
-            height 64px
-            font-size 13px
+        right calc(62px + env(safe-area-inset-right))
+        bottom calc(66px + env(safe-area-inset-bottom))
 
         @media (max-aspect-ratio: 1/1)
-            right calc(16px + env(safe-area-inset-right))
-            bottom calc(max(120px, 20vh) + 104px + env(safe-area-inset-bottom))
+            right calc(58px + env(safe-area-inset-right))
+            bottom calc(max(120px, 20vh) + 50px + env(safe-area-inset-bottom))
+
+        button
+            --size 58px
+
+        .boost
+            --size 66px
+            --x -122px
+            --y -58px
+
+        .brake
+            --x -124px
+            --y 17px
+
+        .jump
+            --x -68px
+            --y -112px
+
+        .trick
+            --x 6px
+            --y -126px
 
 .mouse-guide
     position absolute
@@ -642,3 +658,17 @@ html.has-ride-pads
 @keyframes coins-spin
     from
         transform rotateY(360deg) scale(1.4)
+
+// The images per second make room for the race panel, and stay beside the map in the plane
+html.is-mode-touch
+    &.input-filter-racing .minimap .fps,
+    .arena:has(.panel.is-visible) ~ .minimap .fps
+        left calc(var(--size) + 54px)
+
+        @media (max-height: 500px)
+            left calc(var(--size) / 2 - 20px)
+            top calc(var(--size) + 28px)
+
+    &.input-filter-flying .minimap .fps
+        left calc(var(--size) + 8px)
+        top 24px

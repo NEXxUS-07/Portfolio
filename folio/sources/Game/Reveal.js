@@ -1,5 +1,6 @@
 import * as THREE from 'three/webgpu'
-import { color, uniform, vec2 } from 'three/tsl'
+import { color, vec2 } from 'three/tsl'
+import { uniform } from './utilities/uniform.js'
 import { Game } from './Game.js'
 import gsap from 'gsap'
 

@@ -3,6 +3,7 @@ import { pass, mrt, output, emissive, renderOutput, vec4, Fn, vec3, mix } from '
 import { bloom } from 'three/addons/tsl/display/BloomNode.js'
 import { Game } from './Game.js'
 import { Menu } from './Menu.js'
+import { Refresh } from './Refresh.js'
 import { cheapDOF } from './Passes/cheapDOF.js'
 import { fxaa } from 'three/addons/tsl/display/FXAANode.js'
 import { Inspector } from 'three/addons/inspector/Inspector.js'
@@ -46,7 +47,11 @@ export class Rendering
             this.resize()
         })
 
-        this.game.quality.events.on('change', () => { this.awake = 8 })
+        this.game.quality.events.on('change', () =>
+        {
+            this.awake = 8
+            this.refresh.reset()
+        })
         this.setResolution()
     }
 
@@ -88,15 +93,17 @@ export class Rendering
 
         return this.renderer
             .init()
-            .then(() => { this.setUploads() })
+            .then(() =>
+            {
+                this.setUploads()
+                this.refresh = new Refresh(this.renderer)
+            })
     }
 
     // The values of an object are sent in up to ten small pieces. Sending the stretch between the first and the last at once is faster
     setUploads()
     {
         const { backend } = this.renderer
-        if(!backend.isWebGPUBackend)
-            return
         const updateBinding = backend.updateBinding.bind(backend)
         const stretch = { start: 0, count: 0 }
         backend.updateBinding = (binding) =>
@@ -257,6 +264,7 @@ export class Rendering
             if(!document.hidden && !this.game.ticker.isFrozen && this.game.reveal?.step === 2 && !filters.has('menu') && !filters.has('modal'))
                 this.game.quality.follow(delta)
         }, 0)
+        this.game.ticker.events.on('tick', () => { this.game.quality.setWork(performance.now() - last) }, 999)
     }
 
     resize()
@@ -264,6 +272,7 @@ export class Rendering
         this.renderer.setSize(this.game.viewport.width, this.game.viewport.height)
         this.renderer.setPixelRatio(this.game.viewport.pixelRatio)
         this.isResized = true
+        this.refresh?.reset()
     }
 
     async render()
@@ -275,7 +284,12 @@ export class Rendering
         amount.value += ((this.game.view.chase.active ? 0 : this.focus) - amount.value) * (1 - Math.exp(- this.game.ticker.delta * 6.3))
 
         // this.renderer.render(this.game.scene, this.game.view.camera)
+        const { batches } = this.game
+        if(batches)
+            batches.isListed = true
         this.postProcessing.render()
+        if(batches)
+            batches.isListed = false
 
         if(this.stats)
             this.stats.update()

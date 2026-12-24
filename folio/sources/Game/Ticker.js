@@ -1,4 +1,4 @@
-import { uniform } from 'three/tsl'
+import { uniform } from './utilities/uniform.js'
 import { Events } from './Events.js'
 import { Game } from './Game.js'
 import gsap from 'gsap'

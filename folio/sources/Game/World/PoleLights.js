@@ -1,7 +1,8 @@
 import * as THREE from 'three/webgpu'
 import { Game } from '../Game.js'
 import { InstancedGroup } from '../InstancedGroup.js'
-import { hash, instancedArray, instanceIndex, sin, uniform, vec3 } from 'three/tsl'
+import { hash, instancedArray, instanceIndex, sin, vec3 } from 'three/tsl'
+import { uniform } from '../utilities/uniform.js'
 import gsap from 'gsap'
 
 export class PoleLights

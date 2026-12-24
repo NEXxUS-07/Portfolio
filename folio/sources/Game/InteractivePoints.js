@@ -1,6 +1,7 @@
 import * as THREE from 'three/webgpu'
 import { Game } from './Game.js'
-import { color, distance, float, Fn, max, min, mix, mul, normalWorld, positionWorld, step, texture, uniform, uv, vec2, vec3, vec4 } from 'three/tsl'
+import { color, distance, float, Fn, max, min, mix, mul, normalWorld, positionWorld, step, texture, uv, vec2, vec3, vec4 } from 'three/tsl'
+import { uniform } from './utilities/uniform.js'
 import gsap from 'gsap'
 import { Inputs } from './Inputs/Inputs.js'
 
@@ -599,9 +600,12 @@ export class InteractivePoints
 
             let distance = Infinity
             let activeItem = null
+            const reach = Math.min(this.game.fog.far.value + 5, this.game.quality.level === 1 ? 45 : 90)
             for(const item of this.items)
             {
                 const itemDistance = Math.hypot(item.position.x - this.game.player.position2.x, item.position.y - this.game.player.position2.y)
+                // Far ones are behind the fog, or too small to read
+                item.group.visible = itemDistance < reach
                 const isIn = itemDistance < 2.5
                 
                 if(isIn)

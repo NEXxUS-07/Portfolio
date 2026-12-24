@@ -1,5 +1,6 @@
 import * as THREE from 'three/webgpu'
-import { add, color, cos, float, Fn, instancedArray, instancedBufferAttribute, instanceIndex, max, min, mix, PI2, positionGeometry, positionWorld, sin, texture, uniform, uv, varying, vec2, vec3, vec4 } from 'three/tsl'
+import { add, color, cos, float, Fn, instancedArray, instancedBufferAttribute, instanceIndex, max, min, mix, PI2, positionGeometry, positionWorld, sin, texture, uv, varying, vec2, vec3, vec4 } from 'three/tsl'
+import { uniform } from '../../utilities/uniform.js'
 import { InteractivePoints } from '../../InteractivePoints.js'
 import { MeshDefaultMaterial } from '../../Materials/MeshDefaultMaterial.js'
 import { Area } from './Area.js'

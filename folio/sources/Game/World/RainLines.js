@@ -1,6 +1,7 @@
 import * as THREE from 'three/webgpu'
 import { Game } from '../Game.js'
-import { attribute, clamp, color, float, Fn, fract, hash, instancedArray, instanceIndex, max, mod, normalWorld, positionGeometry, rotateUV, sin, smoothstep, step, texture, uniform, vec2, vec3, vec4 } from 'three/tsl'
+import { attribute, clamp, color, float, Fn, fract, hash, instancedArray, instanceIndex, max, mod, normalWorld, positionGeometry, rotateUV, sin, smoothstep, step, texture, vec2, vec3, vec4 } from 'three/tsl'
+import { uniform } from '../utilities/uniform.js'
 import { MeshDefaultMaterial } from '../Materials/MeshDefaultMaterial.js'
 import { lerp, remap, remapClamp } from '../utilities/maths.js'
 

@@ -1,6 +1,7 @@
 import * as THREE from 'three/webgpu'
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'
-import { attribute, cameraPosition, color, mix, normalWorld, positionLocal, positionWorld, sin, uniform, uv, vec3 } from 'three/tsl'
+import { attribute, cameraPosition, color, mix, normalWorld, positionLocal, positionWorld, sin, uv, vec3 } from 'three/tsl'
+import { uniform } from '../utilities/uniform.js'
 import { Game } from '../Game.js'
 import { MeshDefaultMaterial } from '../Materials/MeshDefaultMaterial.js'
 import { LIGHTHOUSE } from './lighthousePlace.js'

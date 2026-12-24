@@ -1,7 +1,8 @@
 import * as THREE from 'three/webgpu'
 import { Game } from './Game.js'
 import { LIGHTHOUSE } from './World/lighthousePlace.js'
-import { uniform, color, float, Fn, vec4, positionWorld, vec2, vec3, mix, max, If, frontFacing } from 'three/tsl'
+import { color, float, Fn, vec4, positionWorld, vec2, vec3, mix, max, If, frontFacing } from 'three/tsl'
+import { uniform } from './utilities/uniform.js'
 
 export class Lighting
 {

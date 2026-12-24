@@ -1,4 +1,5 @@
-import { color, float, Fn, max, PI, positionWorld, texture, uniform, uv, vec3 } from 'three/tsl'
+import { color, float, Fn, max, PI, positionWorld, texture, uv, vec3 } from 'three/tsl'
+import { uniform } from '../utilities/uniform.js'
 import { Game } from '../Game.js'
 import { References } from '../References.js'
 import { MeshDefaultMaterial } from '../Materials/MeshDefaultMaterial.js'

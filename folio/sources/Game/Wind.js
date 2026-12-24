@@ -1,4 +1,5 @@
-import { vec2, Fn, texture, uniform } from 'three/tsl'
+import { vec2, Fn, texture } from 'three/tsl'
+import { uniform } from './utilities/uniform.js'
 import { Game } from './Game.js'
 import { remapClamp } from './utilities/maths.js'
 

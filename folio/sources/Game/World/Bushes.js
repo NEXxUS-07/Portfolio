@@ -1,5 +1,6 @@
 import * as THREE from 'three/webgpu'
-import { color, uniform } from 'three/tsl'
+import { color } from 'three/tsl'
+import { uniform } from '../utilities/uniform.js'
 import { Foliage } from './Foliage.js'
 import { Game } from '../Game.js'
 

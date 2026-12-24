@@ -2,7 +2,7 @@ import * as THREE from 'three/webgpu'
 import achievementsData from '../data/achievements.js'
 import { Game } from './Game.js'
 import { timeToReadableString } from './utilities/time.js'
-import { uniform } from 'three/tsl'
+import { uniform } from './utilities/uniform.js'
 import { Events } from './Events.js'
 
 export class Achievements

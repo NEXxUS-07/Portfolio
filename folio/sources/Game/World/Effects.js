@@ -1,5 +1,6 @@
 import * as THREE from 'three/webgpu'
-import { abs, attribute, float, Fn, max, mod, positionGeometry, smoothstep, step, uniform, vec3 } from 'three/tsl'
+import { abs, attribute, float, Fn, max, mod, positionGeometry, smoothstep, step, vec3 } from 'three/tsl'
+import { uniform } from '../utilities/uniform.js'
 import { Game } from '../Game.js'
 
 const random = (min, max) => min + Math.random() * (max - min)

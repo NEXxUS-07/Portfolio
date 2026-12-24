@@ -46,11 +46,9 @@ export class Explosions
 
             if(fadedStrength > 0)
             {
-                // const point = direction.negate().setLength(0).add(position)
-                const point = position
                 this.game.ticker.wait(1, () =>
                 {
-                    physicalObject.body.applyImpulseAtPoint(impulse, point, true)
+                    physicalObject.body.applyImpulse(impulse, true)     // Where it is now: it may have been moved meanwhile
                 })
 
                 // Is vehicle

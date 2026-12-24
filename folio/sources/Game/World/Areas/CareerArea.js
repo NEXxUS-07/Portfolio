@@ -1,6 +1,7 @@
 import * as THREE from 'three/webgpu'
 import { Game } from '../../Game.js'
-import { color, float, Fn, luminance, max, mix, positionGeometry, step, texture, uniform, uv, vec4 } from 'three/tsl'
+import { color, float, Fn, luminance, max, mix, positionGeometry, step, texture, uv, vec4 } from 'three/tsl'
+import { uniform } from '../../utilities/uniform.js'
 import gsap from 'gsap'
 import { clamp } from 'three/src/math/MathUtils.js'
 import { Area } from './Area.js'

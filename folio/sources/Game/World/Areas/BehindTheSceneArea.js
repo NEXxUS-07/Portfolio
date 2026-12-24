@@ -1,7 +1,8 @@
 import * as THREE from 'three/webgpu'
 import { Game } from '../../Game.js'
 import { PortalSlabsGeometry } from '../../Geometries/PortalSlabsGeometry.js'
-import { attribute, color, float, Fn, mix, PI, PI2, positionGeometry, screenCoordinate, sin, texture, uniform, varying, vec2, vec3, vec4, viewportCoordinate } from 'three/tsl'
+import { attribute, color, float, Fn, mix, PI, PI2, positionGeometry, screenCoordinate, sin, texture, varying, vec2, vec3, vec4, viewportCoordinate } from 'three/tsl'
+import { uniform } from '../../utilities/uniform.js'
 import { InteractivePoints } from '../../InteractivePoints.js'
 import { Area } from './Area.js'
 

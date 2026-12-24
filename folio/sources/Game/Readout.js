@@ -1,11 +1,12 @@
 import { Game } from './Game.js'
 
-// Open the site with #fps at the end of the address: real numbers of this device, to read on a phone
+// Images per second beside the map, and more numbers with #fps at the end of the address
 export class Readout
 {
     constructor()
     {
         this.game = Game.getInstance()
+        this.setLabel()
         if(!/fps/i.test(location.hash))
             return
 
@@ -34,6 +35,31 @@ export class Readout
             start = now
             gaps = []
             work = 0
+        }, 999)
+    }
+
+    // Changes once a second at most: it must not cost what it measures
+    setLabel()
+    {
+        const element = this.game.domElement.querySelector('.js-fps')
+        const value = element.querySelector('.js-fps-value')
+        let start = performance.now(), count = 0, shown = 60
+        this.game.ticker.events.on('tick', () =>
+        {
+            const now = performance.now()
+            count++
+            const time = now - start
+            if(time < 1000)
+                return
+            const rate = Math.round(count * 1000 / time)
+            start = now
+            count = 0
+            // After a pause the count means nothing
+            if(time > 2000 || rate === shown)
+                return
+            shown = rate
+            value.textContent = rate
+            element.style.setProperty('--part', Math.min(rate / this.game.quality.hertz, 1).toFixed(2))
         }, 999)
     }
 }

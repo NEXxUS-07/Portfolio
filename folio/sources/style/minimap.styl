@@ -82,6 +82,59 @@
         top 48px
         right -34px
 
+    // Images per second: a disc like the buttons, its orange ring fills up to the speed of the screen
+    .fps
+        display flex
+        flex-direction column
+        align-items center
+        justify-content center
+        position absolute
+        width 44px
+        height 44px
+        border-radius 50%
+        background radial-gradient(circle closest-side, #1d1721 86%, transparent 88%), conic-gradient(from 180deg, #ff5a26 calc(var(--part, 1) * 100%), #4a3a4a 0)
+        color #ff8a3c
+        font-size 9px
+        font-weight 800
+        line-height 9px
+        font-variant-numeric tabular-nums
+        pointer-events none
+
+        b
+            color #ffffff
+            font-size 15px
+            line-height 15px
+
+    // Six discs, evenly around the map
+    html:not(.is-mode-touch) &
+        .camera,
+        .fps
+            right auto
+
+        .garage-button
+            left -3px
+            top -28px
+
+        .photo-button
+            left 51px
+            top -46px
+
+        .camera:not(.drone):not(.photo-button):not(.garage-button):not(.plane-button)
+            left 106px
+            top -33px
+
+        .drone
+            left 145px
+            top 7px
+
+        .plane-button
+            left 158px
+            top 61px
+
+        .fps
+            left 140px
+            top 115px
+
     .disc:focus-visible,
     .camera:focus-visible
         outline 3px solid #ffffff
@@ -129,6 +182,13 @@
 
             &.plane-button
                 left calc(var(--size) + 100px)
+
+        // The free place at the end of the second row
+        .fps
+            left calc(var(--size) + 100px)
+            top 47px
+            width 40px
+            height 40px
 
 // Phones: map, race panel, warning, then the big message
 html.is-mode-touch .arena

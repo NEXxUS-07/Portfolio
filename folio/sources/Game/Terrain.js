@@ -1,7 +1,8 @@
 import * as THREE from 'three/webgpu'
 import { Game } from './Game.js'
 import MeshGridMaterial, { MeshGridMaterialLine } from './Materials/MeshGridMaterial.js'
-import { color, Fn, mix, sin, smoothstep as smoothstepNode, texture, uniform, vec2, vec3 } from 'three/tsl'
+import { color, Fn, mix, sin, smoothstep as smoothstepNode, texture, vec2, vec3 } from 'three/tsl'
+import { uniform } from './utilities/uniform.js'
 import { clamp, lerp, smoothstep } from './utilities/maths.js'
 
 export class Terrain

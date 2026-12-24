@@ -1,5 +1,6 @@
 import * as THREE from 'three/webgpu'
-import { cameraPosition, color, mix, normalWorld, positionWorld, uniform } from 'three/tsl'
+import { cameraPosition, color, mix, normalWorld, positionWorld } from 'three/tsl'
+import { uniform } from '../utilities/uniform.js'
 import { Game } from '../Game.js'
 import { buildRival } from './Props.js'
 import { clamp } from '../utilities/maths.js'

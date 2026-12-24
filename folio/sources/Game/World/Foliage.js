@@ -1,6 +1,7 @@
 import { alea } from 'seedrandom'
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'
-import { float, Fn, instance, instancedBufferAttribute, normalLocal, vec3, mix, normalWorld, positionLocal, rotateUV, screenSize, screenUV, smoothstep, texture, uniform, uv, vec2 } from 'three/tsl'
+import { float, Fn, instance, instancedBufferAttribute, normalLocal, vec3, mix, normalWorld, positionLocal, rotateUV, screenSize, screenUV, smoothstep, texture, uv, vec2 } from 'three/tsl'
+import { uniform } from '../utilities/uniform.js'
 import * as THREE from 'three/webgpu'
 import { Game } from '../Game.js'
 import { MeshDefaultMaterial } from '../Materials/MeshDefaultMaterial.js'

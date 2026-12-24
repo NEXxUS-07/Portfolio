@@ -1,6 +1,7 @@
 import * as THREE from 'three/webgpu'
 import { Game } from '../Game.js'
-import { atan, float, Fn, PI, PI2, positionGeometry, texture, uniform, uv, vec2, vec3, vec4 } from 'three/tsl'
+import { atan, float, Fn, PI, PI2, positionGeometry, texture, uv, vec2, vec3, vec4 } from 'three/tsl'
+import { uniform } from '../utilities/uniform.js'
 import gsap from 'gsap'
 import { Inputs } from '../Inputs/Inputs.js'
 

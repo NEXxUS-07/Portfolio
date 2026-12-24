@@ -117,35 +117,67 @@ export class Stick
 
     setHeld(name, isHeld)
     {
-        for(const item of name ? [ name ] : [ 'boost', 'brake', 'gas', 'left', 'right' ])
+        for(const item of name ? [ name ] : Object.keys(this.held))
         {
-            this[item] = isHeld
+            // The jump and the trick happen once, only their button stays down
+            if(item in this)
+                this[item] = isHeld
             this.held[item].classList.toggle('is-held', isHeld)
         }
     }
 
     setButtons()
     {
+        // One button for each thumb. It can slide from one to the next without leaving the screen
+        const thumbs = new Map()
+        const press = (id, name) =>
+        {
+            const last = thumbs.get(id)
+            if(last === (name ?? undefined))
+                return
+            if(last)
+                thumbs.delete(id)
+            if(last && ![ ...thumbs.values() ].includes(last))
+                this.setHeld(last, false)
+            if(!name)
+                return
+            thumbs.set(id, name)
+            this.setHeld(name, true)
+            if(name === 'jump')
+                this.events.trigger('tap')
+            else if(name === 'trick')
+                this.game.stunts?.start()
+        }
+        const find = ({ clientX, clientY }) =>
+        {
+            for(const button of this.buttons.children)
+            {
+                const { left, top, width, height } = button.getBoundingClientRect()
+                if(Math.hypot(clientX - left - width / 2, clientY - top - height / 2) < width / 2 + 4)
+                    return button.dataset.ride
+            }
+            return null
+        }
+
         for(const button of Object.values(this.held))
         {
-            const name = button.dataset.ride
             button.addEventListener('contextmenu', event => event.preventDefault())
             button.addEventListener('pointerdown', (event) =>
             {
                 event.preventDefault()
-                if(name === 'jump')
-                    this.events.trigger('tap')
-                else if(name === 'trick')
-                    this.game.stunts?.start()
-                else
-                {
-                    button.setPointerCapture?.(event.pointerId)
-                    this.setHeld(name, true)
-                }
+                button.setPointerCapture?.(event.pointerId)
+                press(event.pointerId, button.dataset.ride)
             })
-            if(name !== 'jump' && name !== 'trick')
-                for(const type of [ 'pointerup', 'pointercancel', 'lostpointercapture' ])
-                    button.addEventListener(type, () => { this.setHeld(name, false) })
+            // Between two buttons the last one stays down
+            if(button.parentElement === this.buttons)
+                button.addEventListener('pointermove', (event) =>
+                {
+                    const name = thumbs.has(event.pointerId) && find(event)
+                    if(name)
+                        press(event.pointerId, name)
+                })
+            for(const type of [ 'pointerup', 'pointercancel', 'lostpointercapture' ])
+                button.addEventListener(type, event => press(event.pointerId, null))
         }
     }
 

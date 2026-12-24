@@ -1,5 +1,6 @@
 import { Color, NodeMaterial } from 'three/webgpu'
-import { clamp, smoothstep, If, color, Fn, uniform, vec3, vec4, positionWorld, normalWorld, mix, vec2, uv, step } from 'three/tsl'
+import { clamp, smoothstep, If, color, Fn, vec3, vec4, positionWorld, normalWorld, mix, vec2, uv, step } from 'three/tsl'
+import { uniform } from '../utilities/uniform.js'
 
 const toMask = Fn(([ normal ]) =>
 {

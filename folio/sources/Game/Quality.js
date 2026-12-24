@@ -55,7 +55,7 @@ export class Quality
             if(!this.isMobile)
                 saved.scale = saved.learned = null
         }
-        else if(![ 5, 6, 7 ].includes(saved.version))
+        else if(![ 5, 6, 7, 8 ].includes(saved.version))
             saved = {}
 
         // Low or High picked by the visitor stays. Until then it follows the device. Sharpness always follows the frame rate
@@ -63,9 +63,13 @@ export class Quality
         this.tier = this.isAuto ? (isTier(saved.learned) ? saved.learned : this.guess()) : saved.choice
         this.scale = saved.scale >= 0.45 && saved.scale <= 1 ? saved.scale : this.isMobile ? 0.75 : 1     // Phones start light and get sharper
         // Fast screens: all the images, or every second, third or fourth one when the device can't follow. Tried again after a few days
-        const isRecent = saved.version === 7 && Date.now() - saved.date < RETRY
+        const isRecent = saved.version === 8 && Date.now() - saved.date < RETRY
         this.divider = isRecent && saved.divider >= 1 && saved.divider <= 4 ? saved.divider : 1
         this.date = this.divider > 1 ? saved.date : null
+        // Phones, when the processor is the limit: small things far away are left out, in two steps
+        this.light = this.isMobile && isRecent && [ 1, 2 ].includes(saved.light) ? saved.light : 0
+        if(this.light)
+            this.date = saved.date
         this.isCalm = saved.isCalm === true         // The visitor asked for 60 images, to save the battery
         this.isLimited = false
         this.canRise = true
@@ -113,6 +117,7 @@ export class Quality
         this.isAuto = false
         this.isSteady = this.isLimited = false
         this.divider = 1
+        this.light = 0
         this.date = null
         this.canRise = true
         this.state = null
@@ -136,7 +141,7 @@ export class Quality
     {
         if(this.isTest)
             return
-        try { localStorage.setItem(Quality.STORAGE_KEY, JSON.stringify({ [this.isAuto ? 'learned' : 'choice']: this.next?.tier ?? this.tier, scale: this.next?.scale ?? this.scale, divider: this.divider, date: this.date, isCalm: this.isCalm, version: 7 })) } catch(error) {}
+        try { localStorage.setItem(Quality.STORAGE_KEY, JSON.stringify({ [this.isAuto ? 'learned' : 'choice']: this.next?.tier ?? this.tier, scale: this.next?.scale ?? this.scale, divider: this.divider, light: this.light, date: this.date, isCalm: this.isCalm, version: 8 })) } catch(error) {}
     }
 
     // Seconds between two images. 0 is as fast as the screen
@@ -148,6 +153,28 @@ export class Quality
             return 0
         const divider = Math.max(this.divider, this.isCalm ? Math.max(1, Math.round(1 / 60 / this.period)) : 1)
         return divider > 1 ? this.period * divider : 0
+    }
+
+    // Milliseconds of calculation for one image, without its rare jumps
+    setWork(time)
+    {
+        this.work = this.work ? this.work + (Math.min(time, this.work * 2) - this.work) * 0.05 : time
+    }
+
+    // The calculation takes nearly all the time there is: fewer pixels wouldn't help
+    get isBusy()
+    {
+        return this.work > (this.rhythm || this.period || 1 / 60) * 1000 * 0.62
+    }
+
+    setLight()
+    {
+        if(!this.isMobile || this.light >= 2 || !this.isBusy)
+            return false
+        this.light++
+        this.date = Date.now()
+        this.save()
+        return true
     }
 
     // Images per second of the screen, among the usual ones
@@ -203,7 +230,17 @@ export class Quality
     setSteady(frame)
     {
         if(frame <= 1 / 34)
+        {
+            // Between 30 and 60 on a fast screen: 40 even ones
+            if(this.period < SETTLE.fast && this.divider < 4 && this.period * (this.divider + 1) < 1 / 38)
+            {
+                this.divider++
+                this.date = Date.now()
+                this.state = null
+                this.save()
+            }
             return
+        }
         this.isSteady = true
         this.steadyTime = 0
     }
@@ -261,19 +298,27 @@ export class Quality
             if(state.uneven >= 3)
             {
                 state.uneven = 0
+                // Too much to calculate. 60 images with everything are better than 90 without, but 60 are worth leaving out details
+                const isEnough = this.period * (this.divider + 1) < 1 / 58
+                if(!isEnough && this.setLight())
+                {
+                    state.wait = 0.6
+                    return
+                }
                 const least = this.sharpEnough
-                if(!state.isFed && this.scale > least + 0.04)
+                if(!state.isFed && !this.isBusy && this.scale > least + 0.04)
                 {
                     state.sharp ??= this.scale
                     return change(this.tier, Math.max(least, this.scale - 0.15))
                 }
                 // Fewer pixels were not enough: they come back
                 const wanted = Math.max(this.divider + 1, Math.min(4, Math.ceil(frame / this.period - 0.1)))
-                if(this.period * wanted <= 1 / 44)
+                if(this.period * wanted <= (late > 0.4 ? 1 / 38 : 1 / 44))
                 {
                     this.divider = wanted
                     this.date = Date.now()
-                    state.isFed = true
+                    state.isFed = state.sharp !== undefined        // Fewer pixels may still help at the new rhythm
+                    this.isLimited = false
                     return change(this.tier, state.sharp ?? this.scale)
                 }
             }
@@ -297,8 +342,16 @@ export class Quality
             if(state.slow < (isSettling ? 1 : 4))
                 return
 
-            // The processor is the limit, not the pixels
-            if(this.isLimited)
+            if(this.setLight())
+            {
+                state.wait = 0.6
+                state.slow = 0
+                return
+            }
+
+            // The processor is the limit, not the pixels: the picture stays sharp
+            this.isLimited ||= this.isMobile && this.isBusy
+            if(this.isLimited && (this.isBusy || state.stuck >= 2))
                 return state.slow >= 3 && this.setSteady(frame)
 
             // Two steps down that changed nothing: the limit is elsewhere (battery saver, 30 Hz screen)

@@ -1,5 +1,6 @@
 import * as THREE from 'three/webgpu'
-import { attribute, bool, cameraPosition, color, Fn, float, mix, positionView, positionWorld, screenUV, texture, uniform, uv, vec2, vec3, vec4 } from 'three/tsl'
+import { attribute, bool, cameraPosition, color, Fn, float, mix, positionView, positionWorld, screenUV, texture, uv, vec2, vec3, vec4 } from 'three/tsl'
+import { uniform } from '../utilities/uniform.js'
 import { Game } from '../Game.js'
 import { MeshDefaultMaterial } from '../Materials/MeshDefaultMaterial.js'
 
