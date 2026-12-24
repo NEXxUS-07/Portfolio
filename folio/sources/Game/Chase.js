@@ -27,12 +27,14 @@ export class Chase
         this.fov = { base: 25, landscape: 50, portrait: 64 }
         this.target = new THREE.Vector3()
         this.offset = new THREE.Vector3()
+        this.lowOffset = new THREE.Vector3()
         this.height = 0
         this.isDrone = false
         this.drone = 0          // From behind the bike (0) to up in the air (1)
         this.orbit = 0          // The drone circles around when the bike stops
         this.time = 0
         this.room = 1           // Shorter when something is in the way
+        this.low = 0            // Ducks under what is above: start gantry, arches
 
         this.choice = { race: true, ride: true }
         try { Object.assign(this.choice, JSON.parse(localStorage.getItem(STORAGE_KEY))) } catch(error) {}
@@ -168,13 +170,29 @@ export class Chase
         this.target.y = lerp(focus.y, this.height + 1.3, p)
 
         this.offset.setFromSphericalCoords(lerp(spherical.radius.current, radius + ahead, p), lerp(spherical.phi, phi, p), this.theta)
+        let room = 1
+        let isLow = false
         if(p === 1)
         {
-            const room = this.getRoom(this.target, this.offset, this.offset.length())
-            this.room += (room - this.room) * Math.min(1, this.game.ticker.delta * (room < this.room ? 14 : 2.5))
+            room = this.getRoom(this.target, this.offset, this.offset.length())
+
+            // Same place but level with the rider: if nothing is in the way there, no need to come closer.
+            // Going up again waits until everything in between is behind the camera
+            if(this.drone === 0 && (room < 1 || this.low > 0.02))
+            {
+                const isFree = (height) =>
+                {
+                    this.lowOffset.copy(this.offset).setY(lerp(- 0.2, this.offset.y, height))
+                    return this.getRoom(this.target, this.lowOffset, this.lowOffset.length()) === 1
+                }
+                isLow = isFree(0) && (room < 1 || !isFree(0.25) || !isFree(0.5) || !isFree(0.75))
+            }
+            if(isLow)
+                room = 1
         }
-        else
-            this.room += (1 - this.room) * Math.min(1, this.game.ticker.delta * 4)
+        this.room += (room - this.room) * Math.min(1, delta * (room < this.room ? 14 : p === 1 ? 2.5 : 4))
+        this.low += ((isLow ? 1 : 0) - this.low) * Math.min(1, delta * (isLow ? 9 : 2.5))
+        this.offset.y = lerp(this.offset.y, - 0.2, this.low)
 
         camera.position.copy(this.target).addScaledVector(this.offset, this.room)
         const ground = this.game.terrain.getHeight(camera.position.x, camera.position.z)
