@@ -28,18 +28,24 @@ export class DayCycles extends Cycles
         super.update()
 
         for(const name in lands)
+            this.mix(lands[name], (this.game.weather?.biomes[name].strength ?? 0) * lands[name].strength * (1 - this.override.strength))
+        // Floodlights of a small world
+        const light = this.game.worlds?.current?.settings.light
+        if(light)
+            this.mix(light, light.strength)
+    }
+
+    mix(land, amount)
+    {
+        if(amount < 0.01)
+            return
+        for(const key in land)
         {
-            const amount = (this.game.weather?.biomes[name].strength ?? 0) * lands[name].strength * (1 - this.override.strength)
-            if(amount < 0.01)
-                continue
-            for(const key in lands[name])
-            {
-                const property = this.properties[key]
-                if(property?.type === 'color')
-                    property.value.lerp(lands[name][key], amount)
-                else if(property)
-                    property.value += (lands[name][key] - property.value) * amount
-            }
+            const property = this.properties[key]
+            if(property?.type === 'color')
+                property.value.lerp(land[key], amount)
+            else if(property)
+                property.value += (land[key] - property.value) * amount
         }
     }
 

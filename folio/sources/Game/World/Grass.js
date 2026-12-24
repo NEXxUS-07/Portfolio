@@ -120,6 +120,7 @@ export class Grass
         const tipness = varying(step(vertexLoopIndex, 0.5))
         const wind = varying(vec2())
         const bladePosition = varying(vec2())
+        const clouds = varying(float())
 
         this.bladeWidth = uniform(0.1 * (1 + this.surfaceOverflow * 0.5))
         this.bladeHeight = uniform(0.6 * (1 + this.surfaceOverflow * 0.5))
@@ -155,7 +156,7 @@ export class Grass
             normalNode: vec3(0, 1, 0),
             hasWater: false,
             hasLightBounce: false,
-            shadowNode: tipnessShadowMix
+            shadowNode: max(tipnessShadowMix, clouds)
         })
 
         this.material.positionNode = Fn(() =>
@@ -172,6 +173,7 @@ export class Grass
             position3.y.assign(this.game.terrain.heightNode(position3.xz))
             const worldPosition = modelWorldMatrix.mul(position3)
             bladePosition.assign(worldPosition.xz)
+            clouds.assign(this.game.wind.cloudNode(worldPosition.xz))
 
             // Height
             const heightVariation = texture(this.game.noises.perlin, bladePosition.mul(0.0321)).r.add(0.5)

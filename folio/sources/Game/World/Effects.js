@@ -14,7 +14,8 @@ const KINDS = {
     volt: { from: [ 3.2, 4.2, 6 ], to: [ 0.5, 1.4, 5 ], life: [ 0.25, 0.6 ], size: [ 0.06, 0.15 ], gravity: - 6, drag: 1.5 },
     snow: { from: [ 0.95, 1, 1.05 ], to: [ 0.75, 0.88, 1.05 ], life: [ 0.35, 0.7 ], size: [ 0.1, 0.24 ], gravity: - 9, drag: 1 },
     splash: { from: [ 1.1, 1.15, 1.2 ], to: [ 0.45, 0.8, 1.05 ], life: [ 0.35, 0.75 ], size: [ 0.07, 0.17 ], gravity: - 13, drag: 0.8 },
-    dust: { from: [ 0.95, 0.42, 0.2 ], to: [ 0.7, 0.27, 0.14 ], life: [ 0.35, 0.75 ], size: [ 0.14, 0.34 ], gravity: - 1, drag: 2, grows: true }
+    dust: { from: [ 0.95, 0.42, 0.2 ], to: [ 0.7, 0.27, 0.14 ], life: [ 0.35, 0.75 ], size: [ 0.14, 0.34 ], gravity: - 1, drag: 2, grows: true },
+    earth: { from: [ 1, 0.5, 0.24 ], to: [ 0.78, 0.36, 0.2 ], life: [ 0.35, 0.8 ], size: [ 0.08, 0.2 ], gravity: - 9, drag: 1.2 }
 }
 
 /**
@@ -205,7 +206,14 @@ export class Effects
             const [ x, z ] = back(1.25, 0.12)
             this.emit(kind, x, position.y + 0.1, z, - forward.x * 4 + random(- 0.6, 0.6), random(0, 1.4), - forward.z * 4 + random(- 0.6, 0.6), 0.5)
         }
-        if(vehicle.wheels.inContactCount === 0 || speed < 3)
+        // A ring of dust where it comes down
+        const isFlying = vehicle.wheels.inContactCount === 0
+        this.fall = isFlying ? (this.fall ?? 0) + 0.028 : this.fall
+        if(!isFlying && this.fall > 0.45 && position.y > 0)
+            this.burst('dust', { x: position.x, y: position.y - 0.9, z: position.z }, Math.min(16, 5 + this.fall * 9), 5, 1.6, 0.9)
+        if(!isFlying)
+            this.fall = 0
+        if(isFlying || speed < 3)
             return
         if(this.burn > 0)
             for(const side of [ - 0.25, 0.25 ])
@@ -213,6 +221,14 @@ export class Effects
                 const [ x, z ] = back(1, side)
                 this.emit('boost', x, position.y - 0.45, z, 0, random(1, 3), 0, 0.6)
             }
+        // Clods of earth from the rear wheel in turns, when braking and when pulling away
+        const isDigging = Math.abs(player.steering ?? 0) > 0.35 || player.braking > 0 || isPushing && speed < 7
+        if(isDigging && position.y > 0 && speed > 3.5)
+        {
+            const [ x, z ] = back(0.95, random(- 0.12, 0.12))
+            const aside = (player.steering ?? 0) * random(1, 4)
+            this.emit('earth', x, position.y - 0.5, z, - forward.x * random(1, 5) - forward.z * aside, random(2.5, 6), - forward.z * random(1, 5) + forward.x * aside)
+        }
         const land = this.air.land
         if(land && speed > 6)
         {

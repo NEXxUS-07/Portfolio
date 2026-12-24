@@ -1,0 +1,203 @@
+@import './panels.styl'
+
+/**
+ * Motocross Championship: place, nitro and a plan of the track
+ */
+.moto
+    display none
+    position absolute
+    inset 0
+    z-index 9
+    pointer-events none
+    color #ffffff
+    font-family "Nunito", sans-serif
+    user-select none
+    -webkit-user-select none
+
+    &.is-visible.is-racing
+        display block
+
+    html.input-filter-menu &,
+    html.input-filter-modal &
+        opacity 0
+
+    .place
+        position absolute
+        left 50%
+        top calc(12px + env(safe-area-inset-top))
+        display flex
+        align-items baseline
+        gap 8px
+        padding 2px 18px 4px
+        transform translateX(-50%)
+        panel()
+
+        strong
+            font-family "Amatic SC", sans-serif
+            font-size 46px
+            line-height 1
+            color #ffffff
+
+        span
+            color #ffceca
+            font-size 15px
+            font-weight 700
+
+        &.is-first strong
+            color #ffd45e
+
+    .tank
+        position absolute
+        left 50%
+        top calc(76px + env(safe-area-inset-top))
+        width 150px
+        height 8px
+        overflow hidden
+        transform translateX(-50%)
+        border 2px solid #1d1721
+        border-radius 6px
+        background alpha(#1d1721, 0.7)
+
+        i
+            display block
+            height 100%
+            transform-origin left
+            background linear-gradient(90deg, #ff5a26, #ffb02e)
+
+        &.is-low i
+            background #ff3b26
+
+    .plan
+        position absolute
+        left calc(18px + env(safe-area-inset-left))
+        top calc(118px + env(safe-area-inset-top))
+        width 176px
+        height 118px
+        overflow visible
+
+    path
+        fill none
+        stroke-linejoin round
+
+    .road
+        stroke alpha(#1d1721, 0.85)
+        stroke-width 13px
+
+    .line
+        stroke #ffceca
+        stroke-width 6px
+
+    circle
+        fill #8fd0ff
+        stroke #1d1721
+        stroke-width 1.5px
+
+    .is-me
+        fill #d5ff95
+        stroke-width 2.5px
+
+    @media (max-height: 500px)
+        .place strong
+            font-size 34px
+
+        .tank
+            top calc(62px + env(safe-area-inset-top))
+
+        .plan
+            top calc(92px + env(safe-area-inset-top))
+            width 132px
+            height 88px
+
+    @media (max-aspect-ratio: 1/1)
+        .place
+            top calc(118px + env(safe-area-inset-top))
+
+        .tank
+            top calc(182px + env(safe-area-inset-top))
+
+        .plan
+            top calc(118px + env(safe-area-inset-top))
+            width 108px
+            height 72px
+
+// The six races on a card
+.moto-calendar
+    display flex
+    gap 6px
+    margin-top 14px
+
+    &:empty
+        display none
+
+    div
+        flex 1
+        min-width 0
+        text-align center
+
+    b
+        display block
+        height 28px
+        border-radius 6px
+        background #ffffff1f
+        color #ffffff
+        font-size 15px
+        font-weight 800
+        line-height 28px
+
+    span
+        display block
+        margin-top 4px
+        color #ffceca
+        font-size 11px
+        font-weight 700
+        line-height 1.15
+
+        @media (max-width: 520px)
+            display none
+
+    .is-now b
+        background var(--colour)
+        color #1d1721
+
+    .is-done b
+        background #d5ff95
+        color #1d1721
+
+    @media (max-height: 500px)
+        margin-top 8px
+
+        b
+            height 22px
+            line-height 22px
+
+// Only what is needed to race
+html.is-moto
+    .bomb,
+    .stunt,
+    .party-trigger:not(.is-emoji)
+        display none !important
+
+    .notifications
+        display none
+
+    .world .card
+        width min(560px, 100vw - 32px)
+
+        li
+            padding 4px 0
+
+        // Two columns where there is little height, so that the buttons stay on the screen
+        @media (max-height: 500px)
+            ul
+                display grid
+                grid-template-columns 1fr 1fr
+                column-gap 22px
+                margin-top 8px
+
+            li
+                font-size 12.5px
+                padding 3px 0
+
+    @media (max-height: 500px)
+        .world .card
+            width min(640px, 100vw - 32px)

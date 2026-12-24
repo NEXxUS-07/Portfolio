@@ -1,0 +1,45 @@
+// Menus that answer to the finger. Only transform and opacity, the image of the game does not wait for them
+@keyframes feel-in
+    from
+        opacity 0
+        transform translateY(14px)
+
+.modals .modal.is-displayed .container
+    transition transform 0.4s cubic-bezier(0.22, 1.4, 0.36, 1)
+
+.modals.is-displayed:not(.is-visible) .modal.is-displayed .container
+    transform scale(0.95) translateY(10px)
+
+.menu-trigger,
+.map-trigger,
+.party-trigger,
+.world .card button,
+.world .card a
+    transition transform 0.18s cubic-bezier(0.34, 1.7, 0.6, 1), background 0.15s, color 0.15s, opacity 0.3s
+
+    &:active
+        transform scale(0.92)
+        transition-duration 0.05s
+
+.world .card.is-visible li
+    animation feel-in 0.4s cubic-bezier(0.22, 1, 0.36, 1) backwards
+
+    for i in 1..8
+        &:nth-child({i})
+            animation-delay (0.1s + i * 0.045s)
+
+@media (prefers-reduced-motion: reduce)
+    .world .card.is-visible li
+        animation none
+
+    .modals .modal.is-displayed .container
+        transition none
+
+// Nothing to steer on the podium and before the grid
+html.is-moto.is-moto-waiting
+    .touch-buttons,
+    .ride-buttons,
+    .ride-slider
+        opacity 0 !important
+        visibility hidden
+        pointer-events none !important

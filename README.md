@@ -10,17 +10,21 @@
 
 </div>
 
-| Tokyo | Tokyo drag race | Fire canyon |
+| Motocross Championship | The podium | The city below the sea |
 | :---: | :---: | :---: |
+| ![Leading the final in the stadium](docs/motocross.jpg) | ![The champion on the podium with two rivals](docs/podium.jpg) | ![Riding down the glass tunnel past a sunken ship](docs/deep.jpg) |
+| **Tokyo** | **Tokyo drag race** | **Fire canyon** |
 | ![The crossing at night, with a big screen and shop signs](docs/tokyo.jpg) | ![Two visitors and computer riders in a drag race](docs/together.jpg) | ![Boosting between rows of fire](docs/desert.jpg) |
 | **Career road** | **Project worlds** | **Boss fight** |
 | ![Riding along the career road](docs/career.jpg) | ![Riding between skin samples to scan](docs/scanner-lab.jpg) | ![GLITCH, the giant robot on the rooftop](docs/boss.jpg) |
 
 ## What's inside
 
+- **Motocross Championship:** six races against Rio, Yuki, Viper, Nova and Duke, from the desert to a stadium with a singing crowd. Points, a podium and six bike parts to win. Alone or with friends.
+- **The Deep:** ride down a glass tunnel past whales and a sunken ship to a city below the sea, and find seven hidden pearls.
 - **Portfolio:** career road, projects, skills, certificates and contact links. In a hurry? Take the 60-second tour.
 - **Project worlds:** small playable worlds for SkinFair AI, NEXXSNAP and the security tools.
-- **Play together:** up to 8 riders in a room. Tokyo drag race, Crown Chase, canyon race or free ride. The first two also work alone.
+- **Play together:** up to 8 riders in a room. Motocross Championship, Tokyo drag race, Crown Chase, canyon race or free ride. The first three also work alone.
 - **Train heist:** a steam train runs around the whole island. Jump on from a ramp, ride along the roofs, grab the gold and reach the safe.
 - **Visitor Wall:** leave a signature, a sticker or a flag. It stays there for everyone once Kaushik approves it.
 - **More games:** story mode with a boss, race circuit, rooftop jumps, bowling, bomb survival, 12 missions and 24 coins.
@@ -65,4 +69,4 @@ Riders in a room connect directly, so their devices can see each other's interne
 
 ## Credits
 
-The NEXXUS29 bike, the fire canyon, Tokyo, the games and the content are made for this portfolio by Kaushik. The home island and the engine are built on open source code under the [MIT license](folio/license.md). Music by Kounine, CC0, and Neon Rider, Full Throttle and Deep Packet, made for this site by `folio/scripts/music.py`. City signs drawn with Dela Gothic One and Reggae One (SIL Open Font License). Engine recordings by [martian](https://freesound.org/s/148868/) and [craigsmith](https://freesound.org/s/675214/), CC0.
+The NEXXUS29 bike, the fire canyon, Tokyo, the games and the content are made for this portfolio by Kaushik. The home island and the engine are built on open source code under the [MIT license](folio/license.md). Music by Kounine, CC0, and Neon Rider, Full Throttle and Deep Packet, made for this site by `folio/scripts/music.py`. City signs drawn with Dela Gothic One and Reggae One (SIL Open Font License). Engine recordings by [martian](https://freesound.org/s/148868/) and [craigsmith](https://freesound.org/s/675214/), crowd recordings by [FoolBoyMedia](https://freesound.org/s/397434/), [benfree](https://freesound.org/s/130568/) and [itmightgetloud](https://freesound.org/s/829453/), all CC0.

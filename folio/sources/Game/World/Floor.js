@@ -1,6 +1,6 @@
 import * as THREE from 'three/webgpu'
 import { Game } from '../Game.js'
-import { color, float, Fn, materialNormal, min, mix, mul, normalWorld, positionLocal, positionWorld, texture, uv, varying, vec3, vec4 } from 'three/tsl'
+import { color, float, Fn, If, max, materialNormal, min, mix, mul, normalWorld, positionLocal, positionWorld, smoothstep, texture, uv, varying, vec3, vec4 } from 'three/tsl'
 import { uniform } from '../utilities/uniform.js'
 import { MeshDefaultMaterial } from '../Materials/MeshDefaultMaterial.js'
 
@@ -67,7 +67,20 @@ export class Floor
             const slab = slabTerrain.mul(mix(slabNoise, float(0.85), lands))
             // return vec3(slab)
             
-            const finalColor = mix(baseColor, slabColor, slab)
+            const finalColor = mix(baseColor, slabColor, slab).toVar()
+
+            // Light of the waves on the bottom, where it is not deep. In a condition only a fixed level can be read
+            if(!this.game.quality.isMobile)
+            {
+                const shallow = smoothstep(0.08, 0.3, terrainData.b).mul(smoothstep(1, 0.55, terrainData.b)).toVar()
+                If(shallow.greaterThan(0.01), () =>
+                {
+                    const drift = this.game.wind.localTime.mul(0.12)
+                    const a = texture(this.game.noises.voronoi, positionWorld.xz.mul(0.11).add(drift)).level(0).r
+                    const b = texture(this.game.noises.voronoi, positionWorld.xz.mul(0.147).sub(drift.mul(1.3))).level(0).r
+                    finalColor.addAssign(vec3(0.25, 0.6, 0.5).mul(smoothstep(0.3, 0.9, a.mul(b).mul(1.9))).mul(shallow).mul(0.5))
+                })
+            }
 
             // From the plane the grass is not drawn, only its colour
             const meadow = texture(this.game.noises.perlin, positionWorld.xz.mul(0.045)).r.mul(0.7).add(0.62)
@@ -78,7 +91,7 @@ export class Floor
         const material = new MeshDefaultMaterial({
             colorNode: colorNode,
             normalNode: varying(this.game.terrain.normalNode(positionWorld.xz)).normalize(),
-            shadowNode: terrainData.g.mul(this.aerial.oneMinus()),
+            shadowNode: max(terrainData.g.mul(this.aerial.oneMinus()), this.game.wind.cloudNode(positionWorld.xz)),
             hasWater: false,
             hasLightBounce: false,
             wireframe: false

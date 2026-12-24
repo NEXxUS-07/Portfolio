@@ -40,7 +40,7 @@ export class Rider
             return bone
         })
 
-        this.state = { steering: 0, lean: 0, back: 0, height: 0, heightSpeed: 0, stand: 0, footOut: 0, look: 0, time: 0, verticalSpeed: 0 }
+        this.state = { steering: 0, lean: 0, back: 0, height: 0, heightSpeed: 0, stand: 0, footOut: 0, look: 0, time: 0, verticalSpeed: 0, cheer: 0, rest: 0 }
         this.pose()       // The mesh is modelled on the bike
         this.group.updateMatrixWorld(true)
 
@@ -139,6 +139,17 @@ export class Rider
             // Hand, turning with the handlebar
             quaternion.copy(this.fork.tilt).multiply(turn.setFromAxisAngle(Y, steering)).multiply(this.fork.back)
             const wrist = mirror(WRIST).sub(this.fork.position).applyQuaternion(quaternion).add(this.fork.position)
+            // Fist in the air after a win, a wave with the other hand when nothing happens
+            const joy = sign > 0 ? state.cheer : Math.max(0, state.rest)
+            if(joy > 0.01)
+            {
+                const beat = Math.sin(time * (sign > 0 ? 11 : 6))
+                const above = mirror(SHOULDER)
+                above.x += 0.1
+                above.y += 0.5 + up + (sign > 0 ? beat * 0.07 : 0)
+                above.z += sign * (0.1 + (sign > 0 ? 0 : beat * 0.12))
+                wrist.lerp(above, joy)
+            }
             const hand = bones[at + 2]
             hand.position.copy(wrist)
             hand.quaternion.copy(quaternion)
@@ -160,6 +171,11 @@ export class Rider
         }
     }
 
+    celebrate(seconds = 2)
+    {
+        this.joy = seconds
+    }
+
     /**
      * steering: angle of the handlebar
      * lean: of the bike, positive to the right
@@ -172,8 +188,14 @@ export class Rider
         state.steering = steering
         state.lean = lean
 
+        // Alone for a while: a wave now and then
+        this.idle = speed < 0.4 && !inAir ? (this.idle ?? 0) + delta : 0
+        this.joy = Math.max(0, (this.joy ?? 0) - delta)
+        ease('cheer', this.joy > 0 ? 1 : 0, 9)
+        ease('rest', this.idle > 7 && this.idle % 9 > 7 ? 1 : 0, 6)
+
         ease('back', braking ? - 0.5 : boosting ? 1 : clamp(accelerating, - 0.4, 1) * 0.45, 5)
-        ease('stand', inAir ? 1 : 0, inAir ? 5 : 9)
+        ease('stand', inAir ? 1 : this.joy > 0 ? 0.8 : boosting ? 0.35 : 0, inAir ? 5 : 9)
         ease('look', clamp(steering * 1.1 - lean * 0.45, - 0.8, 0.8) + (speed < 0.6 ? Math.sin(state.time * 0.7) * 0.25 : 0), 7)
 
         // Inside foot out in the slower, tighter turns

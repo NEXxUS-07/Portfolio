@@ -427,6 +427,19 @@ export class Audio
             }
         })
 
+        // Every button of the menus answers. Not the ones to ride with
+        document.addEventListener('click', (event) =>
+        {
+            const button = event.target.closest?.('button, [role="button"], .menu-trigger, .map-trigger, .party-trigger, .modals a')
+            if(!button || button.closest('.touch-buttons, .ride-slider'))
+                return
+            const time = performance.now()
+            if(time - (this.lastClick ?? 0) < 90)
+                return
+            this.lastClick = time
+            this.groups.get('click')?.play(!/close/.test(button.className))
+        }, { capture: true, passive: true })
+
         this.register({
             group: 'assemble',
             path: 'sounds/mecanism/assemble.mp3',

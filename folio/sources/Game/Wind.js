@@ -1,4 +1,4 @@
-import { vec2, Fn, texture } from 'three/tsl'
+import { vec2, Fn, smoothstep, texture } from 'three/tsl'
 import { uniform } from './utilities/uniform.js'
 import { Game } from './Game.js'
 import { remapClamp } from './utilities/maths.js'
@@ -41,6 +41,19 @@ export class Wind
             const intensity = noise2.add(noise1)
             
             return vec2(this.direction.mul(intensity).mul(this.strength))
+        })
+
+        // Shadows of clouds that travel over the land, from 0 to about a half
+        this.cloudAmount = uniform(0.42)
+        this.cloudNode = Fn(([position]) =>
+        {
+            const place = position.mul(0.0065).add(this.direction.mul(this.localTime.mul(0.045)))
+            const shape = texture(this.game.noises.perlin, place).r
+
+            // Softer edges on phones, half the work
+            if(this.game.quality.isMobile)
+                return smoothstep(0.52, 0.7, shape).mul(this.cloudAmount)
+            return smoothstep(0.66, 0.84, shape.add(texture(this.game.noises.perlin, place.mul(3.1).add(0.37)).r.mul(0.28))).mul(this.cloudAmount)
         })
 
         this.game.ticker.events.on('tick', () =>

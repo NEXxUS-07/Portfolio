@@ -68,3 +68,7 @@ for i in range(8):   # Wheels over the joints of the rails
 wave('train', y, .8)
 t = T(1.5); blow = np.minimum(t * 14, 1) * np.minimum((1.5 - t) * 5, 1) * (1 + .05 * np.sin(2 * np.pi * 6 * t))
 wave('trainWhistle', (sum(np.sin(2 * np.pi * f * t + .3 * k) + .25 * np.sin(4 * np.pi * f * t) for k, f in enumerate((466, 587, 698))) + .35 * np.random.default_rng(82).standard_normal(len(t))) * blow, .6)
+
+# Wind around the helmet, four seconds that go round
+L = int(SR * 4); r = np.random.default_rng(91); f = np.fft.rfftfreq(L, 1 / SR); q = np.fft.rfft(r.standard_normal(L)) * (f / 260) / (1 + (f / 620) ** 2.6)
+y = np.fft.irfft(q, L); t = np.arange(L) / SR; wave('loopRush', y * (.75 + .16 * np.sin(2 * np.pi * t / 2) + .09 * np.sin(2 * np.pi * 7 * t / 4)), .7)

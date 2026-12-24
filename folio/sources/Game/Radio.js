@@ -34,7 +34,8 @@ export class Radio
         scanner: { station: 3, open: 0.3, wait: 0 },
         camera: { station: 2, open: 0.3, wait: 0 },
         vault: { station: 5, open: 0.35, wait: 0 },
-        rooftop: { station: 4, open: 0.55, wait: 0 }
+        rooftop: { station: 4, open: 0.55, wait: 0 },
+        sea: { station: 2, open: 0.2, wait: 0 }
     }
 
     constructor()
@@ -295,7 +296,8 @@ export class Radio
         const isBoosting = !!player?.boosting && player.accelerating > 0
         const speed = Math.min(1, (vehicle?.xzSpeed ?? 0) / 22)
         const open = this.choice === AUTO ? Radio.SCENES[this.scene].open ?? 0 : 0
-        const wanted = menu.state === menu.constructor.OPEN ? 0.1 : isBoosting ? 1 : Math.max(open, speed * 0.6)
+        // The podium has a song of its own
+        const wanted = this.game.party?.moto?.stage ? 0 : menu.state === menu.constructor.OPEN ? 0.1 : isBoosting ? 1 : Math.max(open, speed * 0.6)
         this.level += (wanted - this.level) * Math.min(1, delta * (wanted > this.level ? 5 : 1.4))
         // Behind the thunder
         const storm = this.game.worlds?.current ? 0 : (climate?.amounts.thunder ?? 0) * 0.7

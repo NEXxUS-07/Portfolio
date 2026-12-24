@@ -254,6 +254,11 @@ export class WaterSurface
                 // Splashes
                 value.assign(max(value, splashesNode()))
 
+                // Sparkles of the sun, where it is deep
+                const glint = texture(this.game.noises.voronoi, positionWorld.xz.mul(0.21))
+                const twinkle = sin(this.game.wind.localTime.mul(9).add(glint.b.mul(60)))
+                value.assign(max(value, step(0.955, glint.r.oneMinus().mul(twinkle.mul(0.5).add(0.5))).mul(step(0.3, terrainData.b)).mul(this.ripplesRatio)))
+
                 // Shore
                 value.assign(max(value, shoreNode(terrainData)))
 

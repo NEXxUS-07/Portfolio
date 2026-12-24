@@ -649,6 +649,9 @@ export class Player
                 this.accelerating = 1
         }
 
+        // Only as long as there is nitro, in the championship
+        this.game.party?.moto?.limit(this)
+
         // The handlebar turns fast, but never jumps from one side to the other
         const step = this.game.ticker.delta * (this.steering === 0 || this.steering * previousSteering < 0 ? 16 : 10) * this.game.controls.sensitivity
         this.steering = previousSteering + clamp(this.steering - previousSteering, - step, step)

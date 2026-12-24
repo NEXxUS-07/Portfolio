@@ -8,7 +8,7 @@ const ICONS = {
     flame: '<path d="M12 3c1 4 5 5.500 5 10.500a5 5 0 0 1-10 0c0-2 1-3.500 2-4.500 0 2 1 3 2 3 1-3-1-5 1-9z"/>', bolt: '<path fill="currentColor" d="M13 2 5 13.500h6L10 22l9-12h-6z"/>',
     bomb: '<circle cx="10" cy="14" r="7"/><path d="M15 9l2.500-2.500M19 2.500v2M22 5.500h-2"/>', portal: '<circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="4"/>',
     train: '<rect x="5" y="3" width="14" height="14" rx="3"/><path d="M5 10.500h14M8.500 14v.1M15.500 14v.1M8 17l-2.500 4M16 17l2.500 4"/>',
-    roofs: '<path d="M3 21V11h7v10M14 21V5h7v16"/>', crown: '<path d="M3 8l4.500 4L12 5l4.500 7L21 8l-2 11H5z"/>'
+    roofs: '<path d="M3 21V11h7v10M14 21V5h7v16"/>', sea: '<path d="M3 8c3-3 6 3 9 0s6 3 9 0M3 13c3-3 6 3 9 0s6 3 9 0M3 18c3-3 6 3 9 0s6 3 9 0"/>', crown: '<path d="M3 8l4.500 4L12 5l4.500 7L21 8l-2 11H5z"/>'
 }
 const getIcon = (name) => `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${ICONS[name]}</svg>`
 
@@ -138,14 +138,20 @@ export class Map
             button.addEventListener('click', action)
             list.append(button)
         }
+        for(const [ name, icon, game ] of [ [ 'Motocross', 'flag', 'moto' ], [ 'Crown Chase', 'crown', 'crown' ] ])
+            add(name, icon, async () =>
+            {
+                this.game.modals.close()
+                ;(await import('./Party/Party.js')).Party.play(game)
+            })
+        add('Under the sea', 'sea', () =>
+        {
+            this.game.modals.close()
+            this.game.worlds.enter('sea')
+        })
         for(const item of this.locations.items)
             if(item.icon)
                 add(item.name, item.icon, () => { this.go(item) })
-        add('Crown Chase', 'crown', async () =>
-        {
-            this.game.modals.close()
-            ;(await import('./Party/Party.js')).Party.play('crown')
-        })
     }
     
     // Names and positions, for the mini map

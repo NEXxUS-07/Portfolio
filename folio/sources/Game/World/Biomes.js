@@ -72,11 +72,13 @@ export class Biomes
         hit('ballHit', [ 'ball0', 'ball1', 'ball0' ], 0.6)
 
         // Loops follow the region, the speed and the ground
-        const loop = (file, volume) => register(file, file, 0, { autoplay: true, loop: true, onPlaying: (item) => { item.volume += (volume() - item.volume) * 0.08 } })
+        const loop = (file, volume) => register(file, file, 0, { autoplay: true, loop: true, onPlaying: (item) => { const wanted = volume(); if(Number.isFinite(wanted)) item.volume += (wanted - item.volume) * 0.08 } })
         const riding = () => this.game.physicalVehicle.wheels.inContactCount > 0 ? remapClamp(this.game.physicalVehicle.xzSpeed, 1, 18, 0, 1) : 0
         const biome = (name) => this.game.weather.biomes[name].strength
         loop('loopDesert', () => biome('desert') * 0.35)
-        loop('loopSandRide', () => biome('desert') * riding() * 0.3)
+        loop('loopSandRide', () => riding() * (0.12 + biome('desert') * 0.18))
+        // Air around the helmet
+        loop('loopRush', () => Math.pow(remapClamp(this.game.physicalVehicle.xzSpeed, 4, 26, 0, 1), 1.6) * 0.34)
     }
 
     // Items are { type, x, z, rotation, scale, title, text, link, image }

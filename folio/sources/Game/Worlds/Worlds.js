@@ -5,6 +5,7 @@ import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'
 import { Game } from '../Game.js'
 import { Warmup } from '../Warmup.js'
 import { box, tube, part } from '../World/Props.js'
+import { TRACKS } from '../../data/championship.js'
 import { lerp } from '../utilities/maths.js'
 
 const STORAGE_KEY = 'ride-worlds'
@@ -16,7 +17,11 @@ export const WORLDS = [
     { name: 'vault', title: 'Hacker vault', project: 'Security tools', colour: '#b46bff', x: 80, z: 44, load: () => import('./HackerVault.js') },
     { name: 'rooftop', title: 'GLITCH', project: null, load: () => import('./Rooftop.js') },
     { name: 'crown', title: 'Crown Chase', project: null, load: () => import('./CrownArena.js') },
-    { name: 'drag', title: 'Tokyo drag race', project: null, load: () => import('./DragStrip.js') }
+    { name: 'drag', title: 'Tokyo drag race', project: null, load: () => import('./DragStrip.js') },
+    { name: 'sea', title: 'Ride below the sea', project: 'The Deep', colour: '#2fc8ff', x: 81, z: 52, load: () => import('./DeepSea.js') },
+    // Which of the six tracks is known by Party/Moto.js
+    { name: 'moto', title: 'Motocross', project: 'Championship', colour: '#ff5a26', x: 86.5, z: 57.5, load: null },
+    ...TRACKS.map(({ name, title }) => ({ name: `moto-${name}`, title, project: null, load: () => import('./Motocross.js') }))
 ]
 
 /**
@@ -62,11 +67,11 @@ export class Worlds
         })()
 
         const { material } = this.game.world.biomes
-        const doors = WORLDS.filter(item => item.load && item.colour)
+        const doors = WORLDS.filter(item => item.colour)
         const rings = [], discs = [], names = []
         const canvas = document.createElement('canvas')
         canvas.width = 1024
-        canvas.height = 768
+        canvas.height = doors.length * 256
         const context = canvas.getContext('2d')
         doors.forEach((door, index) =>
         {
@@ -80,7 +85,7 @@ export class Worlds
 
             const plane = new THREE.PlaneGeometry(4.6, 1.15)
             for(let i = 0; i < 4; i++)
-                plane.attributes.uv.setY(i, 1 - (index + 1 - plane.attributes.uv.getY(i)) / 3)
+                plane.attributes.uv.setY(i, 1 - (index + 1 - plane.attributes.uv.getY(i)) / doors.length)
             plane.rotateY(Math.PI / 2)
             plane.translate(0.2, 4.75, 0)
             const behind = plane.clone().rotateY(Math.PI)
@@ -276,6 +281,13 @@ export class Worlds
         return true
     }
 
+    // A door to a game with rules of its own
+    async play(name)
+    {
+        this.rest = 3
+        ;(await import('../Party/Party.js')).Party.play(name)
+    }
+
     open(world)
     {
         const { game, hud } = this
@@ -298,7 +310,7 @@ export class Worlds
     place()
     {
         const [ x, z, rotation ] = this.current.settings.spawn
-        const place = this.current.at(x, 1.6, z), turn = rotation + Math.PI
+        const place = this.current.at(x, 1.6 + (this.current.settings.height ?? 0), z), turn = rotation + Math.PI
         this.game.physicalVehicle.moveTo(place, turn)
         const { focusPoint, chase } = this.game.view
         focusPoint.isTracking = true
@@ -492,10 +504,10 @@ export class Worlds
             const dx = position.x - x, dz = position.z - z
             const away = Math.hypot(dx, dz)
             // The closest one gets ready
-            if(away < 13 && !this.items[name].loading && !this.game.plane.isActive)
+            if(away < 13 && this.items[name].load && !this.items[name].loading && !this.game.plane.isActive)
                 this.load(name)
             if(away < 1.75 && Math.abs(dx * Math.cos(rotation) - dz * Math.sin(rotation)) < 0.9 && position.y < 4 && this.rest < 0)
-                this.enter(name)
+                this.items[name].load ? this.enter(name) : this.play(name)
         }
     }
 }

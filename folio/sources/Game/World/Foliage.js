@@ -170,6 +170,10 @@ export class Foliage
             positionLocal.assign(turned(positionLocal.sub(this.origins).toVar()).add(this.origins))
             normalLocal.assign(turned(normalLocal.toVar()))
 
+            // The whole crown moves with the wind
+            const sway = this.game.wind.offsetNode(this.origins.xz)
+            positionLocal.addAssign(vec3(sway.x, sway.length().mul(- 0.2), sway.y).mul(0.32))
+
             return positionLocal//.add(vec3(wind.x, 0, wind.y).mul(multiplier))
         })()
 

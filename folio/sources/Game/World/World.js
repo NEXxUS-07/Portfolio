@@ -127,6 +127,15 @@ export class World
         await this.areas.build()
         await breathe()
         this.biomes = new Biomes()
+
+        // Parts won in the championship
+        try
+        {
+            const parts = JSON.parse(localStorage.getItem('ride-moto'))?.parts
+            if(Array.isArray(parts) && parts.length)
+                import('./BikeParts.js').then(({ BikeParts }) => BikeParts.show(parts))
+        }
+        catch(error) {}
         await breathe()
         this.cityGate = new CityGate()
         await breathe()
