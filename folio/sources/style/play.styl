@@ -1,3 +1,5 @@
+@import './panels.styl'
+
 // Everything else goes away in the garage and for a photo
 html.input-filter-studio
     .minimap,
@@ -66,9 +68,7 @@ html.input-filter-studio
     left calc(20px + env(safe-area-inset-left))
     max-width 300px
     padding 9px 18px 10px 14px
-    border-radius 14px
-    background #1d1721e0
-    color #ffffff
+    panel()
     font-family "Nunito", sans-serif
     text-align left
     cursor pointer
@@ -324,8 +324,8 @@ html.has-ride-pads
         width 48px
         height 48px
         padding 12px
-        border-radius 50%
-        background #1d1721e6
+        background radial-gradient(ellipse at top right, #C21515, #46123B)
+        box-shadow inset 0 0 0 3px #7a1429, inset 0 0 0 4px #ffffff59
         color #ffffff
         cursor pointer
 
@@ -355,7 +355,7 @@ html.has-ride-pads
         padding 28px calc(28px + env(safe-area-inset-right)) 24px 28px
         box-sizing border-box
         overflow-y auto
-        background #1d1721ee
+        background radial-gradient(ellipse at top left, #251f2b, #1d1721)
 
         .title
             margin-bottom 10px
@@ -450,7 +450,6 @@ html.has-ride-pads
         flex-wrap wrap
         gap 4px
         padding 4px
-        border-radius 14px
         background #1d1721d9
 
         @media (max-aspect-ratio: 1/1)
@@ -459,7 +458,7 @@ html.has-ride-pads
         button
             min-height 38px
             padding 0 13px
-            border-radius 10px
+            border-radius 6px
             color #ffffff
             font-family inherit
             font-size 14px
@@ -517,8 +516,8 @@ html.has-ride-pads
         button
             min-height 46px
             padding 0 22px
-            border-radius 23px
-            background #ffffff22
+            border-radius 8px
+            border 1px solid alpha(#ffffff, 0.8)
             color #ffffff
             font-family inherit
             font-size 16px

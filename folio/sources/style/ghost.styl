@@ -1,3 +1,5 @@
+@import './panels.styl'
+
 .ghost
     display none
     align-items baseline
@@ -6,9 +8,7 @@
     top calc(20px + env(safe-area-inset-top))
     left calc(20px + env(safe-area-inset-left))
     padding 7px 16px 8px
-    border-radius 14px
-    background #1d1721e6
-    color #ffffff
+    panel()
     font-family "Nunito", sans-serif
     font-size 14px
     font-weight 700

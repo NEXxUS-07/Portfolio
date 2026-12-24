@@ -135,7 +135,7 @@ export class Tour
     start()
     {
         const { reveal, view, world, player, notifications, menu, studio } = this.game
-        if(this.isActive)
+        if(this.isActive || this.game.worlds?.current || this.game.worlds?.isMoving)
             return
         if(reveal.step < 2)
             return

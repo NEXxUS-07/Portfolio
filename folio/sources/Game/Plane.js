@@ -283,7 +283,7 @@ export class Plane
     start()
     {
         const { reveal, view, world, notifications, menu, studio, inputs, stick, player, physicalVehicle: vehicle, tour } = this.game
-        if(this.isActive || this.isLanding || tour.isActive || reveal.step < 2)
+        if(this.isActive || this.isLanding || tour.isActive || reveal.step < 2 || this.game.worlds.current || this.game.worlds.isMoving)
             return
         menu.close()
         if(view.chase.isRacing || world.arena?.mode)

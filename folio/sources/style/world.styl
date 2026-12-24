@@ -1,0 +1,180 @@
+@import './panels.styl'
+
+/**
+ * Small worlds
+ */
+.world
+    position absolute
+    inset 0
+    z-index 10
+    visibility hidden
+    opacity 0
+    pointer-events none
+    color #ffffff
+    font-family "Nunito", sans-serif
+    transition opacity 0.4s, visibility 0s 0.4s
+
+    &.is-visible
+        visibility visible
+        opacity 1
+        transition opacity 0.4s 0.6s
+
+    button,
+    a
+        pointer-events auto
+
+    .head
+        position absolute
+        left calc(18px + env(safe-area-inset-left))
+        top calc(16px + env(safe-area-inset-top))
+        display flex
+        align-items flex-start
+        gap 16px
+        max-width clamp(220px, 50vw - 196px, 400px)
+        box-sizing border-box
+        padding 14px 14px 16px 20px
+        panel()
+
+        h2
+            panel-title(36px)
+
+        p
+            margin 4px 0 0
+            font-size 16px
+            font-weight 700
+            line-height 1.3
+
+    .leave
+        red-button()
+
+    .dots
+        display flex
+        flex-wrap wrap
+        gap 6px
+
+        &:not(:empty)
+            margin-top 10px
+
+        i
+            width 11px
+            height 11px
+            border 1px solid #d5ff95
+            box-sizing border-box
+            transform rotate(45deg) scale(0.8)
+            transition background 0.3s, transform 0.4s cubic-bezier(0.34, 1.7, 0.6, 1)
+
+        .is-done
+            background #d5ff95
+            transform rotate(45deg) scale(1)
+
+    .flash
+        position absolute
+        inset 0
+        background #ffffff
+        opacity 0
+
+        &.is-on
+            animation world-flash 0.9s ease-out
+
+    .card
+        position absolute
+        left 50%
+        bottom calc(26px + env(safe-area-inset-bottom))
+        width min(520px, 100vw - 32px)
+        max-height calc(100vh - 40px)
+        overflow auto
+        box-sizing border-box
+        padding 24px 28px 28px
+        panel()
+        visibility hidden
+        opacity 0
+        transform translate(-50%, 30px)
+        transition opacity 0.35s, transform 0.5s cubic-bezier(0.22, 1, 0.36, 1), visibility 0s 0.5s
+
+        &.is-visible
+            visibility visible
+            opacity 1
+            pointer-events auto
+            transform translate(-50%, 0)
+            transition opacity 0.35s, transform 0.5s cubic-bezier(0.22, 1, 0.36, 1)
+
+        h2
+            panel-title(48px)
+
+        p
+            margin 6px 0 0
+            font-size 16px
+            line-height 1.45
+
+        ul
+            margin 14px 0 18px
+            padding 0
+            list-style none
+
+        li
+            padding 7px 0
+            border-top 1px solid #ffffff24
+            font-size 16px
+            line-height 1.35
+
+        strong
+            color #d5ff95
+            font-weight 800
+
+    .actions
+        position relative
+        display flex
+        flex-wrap wrap
+        gap 10px
+
+        a,
+        button
+            line-button()
+
+    @media (max-height: 500px)
+        .head
+            padding 8px 8px 10px 16px
+
+            h2
+                font-size 26px
+
+            p
+                font-size 14px
+
+        .card
+            bottom calc(10px + env(safe-area-inset-bottom))
+            max-height calc(100vh - 20px)
+            padding 14px 20px 16px
+
+            h2
+                font-size 34px
+
+            p,
+            li
+                font-size 14px
+
+            li
+                padding 4px 0
+
+            ul
+                margin 8px 0 12px
+
+    @media (max-aspect-ratio: 1/1)
+        .head
+            max-width calc(100vw - 110px)
+
+@keyframes world-flash
+    0%
+        opacity 1
+    100%
+        opacity 0
+
+// Nothing of the island on the screen
+html.is-in-world
+    .minimap,
+    .mission,
+    .map-trigger,
+    .drone-finder
+        opacity 0
+        visibility hidden
+        pointer-events none

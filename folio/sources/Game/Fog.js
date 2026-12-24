@@ -56,5 +56,6 @@ export class Fog
             this.far.value = lerp(this.far.value, optimalArea.radius * lerp(1.75, 1.6, chase.drone), chase.amount)
         }
         this.game.plane?.applyFog(this)
+        this.game.worlds?.applyFog(this)
     }
 }

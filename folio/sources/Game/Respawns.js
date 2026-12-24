@@ -54,6 +54,9 @@ export class Respawns
 
     getClosest(position)
     {
+        if(this.game.worlds?.current)
+            return this.game.worlds.getRespawn()
+
         let closestItem = null
         let closestDistance = Infinity
 

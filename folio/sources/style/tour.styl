@@ -1,5 +1,7 @@
+@import './panels.styl'
+
 $ink = #1d1721
-$orange = #ff7a3c
+$orange = #ffceca
 
 // On the first screen, under the bike
 .intro-tour
@@ -9,9 +11,7 @@ $orange = #ff7a3c
     z-index 10
     min-height 48px
     padding 0 24px
-    border-radius 24px
-    background #1d1721e6
-    color #ffffff
+    panel()
     font-family "Nunito", sans-serif
     font-size 17px
     font-weight 800
@@ -73,14 +73,11 @@ $orange = #ff7a3c
         gap 10px
 
         button
+            red-button()
             width 48px
             height 48px
             padding 13px
-            border-radius 50%
-            background #1d1721e6
-            color #ffffff
             pointer-events auto
-            cursor pointer
 
         svg
             display block
@@ -106,8 +103,7 @@ $orange = #ff7a3c
         width min(420px, 40vw)
         box-sizing border-box
         padding 24px 26px 26px
-        border-radius 20px
-        background #1d1721ed
+        panel()
         opacity 0
         transform translate(-28px, -50%)
         transition opacity 0.3s, transform 0.5s cubic-bezier(0.22, 1, 0.36, 1)
@@ -129,7 +125,6 @@ $orange = #ff7a3c
             width 100%
             height 200px
             margin-bottom 16px
-            border-radius 10px
             object-fit cover
             object-position top
 
@@ -140,7 +135,7 @@ $orange = #ff7a3c
 
         .tags,
         .years
-            color #ffb98f
+            color #d5ff95
             font-size 16px
             font-weight 800
 
@@ -167,8 +162,9 @@ $orange = #ff7a3c
             align-items center
             justify-content center
             min-height 50px
-            border-radius 25px
-            background #ffffff24
+            position relative
+            border-radius 8px
+            border 1px solid alpha(#ffffff, 0.8)
             color #ffffff
             font-family inherit
             font-size 16px
@@ -177,7 +173,7 @@ $orange = #ff7a3c
             cursor pointer
 
         .main
-            background $orange
+            background #ffffff
             color $ink
 
     @media (max-aspect-ratio: 1/1)

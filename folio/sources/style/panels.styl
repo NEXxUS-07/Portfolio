@@ -1,0 +1,84 @@
+// Look of folio-2025, shared by the panels added to it: dark, square, with a thin line inside
+
+panel()
+    background radial-gradient(ellipse at top left, #251f2b, #1d1721)
+    color #ffffff
+    font-family "Nunito", sans-serif
+
+    &::before
+        content ''
+        position absolute
+        inset 4px
+        border 1px solid alpha(#ffceca, 0.25)
+        pointer-events none
+
+panel-title(size)
+    margin 0
+    color #ffffff
+    font-family "Amatic SC", sans-serif
+    font-size size
+    font-weight 700
+    line-height 1
+
+// Red corner button, like the menu
+red-button()
+    position relative
+    flex none
+    width 44px
+    height 44px
+    padding 11px
+    background radial-gradient(ellipse at top right, #C21515, #46123B)
+    color #ffffff
+    cursor pointer
+    touch-action manipulation
+
+    &::after
+        content ''
+        position absolute
+        inset 3px
+        border 1px solid alpha(#ffffff, 0.35)
+        pointer-events none
+
+    &:hover::after
+        border-color alpha(#ffffff, 0.8)
+
+    &:focus-visible
+        outline 3px solid #ffffff
+
+    svg
+        display block
+
+// Outlined button, filled for the first choice
+line-button()
+    display inline-flex
+    align-items center
+    justify-content center
+    min-height 46px
+    height auto
+    box-sizing border-box
+    padding 6px 18px
+    border 1px solid alpha(#ffffff, 0.8)
+    border-radius 8px
+    color #ffffff
+    font-family "Nunito", sans-serif
+    font-size 17px
+    font-weight 600
+    line-height 1.2
+    text-decoration none
+    white-space nowrap
+    cursor pointer
+    touch-action manipulation
+    transition background 0.15s, color 0.15s
+
+    &:hover,
+    &.is-main
+        background #ffffff
+        color #1d1721
+
+    &:focus-visible
+        outline 3px solid #ffceca
+        outline-offset 2px
+
+    &[disabled]
+        opacity 0.4
+        pointer-events none

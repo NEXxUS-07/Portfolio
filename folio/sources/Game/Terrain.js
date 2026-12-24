@@ -56,6 +56,11 @@ export class Terrain
 
     getHeight(x, z)
     {
+        // Small worlds have their own flat ground
+        const world = this.game?.worlds?.current
+        if(world)
+            return world.getHeight(x, z)
+
         const cell = this.size / (this.rows - 1)
         const u = clamp((x - this.center.x + this.size / 2) / cell, 0, this.rows - 1.001)
         const v = clamp((z - this.center.z + this.size / 2) / cell, 0, this.rows - 1.001)

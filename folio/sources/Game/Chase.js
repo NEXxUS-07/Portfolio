@@ -111,6 +111,13 @@ export class Chase
     }
 
     // Changes the camera computed by View
+    // At once behind a bike that has just been turned
+    face(rotation)
+    {
+        this.yaw = Math.atan2(- Math.cos(rotation), Math.sin(rotation))
+        this.turn = wrap(this.yaw - this.game.view.spherical.theta)
+    }
+
     apply(camera, focus, spherical, zoom)
     {
         const choice = this.isRacing ? this.choice.race : this.choice.ride && this.game.view?.focusPoint?.isTracking && this.getHasLeft()

@@ -183,7 +183,7 @@ export class CityGate
 
     update()
     {
-        const { player, view, viewport } = this.game
+        const { view } = this.game
         const distance = this.getDistance(view.place)
         if((distance < NEAR || this.game.plane?.isActive) && !this.loading && this.game.reveal.step === 2)
             this.load()
@@ -193,11 +193,19 @@ export class CityGate
         if(!this.city.group.visible)
             return
 
-        const { place, depth, aspect, size, height } = this.bike
-        height.value = player.position.y - 0.75
         // Shop windows light the rider
         if(!this.game.studio?.mode && !this.game.studio?.progress)
             this.game.materials.bikeLamp.value = Math.max(0, 1 - distance / 14) * 0.42
+        this.updateBike()
+        this.city.update()
+    }
+
+    // Where the bike is on the screen, for the walls that open around it
+    updateBike()
+    {
+        const { player, view, viewport } = this.game
+        const { place, depth, aspect, size, height } = this.bike
+        height.value = player.position.y - 0.75
         const point = this.point ??= new THREE.Vector3()
         point.copy(player.position).applyMatrix4(view.camera.matrixWorldInverse)
         depth.value = - point.z
@@ -205,6 +213,5 @@ export class CityGate
         place.value.set(point.x * 0.5 + 0.5, 0.5 - point.y * 0.5)
         aspect.value = viewport.width / viewport.height
         size.value = Math.min(0.62, 6 / Math.max(1, depth.value) / Math.tan(view.camera.fov * Math.PI / 360) / 2)
-        this.city.update()
     }
 }

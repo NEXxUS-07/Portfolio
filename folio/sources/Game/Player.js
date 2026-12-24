@@ -471,6 +471,8 @@ export class Player
             // Find respawn
             let respawn = respawnName ? this.game.respawns.getByName(respawnName) : this.game.respawns.getClosest(this.position)
 
+            this.game.worlds?.onRespawn(respawn)
+
             // The city may still have to load
             await this.game.world.cityGate?.prepare(respawn.position)
 
@@ -696,7 +698,7 @@ export class Player
         // Sea achievement
         const terrain = this.game.terrain
         const outside = Math.max(Math.abs(this.position.x - terrain.center.x), Math.abs(this.position.z - terrain.center.z)) - terrain.size / 2
-        if(outside > 8)
+        if(outside > 8 && !this.game.worlds?.current && !this.game.worlds?.isMoving)
             this.game.achievements.setProgress('sea', 1)
 
         // Go high achievements

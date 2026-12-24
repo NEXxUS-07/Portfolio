@@ -59,6 +59,7 @@ import { Missions } from './Missions.js'
 import { Garage } from './Garage.js'
 import { Tour } from './Tour.js'
 import { Plane } from './Plane.js'
+import { Worlds } from './Worlds/Worlds.js'
 import { Radio } from './Radio.js'
 import { Haptics } from './Haptics.js'
 import { Studio } from './Studio.js'
@@ -235,6 +236,7 @@ export class Game
         this.studio = new Studio()
         this.tour = new Tour()
         this.plane = new Plane()
+        this.worlds = new Worlds()
 
         // Pre-render if quality high
         if(this.quality.level === 0 && this.rendering.renderer.backend.isWebGPUBackend)

@@ -1,3 +1,5 @@
+@import './panels.styl'
+
 .arena
     display none
     position absolute
@@ -21,8 +23,7 @@
         padding 10px 10px 12px 22px
         min-width 190px
         justify-content space-between
-        background #1d1721e6
-        border-radius 14px
+        panel()
         opacity 0
         transform translateY(-140%)
         transition transform 0.35s ease-out, opacity 0.35s
@@ -35,7 +36,7 @@
     .title
         font-size 13px
         font-weight 700
-        color #ffb98f
+        color #ffceca
 
     .main
         font-family "Amatic SC", sans-serif
@@ -51,12 +52,10 @@
         font-variant-numeric tabular-nums
 
     .close
-        width 36px
-        height 36px
-        color #ffffff
+        red-button()
+        padding 0
         font-size 24px
         line-height 1
-        cursor pointer
 
     .message
         position absolute
@@ -95,8 +94,8 @@
         left 50%
         max-width calc(100% - 40px)
         padding 9px 22px 10px 16px
-        border-radius 14px
-        background #c51f16
+        background radial-gradient(ellipse at top right, #C21515, #46123B)
+        box-shadow inset 0 0 0 3px #7a1429, inset 0 0 0 4px #ffffff59
         font-size 20px
         font-weight 800
         white-space nowrap
@@ -174,7 +173,7 @@
             height 28px
             line-height 28px
             border-radius 14px
-            background #ff4d3a
+            background #C21515
             font-weight 800
             font-size 15px
             text-align center

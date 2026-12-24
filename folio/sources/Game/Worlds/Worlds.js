@@ -1,0 +1,450 @@
+import * as THREE from 'three/webgpu'
+import gsap from 'gsap'
+import { attribute, Fn, float, mix, texture, time, uv, vec2, vec3, vec4 } from 'three/tsl'
+import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'
+import { Game } from '../Game.js'
+import { Warmup } from '../Warmup.js'
+import { box, tube, part } from '../World/Props.js'
+import { lerp } from '../utilities/maths.js'
+
+const STORAGE_KEY = 'ride-worlds'
+
+// Doors of the small worlds, on the sand between the landing and the canyon. "project" is a title of data/projects.js
+export const WORLDS = [
+    { name: 'scanner', title: 'Scanner lab', project: 'SkinFair AI', colour: '#2fe0c0', x: 88, z: 31, load: () => import('./ScannerLab.js') },
+    { name: 'camera', title: 'Giant camera', project: 'NEXXSNAP', colour: '#ffb02e', x: 83, z: 36.5, load: () => import('./GiantCamera.js') },
+    { name: 'vault', title: 'Hacker vault', project: 'Security tools', colour: '#b46bff', x: 80, z: 44, load: () => import('./HackerVault.js') },
+    { name: 'rooftop', title: 'Rooftop', project: null, load: () => import('./Rooftop.js') }
+]
+
+/**
+ * Small worlds with one game each, far away from the island. Each is a file of its own that only loads close to its door.
+ * While the rider is inside, the ground, the grass and the sea of the island are not drawn.
+ */
+export class Worlds
+{
+    constructor()
+    {
+        this.game = Game.getInstance()
+        this.items = Object.fromEntries(WORLDS.map(item => [ item.name, { ...item, world: null, loading: null } ]))
+        this.current = null
+        this.isMoving = false
+        this.rest = 0
+        this.done = new Set()
+        try { this.done = new Set(JSON.parse(localStorage.getItem(STORAGE_KEY)) ?? []) } catch(error) {}
+
+        this.setDoors()
+        this.setHud()
+        this.game.ticker.events.on('tick', () => { this.update() }, 10)
+    }
+
+    /**
+     * Doors
+     */
+    setDoors()
+    {
+        const { perlin } = this.game.noises
+        this.swirl = new THREE.MeshBasicNodeMaterial({ side: THREE.DoubleSide })
+        this.swirl.outputNode = Fn(() =>
+        {
+            const { fog } = this.game
+            const point = uv().sub(0.5).mul(2).toVar()
+            const radius = point.length().toVar()
+            radius.greaterThan(1).discard()
+            const angle = radius.mul(3.4).sub(time.mul(0.9))
+            const turned = vec2(point.x.mul(angle.cos()).sub(point.y.mul(angle.sin())), point.x.mul(angle.sin()).add(point.y.mul(angle.cos())))
+            const cloud = texture(perlin, turned.mul(0.17).add(0.5)).r
+            const colour = attribute('color', 'vec3')
+            const light = mix(colour.mul(0.18), colour.mul(1.5), cloud.smoothstep(0.34, 0.66)).add(vec3(1).mul(radius.smoothstep(0.82, 1).mul(0.8)))
+            return vec4(mix(light, fog.color, fog.strength), float(1))
+        })()
+
+        const { material } = this.game.world.biomes
+        const doors = WORLDS.filter(item => item.load && item.colour)
+        const rings = [], discs = [], names = []
+        const canvas = document.createElement('canvas')
+        canvas.width = 1024
+        canvas.height = 768
+        const context = canvas.getContext('2d')
+        doors.forEach((door, index) =>
+        {
+            const matrix = new THREE.Matrix4().makeTranslation(door.x, 0, door.z)
+            // They look at the plaza
+            door.rotation = Math.atan2(door.z - 45, 92 - door.x)
+            const turn = new THREE.Matrix4().makeRotationY(door.rotation)
+            const place = (geometry) => geometry.applyMatrix4(turn).applyMatrix4(matrix)
+            rings.push(...Worlds.buildRing(door.colour).map(place))
+            discs.push(place(Worlds.buildDisc(door.colour)))
+
+            const plane = new THREE.PlaneGeometry(4.6, 1.15)
+            for(let i = 0; i < 4; i++)
+                plane.attributes.uv.setY(i, 1 - (index + 1 - plane.attributes.uv.getY(i)) / 3)
+            plane.rotateY(Math.PI / 2)
+            plane.translate(0.2, 4.75, 0)
+            const behind = plane.clone().rotateY(Math.PI)
+            names.push(place(plane), place(behind))
+            context.fillStyle = '#241c2c'
+            context.fillRect(0, index * 256, 1024, 256)
+            context.fillStyle = door.colour
+            context.fillRect(0, index * 256 + 236, 1024, 20)
+            context.fillStyle = '#ffffff'
+            context.textAlign = 'center'
+            context.textBaseline = 'middle'
+            context.font = '700 150px "Amatic SC", sans-serif'
+            context.fillText(door.project, 512, index * 256 + 92)
+            context.font = '700 54px Nunito, sans-serif'
+            context.fillStyle = door.colour
+            context.fillText(door.title, 512, index * 256 + 184)
+
+            for(const side of [ - 1, 1 ])
+                this.game.objects.add(null, { type: 'fixed', friction: 0.4, position: new THREE.Vector3(door.x + Math.sin(door.rotation) * side * 2.15, 1, door.z + Math.cos(door.rotation) * side * 2.15), colliders: [ { shape: 'cylinder', parameters: [ 1, 0.35 ], category: 'object' } ] })
+        })
+        const ring = new THREE.Mesh(withTint(mergeGeometries(rings)), material)
+        ring.castShadow = ring.receiveShadow = true
+        const disc = this.disc = new THREE.Mesh(mergeGeometries(discs), this.swirl)
+        const map = new THREE.CanvasTexture(canvas)
+        map.colorSpace = THREE.SRGBColorSpace
+        map.anisotropy = 4
+        const name = new THREE.Mesh(mergeGeometries(names), Worlds.boardMaterial(map))
+        this.game.scene.add(ring, disc, name)
+    }
+
+    // The way in, along x. The hole is 3.4 metres wide
+    static buildRing(colour)
+    {
+        const pieces = [ part(new THREE.TorusGeometry(2, 0.3, 7, 24), '#3a3046', [ 0, 1.75, 0 ], [ 0, Math.PI / 2, 0 ]) ]
+        for(let i = 0; i < 9; i++)
+        {
+            const angle = (i - 1) / 7 * Math.PI
+            pieces.push(box(0.5, 0.42, 0.3, colour, [ 0, 1.75 + Math.sin(angle) * 2.02, Math.cos(angle) * 2.02 ], [ - angle, 0, 0 ]))
+        }
+        for(const side of [ - 1, 1 ])
+            pieces.push(tube(0.55, 0.75, 0.7, 8, '#574a66', [ 0, 0.3, side * 2 ]))
+        pieces.push(box(0.16, 1.5, 4.9, '#241c2c', [ 0, 4.75, 0 ]), tube(0.09, 0.09, 0.6, 6, '#241c2c', [ 0, 4, 1.2 ]), tube(0.09, 0.09, 0.6, 6, '#241c2c', [ 0, 4, - 1.2 ]))
+        return pieces
+    }
+
+    static buildDisc(colour)
+    {
+        const disc = new THREE.CircleGeometry(1.78, 28)
+        const c = new THREE.Color(colour)
+        disc.setAttribute('color', new THREE.Float32BufferAttribute(new Array(disc.attributes.position.count).fill([ c.r, c.g, c.b ]).flat(), 3))
+        disc.rotateY(Math.PI / 2)
+        disc.translate(0, 1.75, 0)
+        return disc
+    }
+
+    // A drawing on a canvas, with its own light
+    static boardMaterial(map, glow = 1)
+    {
+        const material = new THREE.MeshBasicNodeMaterial()
+        const { fog } = Game.getInstance()
+        material.outputNode = vec4(mix(texture(map, uv()).rgb.mul(glow), fog.color, fog.strength), 1)
+        return material
+    }
+
+    setHud()
+    {
+        const element = this.game.domElement.querySelector('.js-world')
+        const get = (name) => element.querySelector(`.js-world-${name}`)
+        this.hud = { element, title: get('title'), goal: get('goal'), dots: get('dots'), leave: get('leave'), card: get('card'), cardTitle: get('card-title'), cardText: get('card-text'), facts: get('facts'), open: get('open'), stay: get('stay'), out: get('out'), flash: get('flash') }
+        this.hud.leave.addEventListener('click', () => { this.leave() })
+        this.hud.out.addEventListener('click', () => { this.leave() })
+        this.hud.stay.addEventListener('click', () => { this.hud.card.classList.remove('is-visible') })
+        element.addEventListener('keydown', (event) => { if(event.code === 'Space') event.preventDefault() })
+        for(const button of this.game.domElement.querySelectorAll('[data-world]'))
+            button.addEventListener('click', () => { button.blur(); this.game.menu.close(); this.enter(button.dataset.world) })
+        for(const button of this.game.domElement.querySelectorAll('[data-doors]'))
+            button.addEventListener('click', () =>
+            {
+                button.blur()
+                this.game.menu.close()
+                if(this.canMove)
+                    this.game.player.respawn('worlds')
+            })
+    }
+
+    // "goal" is a short sentence, "count" of "total" shown as dots
+    setGoal(goal, count = null, total = 0)
+    {
+        const { hud } = this
+        if(hud.goal.textContent !== goal)
+            hud.goal.textContent = goal
+        const key = `${count} ${total}`
+        if(hud.key === key)
+            return
+        hud.key = key
+        hud.dots.innerHTML = count === null ? '' : Array.from({ length: total }, (_, i) => `<i${i < count ? ' class="is-done"' : ''}></i>`).join('')
+    }
+
+    flash()
+    {
+        const { flash } = this.hud
+        flash.classList.remove('is-on')
+        void flash.offsetWidth
+        flash.classList.add('is-on')
+    }
+
+    /**
+     * In and out
+     */
+    load(name)
+    {
+        const item = this.items[name]
+        return item.loading ??= item.load()
+            .then(async (module) =>
+            {
+                const world = new module.default(this, item)
+                await world.build()
+                world.group.visible = false
+                this.game.scene.add(world.group)
+                item.world = world
+                return world
+            })
+            .catch((error) =>
+            {
+                console.warn('World', error)
+                item.loading = null
+                return null
+            })
+    }
+
+    // Shaders and geometries, a few at a time, while nothing can be seen
+    async warm(world)
+    {
+        if(world.isWarm)
+            return
+        world.isWarm = true
+        world.group.updateMatrixWorld(true)
+        const meshes = []
+        world.group.traverse(child => { if(child.isMesh || child.isSprite) meshes.push(child) })
+        meshes.push(...world.extras)
+        const warmup = new Warmup()
+        while(meshes.length)
+        {
+            warmup.draw(meshes.splice(0, 5))
+            await new Promise(resolve => setTimeout(resolve, 0))
+        }
+    }
+
+    get canMove()
+    {
+        const { plane, tour, reveal, view, world } = this.game
+        return !this.isMoving && !plane.isActive && !plane.isLanding && !tour.isActive && reveal.step >= 2 && !view.chase.isRacing && !world.arena?.mode
+    }
+
+    enter(name, callback = null)
+    {
+        const { overlay, notifications, player } = this.game
+        if(!this.canMove || this.current?.item.name === name)
+            return false
+        this.isMoving = true
+        this.game.studio.close()
+        this.load(name)
+        overlay.show(async () =>
+        {
+            const world = await Promise.race([ this.load(name), new Promise(resolve => setTimeout(resolve, 12000, null)) ])
+            if(!world)
+            {
+                this.isMoving = false
+                overlay.hide()
+                return notifications.show('<div class="top"><div class="title">This world did not load</div></div><div class="bottom"><div class="description">Check the connection and try again</div></div>', '', 3, null, 'world')
+            }
+            if(this.current)
+                this.close()
+            else
+            {
+                const { forward } = this.game.physicalVehicle
+                this.back = { x: player.position.x - forward.x * 5, z: player.position.z - forward.z * 5, rotation: Math.atan2(forward.z, - forward.x) }
+            }
+            this.open(world)
+            await this.warm(world)
+            callback?.()
+            this.isMoving = false
+            overlay.hide()
+        })
+        return true
+    }
+
+    open(world)
+    {
+        const { game, hud } = this
+        this.current = world
+        this.show(false)
+        world.group.visible = true
+        hud.card.classList.remove('is-visible')
+        hud.title.textContent = world.item.title
+        hud.element.classList.add('is-visible')
+        document.documentElement.classList.add('is-in-world')
+        hud.key = null
+        game.dayCycles.override.start({ progress: world.settings.progress ?? 0.07 }, 0.01)
+        game.weather.override.start({ temperature: 20, humidity: 0.2, clouds: - 0.6, wind: 0.05, rain: 0, snow: - 1, electricField: 0, ...world.settings.weather }, 0)
+        world.reset()
+        this.place()
+    }
+
+    // The bike at the start of the world
+    place()
+    {
+        const [ x, z, rotation ] = this.current.settings.spawn
+        const place = this.current.at(x, 1.6, z), turn = rotation + Math.PI
+        this.game.physicalVehicle.moveTo(place, turn)
+        const { focusPoint, chase } = this.game.view
+        focusPoint.isTracking = true
+        focusPoint.smoothedPosition.set(place.x, focusPoint.smoothedPosition.y, place.z)
+        chase.face(turn)
+        this.rest = 1.5
+    }
+
+    // Without moving the bike
+    close()
+    {
+        const world = this.current
+        if(!world)
+            return
+        world.stop?.()
+        world.group.visible = false
+        this.current = null
+        this.show(true)
+        this.hud.element.classList.remove('is-visible')
+        this.hud.card.classList.remove('is-visible')
+        document.documentElement.classList.remove('is-in-world')
+        this.game.materials.bikeLamp.value = 0
+        this.game.dayCycles.override.end(0.1)
+        this.game.weather.override.end(0)
+        this.rest = 3
+    }
+
+    leave(callback = null)
+    {
+        const { overlay, physicalVehicle, terrain, view } = this.game
+        if(!this.current || this.isMoving)
+            return
+        this.isMoving = true
+        this.hud.card.classList.remove('is-visible')
+        overlay.show(() =>
+        {
+            this.close()
+            const { x, z, rotation } = this.back
+            physicalVehicle.moveTo({ x, y: Math.max(terrain.getHeight(x, z), 0) + 1.6, z }, rotation)
+            view.focusPoint.smoothedPosition.set(x, view.focusPoint.smoothedPosition.y, z)
+            view.chase.face(rotation)
+            this.isMoving = false
+            callback?.()
+            overlay.hide()
+        })
+    }
+
+    // What belongs to the island
+    show(isShown)
+    {
+        const { floor, grass, waterSurface } = this.game.world
+        floor.mesh.visible = grass.mesh.visible = waterSurface.mesh.visible = isShown
+    }
+
+    // "card" is { title, text, facts, link, label }
+    complete(world, card)
+    {
+        const { game, hud } = this
+        const { name } = world.item
+        const isNew = !this.done.has(name)
+        this.done.add(name)
+        try { localStorage.setItem(STORAGE_KEY, JSON.stringify([ ...this.done ])) } catch(error) {}
+        game.audio.groups.get('fanfare')?.play()
+        game.haptics?.play('win')
+        game.world.confetti?.pop(game.player.position.clone())
+        hud.cardTitle.textContent = card.title
+        hud.cardText.textContent = card.text
+        hud.facts.replaceChildren(...card.facts.map(([ value, text ]) =>
+        {
+            const item = document.createElement('li')
+            const strong = document.createElement('strong')
+            strong.textContent = value
+            item.append(strong, text)
+            return item
+        }))
+        hud.open.href = card.link
+        hud.open.textContent = card.label ?? 'Open the project'
+        gsap.delayedCall(1.1, () => { if(this.current === world) hud.card.classList.add('is-visible') })
+        return isNew
+    }
+
+    /**
+     * Used by the rest of the game
+     */
+    applyFog({ colorA, colorB, near, far })
+    {
+        if(!this.current)
+            return
+        const { fog } = this.current.settings
+        const { chase, optimalArea } = this.game.view
+        const base = lerp(optimalArea.nearDistance, 0, chase.amount)
+        if(fog.a)
+        {
+            colorA.value.set(fog.a)
+            colorB.value.set(fog.b)
+        }
+        near.value = base + fog.near
+        far.value = base + fog.far
+    }
+
+    // Moved by the map, or back on the wheels
+    onRespawn(respawn)
+    {
+        if(this.current && !respawn.isWorld)
+            this.close()
+    }
+
+    getRespawn()
+    {
+        const [ x, z, rotation ] = this.current.settings.spawn
+        return { name: 'world', isWorld: true, position: this.current.at(x, 1.6, z), rotation: rotation + Math.PI }
+    }
+
+    update()
+    {
+        const { player, ticker, view, reveal } = this.game
+        const delta = Math.min(0.1, ticker.deltaScaled / 2)
+        const { position } = player
+        this.rest -= delta
+
+        if(this.current)
+        {
+            this.disc.visible = false
+            this.game.world.cityGate.updateBike()
+            this.game.materials.bikeLamp.value = this.current.settings.lamp ?? 0
+            const local = this.local ??= new THREE.Vector3()
+            local.set(this.current.origin.x - position.x, position.y - this.current.origin.y, this.current.origin.z - position.z)
+            this.current.update(delta, local)
+            if(position.y < this.current.origin.y - 3 && !this.isMoving)
+                this.place()
+            const { exit } = this.current.settings
+            if(exit && this.rest < 0 && Math.abs(local.x - exit[0]) < 1.1 && Math.abs(local.z - exit[1]) < 1.8 && local.y < 4)
+                this.leave()
+            return
+        }
+
+        const distance = Math.hypot(view.place.x - 82, view.place.z - 39)
+        this.disc.visible = distance < 90
+        if(reveal.step < 2 || distance > 34)
+            return
+        for(const { name, x, z, colour, rotation } of WORLDS)
+        {
+            if(!colour)
+                continue
+            const dx = position.x - x, dz = position.z - z
+            const away = Math.hypot(dx, dz)
+            // The closest one gets ready
+            if(away < 13 && !this.items[name].loading && !this.game.plane.isActive)
+                this.load(name)
+            if(away < 1.75 && Math.abs(dx * Math.cos(rotation) - dz * Math.sin(rotation)) < 0.9 && position.y < 4 && this.rest < 0)
+                this.enter(name)
+        }
+    }
+}
+
+export const withTint = (geometry, tint = 1) =>
+{
+    geometry.setAttribute('tint', new THREE.BufferAttribute(new Float32Array(geometry.attributes.position.count * 3).fill(tint), 3))
+    return geometry
+}
