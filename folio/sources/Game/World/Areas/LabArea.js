@@ -891,6 +891,7 @@ export class LabArea extends Area
 
                 // Text
                 {
+                    mini.text = textMesh
                     mini.textMixStrength = uniform(0)
 
                     const textCanvas = new TextCanvas(
@@ -987,8 +988,11 @@ export class LabArea extends Area
             this.scroller.gearB.rotation.x = - this.scroller.gearA.rotation.x * (6 / 12)
             this.scroller.gearC.rotation.x = - this.scroller.gearB.rotation.x * (6 / 12)
 
+            // Too small to read from further away
+            const isReadable = this.game.view.camera.position.distanceTo(this.scroller.chainPulley.getWorldPosition(this.scroller.place ??= new THREE.Vector3())) < 26
             for(const mini of this.scroller.minis.items)
             {
+                mini.text.visible = isReadable
                 mini.group.position.y = safeMod(mini.y - this.scroller.offset, this.scroller.minis.total) - 1
 
                 const scale = remapClamp(mini.group.position.y, 3.3, 3.9, 1, 0)

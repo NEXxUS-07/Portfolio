@@ -201,9 +201,54 @@ export class Batches
         for(const mesh of meshes)
             batch.addInstance(geometries.get(mesh.geometry).id)
         batch.reach = new THREE.Sphere(undefined, -1)
+        this.setParts(batch)
         this.batches.push(batch)
         this.group.add(batch)
         return batch
+    }
+
+    // The list of the parts in sight was sent to the graphics chip twice per image, even when it was the same
+    setParts(batch)
+    {
+        const { _indirectTexture: texture } = batch
+        const { data } = texture.image
+        const last = data.slice()
+        const update = batch._updateDrawParameters
+        const drawFormat = this.game.rendering.renderer.backend.isWebGPUBackend === true ? 'merged' : 'multiDraw'
+        let isKnown = false, isReady = false
+        const work = (camera, geometry, material) =>
+        {
+            const { version } = texture
+            const sourceVersion = texture.source.version
+            update.call(batch, camera, geometry, material, drawFormat)
+            let isSame = isKnown
+            for(let i = 0; i < batch._multiDrawCount; i++)
+            {
+                if(last[i] !== data[i])
+                {
+                    last[i] = data[i]
+                    isSame = false
+                }
+            }
+            if(isSame)
+            {
+                texture.version = version
+                texture.source.version = sourceVersion
+            }
+            isKnown = true
+        }
+        // Known before three.js asks what changed, so there is nothing left to do when it draws
+        batch.onBeforeRender = (renderer, scene, camera, geometry, material) =>
+        {
+            work(camera, geometry, material)
+            isReady = true
+        }
+        batch._updateDrawParameters = (camera, geometry, material) =>
+        {
+            if(!isReady)
+                work(camera, geometry, material)
+            isReady = false
+        }
     }
 
     // Something changed in a way a batch can't follow: drawn alone again

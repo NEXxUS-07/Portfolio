@@ -27,7 +27,7 @@ export class Quality
     ]
 
     // Images per second to pick from. 0 follows the screen and the device
-    static RATES = [ 0, 60, 120, 144 ]
+    static RATES = [ 0, 60, 120 ]
 
     constructor()
     {
