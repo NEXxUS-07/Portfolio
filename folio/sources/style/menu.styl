@@ -253,8 +253,10 @@
             left auto
             right 70px
 
+        // As wide as the screen allows, next to the cross
         @media only screen and (max-width 520px)
             left 0
+            right 47px
             gap 1px
 
         .item
@@ -264,8 +266,9 @@
 
             --hover-translate 4px
 
-            @media only screen and (max-width 440px)
-                width 43px
+            @media only screen and (max-width 520px)
+                flex 0 1 50px
+                min-width 0
                 height 40px
 
             html:not(.is-mode-touch) &:hover
@@ -332,17 +335,9 @@
         @media only screen and (max-width 520px)
             right 0
 
-        @media only screen and (max-width 440px)
-            width 43px
-            height 40px
-
-        @media only screen and (max-width 360px)
-            right -1px
-            top 10px
-            bottom auto
+        @media only screen and (max-width 520px)
             width 44px
-            z-index 1
-            transform rotate(-90deg)
+            height 40px
 
         --hover-translate 4px
 
@@ -406,3 +401,57 @@
 
                         .is-mode-gamepad.is-gamepad-xbox &
                             display block
+
+    .home-content .buttons
+        display flex
+        flex-wrap wrap
+        gap 8px
+        margin-bottom 16px
+
+// Phones held sideways: small tabs, more room for the page than for the picture, two settings beside each other
+@media only screen and (orientation landscape) and (max-height 500px)
+    .menu
+        .inner
+            top 17px
+            width @css{ min(860px, calc(100% - 116px - env(safe-area-inset-left) - env(safe-area-inset-right))) }
+            height calc(100% - 54px)
+
+        .previews
+            width 34%
+
+        .contents
+            width 66%
+
+            .content
+                width 100%
+                scrollbar-width none
+
+                &::-webkit-scrollbar
+                    display none
+
+            .content-inner
+                box-sizing border-box
+                width 100%
+                padding 16px 22px 22px
+                zoom 0.82
+
+        .navigation
+            right 48px
+
+            .item
+                width 42px
+                height 34px
+
+                img,
+                svg
+                    max-width 19px
+                    max-height 19px
+
+        .close
+            right 0
+            width 44px
+            height 34px
+
+            .button-inner .icon-container .icon.is-default
+                width 14px
+                height 14px

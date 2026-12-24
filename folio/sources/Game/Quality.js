@@ -26,6 +26,9 @@ export class Quality
         { name: 'High', ratio: 2, pixels: 3.5e6, shadows: 1024, focus: false }
     ]
 
+    // Images per second to pick from. 0 follows the screen and the device
+    static RATES = [ 0, 60, 120, 144 ]
+
     constructor()
     {
         this.game = Game.getInstance()
@@ -70,7 +73,8 @@ export class Quality
         this.light = this.isMobile && isRecent && [ 1, 2 ].includes(saved.light) ? saved.light : 0
         if(this.light)
             this.date = saved.date
-        this.isCalm = saved.isCalm === true         // The visitor asked for 60 images, to save the battery
+        // Picked by the visitor: held, and sharpness gives way instead. "isCalm" is the 60 of older visits
+        this.target = Quality.RATES.includes(saved.target) ? saved.target : saved.isCalm === true ? 60 : 0
         this.isLimited = false
         this.canRise = true
         this.rests = [ 45, 240 ]                    // Seconds before trying all the images again
@@ -141,7 +145,7 @@ export class Quality
     {
         if(this.isTest)
             return
-        try { localStorage.setItem(Quality.STORAGE_KEY, JSON.stringify({ [this.isAuto ? 'learned' : 'choice']: this.next?.tier ?? this.tier, scale: this.next?.scale ?? this.scale, divider: this.divider, light: this.light, date: this.date, isCalm: this.isCalm, version: 8 })) } catch(error) {}
+        try { localStorage.setItem(Quality.STORAGE_KEY, JSON.stringify({ [this.isAuto ? 'learned' : 'choice']: this.next?.tier ?? this.tier, scale: this.next?.scale ?? this.scale, divider: this.divider, light: this.light, date: this.date, target: this.target, version: 8 })) } catch(error) {}
     }
 
     // Seconds between two images. 0 is as fast as the screen
@@ -151,8 +155,19 @@ export class Quality
             return 1 / 30
         if(!(this.period < SETTLE.fast))
             return 0
-        const divider = Math.max(this.divider, this.isCalm ? Math.max(1, Math.round(1 / 60 / this.period)) : 1)
+        const divider = this.target ? this.getDivider(this.target) : this.divider
         return divider > 1 ? this.period * divider : 0
+    }
+
+    // A screen can only leave out whole images. The nearest even rhythm, rather a bit faster than much slower
+    getDivider(target)
+    {
+        const { hertz } = this
+        let best = 1
+        for(let divider = 2; hertz / divider >= target * 0.8; divider++)
+            if(Math.abs(hertz / divider - target) < Math.abs(hertz / best - target))
+                best = divider
+        return best
     }
 
     // Milliseconds of calculation for one image, without its rare jumps
@@ -189,15 +204,16 @@ export class Quality
         return this.rhythm ? Math.round(this.hertz * (this.period ?? 1 / 60) / this.rhythm) : this.hertz
     }
 
-    toggleCalm()
+    chooseRate(target)
     {
-        this.isCalm = !this.isCalm
-        // Asking for all of them again is worth a new try
-        if(!this.isCalm)
-        {
-            this.divider = 1
-            this.date = null
-        }
+        this.target = target
+        // Worth a new try with everything
+        this.divider = 1
+        this.light = 0
+        this.date = null
+        this.isSteady = this.isLimited = false
+        this.canRise = true
+        this.frame = null
         this.state = null
         this.save()
         this.events.trigger('change')
@@ -245,6 +261,34 @@ export class Quality
         this.steadyTime = 0
     }
 
+    // The visitor picked the images per second: details and sharpness give way until they are reached
+    hold(frame, state, change)
+    {
+        state.calm = 0
+        state.tried = null
+        state.behind = (state.behind ?? 0) + 1
+        if(state.behind < 2 || state.isVain)
+            return
+        state.behind = 0
+        this.canRise = false
+        if(this.setLight())
+        {
+            state.wait = 0.6
+            return
+        }
+        // Fewer pixels twice, and not faster: they come back
+        state.vain = state.last && frame > state.last * 0.95 ? (state.vain ?? 0) + 1 : 0
+        state.last = frame
+        state.sharp ??= this.scale
+        if(state.vain >= 2)
+        {
+            state.isVain = true
+            return change(this.tier, state.sharp)
+        }
+        if(this.scale > 0.49)
+            change(this.tier, Math.max(0.45, this.scale - 0.15))
+    }
+
     // Called every frame with the real time between two frames
     follow(delta)
     {
@@ -279,6 +323,7 @@ export class Quality
         const { length } = state.deltas
         const frame = state.deltas.sort((a, b) => a - b)[Math.floor(length * 0.6)]
         const gaps = state.deltas
+        this.frame = frame
         state.deltas = []
         const isSettling = state.age < SETTLE.time
         const change = (tier, scale) =>
@@ -288,6 +333,9 @@ export class Quality
             state.wait = 0.6
             this.set(tier, scale)
         }
+
+        if(this.target && frame > (this.rhythm || this.period || 1 / 60) * 1.12)
+            return this.hold(frame, state, change)
 
         // Fast screens: 84 images, then 110, then 95 feels worse than an even number. First a bit less sharp, then fewer images.
         const rhythm = this.rhythm || this.period

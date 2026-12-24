@@ -109,18 +109,21 @@ export class Party
                     <div class="more"><button class="private">Private room</button><form class="by-number"><input name="room" inputmode="numeric" pattern="[1-9][0-9]{4}" maxlength="5" placeholder="Friend's number" aria-label="Number of a friend's room"><button type="submit">Join</button></form></div>
                     <p class="error" role="alert"></p>
                     <ul class="list"></ul>
-                    <div class="play"><div><strong>Crown Chase</strong><span>Try it now against computer riders</span></div><button data-game="crown">Play</button></div>
-                    <div class="play"><div><strong>Tokyo drag race</strong><span>One button, 360 metres</span></div><button data-game="drag">Race</button></div>
+                    <div class="games">
+                        <div class="play"><div><strong>Crown Chase</strong><span>Try it now against computer riders</span></div><button data-game="crown">Play</button></div>
+                        <div class="play"><div><strong>Tokyo drag race</strong><span>One button, 360 metres</span></div><button data-game="drag">Race</button></div>
+                    </div>
                     <p class="note">Riders in your room see your name and where you are. The devices connect directly, so another rider's device can see your internet address.</p>
                 </div>
                 <div class="in">
-                    <div class="room"><canvas class="qr" role="img" aria-label="QR code to join this room"></canvas><div><p class="kind"></p><p class="number"></p><button class="copy">Copy the link</button></div></div>
+                    <div class="room"><canvas class="qr" role="img" aria-label="QR code to join this room"></canvas><div><p class="kind"></p><p class="number"></p><div class="more"><button class="copy">Copy the link</button><button class="leave">Leave the room</button></div></div></div>
                     <p class="hint">Friends scan the code, or type the number.</p>
                     <ul class="list"></ul>
-                    <div class="play"><div><strong>Crown Chase</strong><span>Keep the crown for 40 seconds while all hunt you</span></div><button data-game="crown" class="is-main">Play</button></div>
-                    <div class="play"><div><strong>Tokyo drag race</strong><span>Start at green, change gear at the right moment</span></div><button data-game="drag" class="is-main">Race</button></div>
-                    <div class="play"><div><strong>Canyon race</strong><span>First around the fire canyon</span></div><button class="race">Race</button></div>
-                    <div class="more"><button class="leave">Leave the room</button></div>
+                    <div class="games">
+                        <div class="play"><div><strong>Crown Chase</strong><span>Keep the crown for 40 seconds while all hunt you</span></div><button data-game="crown" class="is-main">Play</button></div>
+                        <div class="play"><div><strong>Tokyo drag race</strong><span>Start at green, change gear at the right moment</span></div><button data-game="drag" class="is-main">Race</button></div>
+                        <div class="play"><div><strong>Canyon race</strong><span>First around the fire canyon</span></div><button class="race">Race</button></div>
+                    </div>
                 </div>
             </div>
             <div class="emojis" aria-label="Send an emoji">${EMOJIS.map((emoji, i) => `<button data-emoji="${i}" aria-label="Send ${emoji}">${emoji}</button>`).join('')}</div>`

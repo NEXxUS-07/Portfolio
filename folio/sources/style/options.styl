@@ -36,3 +36,74 @@
         align-items center
         justify-content center
         width 100%
+
+    .js-rate-toggle
+        touch-action pan-y
+
+    // A finger leaves the hint open, on top of the row above
+    html.is-mode-touch & .tooltip
+        display none
+
+    // Phones held upright
+    @media only screen and (max-width 520px)
+        table
+            border-spacing 0 6px
+
+            td:first-child
+                padding-right 18px
+
+        .button
+            height 42px
+
+    // Phones held sideways: everything fits without scrolling
+    @media only screen and (orientation landscape) and (max-height 500px)
+        .content-inner
+            zoom 1
+            padding 12px 16px 16px
+
+        .title
+            display none
+
+        table,
+        tr,
+        td
+            display block
+
+        table
+            width 100%
+
+        tbody
+            display grid
+            grid-template-columns repeat(2, minmax(0, 1fr))
+            gap 8px 18px
+
+            @media only screen and (max-width 620px)
+                grid-template-columns minmax(0, 1fr)
+
+        tr
+            display flex
+            align-items center
+            justify-content space-between
+            gap 8px
+
+        table td,
+        table td:first-child
+            padding 0
+            font-size 14px
+
+        td:last-child
+            flex 0 1 122px
+            min-width 0
+
+        .button
+            box-sizing border-box
+            min-width 0
+            height 34px
+            padding 0 4px
+            font-size 14px
+            white-space nowrap
+
+        .audio-toggle img
+            width 20px
+            height 19px
+

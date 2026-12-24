@@ -1,4 +1,5 @@
 import { Game } from './Game.js'
+import { Quality } from './Quality.js'
 import { Ghosts } from './World/Ghosts.js'
 
 export class Options
@@ -42,12 +43,49 @@ export class Options
         element.addEventListener('click', () => { quality.choose(1 - quality.tier) })
         quality.events.on('change', update)
 
-        // Images per second
-        const rate = this.element.querySelector('.js-rate-toggle')
-        const rateText = rate.querySelector('span')
-        const updateRate = () => { rateText.textContent = quality.isCalm ? 'Up to 60' : `Automatic (${quality.isSteady ? 30 : quality.rate})` }
+        // Images per second: a tap or a swipe goes to the next choice, a swipe to the right goes back
+        const button = this.element.querySelector('.js-rate-toggle')
+        const rateText = button.querySelector('span')
+        const tooltip = button.querySelector('.js-tooltip')
+        const updateRate = () =>
+        {
+            const { target, hertz, rate, frame, rhythm, period } = quality
+            const real = quality.isSteady ? 30 : rate
+            const isShort = frame > (rhythm || period) * 1.2
+            // What the screen really shows, when it is something else
+            rateText.textContent = !target ? `Auto (${real})` : Math.abs(rate - target) > 2 ? `${target} (${rate})` : `${target}`
+            if(!target)
+                tooltip.textContent = 'Follows your screen and your device'
+            else if(isShort)
+                tooltip.textContent = `This device reaches about ${Math.round(1 / frame)} here. Auto is smoother`
+            else if(target > hertz * 1.05)
+                tooltip.textContent = `Your screen shows ${hertz} at most`
+            else
+                tooltip.textContent = 'Held. If needed the picture gets less sharp'
+        }
+        const move = (step) =>
+        {
+            const { RATES } = Quality
+            quality.chooseRate(RATES[(RATES.indexOf(quality.target) + step + RATES.length) % RATES.length])
+        }
+        let start = null, isSwiped = false
+        button.addEventListener('pointerdown', (event) => { start = event.clientX; isSwiped = false })
+        button.addEventListener('pointerup', (event) =>
+        {
+            const distance = event.clientX - (start ?? event.clientX)
+            if(Math.abs(distance) > 24)
+            {
+                isSwiped = true
+                move(distance < 0 ? 1 : - 1)
+            }
+        })
+        button.addEventListener('click', () =>
+        {
+            if(!isSwiped)
+                move(1)
+            isSwiped = false
+        })
         updateRate()
-        rate.addEventListener('click', () => { quality.toggleCalm() })
         quality.events.on('change', updateRate)
         this.game.menu.items.get('options').events.on('open', updateRate)
     }
