@@ -2,7 +2,7 @@ import { Events } from './Events.js'
 import { Game } from './Game.js'
 
 const KEY = 'ride-friends', NAME_KEY = 'ride-party'
-const PAUSE = 8        // Seconds between two looks, only with friends or in a room
+const PAUSE = 5        // Seconds between two looks, only with friends or in a room
 export const GAMES = { '': 'Just ride', moto: 'Motocross', crown: 'Crown Chase', drag: 'Drag race', trail: 'Off-road' }
 
 const post = async (op, body) =>
@@ -121,7 +121,7 @@ export class Friends
             this.hasLooked = true
             const isNew = before && this.list.find(({ id }) => !before.has(id))
             if(isNew && this.game.party)
-                this.game.party.tell(`${isNew.n} is your friend now`, 'You can invite each other')
+                this.game.party.tell(`${isNew.n} is your friend now`, 'Invite each other any time')
             this.events.trigger('change')
             this.show(calls)
         }
@@ -155,7 +155,7 @@ export class Friends
         else
         {
             this.shown.add(ask.id)
-            party.invite(`${ask.n} wants to save you as a friend`, 'Accept', () => { this.answer(ask.id, true).catch(() => {}) }, 15)
+            party.invite(`${ask.n} wants to be your friend`, 'Accept', () => { this.answer(ask.id, true).catch(() => {}) }, 15)
         }
     }
 
@@ -163,6 +163,7 @@ export class Friends
     {
         const { result } = await this.ask('add', { player, me: this.game.party.link.me?.id })
         this.asked.add(player)
+        this.poke()
         this.look()
         return result
     }
@@ -172,12 +173,21 @@ export class Friends
         await this.ask('answer', { friend, accept })
         this.asks = this.asks.filter(({ id }) => id !== friend)
         await this.look()
+        this.poke()
         this.events.trigger('change')
+    }
+
+    // Who rides in the same room looks at once, without waiting for the next turn
+    poke()
+    {
+        const { party } = this.game
+        party?.isOn && party.link.say({ e: 'friend' })
     }
 
     async remove(friend)
     {
         await this.ask('remove', { friend })
+        this.poke()
         this.forget(friend)
     }
 

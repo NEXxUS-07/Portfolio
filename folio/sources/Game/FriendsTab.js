@@ -38,10 +38,7 @@ export class FriendsTab
         party.show()
         party.setTab(friend ? 'friends' : 'ride')
         if(friend)
-        {
-            party.friendsList.open = friend
-            party.friendsList.refresh()
-        }
+            party.friendsList.run(() => party.friendsList.call(friend))
     }
 
     async run(action)
@@ -96,8 +93,9 @@ export class FriendsTab
                 this.getButton('Accept', () => this.run(() => friends.answer(id, true)), 'is-main'),
                 this.getButton('No', () => this.run(() => friends.answer(id, false)))
             ])),
-            ...friends.list.map(({ id, n, isOnline, player, t }) =>
+            ...friends.list.map((friend) =>
             {
+                const { id, n, isOnline, player, t } = friend
                 const remove = this.getButton('Delete', () =>
                 {
                     // Two taps: the first may be a slip
@@ -117,7 +115,7 @@ export class FriendsTab
                     })
                 })
                 remove.setAttribute('aria-label', `Delete ${n} from your friends`)
-                const row = this.getRow(n, player ? 'Riding with others' : isOnline ? 'Online' : getAge(t), isOnline, [ this.getButton('Invite', () => { this.goRide(id) }, 'is-main'), remove ])
+                const row = this.getRow(n, player ? 'Riding with others' : isOnline ? 'Online' : getAge(t), isOnline, [ this.getButton('Invite', () => { this.goRide(friend) }, 'is-main'), remove ])
                 return row
             })
         )

@@ -126,7 +126,7 @@ export class Party
                     <p class="error" role="alert"></p>
                     <ul class="list"></ul>
                     <div class="games">
-                        <div class="play"><div><strong>Off-road</strong><span>NEXX Peak or the Amazon, car or bike</span></div><button data-game="trail">Drive</button></div>
+                        <div class="play"><div><strong>Off-road</strong><span>NEXX Peak or the Amazon, four cars</span></div><button data-game="trail">Drive</button></div>
                         <div class="play"><div><strong>Endless Canyon</strong><span>Beat the list of your friends</span></div><button data-world-game="canyon">Ride</button></div>
                         <div class="play"><div><strong>Motocross Championship</strong><span>Six tracks, five rivals, one cup</span></div><button data-game="moto">Race</button></div>
                         <div class="play"><div><strong>Crown Chase</strong><span>Try it now against computer riders</span></div><button data-game="crown">Play</button></div>
@@ -442,8 +442,13 @@ export class Party
         this.riders.set(id, rider)
         new Warmup().draw([ mesh, rider.label, rider.emoji.label ])
         mesh.visible = rider.label.visible = rider.emoji.label.visible = false
-        if(!isQuiet)
-            this.tell(`${name} is here`, 'You ride together now', 2.5)
+        // Once for all who come at the same time
+        if(!isQuiet && !this.game.isPanelOpen && !this.element.classList.contains('is-open'))
+        {
+            this.arrived = [ ...this.arrived ?? [], name ]
+            clearTimeout(this.arrivalTimer)
+            this.arrivalTimer = setTimeout(() => { this.tell(this.arrived.length > 1 ? `${this.arrived.length} riders are here` : `${this.arrived[0]} is here`, 'You ride together now', 2.5); this.arrived = [] }, 1200)
+        }
     }
 
     // Dark and square like the panels, with the colour of the bike
@@ -697,8 +702,6 @@ export class Party
             texture.needsUpdate = true
             rider.emojiTime = 3
             audio.groups.get('click')?.play()
-            if(rider.position.distanceTo(this.game.player.position) > 40)
-                this.tell(`${peer.name} ${EMOJIS[message.i]}`, 'From far away', 2)
         }
         else if(message.e === 'honk')
         {
@@ -722,13 +725,21 @@ export class Party
             const since = performance.now(), seed = Number.isInteger(message.r) ? message.r : 1
             const map = Object.hasOwn(MAPS, message.m) ? message.m : 'peak', stage = [ 0, 1, 2, 3, 4 ].includes(message.s) ? message.s : 4
             const { trail } = this.game.world
-            this.invite(`${peer.name}: ${MAPS[map].title}, ${MAPS[map].stages[stage]?.name ?? 'whole trail'}`, 'Race!', () => { trail.start({ map, stage, vehicle: trail.records.choice.vehicle, lane: 1 + [ ...this.link.peers.keys() ].indexOf(peer.id) % 6, isTogether: true, wait: WAIT[map] - (performance.now() - since) / 1000, seed }) })
+            const join = () => { trail.start({ map, stage, lane: 1 + [ ...this.link.peers.keys() ].indexOf(peer.id) % 6, isNight: message.n === 1, isTogether: true, wait: WAIT[map] - (performance.now() - since) / 1000, seed }) }
+            // Choosing a car for it: comes along at once
+            if(this.onTrail?.(join))
+                return
+            this.invite(`${peer.name}: ${MAPS[map].title}, ${MAPS[map].stages[stage]?.name ?? 'whole trail'}`, 'Drive!', join)
         }
         else if(message.e === 'trail-done' && Number.isFinite(message.t) && message.t > 5 && message.t < 3600)
         {
             rider.trailTime = message.t
             this.tell(`${peer.name} is at the finish`, `${Math.floor(message.t / 60)}:${(message.t % 60).toFixed(1).padStart(4, '0')}`, 3)
         }
+        else if(message.e === 'friend')
+            this.game.friends.look()
+        else if(message.e === 'tow')
+            this.game.world.trail.kit.rope.hear(rider, message)
         else if(message.e === 'cheers')
         {
             this.game.world.trail.station.lift()
@@ -772,7 +783,7 @@ export class Party
         if(name === 'trail')
         {
             this.hide()
-            return import('../World/OffroadPanel.js').then(({ OffroadPanel }) => { OffroadPanel.show() })
+            return import('../World/OffroadPanel.js').then(({ OffroadPanel }) => { OffroadPanel.show(null, true) })
         }
         if(this.game.worlds.current?.item.name === name || name === 'moto' && this.moto.world)
             return this.hide()
@@ -785,14 +796,14 @@ export class Party
     }
 
     // The off-road game, see World/OffroadPanel.js. Who is in the room is asked to come
-    startTrail({ map, stage, vehicle })
+    startTrail({ map, stage, isNight })
     {
         const isTogether = [ ...this.link.peers.values() ].some(peer => peer.isOpen)
         const seed = Math.floor(Math.random() * 1e9)
-        if(!this.game.world.trail.start({ map, stage, vehicle, isTogether, wait: WAIT[map], seed }))
+        if(!this.game.world.trail.start({ map, stage, isNight, isTogether, wait: WAIT[map], seed }))
             return false
         if(isTogether)
-            this.link.say({ e: 'trail-invite', r: seed, m: map, s: stage })
+            this.link.say({ e: 'trail-invite', r: seed, m: map, s: stage, n: isNight ? 1 : 0 })
         return true
     }
 

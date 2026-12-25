@@ -474,6 +474,10 @@ export class PhysicsVehicle
         const overflowSpeed = Math.max(0, this.speed - topSpeed)
         let engineForce = ((ground.isOffroad ? ground.gas : this.game.player.accelerating * (1 + this.game.player.boosting * this.boostMultiplier))) * this.engineForceAmplitude * ground.power / (1 + overflowSpeed) * this.game.ticker.deltaScaled
 
+        // The rear wheels are locked, and slide
+        if(this.handbrake)
+            engineForce = 0
+
         // Under a thumb it pulls back harder
         if(this.game.player.isBacking)
             engineForce *= 1.5
@@ -580,7 +584,8 @@ export class PhysicsVehicle
         for(let i = 0; i < 4; i++)
         {
             // The front brake lets go while the rear wheel is up
-            this.controller.setWheelBrake(i, i < 2 && this.game.player.braking && !items[2].inContact && !items[3].inContact ? brake * 0.1 : brake)
+            const isHeld = this.handbrake && (i > 1 || this.xzSpeed < 1.2)
+            this.controller.setWheelBrake(i, isHeld ? this.brakeAmplitude * 1.6 * this.game.ticker.deltaScaled : i < 2 && this.game.player.braking && !items[2].inContact && !items[3].inContact ? brake * 0.1 : brake)
             this.controller.setWheelEngineForce(i, weight > 0.01 ? items[i].inContact ? engineForce * Math.min(3, this.loads[i] / weight * 4) : 0 : engineForce)
             this.controller.setWheelSuspensionRestLength(i, this.suspensionsHeights[this.game.player.suspensions[i]] + (this.rise ?? 0))
             this.controller.setWheelSuspensionStiffness(i, this.suspensionsStiffness[this.game.player.suspensions[i]] * (this.spring ?? 1))
@@ -593,7 +598,7 @@ export class PhysicsVehicle
                 const onIce = groundObject.parent() === this.game.world.waterSurface.ice.physical.body
                 const iceFriction = lerp(this.wheels.settings.frictionSlip, 0.04, this.game.world.waterSurface.iceRatio.value)
 
-                this.controller.setWheelFrictionSlip(i, onIce ? iceFriction : this.wheels.settings.frictionSlip * ground.grip * (i < 2 ? 1 - ground.loose * 0.08 : this.rearGrip))
+                this.controller.setWheelFrictionSlip(i, onIce ? iceFriction : this.wheels.settings.frictionSlip * ground.grip * (i < 2 ? 1 - ground.loose * 0.08 : this.rearGrip * (this.handbrake && this.xzSpeed > 2 ? 0.45 : 1)))
             }
         }
 

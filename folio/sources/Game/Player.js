@@ -246,6 +246,10 @@ export class Player
             if(this.state !== Player.STATE_DEFAULT)
                 return
 
+            // A car doesn't jump: the same key is its handbrake
+            if(this.game.physicalVehicle.isTruck)
+                return void this.suspensions.fill('low')
+
             // Jump again in the air: a trick
             if(this.game.inputs.actions.get('suspensions').active && this.game.stunts?.startFromJump())
                 return
@@ -297,7 +301,7 @@ export class Player
         let nippleJumpTimeout = null
         const jump = (isStick = false) =>
         {
-            if(this.game.stunts?.startFromJump())
+            if(this.game.physicalVehicle.isTruck || this.game.stunts?.startFromJump())
                 return
             if(isStick !== true)
                 this.game.inputs.nipple.jump()

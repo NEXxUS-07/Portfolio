@@ -38,6 +38,7 @@ export class Lighting
         }
 
         this.setBeam()
+        this.setLamps()
         this.setNodes()
         this.setLight()
         this.updateShadow()
@@ -98,6 +99,21 @@ export class Lighting
         const spot = across.div(distance.mul(0.1).add(0.8)).oneMinus().clamp(0, 1)
         const reach = distance.div(72).oneMinus().clamp(0, 1).mul(distance.smoothstep(3, 7))
         this.beamNode = vec3(1, 0.8, 0.46).mul(spot.mul(spot.oneMinus().add(1)).mul(reach).mul(this.beamPower))
+    }
+
+    // The lamps of the car: wide and yellow for the fog, or narrow and far. On everything in front of it, like the beams above
+    setLamps()
+    {
+        this.lampPosition = uniform(new THREE.Vector3())
+        this.lampDirection = uniform(new THREE.Vector3(1, 0, 0))
+        this.lampWide = uniform(1)
+        this.lampPower = uniform(0)
+        const from = positionWorld.sub(this.lampPosition)
+        const distance = from.length().max(0.01)
+        const across = from.dot(this.lampDirection).div(distance)
+        const spot = across.smoothstep(mix(0.9, 0.5, this.lampWide), mix(0.99, 0.95, this.lampWide))
+        const reach = distance.div(mix(58, 24, this.lampWide)).oneMinus().clamp(0, 1)
+        this.beamNode = this.beamNode.add(mix(vec3(1, 0.94, 0.8), vec3(1, 0.74, 0.34), this.lampWide).mul(spot.mul(reach).mul(reach).mul(this.lampPower)))
     }
 
     setNodes()

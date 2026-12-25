@@ -5,6 +5,7 @@ import { Events } from './Events.js'
 import { clamp, lerp } from './utilities/maths.js'
 
 const STORAGE_KEY = 'ride-camera'
+const SEAT = { x: 0.78, y: 0.86 }       // Of the view over the bonnet, from the middle of the physics
 const wrap = (angle) => Math.atan2(Math.sin(angle), Math.cos(angle))
 
 /**
@@ -37,6 +38,12 @@ export class Chase
         this.arrival = 0        // After a change of place the camera comes closer, 1 to 0
         this.push = 0           // Speed: the view opens, 0 to 1 and a bit more
         this.kick = { value: 0, speed: 0 }          // A landing goes through the camera
+        this.isFront = false    // Over the bonnet of a car
+        this.front = 0
+        this.look = { yaw: 0, pitch: 0, rest: 0, touch: null }      // Turned by hand, all the way around
+        this.seat = new THREE.Vector3()
+        this.seatTurn = new THREE.Quaternion()
+        this.seatLook = new THREE.Quaternion()
         this.low = 0            // Ducks under what is above: start gantry, arches
 
         this.choice = { race: true, ride: true }
@@ -46,6 +53,76 @@ export class Chase
         this.game.inputs.events.on('camera', (action) => { if(action.active) this.toggle() })
         this.game.inputs.addActions([ { name: 'drone', categories: [ 'wandering', 'racing' ], keys: [ 'Keyboard.KeyV' ] } ])
         this.game.inputs.events.on('drone', (action) => { if(action.active) this.toggleDrone() })
+        this.setLook()
+    }
+
+    // Drag to look around: the mouse anywhere, a finger that doesn't steer, or the right stick of a gamepad
+    setLook()
+    {
+        const element = this.game.canvasElement, { look } = this
+        const turn = (x, y) =>
+        {
+            const speed = 4.2 / Math.min(innerWidth, innerHeight)
+            look.yaw = wrap(look.yaw - x * speed)
+            look.pitch = clamp(look.pitch - y * speed * 0.6, - 0.75, 0.6)
+            look.rest = 2.2
+        }
+        let mouse = null
+        element.addEventListener('mousedown', (event) => { if(this.active && event.button === 0) mouse = { x: event.clientX, y: event.clientY, isOn: false } })
+        addEventListener('mousemove', (event) =>
+        {
+            if(!mouse)
+                return
+            const x = event.clientX - mouse.x, y = event.clientY - mouse.y
+            // A click is not a drag
+            if(!mouse.isOn && Math.hypot(x, y) < 5)
+                return
+            Object.assign(mouse, { x: event.clientX, y: event.clientY, isOn: true })
+            if(!this.game.controls?.isMouse)
+                turn(x, y)
+        })
+        addEventListener('mouseup', () => { mouse = null })
+
+        element.addEventListener('touchstart', (event) =>
+        {
+            // The first finger may be the one that steers
+            const { stick, controls } = this.game, isStick = !controls.isButtons && !controls.isSlider
+            const touch = [ ...event.changedTouches ].find(({ identifier }) => !isStick || stick.active && stick.identifier !== identifier)
+            if(this.active && touch && !look.touch)
+                look.touch = { id: touch.identifier, x: touch.clientX, y: touch.clientY }
+        }, { passive: true })
+        element.addEventListener('touchmove', (event) =>
+        {
+            const touch = look.touch && [ ...event.changedTouches ].find(({ identifier }) => identifier === look.touch.id)
+            if(!touch)
+                return
+            turn(touch.clientX - look.touch.x, touch.clientY - look.touch.y)
+            look.touch.x = touch.clientX
+            look.touch.y = touch.clientY
+        }, { passive: true })
+        for(const type of [ 'touchend', 'touchcancel' ])
+            element.addEventListener(type, (event) => { if([ ...event.changedTouches ].some(({ identifier }) => identifier === look.touch?.id)) look.touch = null })
+        this.turnLook = turn
+        this.isDragging = () => !!mouse?.isOn || !!look.touch
+    }
+
+    // Goes back behind the rider while riding on, stays while standing
+    updateLook(delta)
+    {
+        const { look } = this, { right } = this.game.inputs.gamepad.joysticks
+        if(right.active)
+            this.turnLook(right.safeX * delta * 420, right.safeY * delta * 300)
+        if(this.isDragging())
+            return
+        look.rest = Math.max(0, look.rest - delta)
+        if(look.rest === 0 && (this.game.physicalVehicle?.xzSpeed ?? 0) > 1.2 && (look.yaw || look.pitch))
+        {
+            const keep = Math.exp(- delta * 2.6)
+            look.yaw *= keep
+            look.pitch *= keep
+            if(Math.abs(look.yaw) + Math.abs(look.pitch) < 0.002)
+                look.yaw = look.pitch = 0
+        }
     }
 
     get isRacing()
@@ -57,6 +134,14 @@ export class Chase
     toggle()
     {
         const key = this.isRacing ? 'race' : 'ride'
+        // In a car: behind it, or over the bonnet
+        if(this.game.physicalVehicle?.isTruck && this.active && !this.isDrone)
+        {
+            this.isFront = !this.isFront
+            this.look.yaw = this.look.pitch = 0
+            this.game.audio.groups.get('click')?.play()
+            return
+        }
         if(!this.hasLeft && !this.isRacing && !this.isDrone)
         {
             this.hasLeft = this.choice.ride = true
@@ -193,12 +278,14 @@ export class Chase
         // Hover, and look around while the bike rests
         const { delta } = this.game.ticker
         this.time += delta
+        this.updateLook(delta)
+        const { look } = this
         if(this.isDrone && !this.reduced && vehicle?.xzSpeed < 1)
             this.orbit = wrap(this.orbit + delta * 0.22)
         else
             this.orbit *= Math.exp(- delta * 1.6)
 
-        this.theta = spherical.theta + (this.turn + (this.orbit + Math.sin(this.time * 0.5) * 0.05) * this.drone) * p
+        this.theta = spherical.theta + (this.turn + look.yaw + (this.orbit + Math.sin(this.time * 0.5) * 0.05) * this.drone) * p
         if(p === 0)
         {
             // Not inside the mountain
@@ -212,10 +299,10 @@ export class Chase
         const wide = vehicle?.isTruck ? 1.14 : 1
         const radius = lerp(lerp(12, 7, zoom) * wide, lerp(22, 14, zoom) + Math.sin(this.time * 0.8) * 0.5, this.drone)
         const ahead = lerp(2.5, 4, this.drone) * p
-        const phi = lerp(this.phi, Math.PI * 0.21, this.drone)
+        const phi = clamp(lerp(this.phi, Math.PI * 0.21, this.drone) + look.pitch, 0.35, 1.62)
         this.target.copy(focus)
-        this.target.x -= Math.sin(this.yaw + this.orbit) * ahead
-        this.target.z -= Math.cos(this.yaw + this.orbit) * ahead
+        this.target.x -= Math.sin(this.yaw + this.orbit + look.yaw) * ahead
+        this.target.z -= Math.cos(this.yaw + this.orbit + look.yaw) * ahead
         this.target.y = lerp(focus.y, this.height + 1.3, p)
 
         this.offset.setFromSphericalCoords(lerp(spherical.radius.current, radius + ahead, p), lerp(spherical.phi, phi, p), this.theta)
@@ -249,6 +336,27 @@ export class Chase
         camera.position.y = Math.max(camera.position.y, Math.max(ground, this.game.water?.surfaceElevation ?? 0) + 0.9)
         camera.rotation.set(0, 0, 0)
         camera.lookAt(this.target)
+        this.applyFront(camera, vehicle, delta)
+    }
+
+    // A seat over the bonnet: the car rolls and pitches below, and the head follows softly
+    applyFront(camera, vehicle, delta)
+    {
+        const wanted = this.isFront && vehicle?.isTruck && !this.isDrone && this.active ? 1 : 0
+        this.front = this.reduced_ ? wanted : clamp(this.front + Math.sign(wanted - this.front) * delta * 3, 0, 1)
+        if(this.front === 0)
+            return
+        const k = this.front * this.front * (3 - 2 * this.front), { look, seat, seatTurn, seatLook } = this
+        // The physics looks along x, the camera along -z
+        seatLook.setFromEuler(this.seatEuler ??= new THREE.Euler(0, - Math.PI / 2, 0))
+        const turn = (this.seatGoal ??= new THREE.Quaternion()).copy(vehicle.quaternion).multiply(seatLook)
+        this.front < 0.05 ? seatTurn.copy(turn) : seatTurn.slerp(turn, 1 - Math.exp(- delta * 11))
+        seatLook.setFromEuler((this.headEuler ??= new THREE.Euler(0, 0, 0, 'YXZ')).set(clamp(look.pitch * - 1 - 0.07, - 0.7, 0.6), look.yaw, 0))
+        turn.copy(seatTurn).multiply(seatLook)
+        seat.set(SEAT.x, SEAT.y + this.kick.value * 0.4, 0).applyQuaternion(vehicle.quaternion).add(vehicle.position)
+        camera.position.lerp(seat, k)
+        camera.quaternion.slerp(turn, k)
+        camera.updateMatrixWorld()
     }
 
     // Everything drawn around the view goes in front of the rider

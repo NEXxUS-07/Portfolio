@@ -11,6 +11,8 @@ import { SummitStation } from './SummitStation.js'
 import peakData from '../../data/trail.json'
 import { CARS, GROUNDS, KINDS, MAPS, VEHICLES } from '../../data/offroad.js'
 import { Truck } from './Truck.js'
+import { TrailGates } from './TrailGates.js'
+import { CarKit } from './CarKit.js'
 import { RideChoice } from './RideChoice.js'
 import { withTint } from '../Worlds/Worlds.js'
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'
@@ -20,6 +22,7 @@ const STORAGE_KEY = 'ride-trail-2'      // The first trail was much easier, its 
 const STEP = 3                          // Metres from one point of the trail to the next
 const FUEL = 0.0098                     // Of the tank, every second at full throttle
 const TOWS = { stage: 1, whole: 3 }
+const LOW_FUEL = 0.25, CANS = 2, CAN = 0.45   // Spare fuel on the roof: offered only when the tank is nearly empty
 const REST = 1.8                        // Seconds to stand still at a cache
 const REACH = 22                        // Metres of rope
 const LOW = 7, HIGH = 30                // Tyre pressure
@@ -49,6 +52,8 @@ export class Trail
         this.isLow = this.isLocked = false
         this.fuel = 1
         this.damage = 0
+        this.isDark = false       // Chosen: with the lamps on
+        this.dark = 0
         this.gas = this.dig = 0
         this.winch = { target: new THREE.Vector3(), isOn: false, charge: 1 }
         this.velocity = new THREE.Vector3()
@@ -63,8 +68,8 @@ export class Trail
             for(const map of [ 'peak', 'amazon' ])
                 for(const name in this.records[map])
                     this.records[map][name] = name === 'stars' || name === 'times' ? this.records[map][name].map((_, i) => clamp(Number(saved[map]?.[name]?.[i]) || 0, 0, name === 'stars' ? 3 : 1e5)) : Math.max(0, Number(saved[map]?.[name]) || 0)
-            const { map, vehicle, stage, car, paint } = saved.choice ?? {}
-            this.records.choice = { map: MAPS[map] ? map : 'peak', vehicle: VEHICLES[vehicle] ? vehicle : 'truck', stage: [ 0, 1, 2, 3, 4 ].includes(stage) ? stage : 0, car: CARS[car] ? car : 'ridge', paint: PAINTS[paint] ? paint : 0 }
+            const { map, stage, car, paint } = saved.choice ?? {}
+            this.records.choice = { map: MAPS[map] ? map : 'peak', vehicle: 'truck', isNight: saved.choice?.isNight === true, stage: [ 0, 1, 2, 3, 4 ].includes(stage) ? stage : 0, car: CARS[car] ? car : 'ridge', paint: PAINTS[paint] ? paint : 0 }
         }
         catch(error) {}
 
@@ -72,6 +77,8 @@ export class Trail
         this.setBoards()
         this.setRope()
         this.truck = new Truck()
+        this.kit = new CarKit(this)
+        this.gates = new TrailGates(this)
         this.choice = new RideChoice(this)
         this.hazards = new Hazards(this)
         this.station = new SummitStation(this)
@@ -115,7 +122,7 @@ export class Trail
         this.game.world.biomes.addItems([
             { type: 'sign', x: 147.5, z: - 38.6, rotation: 2.8, title: 'Climb NEXX Peak', action },
             { type: 'sign', x: 326, z: - 36, rotation: - 2.9, title: 'To the Amazon', action: () => { import('./OffroadPanel.js').then(({ OffroadPanel }) => { OffroadPanel.show('amazon') }) } },
-            { type: 'trailBoard', x: 155.5, z: - 38.2, rotation: Math.PI, title: 'NEXX Peak', image: '/world/ui/map/trail.webp', text: 'Two kilometres to the summit in four stages: mud holes, rock steps, side slopes, two bridges, snow and ice. Take the car or the bike. Soft tyres for the mud, low gear and diff lock for the steep parts, the winch when nothing else helps. Stop at the fuel caches: only they keep your way.' }
+            { type: 'trailBoard', x: 155.5, z: - 38.2, rotation: Math.PI, title: 'NEXX Peak', image: '/world/ui/map/trail.webp', text: 'Two kilometres to the summit in four stages: mud holes, rock steps, side slopes, two bridges, snow and ice. Choose one of four cars. Soft tyres for the mud, low gear and diff lock for the steep parts, the winch when nothing else helps. Stop at the fuel caches: only they keep your way.' }
         ])
     }
 
@@ -140,7 +147,7 @@ export class Trail
 
     setRope()
     {
-        const geometry = part(new THREE.BoxGeometry(1, 0.07, 0.07), '#ffb02e', [ 0.5, 0, 0 ])
+        const geometry = part(new THREE.CylinderGeometry(0.035, 0.035, 1, 6), '#e0301e', [ 0.5, 0, 0 ], [ 0, 0, Math.PI / 2 ])
         geometry.setAttribute('tint', new THREE.Float32BufferAttribute(new Float32Array(geometry.attributes.position.count * 3).fill(1.4), 3))
         this.rope = new THREE.Mesh(geometry, this.game.world.biomes.material)
         this.rope.receiveShadow = true
@@ -173,6 +180,7 @@ export class Trail
         hud.close.addEventListener('click', () => { hud.close.blur(); this.stop() })
         hud.gearButton.addEventListener('pointerdown', (event) => { event.preventDefault(); this.changeGear() })
         hud.winchButton.addEventListener('pointerdown', (event) => { event.preventDefault(); this.pull() })
+        hud.fuelButton.addEventListener('pointerdown', (event) => { event.preventDefault(); this.refuel() })
         hud.lockButton.addEventListener('pointerdown', (event) => { event.preventDefault(); this.changeLock() })
         const slide = (event) =>
         {
@@ -182,7 +190,7 @@ export class Trail
         hud.slider.addEventListener('pointerdown', (event) => { event.preventDefault(); hud.slider.setPointerCapture(event.pointerId); slide(event) })
         hud.slider.addEventListener('pointermove', (event) => { if(hud.slider.hasPointerCapture(event.pointerId)) slide(event) })
         // Not for the camera nor the stick below
-        for(const child of [ hud.panel, hud.gearButton, hud.lockButton, hud.winchButton, hud.close ])
+        for(const child of [ hud.panel, hud.fuelButton, hud.gearButton, hud.lockButton, hud.winchButton, hud.close ])
             for(const type of [ 'pointerdown', 'touchstart', 'wheel' ])
                 child.addEventListener(type, (event) => { event.stopPropagation() }, { passive: true })
     }
@@ -194,12 +202,14 @@ export class Trail
             { name: 'winch', categories: [ 'wandering', 'racing' ], keys: [ 'Keyboard.KeyZ' ] },
             { name: 'gear', categories: [ 'wandering', 'racing' ], keys: [ 'Keyboard.KeyU' ] },
             { name: 'lock', categories: [ 'wandering', 'racing' ], keys: [ 'Keyboard.KeyX' ] },
+            { name: 'refuel', categories: [ 'wandering', 'racing' ], keys: [ 'Keyboard.KeyK' ] },
             { name: 'softer', categories: [ 'wandering', 'racing' ], keys: [ 'Keyboard.Comma' ] },
             { name: 'harder', categories: [ 'wandering', 'racing' ], keys: [ 'Keyboard.Period' ] }
         ])
         inputs.events.on('winch', (action) => { if(action.active) this.pull() })
         inputs.events.on('gear', (action) => { if(action.active && this.run) this.changeGear() })
         inputs.events.on('lock', (action) => { if(action.active && this.run) this.changeLock() })
+        inputs.events.on('refuel', (action) => { if(action.active) this.refuel() })
         inputs.events.on('softer', (action) => { if(action.active && this.run) this.setPsi(this.goal - 3) })
         inputs.events.on('harder', (action) => { if(action.active && this.run) this.setPsi(this.goal + 3) })
     }
@@ -271,6 +281,45 @@ export class Trail
         this.click()
     }
 
+    get needsFuel()
+    {
+        const { run } = this
+        return run?.state === 'running' && run.cans > 0 && run.pour === 0 && this.fuel < LOW_FUEL
+    }
+
+    // One of the two spare cans, poured within a second
+    refuel()
+    {
+        const { run } = this
+        if(!this.needsFuel)
+            return
+        run.cans--
+        run.pour = CAN
+        run.dry = 0
+        this.game.haptics?.play('land', 0.4)
+        this.game.audio.groups.get('alarm')?.play(this.game.player.position.clone())
+        this.warn(run.cans ? 'Spare fuel. One can left' : 'Spare fuel. That was the last can', 'gust')
+    }
+
+    updateFuel(delta)
+    {
+        const { run, hud } = this
+        if(run.pour > 0)
+        {
+            const amount = Math.min(run.pour, delta * CAN)
+            run.pour = run.pour - amount < 0.001 ? 0 : run.pour - amount
+            this.fuel = Math.min(1, this.fuel + amount)
+        }
+        const isOffered = this.needsFuel
+        if(hud.fuelButton.hidden === isOffered)
+        {
+            hud.fuelButton.hidden = !isOffered
+            hud.cans.textContent = run.cans
+            isOffered && this.warn('Fuel is low', 'hit')
+        }
+        hud.fuel.parentElement.classList.toggle('is-low', this.fuel < LOW_FUEL)
+    }
+
     changeLock()
     {
         if(this.run?.vehicle !== 'truck')
@@ -295,6 +344,7 @@ export class Trail
         ground.deep += (target[1] - ground.deep) * ease
         ground.isOffroad = !!run
         this.choice.update(isRace)
+        this.gates.hold()
         if(!run && vehicle.isTruck)
         {
             // Around the map: like any car
@@ -367,7 +417,7 @@ export class Trail
             this.fuel = Math.max(0, this.fuel - FUEL * thirst * delta * Math.abs(this.gas) * (this.isLow ? 1.2 : 1) * (1 + this.slip * 1.2))
     }
 
-    // Twice the speed over stones is four times the blow. Soft tyres take some of it
+    // Twice the speed over stones is four times the blow. A smooth track forgives a full throttle for some seconds. Soft tyres take some of it
     wear(delta, surface, settings)
     {
         const { run } = this
@@ -375,7 +425,7 @@ export class Trail
         const over = vehicle.xzSpeed * 2 - lerp(5, 1.75, surface.rough) * settings.safe * (this.psi < 16 ? 1.1 : 1)
         if(run.state !== 'running' || over <= 0 || surface.rough < 0.02 || vehicle.wheels.inContactCount === 0)
             return
-        run.blow = (run.blow ?? 0) + over * over * (0.2 + surface.rough) * delta * 0.03
+        run.blow = (run.blow ?? 0) + over * over * (surface.rough < 0.2 ? 0.05 : 0.2 + surface.rough) * delta * 0.03
         if(run.blow < 0.035)
             return
         this.hurt(run.blow)
@@ -426,21 +476,58 @@ export class Trail
         return run.isTogether ? [ ...this.game.party?.riders.values() ?? [] ].filter(rider => rider.isKnown && !rider.isFlying) : []
     }
 
-    pull()
+    // The ground ahead of the car, or what the finger points at: rocks, logs, trees, walls, the slope itself
+    getSurface(origin = null, way = null)
+    {
+        const { RAPIER, physics, terrain, player, physicalVehicle: vehicle } = this.game
+        const { x, y, z } = player.position
+        if(!origin)
+        {
+            const { forward } = vehicle, length = Math.hypot(forward.x, forward.z) || 1
+            origin = { x: x + forward.x / length * 3, y: y + 1.2, z: z + forward.z / length * 3 }
+            way = { x: forward.x / length, y: 0, z: forward.z / length }
+            // Up or down with the slope
+            const far = terrain.getHeight(x + way.x * 15, z + way.z * 15)
+            way.y = clamp((far + 0.1 - origin.y) / 12, - 0.9, 1.2)
+            const size = Math.hypot(1, way.y)
+            way = { x: way.x / size, y: way.y / size, z: way.z / size }
+        }
+        const flags = RAPIER.QueryFilterFlags.EXCLUDE_DYNAMIC | RAPIER.QueryFilterFlags.EXCLUDE_SENSORS
+        const hit = physics.world.castRay(new RAPIER.Ray(origin, way), 70, true, flags)
+        let far = hit?.timeOfImpact ?? 70, isGround = !hit
+        for(let t = 1; t < far; t += 0.5)
+            if(origin.y + way.y * t < terrain.getHeight(origin.x + way.x * t, origin.z + way.z * t))
+            {
+                far = t
+                isGround = true
+            }
+        const place = { x: origin.x + way.x * far, y: origin.y + way.y * far + 0.15, z: origin.z + way.z * far }
+        const away = Math.hypot(place.x - x, place.y - y, place.z - z)
+        if(!isGround)
+            isGround = Math.abs(place.y - terrain.getHeight(place.x, place.z)) < 0.35
+        return far < 70 && away > 5 && away < REACH ? { ...place, isGround } : null
+    }
+
+    pull(place = null)
     {
         const { winch, run } = this
-        if(run?.state !== 'running')
+        if(run ? run.state !== 'running' : !this.kit.isOn)
             return
         if(winch.isOn)
             return this.release()
-        const anchor = winch.anchor
+        // A tree or a rock on the way, else the ground ahead
+        const anchor = place ?? winch.anchor ?? this.getSurface()
         if(winch.charge < 0.08)
             return this.warn('The winch is hot. Let it rest', 'gust')
         if(!anchor)
             return this.warn('Nothing to hook on to', 'gust')
         winch.target.set(anchor.x, anchor.y, anchor.z)
         winch.isOn = true
-        run.winches++
+        // A stake in the ground holds less than a tree
+        winch.hold = anchor.isGround ? 0.72 : 1
+        if(run)
+            run.winches++
+        this.game.haptics?.play('land', 0.4)
         this.game.audio.groups.get('alarm')?.play(this.game.player.position.clone())
     }
 
@@ -476,7 +563,7 @@ export class Trail
         if(this.tickHook < 0)
         {
             this.tickHook = 0.2
-            winch.anchor = this.run.state === 'running' ? this.getAnchor() : null
+            winch.anchor = this.run?.state === 'running' ? this.getAnchor() : null
         }
         const place = winch.isOn ? winch.target : winch.anchor
         hook.visible = !!place && this.game.physicalVehicle.xzSpeed < 2.6
@@ -490,7 +577,7 @@ export class Trail
             winch.charge = Math.min(1, winch.charge + delta * 0.028)
             return
         }
-        const { rope: strength = 1 } = this.run.settings
+        const strength = (this.run?.settings.rope ?? CARS[this.truck.name].rope ?? 1) * (winch.hold ?? 1)
         winch.charge = Math.max(0, winch.charge - delta * 0.05 / strength)
         const { physicalVehicle: vehicle, player } = this.game
         const { body } = vehicle.chassis.physical
@@ -498,7 +585,7 @@ export class Trail
         way.copy(winch.target).sub(player.position)
         const distance = way.length()
         // Not over the edge
-        if(this.aside > 6.5 && distance < 14)
+        if(this.run && this.aside > 6.5 && distance < 14)
             return this.release()
         if(distance < 4.2 || distance > REACH + 6 || winch.charge === 0 || player.accelerating < 0)
             return this.release()
@@ -676,7 +763,7 @@ export class Trail
     }
 
     // "wait" is in seconds, the same for everybody in the room. "stage" 4 is the whole trail
-    start({ map = 'peak', stage = 4, vehicle = 'truck', car = this.records.choice.car, paint = this.records.choice.paint, lane = 0, isTogether = false, wait = 9, seed = undefined } = {})
+    start({ map = 'peak', stage = 4, vehicle = 'truck', car = this.records.choice.car, paint = this.records.choice.paint, lane = 0, isNight = this.records.choice.isNight, isTogether = false, wait = 9, seed = undefined } = {})
     {
         const { worlds, story, party, player } = this.game
         this.run && this.stop()
@@ -686,10 +773,10 @@ export class Trail
         party?.stopRace()
         for(const rider of party?.riders.values() ?? [])
             rider.trailTime = null
-        Object.assign(this.records.choice, { map, vehicle, stage, car, paint })
+        Object.assign(this.records.choice, { map, stage, car, paint, isNight })
         this.save()
         const { from, to } = MAPS[map].stages[stage] ?? { from: 0, to: MAPS[map].stages.at(- 1).to }
-        const run = this.run = { state: 'waiting', map, stage, vehicle, settings: vehicle === 'truck' ? { ...VEHICLES.truck, ...CARS[car] } : VEHICLES[vehicle], isTogether, left: isTogether ? Math.max(4.5, wait) : 4.5, lane, from, to, keep: Math.max(9, from), tows: stage === 4 ? TOWS.whole : TOWS.stage, towed: 0, hurt: 0, winches: 0, saved: [], rest: 0, calm: 2, over: 0, dry: 0, time: 0, lost: 0, place: 1, bots: [] }
+        const run = this.run = { state: 'waiting', map, stage, vehicle, settings: vehicle === 'truck' ? { ...VEHICLES.truck, ...CARS[car] } : VEHICLES[vehicle], isTogether, left: isTogether ? Math.max(4.5, wait) : 4.5, lane, from, to, keep: Math.max(9, from), tows: stage === 4 ? TOWS.whole : TOWS.stage, cans: CANS, pour: 0, towed: 0, hurt: 0, winches: 0, saved: [], rest: 0, calm: 2, over: 0, dry: 0, time: 0, lost: 0, place: 1, bots: [] }
         const end = performance.now() + run.left * 1000
         this.fuel = this.winch.charge = 1
         this.damage = this.gas = this.dig = 0
@@ -707,6 +794,7 @@ export class Trail
             run.left = isTogether ? Math.max(3.2, (end - performance.now()) / 1000) : 3.6
             vehicle === 'truck' && this.truck.setLook(this.records.choice.car, this.records.choice.paint)
             this.choice.end()
+            this.gates.build(map)
             this.truck.set(vehicle === 'truck')
             this.setBots()
             this.line()
@@ -780,6 +868,16 @@ export class Trail
         this.game.player.state = Player.STATE_LOCKED
         this.game.view.chase.face(place.angle)
         run.state = 'countdown'
+        if(run.vehicle === 'truck')
+        {
+            this.kit.setOn(true)
+            this.kit.ignite()
+        }
+        if(this.records.choice.isNight)
+        {
+            this.isDark = true
+            this.dark = 1
+        }
     }
 
     isLeftOutside(index)
@@ -818,6 +916,10 @@ export class Trail
         document.documentElement.classList.remove('is-on-trail')
         this.game.layout?.apply()
         this.game.missions.show()
+        if(this.isDark)
+        {
+            this.isDark = false
+        }
     }
 
     // 0 to 250 for the others, 251 at the summit
@@ -1052,6 +1154,9 @@ export class Trail
             this.hazards.reset()
         }
         this.truck.update(delta)
+        this.dark = clamp(this.dark + (this.isDark ? delta : - delta * 0.6), 0, 1)
+        this.kit.update(delta)
+        this.gates.update(delta)
         this.find()
 
         // Another mountain for the next ride up
@@ -1068,6 +1173,8 @@ export class Trail
         if(this.isLive && this.metres > this.saved.high)
             this.saved.high = this.metres
 
+        if(!this.run && this.kit.isOn)
+            this.updateWinch(delta)
         // The summit, also without a race
         if(!this.run)
         {
@@ -1087,6 +1194,7 @@ export class Trail
         if(this.run)
         {
             this.updateRing()
+            this.updateFuel(delta)
             this.updateHud()
         }
     }
@@ -1119,7 +1227,7 @@ export class Trail
         hud.rollDial.parentElement.classList.toggle('is-danger', Math.abs(roll) > 32)
         hud.pitchDial.parentElement.classList.toggle('is-danger', Math.abs(pitch) > 32)
 
-        const hours = (12 + dayCycles.progress * 24) % 24
+        const hours = this.isDark ? 23 + dayCycles.progress * 5 % 1 * 0.9 : (12 + dayCycles.progress * 24) % 24
         this.set('clock', `${Math.floor(hours)}:${String(Math.floor(hours % 1 * 6) * 10).padStart(2, '0')}`)
         hud.sun.style.transform = `rotate(${((hours - 12) * 9).toFixed(0)}deg)`
         hud.sun.classList.toggle('is-night', hours > 19 || hours < 6)

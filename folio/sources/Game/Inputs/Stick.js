@@ -87,7 +87,8 @@ export class Stick
 
         element.addEventListener('touchstart', (event) =>
         {
-            if(this.active || !this.isUsable || this.game.controls.isButtons)
+            // With a slider or buttons a finger on the picture turns the camera, see Chase.js
+            if(this.active || !this.isUsable || this.game.controls.isButtons || this.game.controls.isSlider)
                 return
             const touch = event.changedTouches[0]
             this.identifier = touch.identifier

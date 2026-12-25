@@ -68,8 +68,9 @@ export class Truck
         const { physicalVehicle: vehicle, world } = this.game
         this.isOn = this.group.visible = isOn
         const { place: [ x, z ], rise = 0.14, spring = 1 } = CARS[this.name]
-        // Longer than this, and it hangs on logs and rocks at walking pace: the wheels of long cars are felt a little further in
-        const front = Math.min(x, 1.12) * SIZE
+        // Longer or heavier than this, and it hangs on logs and rocks at walking pace: the wheels are felt a little further in than
+        // they are drawn
+        const front = Math.min(x, 1.12)
         vehicle.isTruck = isOn
         vehicle.rise = isOn ? rise : 0
         vehicle.spring = isOn ? spring : 1
@@ -86,7 +87,7 @@ export class Truck
         }
         world.visualVehicle.parts.chassis.visible = !isOn
         const { settings } = vehicle.wheels
-        settings.offset = isOn ? { x: front, y: 0, z: z * SIZE } : { x: 0.9, y: 0, z: 0.75 }
+        settings.offset = isOn ? { x: front, y: 0, z: z * 1.1 } : { x: 0.9, y: 0, z: 0.75 }
         settings.radius = isOn ? RADIUS * SIZE : 0.4
         vehicle.wheels.updateSettings()
     }

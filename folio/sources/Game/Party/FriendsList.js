@@ -1,5 +1,3 @@
-import { GAMES } from '../Friends.js'
-
 const getAge = (time) =>
 {
     const minutes = (Date.now() - time) / 60000
@@ -25,11 +23,10 @@ export class FriendsList
     {
         this.party = party
         this.friends = party.game.friends
-        this.open = null            // Whose choices are shown
         this.called = new Map()
         this.element = document.createElement('div')
         this.element.className = 'friends'
-        this.element.innerHTML = '<p class="empty">No friends yet. Join a room, tap Save next to a rider, and invite them any time.</p><ul class="list"></ul><div class="notify"><span></span></div><p class="error" role="alert"></p>'
+        this.element.innerHTML = '<p class="empty">No friends yet. Ride in a room and tap Add friend next to a rider.</p><ul class="list"></ul><div class="notify"><span></span></div><p class="error" role="alert"></p>'
         const get = (selector) => this.element.querySelector(selector)
         this.ui = { empty: get('.empty'), list: get('.list'), notify: get('.notify'), text: get('.notify span'), error: get('.error') }
         this.ui.notify.append(this.toggle = button('', () => this.run(() => this.friends.setNotified(!this.friends.me?.isNotified))))
@@ -55,25 +52,26 @@ export class FriendsList
 
     getSave({ id, name }, state)
     {
-        const element = button({ friend: 'Friend', asked: 'Asked', new: 'Save' }[state], () =>
+        const element = button({ friend: 'Friend', asked: 'Asked', new: 'Add friend' }[state], () =>
         {
             element.disabled = true
             this.run(() => this.friends.add(id)).then(() => { this.party.listKey = null; if(this.party.isOn) this.party.refreshList() })
         }, 'save')
         element.disabled = state !== 'new'
-        element.setAttribute('aria-label', state === 'new' ? `Save ${name} as a friend` : `${name}: ${element.textContent}`)
+        element.setAttribute('aria-label', state === 'new' ? `Add ${name} as a friend` : `${name}: ${element.textContent}`)
         return element
     }
 
-    async call(friend, game)
+    // One tap: come to my room, and into the game I am in
+    async call(friend)
     {
-        const { party } = this
+        const { party } = this, { worlds, world } = party.game, name = worlds.current?.item.name
+        const game = world.trail?.run ? 'trail' : [ 'moto', 'crown', 'drag' ].includes(name) ? name : ''
         if(!party.isOn)
             await party.join({ isPrivate: true })
         if(!party.isOn)
             throw new Error(party.ui.error.textContent || 'No answer. Try again.')
         const { isSent } = await this.friends.call(friend.id, game)
-        this.open = null
         this.called.set(friend.id, Date.now())
         setTimeout(() => { this.key = null; this.refresh() }, 20500)
         if(!friend.isOnline && !isSent)
@@ -95,7 +93,7 @@ export class FriendsList
         this.toggle.hidden = isApple
         this.toggle.textContent = isNotified ? 'Turn off' : 'Turn on'
 
-        const key = JSON.stringify([ friends.list.map(({ id, n, isOnline, player, room, t }) => [ id, n, isOnline, player, room, isOnline ? 0 : getAge(t) ]), friends.asks, this.open, party.link?.me?.room, [ ...this.called ] ])
+        const key = JSON.stringify([ friends.list.map(({ id, n, isOnline, player, room, t }) => [ id, n, isOnline, player, room, isOnline ? 0 : getAge(t) ]), friends.asks, party.link?.me?.room, [ ...this.called ] ])
         if(key === this.key)
             return
         this.key = key
@@ -119,20 +117,14 @@ export class FriendsList
             const wasCalled = Date.now() - (this.called.get(id) ?? 0) < 20000
             const row = party.getRow(n, isOnline ? 7 : 6, isHere ? 'In your room' : player ? 'Riding with others' : isOnline ? 'Online' : getAge(t))
             row.classList.toggle('is-away', !isOnline)
-            const main = button(wasCalled ? 'Asked' : 'Invite', () => { this.open = this.open === id ? null : id; this.refresh() })
-            main.disabled = wasCalled
-            main.setAttribute('aria-expanded', String(this.open === id))
-            row.append(main)
-            rows.push(row)
-            if(this.open !== id)
-                continue
-            const choices = document.createElement('li')
-            choices.className = 'choices'
-            if(room && !isHere)
-                choices.append(button('Go to them', () => this.run(async () => { this.open = null; await party.join({ room }) })))
-            for(const [ game, title ] of Object.entries(GAMES))
-                choices.append(button(title, () => this.run(() => this.call(friend, game)), 'is-main'))
-            const remove = button('Delete', () =>
+            if(!isHere)
+            {
+                const canJoin = room && !party.isOn
+                const main = button(canJoin ? 'Join' : wasCalled ? 'Asked' : 'Invite', () => this.run(() => canJoin ? party.join({ room }) : this.call(friend)), 'is-main')
+                main.disabled = !canJoin && wasCalled
+                row.append(main)
+            }
+            const remove = button('×', () =>
             {
                 if(remove.isSure)
                     return this.run(() => friends.remove(id))
@@ -140,8 +132,9 @@ export class FriendsList
                 remove.textContent = 'Sure?'
                 remove.classList.add('is-sure')
             })
-            choices.append(remove)
-            rows.push(choices)
+            remove.setAttribute('aria-label', `Delete ${n}`)
+            row.append(remove)
+            rows.push(row)
         }
         ui.list.replaceChildren(...rows)
     }

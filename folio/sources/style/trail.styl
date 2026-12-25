@@ -500,6 +500,24 @@ glass()
             &.is-needed
                 animation trail-needed 0.8s ease-in-out infinite
 
+            &.fuel
+                position absolute
+                right 0
+                bottom 64px
+                background #e0301e
+
+                b
+                    position absolute
+                    right -2px
+                    top -4px
+                    min-width 19px
+                    border-radius 10px
+                    background #ffffff
+                    color #1d1721
+                    font-size 12px
+                    line-height 19px
+                    text-align center
+
             &[data-hud="winchButton"]
                 background radial-gradient(#1d1721 0 23px, transparent 24px), conic-gradient(#ffb04a var(--charge, 100%), #ffffff33 0)
 
@@ -532,6 +550,11 @@ glass()
             button
                 width 50px
                 height 50px
+
+            .fuel
+                position relative
+                right auto
+                bottom auto
 
         @media (max-height: 350px), (max-width: 760px)
             .top
@@ -692,6 +715,101 @@ html.is-on-trail
     50%
         transform scale(1.07)
         box-shadow 0 0 0 7px #ff8a3a66
+
+// Key, horn, lamps... of the car
+.car-kit
+    position absolute
+    left 50%
+    bottom calc(20px + env(safe-area-inset-bottom))
+    transform translateX(-50%)
+    display none
+    gap 8px
+    z-index 2
+
+    &.is-visible
+        display flex
+
+    button
+        position relative
+        width 46px
+        height 46px
+        glass()
+        border-radius 50%
+        color #ffffff
+        display grid
+        place-items center
+        pointer-events auto
+        touch-action none
+        user-select none
+        -webkit-touch-callout none
+        cursor pointer
+        transition transform 0.12s, background-color 0.15s
+
+        &:active
+            transform scale(0.9)
+
+        &.is-on
+            background-color #ff6a26
+
+        &[data-kit="brake"].is-on
+            background-color #e0301e
+
+        &[data-kit="lights"].is-on:not(.is-high)
+            background-color #e39a1b
+
+        &.is-ready
+            animation trail-needed 0.8s ease-in-out infinite
+
+    svg
+        width 24px
+        height 24px
+        pointer-events none
+
+    small
+        position absolute
+        right -3px
+        bottom -3px
+        padding 1px 5px
+        border-radius 6px
+        background #ffffff
+        color #1d1721
+        font-size 9px
+        font-weight 800
+
+    html:not(.is-mode-mousekeyboard) &
+        small
+            display none
+
+    html.is-mode-touch &
+        gap 4px
+        left calc(50% - 65px)
+        bottom calc(12px + env(safe-area-inset-bottom))
+
+        button
+            width 38px
+            height 38px
+
+        svg
+            width 21px
+            height 21px
+
+        // Between the slider and the gears, also on small phones
+        @media (orientation: landscape) and (max-width: 790px)
+            &.is-visible
+                display grid
+                grid-template-columns repeat(3, 38px)
+                left calc(50% - 40px)
+
+        // Above the thumbs
+        @media (orientation: portrait)
+            left 50%
+            bottom calc(300px + env(safe-area-inset-bottom))
+
+html.is-in-car
+    .ride-buttons .jump,
+    .ride-buttons .trick,
+    .ride-buttons .boost
+        display none
 
 // Bike station on the summit
 .station-panel
@@ -966,6 +1084,195 @@ html.is-cheering
         span
             font-size 12px
             font-weight 700
+
+    // One question after the other
+    &[data-step="who"] .sheet > :not(.close):not(.who),
+    &[data-step="lobby"] .sheet > :not(.close):not(.lobby),
+    &[data-step="map"] .who,
+    &[data-step="map"] .lobby
+        display none
+
+    &.is-busy .lobby
+        opacity 0.6
+        pointer-events none
+
+    .who,
+    .lobby
+        grid-column 1 / -1
+
+    .who
+        display grid
+        grid-template-columns 1fr 1fr
+        gap 12px
+        padding 40px 0 4px
+
+        button
+            display grid
+            justify-items center
+            align-content center
+            gap 5px
+            min-height 150px
+            padding 12px
+            border-radius 14px
+            background #ffffff17
+            color #ffffff
+            box-shadow inset 0 0 0 2px #ffffff1f
+            transition background 0.15s, transform 0.12s
+
+            &:hover
+                background #ff6a2640
+                box-shadow inset 0 0 0 2px #ff7a2c
+
+            &:active
+                transform scale(0.97)
+
+        svg
+            width 52px
+            height 52px
+            color #ff9a4a
+
+        strong
+            font-size 21px
+            font-weight 900
+
+        span
+            font-size 12px
+            font-weight 700
+            color #ffceca
+
+    .lobby
+        display grid
+        gap 9px
+        padding-top 2px
+
+        .enter
+            display grid
+            grid-template-columns 1fr 1fr auto
+            align-items end
+            gap 9px
+            padding-right 44px
+
+            @media (orientation: portrait)
+                grid-template-columns 1fr 1fr
+
+                .go
+                    grid-column 1 / -1
+
+        label
+            display grid
+            gap 4px
+            font-size 12px
+            font-weight 700
+
+        input
+            box-sizing border-box
+            width 100%
+            height 44px
+            padding 0 12px
+            border 0
+            border-radius 12px
+            background #ffffff
+            color #1d1721
+            font inherit
+            font-size 16px
+
+        .go
+            padding 0 22px
+
+        .room
+            display flex
+            align-items center
+            gap 14px
+
+            button
+                height 40px
+                padding 0 16px
+                border-radius 20px
+                background #ffffff22
+                color #ffffff
+                font-weight 800
+
+        .code
+            display grid
+
+            strong
+                font-size 28px
+                line-height 1
+                letter-spacing 2px
+                color #ffb04a
+
+        .people
+            display grid
+            grid-template-columns 1fr 1fr
+            gap 6px
+            max-height 40vh
+            margin 0
+            padding 0
+            overflow auto
+            list-style none
+
+            li
+                display flex
+                align-items center
+                gap 8px
+                min-height 40px
+                padding 0 8px 0 12px
+                border-radius 12px
+                background #ffffff14
+
+            strong
+                overflow hidden
+                text-overflow ellipsis
+                white-space nowrap
+
+            span
+                flex 1
+                font-size 12px
+                color #ffceca
+
+            button
+                height 30px
+                padding 0 12px
+                border-radius 15px
+                background #ff7a2c
+                color #ffffff
+                font-weight 800
+
+                &:disabled
+                    opacity 0.5
+
+        .error
+            margin 0
+            color #ff9a8a
+            font-size 13px
+            font-weight 700
+
+            &:empty
+                display none
+
+    &.is-in-room .enter,
+    &:not(.is-in-room) .room,
+    &:not(.is-in-room) .people,
+    &:not(.is-in-room) [data-next]
+        display none
+
+    .row
+        display grid
+        grid-template-columns auto 1fr
+        gap 8px
+
+    .night
+        display flex
+        align-items center
+        gap 6px
+        height 44px
+        padding 0 15px 0 11px
+        border-radius 22px
+        font-weight 800
+
+        svg
+            width 20px
+            height 20px
 
     .choice
         display flex

@@ -555,10 +555,12 @@ export class Worlds
         this.colour ??= new THREE.Color()
         const { chase, optimalArea } = this.game.view
         const base = lerp(optimalArea.nearDistance, 0, chase.amount)
+        // Except at night
+        const light = isLand ? k * (1 - (this.game.world.trail?.dark ?? 0)) : k
         if(fog.a)
         {
-            colorA.value.lerp(this.colour.set(fog.a), k)
-            colorB.value.lerp(this.colour.set(fog.b), k)
+            colorA.value.lerp(this.colour.set(fog.a), light)
+            colorB.value.lerp(this.colour.set(fog.b), light)
         }
         near.value = lerp(near.value, base + fog.near, k)
         far.value = lerp(far.value, base + fog.far, k)

@@ -16,6 +16,8 @@ export class Engine
         this.gear = 0
         this.shift = 0
         this.wobble = 0
+        this.isCar = false
+        this.crank = 0          // Seconds of the starter, see World/CarKit.js
 
         Engine.LOOPS.forEach((rpm, index) =>
         {
@@ -38,7 +40,10 @@ export class Engine
 
                     const loudness = (0.16 + this.throttle * 0.34) * remapClamp(this.rpm, 1900, 9000, 0.75, 1) * (1 - (this.game.plane?.progress ?? 0))
                     item.volume = Math.sin(weight * Math.PI * 0.5) * loudness
-                    item.rate = clamp(this.rpm / rpm, 0.55, 1.9)
+                    // A big four-stroke turns half as fast. Silent until the key was turned
+                    if(this.isCar)
+                        item.volume *= this.crank > 0 ? 0 : 1.25
+                    item.rate = this.isCar ? clamp(this.rpm / rpm * 0.52, 0.34, 1.1) : clamp(this.rpm / rpm, 0.55, 1.9)
                 }
             })
         })
@@ -57,6 +62,13 @@ export class Engine
             return
 
         const delta = this.game.ticker.delta
+        if(this.crank > 0)
+        {
+            this.crank -= delta
+            this.throttle = 0.4
+            this.rpm = 6200         // Catches, and falls back to idle
+            return
+        }
         // The drag race has a gearbox of its own
         if(this.forced)
         {

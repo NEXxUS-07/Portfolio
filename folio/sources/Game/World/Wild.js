@@ -27,6 +27,8 @@ export const loadPictures = () => loading ??= Promise.all(Object.values(pictures
 export const daylight = { lightColor: new THREE.Color('#fff0d6'), lightIntensity: 1.32, shadowColor: new THREE.Color('#7c8a94') }
 
 // The same on the mountain, with a clear sky
+// A clear night with a moon: dark enough for the lamps of the car
+export const moonLight = { lightColor: new THREE.Color('#8fa9e8'), lightIntensity: 0.34, shadowColor: new THREE.Color('#1a2340'), fogColorA: new THREE.Color('#0b1222'), fogColorB: new THREE.Color('#141d33') }
 export const mountainLight = { ...daylight, lightIntensity: 1.35, shadowColor: new THREE.Color('#74839c'), fogColorA: new THREE.Color('#b9d2e6'), fogColorB: new THREE.Color('#dfe6e6') }
 
 export const GRASS = [ '#46652a', '#7c8c3a', '#6d5a34' ]

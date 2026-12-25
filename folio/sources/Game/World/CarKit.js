@@ -1,0 +1,310 @@
+import * as THREE from 'three/webgpu'
+import { positionLocal, uniform, vec4 } from 'three/tsl'
+import { Howler } from 'howler'
+import { Game } from '../Game.js'
+import { clamp } from '../utilities/maths.js'
+import { TowRope } from './TowRope.js'
+
+const LIGHTS = [ 'Lights off', 'Fog lights', 'High beam' ]
+const CRANK = 1.15          // Seconds of the starter
+
+/**
+ * What every car has besides its wheels: the key, a handbrake, a horn, lamps, a radio, the view over the bonnet and a tow rope.
+ * The lamps light the ground without a real light: see setLamps() in Ligthing.js
+ */
+export class CarKit
+{
+    constructor(trail)
+    {
+        this.game = Game.getInstance()
+        this.trail = trail
+        this.truck = trail.truck
+        this.isOn = false
+        this.isParked = false
+        this.lights = 0
+        this.power = 0
+        this.flicker = 0
+        this.forward = new THREE.Vector3()
+        this.element = this.game.domElement.querySelector('.js-car-kit')
+        this.buttons = Object.fromEntries([ ...this.element.children ].map(button => [ button.dataset.kit, button ]))
+        this.rope = new TowRope(this)
+        this.setGlow()
+        this.setInputs()
+        this.setTaps()
+        this.game.radio?.onChange?.(() => { this.buttons.music.classList.toggle('is-on', !!this.game.radio.station) })
+    }
+
+    // Small bright discs: white in front, red behind
+    setGlow()
+    {
+        const make = (colour, turn) =>
+        {
+            const power = uniform(0), material = new THREE.MeshBasicNodeMaterial({ transparent: true, depthWrite: false, blending: THREE.AdditiveBlending })
+            const c = new THREE.Color(colour), near = positionLocal.length().oneMinus().clamp(0, 1)
+            material.outputNode = vec4(near.pow(2.5).mul(c.r * 2).mul(power), near.pow(2.5).mul(c.g * 2).mul(power), near.pow(2.5).mul(c.b * 2).mul(power), 1)
+            const geometry = new THREE.CircleGeometry(1, 14)
+            return [ - 1, 1 ].map(side =>
+            {
+                const mesh = new THREE.Mesh(geometry, material)
+                const holder = new THREE.Group()
+                holder.rotation.y = turn
+                holder.userData = { side, power }
+                holder.add(mesh)
+                holder.visible = false
+                this.truck.body.add(holder)
+                return holder
+            })
+        }
+        this.front = make('#fff0c8', Math.PI / 2)
+        this.back = make('#ff2a18', - Math.PI / 2)
+    }
+
+    // Where the lamps are on this car
+    fit()
+    {
+        const { geometry } = this.truck.body
+        geometry.boundingBox ?? geometry.computeBoundingBox()
+        const { min, max } = geometry.boundingBox
+        this.nose = max.x
+        for(const [ list, x, size ] of [ [ this.front, max.x + 0.02, 0.26 ], [ this.back, min.x - 0.02, 0.17 ] ])
+            for(const holder of list)
+            {
+                holder.position.set(x, 0.98, holder.userData.side * max.z * 0.68)
+                holder.scale.setScalar(size)
+            }
+    }
+
+    setInputs()
+    {
+        const { inputs, view, radio } = this.game
+        inputs.addActions([
+            { name: 'handbrake', categories: [ 'wandering', 'racing' ], keys: [ 'Keyboard.Space', 'Gamepad.triangle' ] },
+            { name: 'lights', categories: [ 'wandering', 'racing' ], keys: [ 'Keyboard.KeyJ' ] },
+            { name: 'towRope', categories: [ 'wandering', 'racing' ], keys: [ 'Keyboard.KeyO' ] }
+        ])
+        inputs.events.on('handbrake', ({ active }) => { if(this.isOn) this.isHeld = !!active })
+        inputs.events.on('lights', ({ active }) => { if(active && this.isOn) this.changeLights() })
+        inputs.events.on('towRope', ({ active }) => { if(active && this.isOn) this.rope.toggle() })
+
+        const press = {
+            brake: () => { this.park(!this.isParked) },
+            lights: () => { this.changeLights() },
+            view: () => { view.chase.toggle() },
+            music: () => { radio?.next() },
+            tow: () => { this.rope.toggle() }
+        }
+        for(const [ name, button ] of Object.entries(this.buttons))
+        {
+            for(const type of [ 'touchstart', 'wheel' ])
+                button.addEventListener(type, (event) => { event.stopPropagation() }, { passive: true })
+            button.addEventListener('contextmenu', (event) => { event.preventDefault() })
+            button.addEventListener('pointerdown', (event) => { event.stopPropagation(); name === 'horn' && this.honk(true) })
+            if(name === 'horn')
+                for(const type of [ 'pointerup', 'pointerleave', 'pointercancel' ])
+                    button.addEventListener(type, () => { this.honk(false) })
+            else
+                button.addEventListener('click', () => { button.blur(); press[name]() })
+        }
+    }
+
+    // Standing still, a tap on a rock, a tree or the slope takes the rope of the winch there
+    setTaps()
+    {
+        const { canvasElement, viewport, view } = this.game, ray = new THREE.Raycaster(), point = new THREE.Vector2()
+        let down = null
+        canvasElement.addEventListener('pointerdown', ({ clientX, clientY, isPrimary, button }) => { down = isPrimary && button === 0 ? { x: clientX, y: clientY, time: performance.now() } : null })
+        canvasElement.addEventListener('pointerup', ({ clientX, clientY }) =>
+        {
+            const { trail } = this
+            if(!down || !this.isOn || trail.run?.state !== 'running' || trail.winch.isOn || performance.now() - down.time > 350 || Math.hypot(clientX - down.x, clientY - down.y) > 8 || this.game.physicalVehicle.xzSpeed > 3 || this.game.controls.isMouse)
+                return
+            ray.setFromCamera(point.set(clientX / viewport.width * 2 - 1, 1 - clientY / viewport.height * 2), view.camera)
+            const place = trail.getSurface(ray.ray.origin, ray.ray.direction)
+            place ? trail.pull(place) : trail.warn('Too far for the rope', 'gust')
+        })
+    }
+
+    // Two tones, as long as it is pressed. Friends hear it too
+    honk(isHeld)
+    {
+        this.buttons.horn.classList.toggle('is-on', isHeld)
+        const context = Howler.ctx
+        if(!isHeld)
+        {
+            if(this.horn)
+            {
+                const { gain, tones } = this.horn, now = context.currentTime
+                gain.gain.setTargetAtTime(0, now, 0.03)
+                tones.forEach(tone => tone.stop(now + 0.25))
+                this.horn = null
+            }
+            return
+        }
+        if(this.horn)
+            return
+        this.game.player.honk()
+        this.game.party?.isOn && this.game.party.link.say({ e: 'honk' })
+        this.game.world.animals?.scare?.()
+        if(!context || context.state !== 'running' || this.game.audio.mute.active)
+            return
+        const gain = context.createGain(), filter = context.createBiquadFilter()
+        filter.type = 'lowpass'
+        filter.frequency.value = 2200
+        gain.gain.value = 0
+        gain.gain.setTargetAtTime(0.13, context.currentTime, 0.015)
+        filter.connect(gain).connect(Howler.masterGain)
+        const tones = [ 311, 392, 313 ].map((frequency) =>
+        {
+            const tone = context.createOscillator()
+            tone.type = 'sawtooth'
+            tone.frequency.value = frequency
+            tone.connect(filter)
+            tone.start()
+            return tone
+        })
+        this.horn = { gain, tones }
+    }
+
+    park(isParked)
+    {
+        if(this.isParked === isParked)
+            return
+        this.isParked = isParked
+        this.game.audio.groups.get('click')?.play()
+        this.game.haptics?.play('road', 1)
+    }
+
+    changeLights(value = (this.lights + 1) % 3)
+    {
+        this.isChosen = true            // No longer by itself
+        this.lights = value
+        this.game.audio.groups.get('click')?.play()
+        this.trail.run ? this.trail.warn(LIGHTS[value], 'gust') : this.game.world.arena.hud.say(LIGHTS[value], 1)
+    }
+
+    // Dusk, night, rain and the mist of the jungle ask for the fog lights
+    getWanted()
+    {
+        const { dayCycles, weather } = this.game
+        const isDark = this.trail.isDark || dayCycles.intervalEvents.get('night')?.inInterval || (this.trail.hazards?.rain ?? 0) > 0.4 || (weather?.rain?.value ?? 0) > 0.4
+        return isDark ? 1 : 0
+    }
+
+    // The key: the starter turns the engine, it catches, shakes, blows some smoke
+    ignite()
+    {
+        const { player } = this.game
+        this.starting = CRANK
+        this.isParked = true
+        this.fit()
+        player.engine.crank = CRANK + 0.05
+        const context = Howler.ctx
+        if(!context || context.state !== 'running' || this.game.audio.mute.active)
+            return
+        const now = context.currentTime, gain = context.createGain(), filter = context.createBiquadFilter()
+        filter.type = 'bandpass'
+        filter.frequency.value = 900
+        filter.Q.value = 0.8
+        gain.gain.value = 0
+        for(let i = 0; i < 9; i++)
+        {
+            gain.gain.setValueAtTime(0.02, now + i * CRANK / 9)
+            gain.gain.linearRampToValueAtTime(0.2, now + (i + 0.45) * CRANK / 9)
+        }
+        gain.gain.setTargetAtTime(0, now + CRANK, 0.03)
+        filter.connect(gain).connect(Howler.masterGain)
+        for(const frequency of [ 118, 177, 356 ])
+        {
+            const tone = context.createOscillator()
+            tone.type = 'sawtooth'
+            tone.frequency.setValueAtTime(frequency * 0.86, now)
+            tone.frequency.linearRampToValueAtTime(frequency, now + CRANK)
+            tone.connect(filter)
+            tone.start(now)
+            tone.stop(now + CRANK + 0.2)
+        }
+    }
+
+    setOn(isOn)
+    {
+        this.isOn = isOn
+        this.isParked = this.isHeld = this.isChosen = false
+        this.lights = 0
+        this.starting = 0
+        this.element.classList.toggle('is-visible', isOn)
+        document.documentElement.classList.toggle('is-in-car', isOn)
+        const { player, view, physicalVehicle: vehicle } = this.game
+        player.engine.isCar = isOn
+        for(const holder of [ ...this.front, ...this.back ])
+            holder.visible = isOn
+        if(isOn)
+            return this.fit()
+        vehicle.handbrake = 0
+        this.trail.release()
+        view.chase.isFront = false
+        this.honk(false)
+        this.rope.release()
+        this.game.lighting.lampPower.value = this.power = 0
+    }
+
+    update(delta)
+    {
+        if(this.truck.isOn !== this.isOn)
+            this.setOn(this.truck.isOn)
+        if(!this.isOn)
+            return
+        const { player, physicalVehicle: vehicle, lighting, world, view } = this.game
+        const { run } = this.trail
+
+        if(this.starting > 0)
+        {
+            this.starting -= delta
+            this.truck.shake = 0.5
+            if(this.starting <= 0)
+            {
+                this.flicker = 1
+                const { x, y, z } = vehicle.position, { forward } = vehicle
+                world.effects.burst('smoke', { x: x - forward.x * 2.7, y: y - 0.7, z: z - forward.z * 2.7 }, 7, 1.6, 1.4, 0.7)
+                this.truck.shake = 2.4
+                this.game.haptics?.play('land', 0.6)
+            }
+        }
+        // Gas lets it go, as a driver does
+        if(this.isParked && player.accelerating > 0.2 && (!run || run.state === 'running'))
+            this.park(false)
+        vehicle.handbrake = this.isHeld || this.isParked ? 1 : 0
+
+        if(!this.isChosen)
+            this.lights = this.getWanted()
+        this.flicker = Math.max(0, this.flicker - delta * 1.6)
+        const isLit = this.starting <= 0 ? 1 : 0.25 + 0.2 * Math.sin(this.game.ticker.elapsed * 50)
+        const wanted = Math.max(this.lights ? 1 : 0, this.flicker > 0 ? 0.8 : 0) * isLit
+        this.power += (wanted - this.power) * Math.min(1, delta * 9)
+        const isHigh = this.lights === 2
+        this.wide = (this.wide ?? 0) + ((isHigh ? 0 : 1) - (this.wide ?? 0)) * Math.min(1, delta * 6)
+
+        const forward = this.forward.copy(vehicle.forward)
+        lighting.lampPosition.value.copy(vehicle.position).addScaledVector(forward, 2.2)
+        lighting.lampDirection.value.copy(forward)
+        lighting.lampWide.value = this.wide
+        // Hardly seen in the sun
+        const night = Math.max(0.3, this.trail.dark)
+        lighting.lampPower.value = this.power < 0.01 ? 0 : this.power * (isHigh ? 1.5 : 1) * night
+        this.front[0].userData.power.value = this.power * (isHigh ? 1 : 0.7)
+        this.back[0].userData.power.value = clamp((player.braking || vehicle.handbrake || player.accelerating < 0 ? 1 : 0) + this.power * 0.35, 0, 1)
+
+        const state = [ vehicle.handbrake, this.lights, view.chase.isFront, !!this.rope.partner, !!this.rope.near ].join()
+        if(state !== this.state)
+        {
+            this.state = state
+            const { brake, lights, view: camera, tow } = this.buttons
+            brake.classList.toggle('is-on', !!vehicle.handbrake)
+            lights.classList.toggle('is-on', this.lights > 0)
+            lights.classList.toggle('is-high', isHigh)
+            camera.classList.toggle('is-on', !!view.chase.isFront)
+            tow.classList.toggle('is-on', !!this.rope.partner)
+            tow.classList.toggle('is-ready', !!this.rope.near && !this.rope.partner)
+        }
+        this.rope.update(delta)
+    }
+}

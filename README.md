@@ -13,6 +13,8 @@
 ## What's inside
 
 - **Off-road:** drive one of four cars with real grip, tyre pressure, low gear, diff lock, fuel, damage and a winch. Two maps, four stages each. It is meant to be hard.
+  - **Like a real car:** choose solo or together, the map and the car, then the engine starts. Handbrake, horn, fog lights and high beam, night drives, music, a view over the bonnet, and a camera that turns all the way around.
+  - **Ropes:** the winch hooks on to trees, rocks and the ground, and a tow rope pulls another car. Two spare fuel cans are offered when the tank is nearly empty.
   - **Garage:** swipe between Ridge Crawler (crawler gear, long springs), S70 Expedition (tank, air pump, winch), Trail Runner (light and quick) and S79 Overland (strong lockers). Each one is tuned differently and wears differently.
   - **NEXX Peak (2 km):** mud, rock steps and ice, with snowballs, rockfalls and burning trees, up to a bike station with a summit book.
   - **Amazon (3.29 km):** a jungle all around the island, on the same map: swamps, rivers and ruins between falling trunks, an anaconda, jaguars, monkeys, macaws and river dolphins.
@@ -29,7 +31,9 @@
 | Boost / jump | `Shift` / `Space` | Map / plane | `M` / `L` |
 | Trick / bomb | `Q` / `X` | Garage / photo | `G` / `P` |
 | Interact / respawn | `Enter` / `R` | Music | `N` |
+| Car: handbrake / horn | `Space` / `H` | Car: lights / tow rope | `J` / `O` |
 | Off-road: winch / gear | `Z` / `U` | Off-road: diff lock / tyres | `X` / `,` `.` |
+| Off-road: spare fuel | `K` | Look around | Drag |
 
 Phones have a slider, buttons, tilt or a thumb stick, and gamepads work too. Frame rate (Auto 60, Medium 70, High 90) and graphics are under Menu → Options. Add [`#check`](https://kaushiknexx.vercel.app/#check) to the address for a speed check.
 

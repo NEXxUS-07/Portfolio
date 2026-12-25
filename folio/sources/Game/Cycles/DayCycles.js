@@ -1,4 +1,4 @@
-import { mountainLight } from '../World/Wild.js'
+import { moonLight, mountainLight } from '../World/Wild.js'
 import * as THREE from 'three/webgpu'
 import { Cycles } from './Cycles.js'
 
@@ -37,6 +37,8 @@ export class DayCycles extends Cycles
         const { trail } = this.game.world ?? {}
         if(trail?.isWild)
             this.mix(mountainLight, 0.92)
+        if(trail?.dark > 0)
+            this.mix(moonLight, trail.dark * 0.96)
     }
 
     mix(land, amount)
