@@ -470,9 +470,9 @@ export class PhysicsVehicle
     {
         // Engine force
         const { ground } = this
-        const topSpeed = lerp(this.topSpeed, this.topSpeedBoost, ground.isOffroad ? 0 : this.game.player.boosting) * ground.top
+        const topSpeed = lerp(this.topSpeed, this.topSpeedBoost, ground.isOffroad || ground.isGeared ? 0 : this.game.player.boosting) * ground.top
         const overflowSpeed = Math.max(0, this.speed - topSpeed)
-        let engineForce = ((ground.isOffroad ? ground.gas : this.game.player.accelerating * (1 + this.game.player.boosting * this.boostMultiplier))) * this.engineForceAmplitude * ground.power / (1 + overflowSpeed) * this.game.ticker.deltaScaled
+        let engineForce = ((ground.isOffroad || ground.isGeared ? ground.gas : this.game.player.accelerating * (1 + this.game.player.boosting * this.boostMultiplier))) * this.engineForceAmplitude * ground.power / (1 + overflowSpeed) * this.game.ticker.deltaScaled
 
         // The rear wheels are locked, and slide
         if(this.handbrake)
@@ -534,6 +534,31 @@ export class PhysicsVehicle
                 const pitch = angular.dot(this.sideward)
                 angular.addScaledVector(this.sideward, - Math.min(0, pitch) * Math.min(1, delta * 14) + Math.max(0, - this.forward.y - 0.04) * delta * 30)
             }
+            body.setAngvel(angular, true)
+        }
+
+        // A car off the road goes where its wheels point, also on loose ground: the nose turns with the speed. It rolls slowly
+        if(this.isTruck && ground.isOffroad && this.wheels.inContactCount > 1 && this.upward.y > 0.5)
+        {
+            const { body } = this.chassis.physical, delta = this.game.ticker.deltaScaled
+            const angular = this.angular.copy(body.angvel())
+            const wanted = this.forwardSpeed * Math.tan(steer) / 2.3
+            const bend = 1 - Math.exp(- delta * (this.handbrake ? 0.8 : 4.5))
+            angular.y += (clamp(wanted, - 2.2, 2.2) - angular.y) * bend
+            angular.addScaledVector(this.forward, - angular.dot(this.forward) * Math.min(1, delta * 2.2))
+            body.setAngvel(angular, true)
+        }
+
+        // Low weight and wide axles: it leans far before it goes over, and falls back on its wheels. Too far is too far
+        if(this.isTruck && ground.isOffroad && this.upward.y > 0.12 && this.upward.y < 0.86)
+        {
+            const { body } = this.chassis.physical, delta = this.game.ticker.deltaScaled
+            const angular = this.angular.copy(body.angvel()), lean = 0.86 - this.upward.y
+            const roll = angular.dot(this.forward), pitch = angular.dot(this.sideward)
+            const away = Math.abs(this.sideward.y) > 0.3 ? 1 : 0
+            angular.addScaledVector(this.forward, away * (this.sideward.y * lean * 26 * delta - (roll * this.sideward.y < 0 ? roll : 0) * Math.min(1, delta * 7)))
+            const steep = Math.abs(this.forward.y) > 0.55 ? 1 : 0
+            angular.addScaledVector(this.sideward, steep * (- this.forward.y * lean * 22 * delta - (pitch * this.forward.y > 0 ? pitch : 0) * Math.min(1, delta * 7)))
             body.setAngvel(angular, true)
         }
 

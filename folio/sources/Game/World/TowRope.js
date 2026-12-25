@@ -102,6 +102,7 @@ export class TowRope
         if(!this.kit.isOn || rider.position.distanceTo(this.game.player.position) > SNAP)
             return
         this.hook(rider)
+        this.kit.park(false)
         this.game.world.arena.hud.say(`${rider.name} takes you on the rope`, 2)
     }
 
@@ -159,7 +160,7 @@ export class TowRope
 
         if(!this.rope)
         {
-            this.rope = this.kit.trail.rope.clone()
+            this.rope = new THREE.Mesh(this.kit.trail.ropeGeometry, this.game.world.biomes.material)
             scene.add(this.rope)
         }
         // From bumper to bumper

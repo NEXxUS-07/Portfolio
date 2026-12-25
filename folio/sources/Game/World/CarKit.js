@@ -4,6 +4,7 @@ import { Howler } from 'howler'
 import { Game } from '../Game.js'
 import { clamp } from '../utilities/maths.js'
 import { TowRope } from './TowRope.js'
+import { Cockpit } from './Cockpit.js'
 
 const LIGHTS = [ 'Lights off', 'Fog lights', 'High beam' ]
 const CRANK = 1.15          // Seconds of the starter
@@ -21,6 +22,7 @@ export class CarKit
         this.truck = trail.truck
         this.isOn = false
         this.isParked = false
+        this.isRunning = false
         this.lights = 0
         this.power = 0
         this.flicker = 0
@@ -28,6 +30,7 @@ export class CarKit
         this.element = this.game.domElement.querySelector('.js-car-kit')
         this.buttons = Object.fromEntries([ ...this.element.children ].map(button => [ button.dataset.kit, button ]))
         this.rope = new TowRope(this)
+        this.cockpit = new Cockpit(this)
         this.setGlow()
         this.setInputs()
         this.setTaps()
@@ -115,12 +118,14 @@ export class CarKit
         canvasElement.addEventListener('pointerdown', ({ clientX, clientY, isPrimary, button }) => { down = isPrimary && button === 0 ? { x: clientX, y: clientY, time: performance.now() } : null })
         canvasElement.addEventListener('pointerup', ({ clientX, clientY }) =>
         {
-            const { trail } = this
-            if(!down || !this.isOn || trail.run?.state !== 'running' || trail.winch.isOn || performance.now() - down.time > 350 || Math.hypot(clientX - down.x, clientY - down.y) > 8 || this.game.physicalVehicle.xzSpeed > 3 || this.game.controls.isMouse)
+            const { trail, cockpit } = this
+            // Only while the winch asks where to
+            if(!down || !cockpit.isPicking || trail.winch.isOn || performance.now() - down.time > 350 || Math.hypot(clientX - down.x, clientY - down.y) > 8)
                 return
             ray.setFromCamera(point.set(clientX / viewport.width * 2 - 1, 1 - clientY / viewport.height * 2), view.camera)
             const place = trail.getSurface(ray.ray.origin, ray.ray.direction)
-            place ? trail.pull(place) : trail.warn('Too far for the rope', 'gust')
+            place && cockpit.stop()
+            place ? trail.pull(place, cockpit.isRear) : trail.warn('Too far for the rope', 'gust')
         })
     }
 
@@ -186,8 +191,20 @@ export class CarKit
     getWanted()
     {
         const { dayCycles, weather } = this.game
-        const isDark = this.trail.isDark || dayCycles.intervalEvents.get('night')?.inInterval || (this.trail.hazards?.rain ?? 0) > 0.4 || (weather?.rain?.value ?? 0) > 0.4
+        const isDark = this.trail.isDark || !this.trail.run && dayCycles.intervalEvents.get('night')?.inInterval || (this.trail.hazards?.rain ?? 0) > 0.4 || (weather?.rain?.value ?? 0) > 0.4
         return isDark ? 1 : 0
+    }
+
+    turnKey()
+    {
+        if(this.starting > 0)
+            return
+        if(!this.isRunning)
+            return this.ignite()
+        this.isRunning = false
+        this.game.player.engine.isOff = true
+        this.game.audio.groups.get('click')?.play()
+        this.game.haptics?.play('road', 1)
     }
 
     // The key: the starter turns the engine, it catches, shakes, blows some smoke
@@ -195,6 +212,8 @@ export class CarKit
     {
         const { player } = this.game
         this.starting = CRANK
+        this.isRunning = false
+        player.engine.isOff = false
         this.isParked = true
         this.fit()
         player.engine.crank = CRANK + 0.05
@@ -228,6 +247,8 @@ export class CarKit
     setOn(isOn)
     {
         this.isOn = isOn
+        this.cockpit.setOn(isOn)
+        this.isRunning = false
         this.isParked = this.isHeld = this.isChosen = false
         this.lights = 0
         this.starting = 0
@@ -235,6 +256,7 @@ export class CarKit
         document.documentElement.classList.toggle('is-in-car', isOn)
         const { player, view, physicalVehicle: vehicle } = this.game
         player.engine.isCar = isOn
+        player.engine.isOff = false
         for(const holder of [ ...this.front, ...this.back ])
             holder.visible = isOn
         if(isOn)
@@ -250,7 +272,10 @@ export class CarKit
     update(delta)
     {
         if(this.truck.isOn !== this.isOn)
+        {
             this.setOn(this.truck.isOn)
+            this.isOn && !this.trail.run && this.ignite()
+        }
         if(!this.isOn)
             return
         const { player, physicalVehicle: vehicle, lighting, world, view } = this.game
@@ -263,6 +288,7 @@ export class CarKit
             if(this.starting <= 0)
             {
                 this.flicker = 1
+                this.isRunning = true
                 const { x, y, z } = vehicle.position, { forward } = vehicle
                 world.effects.burst('smoke', { x: x - forward.x * 2.7, y: y - 0.7, z: z - forward.z * 2.7 }, 7, 1.6, 1.4, 0.7)
                 this.truck.shake = 2.4
@@ -306,5 +332,6 @@ export class CarKit
             tow.classList.toggle('is-ready', !!this.rope.near && !this.rope.partner)
         }
         this.rope.update(delta)
+        this.cockpit.update()
     }
 }

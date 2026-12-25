@@ -168,6 +168,20 @@ export class Truck
         })
         // The body follows the middle of its wheels, with the springs in between
         const middle = this.wheels.reduce((sum, mesh) => sum + mesh.position.y, 0) / 4
+        // Leans out of the turns, squats under power and dives when it brakes
+        const speed = vehicle.forwardSpeed
+        const push = delta > 0 ? clamp((speed - (this.lastSpeed ?? speed)) / delta, - 14, 14) : 0
+        this.lastSpeed = speed
+        const sway = this.sway ??= { roll: 0, rollSpeed: 0, pitch: 0, pitchSpeed: 0 }, soft = 1 / (CARS[this.name].spring ?? 1)
+        const swing = (name, target) =>
+        {
+            const rate = `${name}Speed`
+            sway[rate] += ((target - sway[name]) * 90 - sway[rate] * 9) * Math.min(delta, 0.03)
+            sway[name] += sway[rate] * Math.min(delta, 0.03)
+        }
+        swing('roll', clamp(speed * vehicle.chassis.physical.body.angvel().y * 0.012 * soft, - 0.1, 0.1))
+        swing('pitch', clamp(push * 0.008 * soft, - 0.07, 0.07))
+        this.body.rotation.set(sway.roll, 0, sway.pitch)
         const shake = Math.abs(this.game.player.accelerating) * 0.006 * Math.sin(this.game.ticker.elapsed * 60)
         this.body.position.y = middle - RADIUS + shake
 

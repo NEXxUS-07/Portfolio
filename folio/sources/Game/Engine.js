@@ -17,6 +17,7 @@ export class Engine
         this.shift = 0
         this.wobble = 0
         this.isCar = false
+        this.isOff = false      // The key of the car
         this.crank = 0          // Seconds of the starter, see World/CarKit.js
 
         Engine.LOOPS.forEach((rpm, index) =>
@@ -42,7 +43,7 @@ export class Engine
                     item.volume = Math.sin(weight * Math.PI * 0.5) * loudness
                     // A big four-stroke turns half as fast. Silent until the key was turned
                     if(this.isCar)
-                        item.volume *= this.crank > 0 ? 0 : 1.25
+                        item.volume *= this.crank > 0 || this.isOff ? 0 : 1.25
                     item.rate = this.isCar ? clamp(this.rpm / rpm * 0.52, 0.34, 1.1) : clamp(this.rpm / rpm, 0.55, 1.9)
                 }
             })
@@ -75,6 +76,16 @@ export class Engine
             this.gear = 0
             this.throttle += (this.forced.throttle - this.throttle) * Math.min(1, delta * 14)
             this.rpm += (this.forced.rpm - this.rpm) * Math.min(1, delta * 16)
+            return
+        }
+        // So have the cars, see World/Gearbox.js
+        if(this.isCar)
+        {
+            const { box } = this.game.world.trail
+            this.gear = box.gear
+            this.throttle += (box.pedal * (box.shifting > 0.05 ? 0.3 : 0.9) - this.throttle) * Math.min(1, delta * 10)
+            this.wobble += delta * (6 + Math.random() * 5)
+            this.rpm = (1900 + clamp((box.rpm - 700) / 3600, 0, 1) * 7600) * (1 + Math.sin(this.wobble) * 0.012)
             return
         }
         const wanted = Math.min(1, Math.abs(player.accelerating) * (player.boosting ? 1 : 0.72))

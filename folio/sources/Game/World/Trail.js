@@ -10,6 +10,8 @@ import { Hazards } from './Hazards.js'
 import { SummitStation } from './SummitStation.js'
 import peakData from '../../data/trail.json'
 import { CARS, GROUNDS, KINDS, MAPS, VEHICLES } from '../../data/offroad.js'
+import { Gearbox } from './Gearbox.js'
+import { Leave } from './Leave.js'
 import { Truck } from './Truck.js'
 import { TrailGates } from './TrailGates.js'
 import { CarKit } from './CarKit.js'
@@ -24,6 +26,7 @@ const FUEL = 0.0098                     // Of the tank, every second at full thr
 const TOWS = { stage: 1, whole: 3 }
 const LOW_FUEL = 0.25, CANS = 2, CAN = 0.45   // Spare fuel on the roof: offered only when the tank is nearly empty
 const REST = 1.8                        // Seconds to stand still at a cache
+const EDGE = 3.7                        // Metres from the middle where the car stays on the track
 const REACH = 22                        // Metres of rope
 const LOW = 7, HIGH = 30                // Tyre pressure
 const DIRECTIONS = [ 'E', 'SE', 'S', 'SW', 'W', 'NW', 'N', 'NE' ]
@@ -49,13 +52,14 @@ export class Trail
         this.part = ''
         this.run = null
         this.psi = this.goal = 21
-        this.isLow = this.isLocked = false
+        this.gear = 'A'
+        this.isLocked = false
         this.fuel = 1
         this.damage = 0
         this.isDark = false       // Chosen: with the lamps on
         this.dark = 0
         this.gas = this.dig = 0
-        this.winch = { target: new THREE.Vector3(), isOn: false, charge: 1 }
+        this.winch = { target: new THREE.Vector3(), isOn: false, charge: 1, length: 0, load: 0, reel: 0, distance: 0 }
         this.velocity = new THREE.Vector3()
         this.bots = null
 
@@ -149,7 +153,10 @@ export class Trail
     {
         const geometry = part(new THREE.CylinderGeometry(0.035, 0.035, 1, 6), '#e0301e', [ 0.5, 0, 0 ], [ 0, 0, Math.PI / 2 ])
         geometry.setAttribute('tint', new THREE.Float32BufferAttribute(new Float32Array(geometry.attributes.position.count * 3).fill(1.4), 3))
-        this.rope = new THREE.Mesh(geometry, this.game.world.biomes.material)
+        this.ropeGeometry = geometry
+        this.rope = new THREE.InstancedMesh(geometry, this.game.world.biomes.material, 12)
+        this.rope.instanceMatrix.setUsage(THREE.DynamicDrawUsage)
+        this.rope.frustumCulled = false
         this.rope.receiveShadow = true
         this.rope.visible = false
         this.game.scene.add(this.rope)
@@ -169,6 +176,8 @@ export class Trail
 
     setHud()
     {
+        this.leave = new Leave(this)
+        this.box = new Gearbox(this)
         const element = this.element = this.game.domElement.querySelector('.js-trail')
         const hud = this.hud = { text: {} }
         for(const child of element.querySelectorAll('[data-hud]'))
@@ -177,9 +186,10 @@ export class Trail
         hud.corners = [ ...hud.frame.children ]
         hud.riders = Array.from({ length: 7 }, () => { const dot = document.createElement('i'); dot.hidden = true; hud.dots.append(dot); return dot })
 
-        hud.close.addEventListener('click', () => { hud.close.blur(); this.stop() })
-        hud.gearButton.addEventListener('pointerdown', (event) => { event.preventDefault(); this.changeGear() })
-        hud.winchButton.addEventListener('pointerdown', (event) => { event.preventDefault(); this.pull() })
+        hud.close.addEventListener('click', () => { hud.close.blur(); this.leave.open() })
+        hud.gearButton.addEventListener('pointerdown', (event) => { event.preventDefault(); this.kit.cockpit.element.classList.toggle('is-shifting') })
+        hud.winchButton.addEventListener('pointerdown', (event) => { event.preventDefault(); this.kit.cockpit.toggle() })
+        hud.tilt.addEventListener('click', () => { hud.tilt.blur(); this.foldTilt() })
         hud.fuelButton.addEventListener('pointerdown', (event) => { event.preventDefault(); this.refuel() })
         hud.lockButton.addEventListener('pointerdown', (event) => { event.preventDefault(); this.changeLock() })
         const slide = (event) =>
@@ -206,7 +216,7 @@ export class Trail
             { name: 'softer', categories: [ 'wandering', 'racing' ], keys: [ 'Keyboard.Comma' ] },
             { name: 'harder', categories: [ 'wandering', 'racing' ], keys: [ 'Keyboard.Period' ] }
         ])
-        inputs.events.on('winch', (action) => { if(action.active) this.pull() })
+        inputs.events.on('winch', (action) => { if(action.active) this.kit.cockpit.toggle() })
         inputs.events.on('gear', (action) => { if(action.active && this.run) this.changeGear() })
         inputs.events.on('lock', (action) => { if(action.active && this.run) this.changeLock() })
         inputs.events.on('refuel', (action) => { if(action.active) this.refuel() })
@@ -247,7 +257,9 @@ export class Trail
         }
         const i = clamp(index, 0, points.length - 2), a = points[i], b = points[i + 1]
         const dx = b[0] - a[0], dz = b[1] - a[1], length = Math.hypot(dx, dz) || 1
-        this.aside = index === points.length - 1 ? best : Math.abs((x - a[0]) * - dz + (z - a[1]) * dx) / length
+        const side = ((x - a[0]) * - dz + (z - a[1]) * dx) / length
+        this.side = clamp(side, - 6, 6)          // To the right on the way up
+        this.aside = index === points.length - 1 ? best : Math.abs(side)
         if(best > 14)
             this.aside = best
         if(!run || best < 9)
@@ -275,9 +287,67 @@ export class Trail
         this.game.haptics?.play('road', 1)
     }
 
+    // A: high range. L+, L and L-: low range, each one slower and stronger. N and R as in every car
+    get isLow()
+    {
+        return this.gear[0] === 'L'
+    }
+
+    set isLow(isLow)
+    {
+        this.gear = isLow ? 'L' : 'A'
+    }
+
+    get reach()
+    {
+        return REACH
+    }
+
+    setGear(gear)
+    {
+        if(!gear || gear === this.gear)
+            return
+        this.gear = gear
+        this.click()
+    }
+
     changeGear()
     {
-        this.isLow = !this.isLow
+        this.setGear(this.isLow ? 'A' : 'L')
+    }
+
+    // What the lever and the key make of the foot
+    shift()
+    {
+        const { player } = this.game, { kit, gear } = this
+        this.box.raw = player.accelerating
+        if(!kit.isRunning)
+        {
+            // Gas turns the key
+            if(Math.abs(player.accelerating) > 0.2 && !(kit.starting > 0) && player.state === Player.STATE_DEFAULT)
+                kit.ignite()
+            player.accelerating = 0
+        }
+        else if(gear === 'N')
+        {
+            if(player.accelerating < 0)
+                player.braking = 1
+            player.accelerating = 0
+        }
+        else if(gear === 'R')
+        {
+            if(player.accelerating < 0)
+            {
+                player.braking = 1
+                player.accelerating = 0
+            }
+            player.accelerating *= - 1
+        }
+    }
+
+    foldTilt()
+    {
+        this.hud.panel.classList.toggle('is-folded')
         this.click()
     }
 
@@ -345,15 +415,17 @@ export class Trail
         ground.isOffroad = !!run
         this.choice.update(isRace)
         this.gates.hold()
+        vehicle.isTruck && this.shift()
         if(!run && vehicle.isTruck)
         {
             // Around the map: like any car
             ground.grip = isOn ? 1.05 : 1.15
-            ground.power = 1.1
-            ground.top = 0.95
-            ground.turn = 0.85
-            ground.drag = ground.hold = ground.dig = ground.slip = 0
-            ground.resist = isOn ? surface.hold * 0.4 : 0.01
+            ground.turn = 0.95
+            ground.drag = ground.dig = ground.slip = 0
+            const resist = isOn ? surface.hold * 0.4 : 0.012, step = this.game.ticker.deltaScaled / 2
+            this.gas += clamp(player.accelerating - this.gas, - 5 * step, 5 * step)
+            this.pullCar(step, CARS[this.truck.name] ? { ...VEHICLES.truck, ...CARS[this.truck.name] } : VEHICLES.truck, resist, 1, true)
+            ground.resist = resist + this.box.braking
             return
         }
         if(!run)
@@ -363,6 +435,7 @@ export class Trail
             ground.drag = 0
             ground.power = isOn ? 1.2 : 1
             ground.top = ground.turn = 1
+            ground.isGeared = false
             ground.hold = ground.dig = ground.slip = 0
             ground.resist = isOn ? surface.hold * 0.5 : 0
             return
@@ -374,7 +447,7 @@ export class Trail
 
         // The foot is never faster than an engine
         const wanted = this.fuel > 0 ? player.accelerating : 0
-        this.gas += clamp(wanted - this.gas, - 5 * delta, (this.gas < 0 ? 5 : 0.75) * delta)
+        this.gas += clamp(wanted - this.gas, - 5 * delta, 5 * delta)
         this.psi += clamp(this.goal - this.psi, - 3.6 * delta * pump, 2.6 * delta * pump)
 
         // Coulomb: tyres hold a part of the weight on them. Wrong pressure is less rubber on the ground
@@ -387,8 +460,8 @@ export class Trail
         const share = this.share = (this.share ?? 1) + (drive - (this.share ?? 1)) * Math.min(1, delta * 9)
         const hold = friction * share * Math.max(0.2, vehicle.upward.y)
         const weak = 1 - Math.max(0, this.damage - 0.5) * 0.5
-        const engine = (this.isLow ? settings.low : settings.high) * weak
-        const wants = Math.abs(this.gas) * engine
+        const resist = surface.hold * lerp(1.7, 1, match) * (1 + rain * 0.25) + this.dig * surface.deep * 0.2 + (isOff ? 0.05 : 0)
+        const wants = this.pullCar(delta, settings, resist, weak)
         // More than the tyres hold: they spin, and a spinning tyre holds less
         const slip = hold > 0 && wants > hold ? clamp((wants / hold - 1) / 0.7, 0, 1) * clamp(1.5 - vehicle.xzSpeed / 3.5, 0.15, 1) : 0
         this.slip = (this.slip ?? 0) + (slip - (this.slip ?? 0)) * Math.min(1, delta * 7)
@@ -397,24 +470,82 @@ export class Trail
 
         // Spinning wheels dig their own hole. Each one ahead has made the ruts deeper
         const deep = surface.deep * (1 + Math.min(4, run.ahead ?? 0) * 0.08)
-        this.dig = clamp(this.dig + (this.slip > 0.1 && vehicle.xzSpeed < 1.6 ? this.slip * deep * 0.3 : - 0.06 - vehicle.xzSpeed * 0.14) * delta, 0, 1)
+        this.dig = clamp(this.dig + (this.slip > 0.1 && vehicle.xzSpeed < 1.6 ? this.slip * deep * 0.16 : - 0.1 - vehicle.xzSpeed * 0.14) * delta, 0, 1)
         ground.dig = this.dig * surface.deep
 
         // The engine of the physics gives 0.78 of the weight at 1
-        ground.gas = Math.sign(this.gas)
         ground.power = pull / 0.78
         // The wheels of the physics hold 2.6 times what they are told: sideways it's the same friction
         ground.grip = Math.max(0.06, friction * (1 - this.slip * 0.4) / 1.6)
-        ground.resist = surface.hold * lerp(1.7, 1, match) * (1 + rain * 0.25) + this.dig * surface.deep * 0.2 + (isOff ? 0.05 : 0)
+        ground.resist = resist + Math.min(this.box.braking, friction)
         ground.drag = surface.deep * 0.1
         ground.loose = Math.min(1, this.loose * lerp(1.25, 0.9, match))
-        ground.top = this.isLow ? settings.topLow : settings.topHigh
-        ground.turn = settings.turn * (this.isLocked ? 0.55 : 1)
-        ground.hold = this.winch.isOn ? 0.001 : 0.3
+        ground.turn = Math.max(1, settings.turn * 1.18) * (this.isLocked ? 0.82 : 1)
+        this.climb(delta, surface)
+        this.keep()
         this.wear(delta, surface, settings)
 
         if(run.state === 'running')
             this.fuel = Math.max(0, this.fuel - FUEL * thirst * delta * Math.abs(this.gas) * (this.isLow ? 1.2 : 1) * (1 + this.slip * 1.2))
+    }
+
+    // The car stays on the track. No wall: the closer to the edge, the slower it gets there, and the nose turns along the way
+    keep()
+    {
+        const { physicalVehicle: vehicle, ticker } = this.game, { points, index, side, run } = this
+        if(run.state !== 'running' && run.state !== 'done' || this.isTowing || this.aside > 9 || index < 1 || index > points.length - 3)
+            return
+        const a = points[index - 1], b = points[index + 1], length = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1
+        const x = (b[0] - a[0]) / length, z = (b[1] - a[1]) / length, way = Math.sign(side)
+        // Outwards
+        const outX = - z * way, outZ = x * way, { body } = vehicle.chassis.physical
+        const velocity = body.linvel(), out = velocity.x * outX + velocity.z * outZ, most = (EDGE - Math.abs(side)) * 3
+        if(out > most)
+            body.setLinvel({ x: velocity.x + outX * (most - out), y: velocity.y, z: velocity.z + outZ * (most - out) }, true)
+        const { forward } = vehicle, near = clamp((Math.abs(side) - EDGE + 1.3) / 1.3, 0, 1)
+        const heading = Math.sign(vehicle.forwardSpeed), along = Math.sign(forward.x * x + forward.z * z) || 1
+        if(near > 0 && vehicle.xzSpeed > 0.4 && (forward.x * outX + forward.z * outZ) * heading > 0)
+        {
+            const spin = body.angvel(), turn = (forward.z * x - forward.x * z) * along
+            body.setAngvel({ x: spin.x, y: spin.y + (turn * 2.4 - spin.y) * near * Math.min(1, ticker.deltaScaled * 5), z: spin.z }, true)
+        }
+    }
+
+    // What the gearbox makes of the foot. Standing in a gear the car stays where it is, also on a slope
+    pullCar(delta, settings, resist, weak, isFree = false)
+    {
+        const { physicalVehicle: vehicle } = this.game, { ground, forward } = vehicle
+        const way = Math.sign(this.gas) || 1
+        const isStill = Math.abs(vehicle.forwardSpeed) < 0.5 && Math.abs(this.gas) > 0.5
+        let pull = this.box.update(delta, { gas: this.gas, load: resist + forward.y * way, settings, weak, isFree, isRunning: this.kit.isRunning, spin: this.slip ?? 0, isStuck: isStill })
+        // Nose up against a wall it doesn't climb on: the car comes down again
+        pull *= clamp((0.68 - forward.y * way) / 0.16, 0, 1)
+        ground.power = pull / 0.78
+        ground.isGeared = true
+        ground.gas = Math.sign(this.gas)
+        ground.top = 5
+        const isPulled = this.winch.isOn && this.winch.load > 0.02
+        ground.hold = this.gear === 'N' || isPulled || Math.abs(forward.y) > 0.55 || Math.abs(vehicle.forwardSpeed) > 0.14 ? 0.0001 : 0.3
+        return pull
+    }
+
+    // A turning tyre pulls itself up a stone or a log: it bites into the edge. Wheels made of rays can't, so the nose is helped
+    climb(delta, surface)
+    {
+        const { physicalVehicle: vehicle, player, ticker } = this.game
+        const way = Math.sign(this.gas), isHeld = vehicle.handbrake || player.braking
+        const isStill = Math.abs(this.gas) > 0.45 && !isHeld && Math.abs(vehicle.forwardSpeed) < 0.9 && this.slip < 0.45 && vehicle.wheels.inContactCount > 0 && vehicle.upward.y > 0.6
+        this.bite = clamp((this.bite ?? 0) + (isStill ? delta * 2.2 : - delta * 2.5), 0, 1)
+        if(this.bite < 0.25)
+            return
+        const { body } = vehicle.chassis.physical, { forward, position } = vehicle
+        const steep = forward.y * way
+        // Up with the nose, then forward with the rest. Not up a wall
+        const lift = steep < 0.42 ? 9.81 * (this.isLow ? 0.62 : 0.5) * (surface.deep > 0.5 ? 0.4 : 1) : 0
+        const push = 9.81 * (this.isLow ? 0.5 : 0.36) * clamp((0.6 - steep) / 0.25, 0, 1) * (surface.deep > 0.5 ? 0.5 : 1)
+        const amount = body.mass() * ticker.deltaScaled * this.bite
+        body.applyImpulseAtPoint({ x: 0, y: lift * amount, z: 0 }, { x: position.x + forward.x * 1.3 * way, y: position.y, z: position.z + forward.z * 1.3 * way }, true)
+        body.applyImpulse({ x: forward.x * push * amount * way, y: Math.max(0, steep) * push * amount, z: forward.z * push * amount * way }, true)
     }
 
     // Twice the speed over stones is four times the blow. A smooth track forgives a full throttle for some seconds. Soft tyres take some of it
@@ -422,10 +553,10 @@ export class Trail
     {
         const { run } = this
         const { physicalVehicle: vehicle, haptics, world, player } = this.game
-        const over = vehicle.xzSpeed * 2 - lerp(5, 1.75, surface.rough) * settings.safe * (this.psi < 16 ? 1.1 : 1)
-        if(run.state !== 'running' || over <= 0 || surface.rough < 0.02 || vehicle.wheels.inContactCount === 0)
+        const over = vehicle.xzSpeed * 2 - lerp(5.5, 2.9, surface.rough) * settings.safe * (this.psi < 16 ? 1.1 : 1)
+        if(run.state !== 'running' || over <= 0 || surface.rough < 0.2 || vehicle.wheels.inContactCount === 0)
             return
-        run.blow = (run.blow ?? 0) + over * over * (surface.rough < 0.2 ? 0.05 : 0.2 + surface.rough) * delta * 0.03
+        run.blow = (run.blow ?? 0) + over * over * (0.2 + surface.rough) * delta * 0.011
         if(run.blow < 0.035)
             return
         this.hurt(run.blow)
@@ -476,6 +607,36 @@ export class Trail
         return run.isTogether ? [ ...this.game.party?.riders.values() ?? [] ].filter(rider => rider.isKnown && !rider.isFlying) : []
     }
 
+    // Everything to hook on to around the car, for the dots of the cockpit
+    getSpots(isRear = false)
+    {
+        const { player, physicalVehicle: vehicle, terrain } = this.game
+        const { position } = player, { forward } = vehicle, list = []
+        const add = (spot) =>
+        {
+            const away = Math.hypot(spot.x - position.x, spot.y - position.y, spot.z - position.z)
+            if(away > 4 && away < REACH + 8 && !list.some(({ x, z }) => Math.hypot(x - spot.x, z - spot.z) < 1.2))
+                list.push({ ...spot, away, isFar: away > REACH })
+        }
+        for(const [ , x, z ] of this.isHere ? this.map.anchors : [])
+            if(Math.abs(x - position.x) < REACH + 8 && Math.abs(z - position.z) < REACH + 8)
+                add({ x, y: terrain.getHeight(x, z) + 1.2, z })
+        const others = [ ...this.run?.isTogether ?? true ? [ ...this.game.party?.riders.values() ?? [] ].filter(rider => rider.isKnown && !rider.isFlying).map(rider => ({ position: rider.position })) : [], ...this.run?.bots.map(({ rider }) => ({ position: rider.mesh.position })) ?? [] ]
+        for(const vehicle of others)
+            add({ x: vehicle.position.x, y: vehicle.position.y + 0.6, z: vehicle.position.z, vehicle })
+        // Walls, logs and the slope itself
+        const start = Math.atan2(forward.z, forward.x) + (isRear ? Math.PI : 0)
+        for(let i = - 2; i <= 2; i++)
+        {
+            const angle = start + i * 0.42, x = Math.cos(angle), z = Math.sin(angle)
+            const origin = { x: position.x + x * 3, y: position.y + 1.2, z: position.z + z * 3 }
+            const y = clamp((terrain.getHeight(position.x + x * 14, position.z + z * 14) + 0.1 - origin.y) / 11, - 0.9, 1.2), size = Math.hypot(1, y)
+            const spot = this.getSurface(origin, { x: x / size, y: y / size, z: z / size })
+            spot && add(spot)
+        }
+        return list
+    }
+
     // The ground ahead of the car, or what the finger points at: rocks, logs, trees, walls, the slope itself
     getSurface(origin = null, way = null)
     {
@@ -508,7 +669,7 @@ export class Trail
         return far < 70 && away > 5 && away < REACH ? { ...place, isGround } : null
     }
 
-    pull(place = null)
+    pull(place = null, isRear = false)
     {
         const { winch, run } = this
         if(run ? run.state !== 'running' : !this.kit.isOn)
@@ -521,10 +682,17 @@ export class Trail
             return this.warn('The winch is hot. Let it rest', 'gust')
         if(!anchor)
             return this.warn('Nothing to hook on to', 'gust')
-        winch.target.set(anchor.x, anchor.y, anchor.z)
+        winch.target.set(anchor.x, anchor.y - (anchor.isGround ? 0 : 0.5), anchor.z)
+        winch.length = Math.hypot(anchor.x - this.game.player.position.x, anchor.y - this.game.player.position.y, anchor.z - this.game.player.position.z) - 1.8
+        winch.reel = winch.load = winch.strain = 0
+        winch.isGround = !!anchor.isGround
         winch.isOn = true
+        winch.isRear = isRear
+        winch.vehicle = anchor.vehicle ?? null
+        // It cannot pull against its own brake
+        this.kit.isParked && this.kit.park(false)
         // A stake in the ground holds less than a tree
-        winch.hold = anchor.isGround ? 0.72 : 1
+        winch.hold = anchor.isGround ? 0.8 : 1
         if(run)
             run.winches++
         this.game.haptics?.play('land', 0.4)
@@ -555,18 +723,25 @@ export class Trail
         this.ring.scale.setScalar(1 + Math.sin(ticker.elapsed * 4) * 0.05)
     }
 
-    // A strong rope, but a slow one: it helps the wheels, it doesn't fly
+    // How the drum turns: 1 in, - 1 out
+    reel(way)
+    {
+        this.winch.reel = way
+    }
+
+    // A line has a length. Longer than that it doesn't get: it pulls like a stiff spring at the bumper, as hard as the motor and
+    // what it is hooked on to allow. The motor makes it shorter, slowly. With the foot on the gas it takes in what hangs loose
     updateWinch(delta)
     {
-        const { winch, rope, hook } = this
+        const { winch, hook } = this
         this.tickHook = (this.tickHook ?? 0) - delta
         if(this.tickHook < 0)
         {
             this.tickHook = 0.2
-            winch.anchor = this.run?.state === 'running' ? this.getAnchor() : null
+            winch.anchor = this.run?.state === 'running' && this.stuck > 1.2 ? this.getAnchor() : null
         }
-        const place = winch.isOn ? winch.target : winch.anchor
-        hook.visible = !!place && this.game.physicalVehicle.xzSpeed < 2.6
+        const place = winch.isOn ? null : winch.anchor
+        hook.visible = !!place && this.game.physicalVehicle.xzSpeed < 2.6 && !this.kit.cockpit.isPicking
         if(hook.visible)
         {
             hook.position.set(place.x, place.y + 2.2 + Math.sin(this.game.ticker.elapsed * 4) * 0.12, place.z)
@@ -574,38 +749,96 @@ export class Trail
         }
         if(!winch.isOn)
         {
-            winch.charge = Math.min(1, winch.charge + delta * 0.028)
+            winch.charge = Math.min(1, winch.charge + delta * 0.05)
             return
         }
-        const strength = (this.run?.settings.rope ?? CARS[this.truck.name].rope ?? 1) * (winch.hold ?? 1)
-        winch.charge = Math.max(0, winch.charge - delta * 0.05 / strength)
-        const { physicalVehicle: vehicle, player } = this.game
+        const { physicalVehicle: vehicle, player, ticker } = this.game, { forward } = vehicle
         const { body } = vehicle.chassis.physical
-        const way = this.way ??= new THREE.Vector3()
-        way.copy(winch.target).sub(player.position)
-        const distance = way.length()
-        // Not over the edge
-        if(this.run && this.aside > 6.5 && distance < 14)
+        const side = winch.isRear ? - 1 : 1, step = ticker.deltaScaled
+        // A rival on the hook waits
+        const bot = winch.vehicle && this.run?.bots.find(({ rider }) => rider.mesh.position === winch.vehicle.position)
+        if(bot)
+            bot.rest = Math.max(bot.rest, 0.5)
+        if(winch.vehicle)
+            winch.target.copy(winch.vehicle.position).y += 0.2
+        const nose = (this.nose ??= new THREE.Vector3()).copy(vehicle.position).addScaledVector(forward, 2.25 * side).addScaledVector(vehicle.upward, - 0.45)
+        const way = (this.way ??= new THREE.Vector3()).copy(winch.target).sub(nose), distance = way.length()
+        winch.distance = distance
+        if(distance > winch.length + 7)
+        {
+            this.warn('The line snapped', 'hit')
             return this.release()
-        if(distance < 4.2 || distance > REACH + 6 || winch.charge === 0 || player.accelerating < 0)
-            return this.release()
-        way.divideScalar(distance)
-        const velocity = body.linvel(), speed = 0.85 * strength
-        const now = velocity.x * way.x + velocity.y * way.y + velocity.z * way.z
-        const push = clamp(speed - now, 0, delta * 34 * strength)
-        body.setLinvel({ x: velocity.x + way.x * push, y: velocity.y + way.y * push + push * 0.12, z: velocity.z + way.z * push }, true)
-        // The nose follows the rope
-        const spin = body.angvel(), { forward } = vehicle
-        const turn = forward.z * way.x - forward.x * way.z
-        body.setAngvel({ x: spin.x, y: lerp(spin.y, turn * 1.6, 1 - Math.exp(- delta * 4)), z: spin.z }, true)
+        }
+        way.divideScalar(Math.max(0.1, distance))
 
+        const strength = (this.run?.settings.rope ?? CARS[this.truck.name].rope ?? 1) * winch.hold
+        const drives = player.accelerating * side > 0.2
+        const isIn = winch.reel > 0 || winch.reel === 0 && drives, limit = 1.1
+        if(winch.reel < 0)
+            winch.length = Math.min(REACH + 3, winch.length + delta * 2.6)
+        else if(isIn && winch.charge > 0)
+        {
+            // Hanging loose it comes in fast, under load slowly, and not at all against more than it can pull
+            const isLoose = distance < winch.length - 0.05
+            winch.length = isLoose ? Math.max(distance, winch.length - delta * 7) : Math.max(1.2, winch.length - delta * 1.7 * strength * clamp((limit - winch.load) * 5, 0, 1))
+            winch.charge = Math.max(0, winch.charge - delta * (0.004 + winch.load * 0.028))
+            winch.charge === 0 && this.warn('The winch is hot. Let it rest', 'gust')
+        }
+        winch.isIn = isIn && winch.charge > 0
+
+        const most = 9.81 * 1.45 * strength, stretch = distance - winch.length
+        let pull = 0
+        if(stretch > 0)
+        {
+            const speed = body.velocityAtPoint(nose), now = speed.x * way.x + speed.y * way.y + speed.z * way.z
+            pull = clamp(stretch * 62 - now * 7, 0, most)
+            const push = pull * step * body.mass()
+            // Low at the bumper: the nose turns to the rope, but the car doesn't tip over it
+            const point = { x: nose.x, y: vehicle.position.y - 0.25, z: nose.z }
+            body.applyImpulseAtPoint({ x: way.x * push, y: way.y * push * 0.8, z: way.z * push }, point, true)
+        }
+        winch.load += (pull / most - winch.load) * Math.min(1, delta * 9)
+        // A stake in the ground gives way in the end
+        winch.strain = winch.isGround && winch.load > 0.93 ? (winch.strain ?? 0) + delta : 0
+        if(winch.strain > 3.5)
+        {
+            this.warn('The stake came out', 'hit')
+            return this.release()
+        }
+        // Up at the tree
+        if(distance < 1.6 && winch.length < 1.7)
+            return this.release()
+        this.drawRope(nose, winch.target, Math.max(0, winch.length - distance))
+    }
+
+    // Twelve short pieces: straight under load, hanging to the ground when loose
+    drawRope(from, to, loose)
+    {
+        const { rope } = this, { terrain } = this.game, { count } = rope
+        const a = this.ropeA ??= new THREE.Vector3(), b = this.ropeB ??= new THREE.Vector3(), scale = this.ropeScale ??= new THREE.Vector3(), turn = this.ropeTurn ??= new THREE.Quaternion(), matrix = this.ropeMatrix ??= new THREE.Matrix4()
+        const axis = this.axis ??= new THREE.Vector3(1, 0, 0), sag = Math.min(2.4, Math.sqrt(loose * from.distanceTo(to)) * 0.55)
+        const at = (k, out) =>
+        {
+            out.lerpVectors(from, to, k)
+            out.y -= sag * 4 * k * (1 - k)
+            const ground = sag > 0.05 && k > 0 && k < 1 ? terrain.getHeight(out.x, out.z) + 0.06 : - Infinity
+            out.y = Math.max(out.y, ground)
+            return out
+        }
+        at(0, a)
+        for(let i = 0; i < count; i++)
+        {
+            at((i + 1) / count, b)
+            const x = a.x, y = a.y, z = a.z
+            a.subVectors(b, a)
+            const length = Math.max(0.01, a.length())
+            turn.setFromUnitVectors(axis, a.divideScalar(length))
+            a.set(x, y, z)
+            rope.setMatrixAt(i, matrix.compose(a, turn, scale.set(length, 1, 1)))
+            a.copy(b)
+        }
+        rope.instanceMatrix.needsUpdate = true
         rope.visible = true
-        rope.position.copy(player.position).addScaledVector(forward, vehicle.isTruck ? 1.7 : 0.9)
-        rope.position.y -= vehicle.isTruck ? 0.1 : 0
-        way.copy(winch.target).sub(rope.position)
-        const length = way.length()
-        rope.quaternion.setFromUnitVectors(this.axis ??= new THREE.Vector3(1, 0, 0), way.divideScalar(length))
-        rope.scale.set(length, 1, 1)
     }
 
     /**
@@ -637,7 +870,7 @@ export class Trail
         if(run.calm === 0 && change > 2.1 && this.hazards.rest <= 0)
         {
             run.calm = 0.5
-            this.hurt(Math.min(0.3, (change - 1.7) * 0.06))
+            this.hurt(Math.min(0.22, (change - 1.7) * 0.04))
             haptics?.play('crash', Math.min(1, change / 6))
             world.effects.burst('spark', { x: player.position.x + vehicle.forward.x, y: player.position.y - 0.6, z: player.position.z + vehicle.forward.z }, 8, 4, 3)
         }
@@ -781,7 +1014,8 @@ export class Trail
         this.fuel = this.winch.charge = 1
         this.damage = this.gas = this.dig = 0
         this.psi = this.goal = 21
-        this.isLow = this.isLocked = this.isTowing = false
+        this.gear = 'A'
+        this.isLocked = this.isTowing = false
         player.state = Player.STATE_LOCKED
 
         const begin = () =>
@@ -897,6 +1131,7 @@ export class Trail
     stop()
     {
         const { run } = this
+        this.leave.close()
         if(!run)
             return
         if(this.game.player.state === Player.STATE_LOCKED && run.state !== 'running' || run.state === 'lost')
@@ -1123,8 +1358,21 @@ export class Trail
             if(before < run.to - 7 && bot.metres >= run.to - 7)
                 bot.time = run.time
             const near = run.bots.find(other => other !== bot && Math.abs(other.metres - bot.metres) < 3.5 && other.metres > bot.metres)
-            const lane = near ? - Math.sign(near.lane || 1) * 1.4 : Math.sin(bot.metres * 0.045 + bot.skill * 9) * 1.5
-            bot.lane += clamp(lane - bot.lane, - 3 * delta, 3 * delta)
+            let lane = near ? - Math.sign(near.lane || 1) * 1.4 : Math.sin(bot.metres * 0.045 + bot.skill * 9) * 1.5
+            // Around the player when there is room, else behind
+            const gap = this.metres - bot.metres
+            if(Math.abs(gap) < 11)
+            {
+                const free = this.side > 0 ? this.side - 3.1 : this.side + 3.1
+                lane = clamp(free, - 3.4, 3.4)
+                if(gap > 0 && gap < 6.2 && Math.abs(bot.lane - this.side) < 2.3)
+                {
+                    bot.speed = Math.min(bot.speed, Math.max(0, this.game.physicalVehicle.xzSpeed * 1.6))
+                    if(gap < 5)
+                        bot.metres = Math.max(run.from, bot.metres - delta * 2)
+                }
+            }
+            bot.lane += clamp(lane - bot.lane, - 2.2 * delta, 2.2 * delta)
 
             const { mesh } = bot.rider
             const place = this.getPlace(bot.metres, bot.lane), ahead = this.getPlace(bot.metres + 2.4, bot.lane)
@@ -1209,13 +1457,13 @@ export class Trail
     updateHud()
     {
         const { hud, run } = this
-        const { physicalVehicle: vehicle, dayCycles, ticker, player } = this.game
+        const { physicalVehicle: vehicle, ticker, player } = this.game
         const { forward, sideward, wheels } = vehicle
         const pitch = Math.asin(clamp(forward.y, - 1, 1)) * 57.3, roll = - Math.asin(clamp(sideward.y, - 1, 1)) * 57.3
         hud.pitchDial.style.transform = `rotate(${(- pitch).toFixed(1)}deg)`
         hud.rollDial.style.transform = `rotate(${roll.toFixed(1)}deg)`
         const angle = ((Math.atan2(forward.z, forward.x) / (Math.PI * 2)) % 1 + 1) % 1
-        hud.compass.style.transform = `translateX(${(- (angle * 8 + 8.5) * 26).toFixed(1)}px)`
+        hud.compass.style.transform = `translateX(${(- (angle * 8 + 8.5) * 2.6).toFixed(2)}em)`
 
         // Words and bars change ten times a second
         this.tick = (this.tick ?? 0) - ticker.delta
@@ -1227,10 +1475,14 @@ export class Trail
         hud.rollDial.parentElement.classList.toggle('is-danger', Math.abs(roll) > 32)
         hud.pitchDial.parentElement.classList.toggle('is-danger', Math.abs(pitch) > 32)
 
-        const hours = this.isDark ? 23 + dayCycles.progress * 5 % 1 * 0.9 : (12 + dayCycles.progress * 24) % 24
+        // An hour goes by in a minute
+        const hours = ((this.isDark ? 21 : 9) + run.time / 60) % 24
         this.set('clock', `${Math.floor(hours)}:${String(Math.floor(hours % 1 * 6) * 10).padStart(2, '0')}`)
         hud.sun.style.transform = `rotate(${((hours - 12) * 9).toFixed(0)}deg)`
         hud.sun.classList.toggle('is-night', hours > 19 || hours < 6)
+        this.set('hours', hours > 20 || hours < 5 ? 'Night' : hours < 12 ? 'Morning' : hours < 17 ? 'Afternoon' : 'Evening')
+        const north = Math.round((angle * 360 + 90) % 360) % 360
+        this.set('heading', `${String(north).padStart(3, '0')}° ${[ 'N', 'NE', 'E', 'SE', 'S', 'SW', 'W', 'NW' ][Math.round(north / 45) % 8]}`)
         this.set('time', getTime(run.time))
         this.set('left', `${(Math.max(0, run.to - this.metres) / 1000).toFixed(2)} km`)
         this.set('place', run.count > 1 ? `${run.place}/${run.count}` : 'Solo')
@@ -1276,11 +1528,13 @@ export class Trail
         this.set('tows', '●'.repeat(run.tows) + '○'.repeat((run.stage === 4 ? TOWS.whole : TOWS.stage) - run.tows))
         hud.cache.classList.toggle('is-visible', !!run.cache && run.rest > 0)
         hud.cache.style.setProperty('--done', `${Math.min(100, run.rest / REST * 100).toFixed(0)}%`)
-        this.set('speed', String(Math.round(vehicle.xzSpeed * 7.2)))
-        this.set('gear', player.accelerating < 0 && vehicle.forwardSpeed < 0.3 ? 'R' : this.isLow ? 'L' : 'H')
-        hud.gearButton.classList.toggle('is-on', this.isLow)
+        this.set('speed', String(Math.round(vehicle.isTruck ? this.box.kmh : vehicle.xzSpeed * 7.2)))
+        this.set('gear', this.gear === 'A' ? player.accelerating < 0 && vehicle.forwardSpeed < 0.3 ? 'R' : 'A' : this.gear.replace('-', '−'))
+        this.set('drive', this.isLow ? '4L' : '4H')
+        hud.drive.classList.toggle('is-on', this.isLocked)
+        hud.gearButton.classList.toggle('is-on', this.gear !== 'A')
         hud.lockButton.classList.toggle('is-on', this.isLocked)
-        hud.winchButton.classList.toggle('is-on', this.winch.isOn)
+        hud.winchButton.classList.toggle('is-on', this.winch.isOn || this.kit.cockpit.isPicking)
         hud.winchButton.style.setProperty('--charge', `${(this.winch.charge * 100).toFixed(0)}%`)
         const isStuck = run.state === 'running' && run.time > 6 && vehicle.xzSpeed < 0.6 && !this.winch.isOn && Math.abs(player.accelerating) > 0.3
         this.stuck = isStuck ? (this.stuck ?? 0) + 0.1 : 0
@@ -1289,7 +1543,8 @@ export class Trail
         this.told = Math.max(0, (this.told ?? 0) - 0.1)
         if(run.state !== 'running' || this.told > 0)
             return
-        const tip = this.stuck > 1.2 ? ground.slip > 0.25 ? 'Wheels spin: less throttle' : !this.isLow ? 'Low gear' : match > 6 ? this.psi > surface.psi ? 'Let some air out' : 'More air' : run.vehicle === 'truck' && !this.isLocked ? 'Diff lock' : this.winch.anchor ? 'Winch' : 'Go back and try again' : null
+        const isTouch = document.documentElement.classList.contains('is-mode-touch'), key = (name) => isTouch ? '' : ` (${name})`
+        const tip = this.stuck > 1.2 ? match > 5 ? `${this.psi > surface.psi ? 'Let air out' : 'More air'}: ${surface.psi} psi${key(this.psi > surface.psi ? ',' : '.')}` : !this.isLow ? `Low gear${key('U')}` : run.vehicle === 'truck' && !this.isLocked ? `Diff lock${key('X')}` : this.winch.anchor ? `Winch${key('Z')}` : ground.slip > 0.25 ? 'Wheels spin: less gas' : 'Go back and try another line' : null
         if(tip)
         {
             this.told = 5

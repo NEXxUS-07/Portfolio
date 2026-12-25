@@ -1,0 +1,1076 @@
+// The dashboard. All sizes grow with the window: 1 --u is a pixel on a laptop of 740 pixels
+u(n)
+    unquote('calc(var(--u) * ' + n + ')')
+
+pane()
+    background linear-gradient(#3b342eeb, #2a2523f2)
+    box-shadow inset 0 0 0 1px #ffffff1c, 0 6px 22px #1d172140
+    color #fff8ec
+
+.trail,
+.cockpit
+    --u clamp(0.86px, min(0.135vh, 0.078vw), 1.7px)
+    --cream #fff4e0
+    --amber #f5a83c
+
+.cockpit
+    display none
+    position absolute
+    inset 0
+    pointer-events none
+    font-family "Nunito", sans-serif
+    font-weight 800
+    line-height 1.1
+    font-variant-numeric tabular-nums
+    user-select none
+    -webkit-user-select none
+
+    &.is-visible
+        display block
+
+    html.input-filter-menu &,
+    html.input-filter-modal &
+        opacity 0
+        visibility hidden
+
+    small
+        font-size u(12)
+        font-weight 800
+        color #fff4e0b3
+
+    button
+        font-family inherit
+        font-weight 900
+        color inherit
+        cursor pointer
+        pointer-events auto
+        touch-action manipulation
+
+        &:focus-visible
+            outline 2px solid #ffceca
+            outline-offset 1px
+
+    .cluster
+        position absolute
+        right calc(18px + env(safe-area-inset-right))
+        bottom calc(18px + env(safe-area-inset-bottom))
+        width u(410)
+        box-sizing border-box
+        display grid
+        grid-template-columns u(104) 1fr u(152)
+        border-radius u(18)
+        overflow hidden
+        z-index 1
+        pointer-events auto
+        pane()
+
+        > div:not(.main):not(.more)
+            position relative
+            padding u(10) u(8) u(9)
+            text-align center
+
+            & + div:not(.main)
+                border-left 1px solid #ffffff17
+
+            > small
+                display block
+
+    .tanks
+        display grid
+        grid-template-columns 1fr 1fr
+
+        > div
+            display flex
+            flex-direction column
+            align-items center
+
+        b
+            font-size u(13)
+            font-weight 900
+            white-space nowrap
+
+            small
+                font-size u(9)
+
+    .tube
+        display block
+        box-sizing border-box
+        width u(17)
+        height u(80)
+        margin u(6) 0 u(7)
+        padding u(3)
+        border-radius u(9)
+        background #15110f
+
+        i
+            display block
+            height 100%
+            border-radius u(6)
+            background var(--cream)
+            transform-origin 50% 100%
+            transition transform 0.2s
+
+            &.is-low
+                background #ff4d3a
+                animation cockpit-low 0.8s ease-in-out infinite
+
+        &.is-car i:not(.is-low)
+            background #8fd35f
+
+    .speedo
+        svg
+            display block
+            width u(128)
+            height u(112)
+            margin u(1) auto 0
+
+        path
+            fill none
+            stroke #ffffff30
+            stroke-width 4
+
+            &.is-red
+                stroke #ff4d3a59
+
+            &.is-lit
+                stroke var(--amber)
+
+            &.is-red.is-lit
+                stroke #ff4d3a
+
+        .is-slipping .is-lit
+            stroke #ff4d3a
+
+        p
+            position absolute
+            left 0
+            right 0
+            top u(56)
+            margin 0
+
+            b
+                display block
+                font-size u(38)
+                font-weight 900
+                line-height 1
+
+    .tows
+        position absolute
+        left 0
+        right 0
+        bottom u(9)
+        font-size u(11)
+        color var(--amber)
+
+    // Left slot low range, right slot the rest
+    .gate
+        position relative
+        width u(130)
+        height u(88)
+        margin u(7) auto u(7)
+        border-radius u(12)
+        background #1a1614
+        box-shadow inset 0 2px 6px #0009, 0 0 0 1px #ffffff1f
+        pointer-events auto
+        touch-action none
+        cursor pointer
+
+        &:focus-visible
+            outline 2px solid #ffceca
+
+        u
+            position absolute
+            top u(13)
+            width u(13)
+            height u(62)
+            left u(39)
+            border-radius u(7)
+            background #050404
+
+            &:nth-child(2)
+                left u(78)
+
+            &:nth-child(3)
+                top u(38)
+                left u(42)
+                width u(46)
+                height u(12)
+
+        b
+            position absolute
+            width u(30)
+            font-size u(15)
+            line-height u(18)
+            color #ffffff73
+            text-align center
+
+            &.is-on
+                color var(--amber)
+
+            &.at-lt, &.at-rt
+                top u(10)
+
+            &.at-lm, &.at-rm
+                top u(35)
+
+            &.at-lb, &.at-rb
+                top u(60)
+
+            &.at-lt, &.at-lm, &.at-lb
+                left u(6)
+
+            &.at-rt, &.at-rm, &.at-rb
+                right u(6)
+
+        .track
+            position absolute
+            left u(45.5)
+            top u(19.5)
+            width u(39)
+            height u(49)
+
+            i
+                position absolute
+                left 100%
+                top 0
+                width u(23)
+                height u(23)
+                margin u(-11.5)
+                border-radius 50%
+                background radial-gradient(circle at 35% 30%, #ffffff, #d8cdbd 60%, #8e8375)
+                box-shadow 0 3px 5px #000a
+                transition left 0.12s, top 0.12s
+
+    .state
+        display block
+        font-size u(13)
+        font-weight 900
+        text-transform uppercase
+        color #fff4e0cc
+
+    .main
+        grid-column 1 / -1
+        display grid
+        grid-template-columns repeat(4, 1fr)
+        border-top 1px solid #ffffff17
+        background #0000002e
+
+        button
+            position relative
+            display flex
+            align-items center
+            justify-content center
+            gap u(6)
+            height u(46)
+            padding 0 0 u(5)
+            font-size u(13)
+            text-transform uppercase
+
+            & + button
+                border-left 1px solid #ffffff17
+
+            &::after
+                content ''
+                position absolute
+                left 14%
+                right 14%
+                bottom u(5)
+                height u(4)
+                border-radius u(2)
+                background #ffffff26
+
+            &.is-on
+                color var(--amber)
+
+                &::after
+                    background var(--amber)
+                    box-shadow 0 0 8px var(--amber)
+
+            &.is-brake.is-on
+                color #ff6152
+
+                &::after
+                    background #ff4d3a
+                    box-shadow 0 0 8px #ff4d3a
+
+            // The line is what the winch has left
+            &.is-winch::after
+                background linear-gradient(var(--amber), var(--amber)) no-repeat #ffffff26
+                background-size calc(var(--charge, 1) * 100%) 100%
+
+    svg
+        width u(22)
+        height u(22)
+        flex none
+        pointer-events none
+
+    .more
+        grid-column 1 / -1
+        display grid
+        grid-template-columns repeat(5, 1fr)
+        border-top 1px solid #ffffff17
+        background #0000002e
+
+        button
+            display flex
+            align-items center
+            justify-content center
+            gap u(6)
+            height u(38)
+
+            & + button
+                border-left 1px solid #ffffff17
+
+            &.is-on
+                color var(--amber)
+
+    .main,
+    .more
+        button
+            transition background-color 0.15s
+
+            &:hover
+                background #ffffff14
+
+            &:active
+                background #ffffff2b
+
+            &.is-needed
+                animation cockpit-blink 0.9s ease-in-out infinite
+
+    kbd
+        min-width u(18)
+        box-sizing border-box
+        padding u(2) u(5)
+        border-radius u(5)
+        background var(--cream)
+        color #2a2523
+        font-size u(11)
+        text-align center
+
+    // Where to hook on
+    .ask
+        display none
+        position absolute
+        left calc(50% + var(--u) * 56)
+        top calc(12px + env(safe-area-inset-top) + var(--u) * 126)
+        align-items center
+        gap u(26)
+        padding u(11) u(13) u(11) u(18)
+        border-radius u(16)
+        transform translateX(-50%)
+        white-space nowrap
+        z-index 2
+        pane()
+
+        b
+            font-size u(17)
+            font-weight 900
+
+        p
+            display flex
+            gap u(14)
+            margin u(6) 0 0
+            font-size u(13)
+            color #fff4e0c7
+
+            &.on-touch
+                display none
+
+        button
+            min-height u(44)
+            padding 0 u(20)
+            border-radius u(11)
+            background var(--cream)
+            color #2a2523
+            font-size u(14)
+            text-transform uppercase
+
+    .points
+        display none
+
+        button
+            position absolute
+            left 0
+            top 0
+
+            &[hidden]
+                display none
+
+        > button:not(.end)
+            width 34px
+            height 34px
+            margin -17px
+            background none
+
+            &::before
+                content ''
+                position absolute
+                inset 9px
+                border-radius 50%
+                background #fffdf6
+                border 2px solid #2a2523
+                transition inset 0.12s, background-color 0.12s
+
+            &.is-on::before
+                inset 5px
+                background var(--amber)
+                animation cockpit-point 0.9s ease-in-out infinite
+
+            &.is-on:not(.is-far)::before
+                background #51cf66
+
+            &.is-far::before
+                inset 11px
+                background #ff4d3a
+
+    .end
+        width u(124)
+        height u(30)
+        margin u(-15) u(-62)
+        border-radius u(15)
+        background var(--cream)
+        color #2a2523 !important
+        font-size u(13)
+        text-transform uppercase
+        box-shadow 0 2px 6px #0005
+
+        &.is-on
+            background var(--amber)
+
+    // The winch at work
+    .line-out
+        display none
+        position absolute
+        left 50%
+        bottom calc(18px + env(safe-area-inset-bottom))
+        width u(330)
+        margin-left u(-165)
+        box-sizing border-box
+        padding u(11) u(14) u(13)
+        border-radius u(16)
+        z-index 2
+        pane()
+        box-shadow inset 0 0 0 2px var(--amber), 0 6px 22px #1d172140
+
+        p
+            display flex
+            justify-content space-between
+            margin 0
+            font-size u(15)
+
+            b
+                font-weight 900
+                text-transform uppercase
+
+        .load
+            display flex
+            align-items center
+            gap u(9)
+            margin u(8) 0 u(10)
+
+            span
+                flex 1
+                display flex
+                gap u(3)
+
+            i
+                flex 1
+                height u(12)
+                border-radius u(2)
+                background #ffffff26
+
+                &.is-lit
+                    background var(--amber)
+
+                &.is-red
+                    background #ff4d3a
+
+            b
+                width u(62)
+                font-size u(13)
+                font-weight 900
+                text-align right
+                text-transform uppercase
+                color var(--amber)
+
+                &.is-red
+                    color #ff6152
+
+    .reel
+        display grid
+        grid-template-columns 1fr 1fr 1.25fr
+        gap u(7)
+
+        button
+            display flex
+            align-items center
+            justify-content center
+            gap u(7)
+            height u(40)
+            border-radius u(10)
+            background #ffffff1f
+            font-size u(14)
+            text-transform uppercase
+            touch-action none
+
+            &:hover
+                background #ffffff33
+
+            &.is-on,
+            &:active
+                background var(--amber)
+                color #2a2523
+
+    .tag
+        position absolute
+        left 0
+        top 0
+        height u(26)
+        margin u(-34) 0 0 u(-90)
+        width u(180)
+        text-align center
+
+        &[hidden]
+            display none
+
+        i
+            display inline-block
+            padding 0 u(12)
+            font-size u(14)
+            font-style normal
+            font-weight 900
+            line-height u(26)
+            color #ffffff
+            border-radius u(13)
+            background #2f9e44
+
+        &.is-far i
+            background #d63a28
+
+    &.is-out .line-out
+        display block
+
+    &.is-picking
+        .ask
+            display flex
+
+        .points
+            display block
+
+@keyframes cockpit-low
+    50%
+        opacity 0.45
+
+@keyframes cockpit-blink
+    50%
+        background #f5a83c8c
+        color #ffffff
+
+@keyframes cockpit-point
+    50%
+        transform scale(1.25)
+
+// Not a phone: the same look for the time above and the dials
+html:not(.is-mode-touch) .trail.is-car
+    .gauges,
+    .tools button:not(.fuel)
+        display none
+
+    small
+        font-size u(12)
+        font-weight 800
+        color #fff4e0b3
+
+    .way
+        width u(430)
+        padding u(11) u(20) u(13)
+        border-radius u(18)
+        pane()
+
+    .row
+        gap u(12)
+
+    .cell
+        font-size u(21)
+        font-weight 900
+
+        b
+            font-size inherit
+
+        small
+            display block
+            margin-top u(2)
+            font-size u(11)
+            text-transform uppercase
+
+    .day
+        gap u(10)
+
+    .arc
+        width u(46)
+        height u(24)
+
+        &::before,
+        i
+            height u(46)
+
+        &::before
+            border 2px dotted #ffffff8c
+
+        i::before
+            left u(17)
+            top u(-1)
+            width u(13)
+            height u(13)
+
+    .line
+        height u(6)
+        margin-top u(10)
+        border-radius u(3)
+        background #0000006b
+
+        .fill
+            border-radius u(3)
+            background var(--amber)
+
+            &::after
+                content ''
+                position absolute
+                right u(-7)
+                top u(-4)
+                width u(14)
+                height u(14)
+                border-radius 50%
+                background var(--cream)
+
+        .marks i
+            width u(5)
+            height u(6)
+
+        .dots i
+            top u(-2)
+            width u(10)
+            height u(10)
+
+    .strip
+        display flex
+        width u(290)
+        height u(25)
+        margin u(6) auto 0
+        border-radius u(13)
+        overflow hidden
+        pane()
+
+        .window
+            flex 1
+
+            > div
+                font-size u(15)
+
+        b
+            line-height u(25)
+            color var(--cream)
+
+            &:nth-child(8n + 7)
+                color var(--amber)
+
+        .heading
+            display block
+            width u(82)
+            text-align center
+            font-size u(13)
+            line-height u(25)
+            border-left 1px solid #ffffff24
+
+    .close
+        right auto
+        left calc(100% + 10px)
+        top u(12)
+        width u(40)
+        height u(40)
+        pane()
+
+        svg
+            width u(17)
+            height u(17)
+
+    .warn
+        top calc(12px + env(safe-area-inset-top) + var(--u) * 132)
+        font-size u(18)
+        padding u(8) u(20) u(9)
+        border-radius u(20)
+
+    html.is-picking-winch &
+        .warn
+            visibility hidden
+
+    .panel
+        width u(360)
+        padding 0
+        border-radius u(18)
+        pane()
+
+    .dials
+        padding u(9) u(10) u(16)
+
+    .dial
+        position relative
+        flex 1
+        width auto
+        display flex
+        flex-direction column
+        align-items center
+
+        & + .dial
+            border-left 1px solid #ffffff17
+
+        small
+            order -1
+            margin-bottom u(6)
+            text-transform uppercase
+
+        b
+            position absolute
+            bottom u(9)
+            font-size u(17)
+
+        &.down b
+            right u(20)
+            bottom u(-3)
+
+    .face
+        width u(92)
+        height u(92)
+        margin 0
+        border 2px solid #ffffff4d
+        background linear-gradient(#5b534b 50%, #3d3733 50%)
+
+        &.is-danger
+            background linear-gradient(#a03326 50%, #6d2118 50%)
+
+        svg
+            inset u(6)
+            width u(78)
+            height u(66)
+
+        // Out of the way of the number
+        g
+            transform translateY(-4px)
+
+    // Two axles, the shaft between them, four tyres
+    .frame
+        width u(76)
+        height u(70)
+        margin u(3) 0 u(18)
+
+        &::before
+            inset u(6) 50% u(6) 50%
+            margin 0 u(-2)
+            border 0
+            border-radius 0
+            background #a69b8d
+
+        &::after
+            content ''
+            position absolute
+            left u(8)
+            right u(8)
+            top u(10)
+            bottom u(10)
+            border solid #a69b8d
+            border-width u(4) 0
+
+        i
+            z-index 1
+            top 0
+            right 0
+            width u(15)
+            height u(25)
+            border-radius u(4)
+            background repeating-linear-gradient(#ffffff40 0 3px, #ffffff24 3px 5px)
+
+            &:nth-child(even)
+                left 0
+
+            &:nth-child(n + 3)
+                top auto
+                bottom 0
+
+            &.is-down
+                background repeating-linear-gradient(var(--cream) 0 3px, #c9bda9 3px 5px)
+
+    .drive
+        display block
+        position absolute
+        left u(14)
+        bottom u(-4)
+        padding u(4) u(8)
+        border-radius u(7)
+        background var(--cream)
+        color #2a2523
+        font 900 12px "Nunito", sans-serif
+        font-size u(12)
+
+        &.is-on
+            background var(--amber)
+
+    .tilt
+        display block
+        position absolute
+        left u(112)
+        top u(131)
+        padding u(3) u(10)
+        border-radius u(8)
+        background #2a2523
+        box-shadow 0 0 0 1px #ffffff40
+        color var(--cream)
+        font 900 11px "Nunito", sans-serif
+        font-size u(11)
+        text-transform uppercase
+        pointer-events auto
+        cursor pointer
+
+    .tyres
+        display grid
+        grid-template-columns u(28) u(92) 1fr
+        align-items center
+        gap u(8)
+        padding u(12) u(16) u(9) u(14)
+        border-top 1px solid #ffffff17
+        background #0000002e
+
+    .tyre
+        display block
+        width u(28)
+        height u(28)
+
+    .names
+        flex-direction column-reverse
+        align-items flex-start
+        gap 0
+        margin 0
+        font-size u(19)
+
+    .part
+        max-width 100%
+        font-size u(12)
+        color var(--amber)
+
+    .slider
+        height u(36)
+        margin 0 u(8)
+
+        &::before
+            top u(7)
+            height u(8)
+            border-radius u(4)
+
+        i
+            top u(1)
+            width u(11)
+            height u(20)
+            margin-left u(-5)
+            border-radius u(4)
+            background var(--cream)
+            box-shadow 0 0 0 2px #2a2523
+
+        em
+            top u(3)
+            height u(16)
+
+        p
+            display flex
+            position absolute
+            left 0
+            right 0
+            bottom 0
+            margin 0
+
+        small
+            flex 1
+            font-size u(9.5)
+            text-transform uppercase
+            text-align center
+
+    .panel.is-folded
+        .dials
+            display none
+
+        .tilt
+            left auto
+            right u(10)
+            top 100%
+
+    .cache
+        width 84px
+        height 84px
+        margin-left -42px
+
+    // Two cans on the roof, only when they are needed
+    .tools
+        right calc(22px + env(safe-area-inset-right))
+        bottom calc(30px + env(safe-area-inset-bottom) + var(--u) * 244)
+
+        .fuel
+            position relative
+            right auto
+            bottom auto
+            width u(62)
+            height u(62)
+
+// A narrow window
+@media (max-width: 900px)
+    html:not(.is-mode-touch) .trail.is-car .panel
+        display none
+
+html:not(.is-mode-touch) .car-kit.is-visible
+    display none
+
+// The map grows with the rest
+html.is-in-car:not(.is-mode-touch) .minimap
+    --size clamp(150px, 21vh, 250px)
+
+// The phone has its own buttons. From here only the lever, when asked for, and the points
+html.is-mode-touch .cockpit
+    --u 1px
+
+    .cluster
+        display none
+        right calc(312px + env(safe-area-inset-right))
+        bottom calc(62px + env(safe-area-inset-bottom))
+        width auto
+
+        > div:not(.shifter)
+            display none !important
+
+    &.is-shifting .cluster
+        display block
+
+    .ask
+        left 50%
+        top calc(62px + env(safe-area-inset-top))
+        gap 14px
+        padding 7px 8px 7px 14px
+
+        b
+            font-size 14px
+
+        .on-keys
+            display none
+
+        .on-touch
+            display block
+            margin-top 2px
+            font-size 12px
+
+    .line-out
+        bottom auto
+        top calc(62px + env(safe-area-inset-top))
+        width 272px
+        margin-left -136px
+        padding 8px 10px 10px
+
+        .load
+            margin 5px 0 7px
+
+        kbd
+            display none
+
+        button
+            height 44px
+
+    .points > button:not(.end)
+        width 44px
+        height 44px
+        margin -22px
+
+        &::before
+            inset 13px
+
+        &.is-on::before
+            inset 9px
+
+    @media (orientation: portrait)
+        .cluster
+            right 20px
+            bottom calc(20vh + 300px)
+
+        .ask,
+        .line-out
+            top calc(262px + env(safe-area-inset-top))
+
+// While a point is chosen, nothing else is in the way
+html.is-mode-touch.is-picking-winch .car-kit
+    visibility hidden
+
+@media (orientation: portrait)
+    html.is-mode-touch .trail .warn
+        top calc(212px + env(safe-area-inset-top))
+
+// Leave the trail
+.leave-run
+    display none
+    position absolute
+    left 50%
+    top 50%
+    width 300px
+    max-width calc(100vw - 32px)
+    box-sizing border-box
+    transform translate(-50%, -50%)
+    grid-template-columns 1fr 1fr
+    gap 9px
+    padding 16px
+    border-radius 20px
+    z-index 6
+    pane()
+    font 900 17px "Nunito", sans-serif
+    text-align center
+    pointer-events auto
+
+    &.is-visible
+        display grid
+        animation leave-in 0.18s ease-out
+
+    html.input-filter-menu &
+        visibility hidden
+
+    b
+        grid-column 1 / -1
+        margin-bottom 3px
+
+    button
+        display grid
+        justify-items center
+        gap 5px
+        padding 12px 6px 11px
+        border-radius 13px
+        background #fff4e0
+        color #2a2523
+        font 900 15px "Nunito", sans-serif
+        cursor pointer
+        touch-action manipulation
+
+        &:hover
+            background #ffffff
+
+        &:focus-visible
+            outline 2px solid #ffceca
+            outline-offset 2px
+
+        &.stay
+            grid-column 1 / -1
+            background #f5a83c
+
+    svg
+        width 26px
+        height 26px
+
+@keyframes leave-in
+    from
+        opacity 0
+        transform translate(-50%, -46%)
+
+@media (prefers-reduced-motion: reduce)
+    .leave-run.is-visible
+        animation none

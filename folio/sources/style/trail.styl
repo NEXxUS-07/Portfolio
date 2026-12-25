@@ -56,8 +56,11 @@ glass()
         gap 8px
         white-space nowrap
 
-        > b
+        b
             font-size 14px
+
+        small
+            display none
 
     .place
         color #ff9a4a
@@ -140,20 +143,27 @@ glass()
         width 150px
         height 14px
         margin 3px auto 0
-        overflow hidden
-        -webkit-mask-image linear-gradient(90deg, transparent, #000 35%, #000 65%, transparent)
-        mask-image linear-gradient(90deg, transparent, #000 35%, #000 65%, transparent)
 
-        > div
-            display flex
-            position absolute
-            left 50%
+        .window
+            position relative
+            height 100%
+            overflow hidden
+            -webkit-mask-image linear-gradient(90deg, transparent, #000 35%, #000 65%, transparent)
+            mask-image linear-gradient(90deg, transparent, #000 35%, #000 65%, transparent)
+
+            > div
+                display flex
+                position absolute
+                left 50%
+                font-size 10px
+
+        .heading
+            display none
 
         b
-            width 26px
+            width 2.6em
             flex none
             text-align center
-            font-size 9px
             line-height 14px
             text-shadow 0 1px 2px #1d1721
 
@@ -320,6 +330,10 @@ glass()
             &.is-down
                 background #8fe35a
 
+    .tilt,
+    .drive,
+    .tyre,
+    .slider p,
     .tools button[hidden],
     &:not(.is-car) .of-car,
     &.is-car .of-bike
@@ -776,9 +790,8 @@ html.is-on-trail
         font-size 9px
         font-weight 800
 
-    html:not(.is-mode-mousekeyboard) &
-        small
-            display none
+    small
+        display none
 
     html.is-mode-touch &
         gap 4px
