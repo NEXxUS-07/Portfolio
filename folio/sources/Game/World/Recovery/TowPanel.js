@@ -1,6 +1,6 @@
 import * as THREE from 'three/webgpu'
 import { CARS } from '../../../data/offroad.js'
-import { FRONT, HOOKS, REAR } from './hooks.js'
+import { FRONT, getHook, HOOKS, REAR } from './hooks.js'
 import { EQUIPMENT, TYPES } from './Line.js'
 import { DEEDS, GOODS, MARKS, PHRASES } from './Convoy.js'
 import { ALLOWED } from '../TowRope.js'
@@ -251,7 +251,7 @@ export class TowPanel
         if(!other)
             return `<p>No car within 24 m. Drive closer, or train with an empty car.</p><div class="switch">${button('train', 'stuck', 'Stuck in mud')}${button('train', 'over', 'On its side')}</div>`
         const problem = (mine, theirs) => tow.getProblem({ who: tow.me, hook: mine }, { who: other.id, hook: theirs }, this.type)
-        const car = (act, chosen, test) => `<div class="hooks" role="group" aria-label="${act === 'mine' ? 'My hook' : 'Their hook'}"><span></span>${HOOKS.map(({ name, x, z }, i) => button(act, i, '', `style="left:${50 + z * 40}%;top:${50 - x * 44}%" class="${chosen === i ? 'is-on ' : ''}${test(i) ? 'is-bad' : ''}" title="${name}" aria-label="${name}"`)).join('')}<small>${act === 'mine' ? 'Mine' : 'Theirs'}: ${HOOKS[chosen].name}</small></div>`
+        const car = (act, chosen, test) => `<div class="hooks" role="group" aria-label="${act === 'mine' ? 'My hook' : 'Their hook'}" style="background-image:url(ui/cars/${act === 'mine' ? tow.car : other.car}.webp)">${HOOKS.map(({ name }, i) => button(act, i, '', `style="${this.getSpot(act === 'mine' ? tow.car : other.car, i)}" class="${chosen === i ? 'is-on ' : ''}${test(i) ? 'is-bad' : ''}" title="${name}" aria-label="${name}"`)).join('')}<small>${act === 'mine' ? 'Mine' : 'Theirs'}: ${HOOKS[chosen].name}</small></div>`
         const wrong = problem(this.mine, this.theirs)
         return `${tow.others.length > 1 ? `<div class="switch">${tow.others.slice(0, 3).map(({ id, name }) => button('car', id, clean(name), `class="${id === other.id ? 'is-on' : ''}"`)).join('')}</div>` : ''}
             <p><b>${clean(other.name)}</b> ${CARS[other.car].title} · ${Math.round(other.away)} m · ${tow.getState(other)}</p>
@@ -259,6 +259,13 @@ export class TowPanel
             <div class="cars">${car('mine', this.mine, i => problem(i, this.theirs))}${car('theirs', this.theirs, i => problem(this.mine, i))}</div>
             <p class="${wrong ? 'is-bad' : 'is-good'}">${wrong ?? `${this.getAway(other).toFixed(1)} m of ${EQUIPMENT[this.type].reach} m. ${EQUIPMENT[this.type].text}`}</p>
             <div class="switch is-last">${other.yes ? button('ask', '', 'Hook on', wrong ? 'disabled' : 'class="is-main"') : `${button('help', '', 'Offer help', wrong ? 'disabled' : '')}${button('ask', '', 'Request tow', wrong ? 'disabled' : 'class="is-main"')}`}</div>`
+    }
+
+    // On the picture from above, see world/ui/cars. The outer ones a little further out, for the thumb
+    getSpot(car, index)
+    {
+        const { x, z } = getHook(car, index, this.vector), wide = index === FRONT || index === REAR ? 1 : HOOKS[index].isSide ? 1.05 : 1.5
+        return `left:${(50 + z * wide / 1.375 * 50).toFixed(1)}%;top:${(50 - x / 2.75 * 50).toFixed(1)}%`
     }
 
     getAway(other)
@@ -340,7 +347,7 @@ export class TowPanel
             section.querySelector('i').style.transform = `scaleX(${Math.min(1, line.tension / line.most).toFixed(2)})`
             this.set(spans[0], `${distance.toFixed(1)} / ${line.length.toFixed(1)} m`)
             this.set(spans[1], `${tow.getKilonewtons(line.tension).toFixed(0)} / ${tow.getKilonewtons(line.most).toFixed(0)} kN`)
-            this.set(spans[2], `+${Math.max(0, (distance / line.length - 1) * 100).toFixed(0)}%`)
+            this.set(spans[2], other.isSlow ? 'Slow' : `+${Math.max(0, (distance / line.length - 1) * 100).toFixed(0)}%`)
             if(line.is.isWinch)
             {
                 this.set(spans[3], `Motor ${Math.round(30 + line.heat * 90)} °C`)
@@ -355,8 +362,9 @@ export class TowPanel
         const { tow, ui: { signs }, game } = this, { convoy } = tow, now = performance.now(), list = []
         for(const other of tow.getRiders())
         {
+            const isRoped = tow.own.some(item => item.other.id === other.id) || game.world.trail.winch.isOn || tow.kit.cockpit.isPicking
             const { phrase } = other.rider, isSaid = phrase && phrase.until > now && other.away < FAR
-            if(isSaid || other.away < 24)
+            if(isSaid || other.away < 24 && !isRoped)
                 list.push({ id: other.id, x: other.position.x, y: other.position.y + 1.5, z: other.position.z, text: isSaid ? phrase.text : `${CARS[other.car].title} · ${Math.round(other.away)} m · ${tow.getState(other)}`, kind: isSaid ? 'is-phrase' : tow.getState(other) === 'Ready' ? '' : 'is-need' })
         }
         if(tow.dummy)

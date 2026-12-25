@@ -1,6 +1,27 @@
 import * as THREE from 'three/webgpu'
+import { vec4 } from 'three/tsl'
 
 const LINES = 12, PARTS = 14, ROUNDS = 5
+const WIDE = 2                // Seen on a phone too
+
+/**
+ * The same red in every light, and faintly through cars, grass and leaves: it is always clear what hangs on what
+ */
+export const makeRope = (game, geometry, count) =>
+{
+    const material = new THREE.MeshBasicNodeMaterial(), through = new THREE.MeshBasicNodeMaterial({ transparent: true, depthTest: false, depthWrite: false })
+    material.outputNode = vec4(1.5, 0.02, 0.02, 1)
+    through.outputNode = vec4(1.5, 0.03, 0.02, 0.5)
+    const mesh = new THREE.InstancedMesh(geometry, material, count), ghost = new THREE.InstancedMesh(geometry, through, count)
+    mesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage)
+    ghost.instanceMatrix = mesh.instanceMatrix
+    mesh.frustumCulled = ghost.frustumCulled = false
+    ghost.renderOrder = 8
+    mesh.visible = false
+    mesh.add(ghost)
+    game.scene.add(mesh)
+    return Object.assign(mesh, { ghost })
+}
 
 /**
  * Every rope between two cars, on all devices of the room. A chain of points: it hangs, lies on the ground, swings and gets straight.
@@ -11,13 +32,7 @@ export class RopeView
     constructor(game, geometry)
     {
         this.game = game
-        const mesh = this.mesh = new THREE.InstancedMesh(geometry, game.world.biomes.material, LINES * PARTS)
-        mesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage)
-        mesh.frustumCulled = false
-        mesh.receiveShadow = true
-        mesh.visible = false
-        mesh.count = 0
-        game.scene.add(mesh)
+        this.mesh = makeRope(game, geometry, LINES * PARTS)
         this.chains = new Map()
         this.axis = new THREE.Vector3(1, 0, 0)
         this.a = new THREE.Vector3()
@@ -84,7 +99,7 @@ export class RopeView
             chain[0].copy(from)
             chain[PARTS].copy(to)
             // Thinner under load, thick at the hooks
-            const wide = thick * (1 - tension * 0.25)
+            const wide = thick * WIDE * (1 - tension * 0.25)
             for(let i = 0; i < PARTS; i++)
             {
                 const way = this.a.subVectors(chain[i + 1], chain[i]), long = Math.max(0.01, way.length())
@@ -93,7 +108,7 @@ export class RopeView
                 mesh.setMatrixAt(count++, this.matrix.compose(chain[i], this.turn, this.size.set(long, w, w)))
             }
         }
-        mesh.count = count
+        mesh.count = mesh.ghost.count = count
         mesh.visible = count > 0
         if(count)
             mesh.instanceMatrix.needsUpdate = true

@@ -3,6 +3,7 @@ import { clamp } from '../../utilities/maths.js'
 import { BREAK } from './Line.js'
 
 const SPREAD = 0.07             // Seconds of the physics in which what the other device worked out is given to this car
+const CALM = 6                   // Seconds, see soften()
 const SILENT = 0.7, LOST = 4    // Seconds without news: no more force, then no more rope
 export const BYTES = 38
 
@@ -76,8 +77,25 @@ export class Pull
             b.velocity[i] = far.velocity[axis] - own
         }
         const share = 1 / (1 / car.mass + (isFixed ? 0 : 1 / mass)) * 0.8
-        line.step(h, a, b, this.isLocal ? 0 : 0.05 + this.trip * 0.3, share)
+        line.step(h, a, b, this.other.isSlow ? 0.3 : this.isLocal ? 0 : 0.05 + this.trip * 0.3, share)
+        this.other.isSlow && this.soften(car)
         car.addImpulse(line.force[0] * h, line.force[1] * h, line.force[2] * h, arm)
+    }
+
+    // The other car is seen late and so always seems to hold back: who drives away from it feels only a part
+    soften(car)
+    {
+        const { line } = this, { force } = line, { forward } = car.vehicle, { accelerating } = car.game.player
+        const isDriving = Math.abs(accelerating) > 0.1, now = performance.now()
+        if(isDriving && (force[0] * forward.x + force[1] * forward.y + force[2] * forward.z) * accelerating < 0)
+            this.led = now
+        // Also for a while after it stopped: the news that the other one has come closer is still on the way
+        const size = Math.hypot(...force), most = car.mass * 9.81 * (now - (this.led ?? - Infinity) < CALM * 1000 ? 0.3 : 1), k = size > most ? most / size : 1
+        line.tension = Math.min(line.tension, most)
+        for(let i = 0; i < 3; i++)
+            force[i] *= k
+        line.strain = 0
+        line.isBroken = false
     }
 
     end()

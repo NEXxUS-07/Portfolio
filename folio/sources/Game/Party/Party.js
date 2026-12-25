@@ -25,7 +25,7 @@ const HEIGHT = 0.87                     // From the middle of the bike to the gr
 const COUNTDOWN = 5
 const FLYING = 1
 const TRUCK = 2, NAMES = Object.keys(CARS)          // Which of the four cars is in the two bits after it
-const WAIT = { peak: 9, amazon: 16 }       // Seconds until the start. The Amazon has to be loaded
+const WAIT = { peak: 40, amazon: 45 }      // Seconds until the start at most: everybody chooses a car first. Sooner when all are there
 const PLACES = { scanner: 720, camera: 940, vault: 1160, rooftop: 1400, crown: 1640, drag: 1900, sea: 1770, canyon: 3300, ...Object.fromEntries(WORLD_NAMES.map((name, i) => [ name, MOTO_PLACES[i][2] ])) }      // Small worlds, from their origin
 
 const escape = (text) => String(text).replace(/[&<>"']/g, character => `&#${character.charCodeAt(0)};`)
@@ -736,16 +736,27 @@ export class Party
         }
         else if(message.e === 'race' && !this.race)
             this.invite(`${peer.name} starts a race`, 'Race!', () => { this.startRace(1 + [ ...this.link.peers.keys() ].indexOf(peer.id) % 3) })
-        else if(message.e === 'trail-invite' && !this.game.world.trail.run)
+        else if(message.e === 'trail-ready' || message.e === 'trail-no')
+        {
+            if(message.r === this.start?.seed)
+                this.start.here.add(peer.id)
+            this.checkStart()
+        }
+        else if(message.e === 'trail-invite' && this.game.world.trail.run)
+            this.link.say({ e: 'trail-no', r: message.r })
+        else if(message.e === 'trail-invite')
         {
             const since = performance.now() - late * 1000, seed = Number.isInteger(message.r) ? message.r : 1
             const map = Object.hasOwn(MAPS, message.m) ? message.m : 'peak', stage = [ 0, 1, 2, 3, 4 ].includes(message.s) ? message.s : 4
             const { trail } = this.game.world
-            const join = () => { trail.start({ map, stage, lane: 1 + [ ...this.link.peers.keys() ].indexOf(peer.id) % 6, isNight: message.n === 1, mode: message.x === 1 ? 'explore' : 'race', isTogether: true, wait: WAIT[map] - (performance.now() - since) / 1000, seed }) }
-            // Choosing a car for it: comes along at once
-            if(this.onTrail?.(join))
+            this.start = { seed, here: new Set([ peer.id ]) }
+            const end = since + (WAIT[map] - 5) * 1000, refuse = () => { this.link.say({ e: 'trail-no', r: seed }) }
+            const join = () => { this.link.say({ e: 'trail-ready', r: seed }); trail.start({ map, stage, lane: 1 + [ ...this.link.peers.keys() ].indexOf(peer.id) % 6, isNight: message.n === 1, mode: message.x === 1 ? 'explore' : 'race', isTogether: true, wait: WAIT[map] - (performance.now() - since) / 1000, seed }); this.checkStart() }
+            // In front of the same questions: comes along as soon as the car is chosen
+            if(this.onTrail?.(join, end, refuse))
                 return
-            this.invite(`${peer.name}: ${MAPS[map].title}, ${MAPS[map].stages[stage]?.name ?? 'whole trail'}`, 'Drive!', join)
+            const choose = () => import('../World/OffroadPanel.js').then(({ OffroadPanel }) => { OffroadPanel.join(join, end, refuse) })
+            this.invite(`${peer.name}: ${MAPS[map].title}, ${MAPS[map].stages[stage]?.name ?? 'whole trail'}`, 'Choose car', choose, 15, refuse)
         }
         else if(message.e === 'trail-done' && Number.isFinite(message.t) && message.t > 5 && message.t < 3600)
         {
@@ -820,9 +831,27 @@ export class Party
         const seed = Math.floor(Math.random() * 1e9)
         if(!this.game.world.trail.start({ map, stage, isNight, mode, isTogether, wait: WAIT[map], seed }))
             return false
+        this.start = { seed, here: new Set() }
         if(isTogether)
             this.link.say({ e: 'trail-invite', r: seed, m: map, s: stage, n: isNight ? 1 : 0, x: mode === 'explore' ? 1 : 0 })
         return true
+    }
+
+    // Who still chooses a car, for the ones at the start
+    getLate()
+    {
+        const names = [ ...this.link?.peers.values() ?? [] ].filter(({ id }) => !this.start?.here.has(id)).map(({ name }) => name)
+        return names.length > 2 ? `${names[0]} and ${names.length - 1} others` : names.join(' and ')
+    }
+
+    // All are there, or said no: off they go
+    checkStart()
+    {
+        const { run } = this.game.world.trail
+        if(!run?.isTogether || run.state === 'running' || this.getLate())
+            return
+        run.end = Math.min(run.end, performance.now() + 4500)
+        run.left = Math.min(run.left, 4.5)
     }
 
     enterGame(name, isWaiting = false)
@@ -837,7 +866,7 @@ export class Party
         return worlds.enter(name === 'moto' ? this.moto.getWorldName(hasRoom) : name)
     }
 
-    invite(title, label, action, seconds = 15)
+    invite(title, label, action, seconds = 15, refuse = null)
     {
         const end = performance.now() + seconds * 1000
         clearTimeout(this.inviteTimer)
@@ -845,7 +874,7 @@ export class Party
         if(!this.game.worlds.canMove)
         {
             if(seconds > 1)
-                this.inviteTimer = setTimeout(() => { this.invite(title, label, action, seconds - 0.5) }, 500)
+                this.inviteTimer = setTimeout(() => { this.invite(title, label, action, seconds - 0.5, refuse) }, 500)
             return
         }
         const card = document.createElement('div')
@@ -857,9 +886,9 @@ export class Party
         no.textContent = 'Not now'
         card.append(text, yes, no)
         const close = () => { clearTimeout(timer); card.remove() }
-        const timer = setTimeout(close, seconds * 1000)
+        const timer = setTimeout(() => { close(); refuse?.() }, seconds * 1000)
         yes.addEventListener('click', () => { close(); if(performance.now() < end) action() })
-        no.addEventListener('click', close)
+        no.addEventListener('click', () => { close(); refuse?.() })
         this.element.querySelector('.invite')?.remove()
         this.element.append(card)
         this.game.audio.groups.get('alarm')?.play(this.game.player.position.clone())
