@@ -392,7 +392,7 @@ export class Biomes
             record.collected = true
             this.coins.flying.add(record)
             groups.get('coin').play()
-            this.game.haptics?.play('land')
+            this.game.haptics?.play('coin')
             this.game.world.effects.burst('spark', record.position, 7, 2.6, 2.2, 0.7)
             this.showCoins()
 

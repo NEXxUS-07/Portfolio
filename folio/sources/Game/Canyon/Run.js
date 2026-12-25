@@ -318,6 +318,7 @@ export class Run
                 this.add(10, null, false)
                 this.fill(0.02)
                 game.audio.groups.get('coin')?.play()
+                game.haptics?.play('coin')
             }
         for(const can of course.cans)
             if(!can.isGone && Math.abs(can.x - x) < 1.6 && Math.abs(can.z - z) < 1.6 && foot < 2)
@@ -382,7 +383,7 @@ export class Run
         this.misses++
         this.add(50, title)
         this.fill(0.09)
-        this.game.haptics?.play('land', 0.3)
+        this.game.haptics?.play('near')
         this.game.audio.groups.get('slide')?.play()
     }
 
@@ -394,6 +395,7 @@ export class Run
         effects.burst('earth', at, 12, 10, 9, 1.6)
         this.game.audio.groups.get('hitDefault')?.playRandomNext?.(8, at)
         this.game.view.roll.kick(0.7)
+        this.game.haptics?.play('hit', 0.6)
         this.add(40, 'Smash')
     }
 

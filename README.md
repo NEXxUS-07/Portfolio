@@ -32,7 +32,7 @@
 - **Daily challenge:** a new one every day, the same for everyone, with a list of the best and your days in a row.
 - **More games:** story mode with a boss, race circuit, rooftop jumps, bowling, bomb survival, 12 missions and 24 coins.
 - **The island:** home, a fire canyon, Tokyo at night, a lighthouse, and rain and thunderstorms.
-- **The ride:** NEXXUS29 dirt bike with stunts, a garage with a studio stand and a detailed bike, a plane to fly, a drone view, photo mode and music that follows you.
+- **The ride:** NEXXUS29 dirt bike with stunts, a garage with a studio stand and a detailed bike, a plane to fly, a drone view, photo mode, music that follows you, and vibration that follows the ground (Android and controllers).
 
 ## Controls
 

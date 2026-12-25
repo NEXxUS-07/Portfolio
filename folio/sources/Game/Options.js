@@ -137,11 +137,13 @@ export class Options
     {
         const { haptics } = this.game
         const row = this.element.querySelector('.js-haptics-row')
-        if(!haptics.isSupported)
-            return row.remove()
+        // A controller may come later
+        const show = () => { row.style.display = haptics.isSupported ? '' : 'none' }
+        show()
+        this.game.menu.items.get('options').events.on('open', show)
         const element = row.querySelector('button')
         const text = element.querySelector('span')
-        const update = () => { text.textContent = haptics.isOn ? 'On' : 'Off' }
+        const update = () => { text.textContent = haptics.title }
         update()
         element.addEventListener('click', () => { haptics.toggle(); update() })
     }
