@@ -81,6 +81,7 @@ const createMaterials = (game) =>
     const { bikeColorTexture, bikeSurfaceTexture, bikeDecalsTexture, riderTexture } = game.resources
     const createPaint = () => ({ color: uniform(color('#ffffff')), mix: uniform(0), flames: uniform(0), stars: uniform(0) })
     const paints = { bike: createPaint(), rider: createPaint() }
+    game.materials.bikePaints = paints
 
     // Highlights from the sun, sharper on metal
     const shine = (roughness, metal) => Fn(() =>
@@ -129,6 +130,7 @@ const createMaterials = (game) =>
     game.materials.save('rider', createPainted(paints.rider, gear.rgb, 1.15, gloss.oneMinus().max(0.12), gloss.mul(0.6)))
 
     const rect = attribute('_rect', 'vec4')
+    game.materials.bikeDecalMask = uv().x.greaterThan(rect.x).and(uv().y.greaterThan(rect.y)).and(uv().x.lessThan(rect.z)).and(uv().y.lessThan(rect.w))
     const decal = texture(bikeDecalsTexture, uv())
     const decalMaterial = new MeshDefaultMaterial({ colorNode: decal.rgb, alphaNode: decal.a, transparent: true, depthWrite: false, hasWater: false, alphaTest: 0.02 })
     const decalOutput = decalMaterial.outputNode

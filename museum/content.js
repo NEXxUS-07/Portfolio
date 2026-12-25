@@ -5,7 +5,11 @@ let published,projects,resume='assets/Kaushik-DB.pdf'
 function applyContent(c){
  const ts=[...document.querySelectorAll('template')]
  const rows=(k,i)=>{
- const html=c[k].map(x=>'<div class="row"><span>'+esc(x.title)+'</span><p>'+esc(x.details).replaceAll('\n','<br>')+'</p></div>').join('')
+ const html=c[k].map(x=>{
+ const [first,...rest]=esc(x.details).split('\n')
+ // The page shows the first of several lines as a title
+ return '<div class="row"><span>'+esc(x.title)+'</span><p>'+(!tour&&rest.length?'<strong>'+first+'</strong>'+rest.join('<br>'):[first,...rest].join('<br>'))+'</p></div>'
+ }).join('')
  const el=tour?ts[i].content:document.getElementById(k)
  el.querySelectorAll('.row').forEach(e=>e.remove())
  el.querySelector('h2').insertAdjacentHTML('afterend',html)
@@ -47,6 +51,7 @@ async function boot(){
  const id=projects?projects[i].orig:i+1
  if(id)enhanceCase(id,el.querySelector('article'))
  })
+ document.dispatchEvent(new Event('content-ready'))
  function locate(){const el=document.getElementById(location.hash.slice(1));if(el?.matches('details')){el.open=true;el.scrollIntoView()}}
  locate();addEventListener('hashchange',locate)
  }

@@ -32,7 +32,7 @@
 - **Daily challenge:** a new one every day, the same for everyone, with a list of the best and your days in a row.
 - **More games:** story mode with a boss, race circuit, rooftop jumps, bowling, bomb survival, 12 missions and 24 coins.
 - **The island:** home, a fire canyon, Tokyo at night, a lighthouse, and rain and thunderstorms.
-- **The ride:** NEXXUS29 dirt bike with stunts, a garage, a plane to fly, a drone view, photo mode and music that follows you.
+- **The ride:** NEXXUS29 dirt bike with stunts, a garage with a studio stand and a detailed bike, a plane to fly, a drone view, photo mode and music that follows you.
 
 ## Controls
 
@@ -66,7 +66,7 @@ npm run dev
 | `folio/` | Source of the 3D world. Text and links are in `folio/sources/data/` |
 | `world/` | Models, sounds, images and the built bundle |
 | `admin/`, `api/` | Owner dashboard ([setup](docs/admin.md)), leaderboard, whispers, visitor wall, daily challenge, canyon list, speed check and multiplayer |
-| `reading.html`, `assets/` | Quick-read page, resume and fonts |
+| `reading.html`, `assets/` | Portfolio as a page (its back button returns to the same place on the map), resume and fonts |
 
 Riders in a room connect directly, so their devices can see each other's internet address.
 

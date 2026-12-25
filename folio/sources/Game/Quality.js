@@ -126,6 +126,9 @@ export class Quality
     {
         const { ratio, pixels } = this.settings
         const max = Math.min(window.devicePixelRatio, ratio, Math.sqrt(pixels / Math.max(1, width * height)))
+        // In the garage only the bike is drawn: as sharp as the screen, within reason
+        if(this.isShowroom)
+            return Math.max(max * this.scale, Math.min(window.devicePixelRatio, 2, Math.sqrt(2600000 / Math.max(1, width * height))))
         return Math.max(0.45, max * this.scale)
     }
 

@@ -3,6 +3,7 @@ import gsap from 'gsap'
 import { Game } from './Game.js'
 import { Inputs } from './Inputs/Inputs.js'
 import { clamp, lerp } from './utilities/maths.js'
+import { Showroom } from './Showroom.js'
 
 // Colour matrices, rows of [ r, g, b, plus ]. The same one is used on the screen and in the saved picture
 const FILTERS = {
@@ -43,6 +44,7 @@ export class Studio
         this.image = this.result.querySelector('img')
         this.matrix = this.element.querySelector('feColorMatrix')
 
+        this.showroom = new Showroom()
         this.setInputs()
         this.setStage()
         this.setPhoto()
@@ -245,6 +247,7 @@ export class Studio
         {
             this.game.garage.update()
             this.game.garage.note.textContent = 'Choose your colours'
+            this.showroom.enter()
         }
         else
         {
@@ -271,7 +274,10 @@ export class Studio
             this.setTime('Now')
         }
         else
+        {
+            this.showroom.leave()
             this.light(null)
+        }
         this.mode = null
         this.from = this.progress
         this.start = performance.now()
@@ -319,10 +325,11 @@ export class Studio
         const isPortrait = camera.aspect < 1
         const radius = this.eased.radius * (isPortrait ? 1.5 : 1)
         const aside = this.mode === 'garage' ? radius * (isPortrait ? 0.16 : 0.2) : 0
-        this.target.copy(player.position)
-        this.target.y += 0.35 + this.lift
+        this.target.copy(this.showroom.isOn ? this.showroom.position : player.position)
+        this.target.y += (this.showroom.isOn ? 0.2 : 0.35) + this.lift
         this.offset.setFromSphericalCoords(radius, phi, theta)
-        const room = chase.getRoom(this.target, this.offset, radius)
+        const { showroom } = this
+        const room = showroom.isOn ? 1 : chase.getRoom(this.target, this.offset, radius)
         if(isPortrait)
             this.target.y -= aside
         else
@@ -333,7 +340,7 @@ export class Studio
 
         const { dummy } = this
         dummy.position.copy(this.target).addScaledVector(this.offset, room)
-        dummy.position.y = Math.max(dummy.position.y, Math.max(terrain.getHeight(dummy.position.x, dummy.position.z), water?.surfaceElevation ?? 0) + 0.25)
+        dummy.position.y = showroom.isOn ? Math.max(dummy.position.y, showroom.position.y - 0.7) : Math.max(dummy.position.y, Math.max(terrain.getHeight(dummy.position.x, dummy.position.z), water?.surfaceElevation ?? 0) + 0.25)
         dummy.lookAt(this.target)
         camera.position.lerp(dummy.position, this.progress)
         camera.quaternion.slerp(dummy.quaternion, this.progress)

@@ -10,6 +10,62 @@ export class Respawns
         this.defaultName = defaultName
 
         this.setItems()
+        this.setPlace()
+    }
+
+    // Back from the portfolio page: the ride goes on where it was left
+    setPlace()
+    {
+        try
+        {
+            const isReturning = sessionStorage.getItem('ride-return')
+            sessionStorage.removeItem('ride-return')
+            const place = JSON.parse(localStorage.getItem('ride-place'))
+            if(isReturning && place && Date.now() - place.at < 6 * 3600 * 1000 && [ place.x, place.y, place.z, place.rotation ].every(Number.isFinite))
+            {
+                this.items.set('place', { name: 'place', position: new THREE.Vector3(place.x, place.y, place.z), rotation: place.rotation })
+                this.defaultName = 'place'
+                this.isReturning = true
+            }
+        }
+        catch(error) {}
+
+        addEventListener('pageshow', (event) => { if(event.persisted) sessionStorage.removeItem('ride-return') })
+        addEventListener('pagehide', () => { this.savePlace() })
+        document.addEventListener('visibilitychange', () => { if(document.hidden) this.savePlace() })
+    }
+
+    savePlace()
+    {
+        const { reveal, player, physicalVehicle, terrain, worlds, world } = this.game
+        if(!(reveal?.step >= 2))
+            return
+        const { forward } = physicalVehicle
+        let place = { x: player.position.x, z: player.position.z, rotation: Math.atan2(- forward.z, forward.x) }
+        // In a world of its own: in front of its door
+        if(worlds?.current)
+            place = worlds.back ?? this.items.get('landing').position
+        const ground = terrain.getHeight(place.x, place.z)
+        const isHigh = !worlds?.current && player.position.y - ground > 2
+        // On a roof, in the water, or in the city that isn't there yet: the closest starting point
+        if(isHigh || ground < - 0.4 || world.cityGate?.getDistance(place) < 5 || this.game.plane?.isActive)
+        {
+            let best = Infinity
+            for(const item of this.items.values())
+            {
+                const distance = Math.hypot(item.position.x - place.x, item.position.z - place.z)
+                if(item.name !== 'place' && distance < best)
+                {
+                    best = distance
+                    this.closest = item
+                }
+            }
+            const { position, rotation } = this.closest
+            place = { x: position.x, y: position.y, z: position.z, rotation }
+        }
+        else
+            place = { y: ground + 1.6, rotation: 0, ...place }
+        try { localStorage.setItem('ride-place', JSON.stringify({ ...place, at: Date.now() })) } catch(error) {}
     }
 
     setItems()

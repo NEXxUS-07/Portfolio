@@ -46,7 +46,9 @@ export class Reveal
 
     updateStep(step)
     {
-        const speedMultiplier = location.hash.match(/skip/i) ? 4 : 1
+        // Coming back from the portfolio page goes straight on
+        const isQuick = !!location.hash.match(/skip/i) || this.game.respawns.isReturning
+        const speedMultiplier = isQuick ? 4 : 1
 
         // Quicker than the island: a moment more, and the ride is smooth from the first metre
         const { warmup } = this.game
@@ -112,7 +114,8 @@ export class Reveal
 
                 if(!matchMedia('(prefers-reduced-motion: reduce)').matches)
                     gsap.to(this.game.view, { drift: 1, duration: 3, ease: 'power1.inOut' })
-                this.game.domElement.querySelector('.js-start-title').classList.add('is-visible')
+                if(!this.game.respawns.isReturning)
+                    this.game.domElement.querySelector('.js-start-title').classList.add('is-visible')
 
                 // Intro loader => Show label and sound button
                 this.game.world.intro.setText()
@@ -127,7 +130,7 @@ export class Reveal
                     this.game.world.cherryTrees.leaves.seeThroughMultiplier = 0.5
 
                 // Click
-                if(location.hash.match(/skip/i))
+                if(isQuick)
                 {
                     this.updateStep(1)
                 }

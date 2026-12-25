@@ -343,6 +343,18 @@ html.has-ride-pads
         &:active
             cursor grabbing
 
+    .curtain
+        position absolute
+        inset 0
+        background #1d1721
+        opacity 0
+        pointer-events none
+        transition opacity 0.35s ease
+
+        &.is-closed
+            opacity 1
+            transition-duration 0.16s
+
     .studio-close
         position absolute
         top calc(16px + env(safe-area-inset-top))
@@ -402,6 +414,28 @@ html.has-ride-pads
             display flex
             flex-wrap wrap
             gap 10px
+
+        .head
+            display flex
+            align-items center
+            justify-content space-between
+            gap 12px
+
+        .alone
+            padding 9px 16px
+            border-radius 8px
+            box-shadow inset 0 0 0 1.5px #ffffff66
+            font inherit
+            font-size 15px
+            font-weight 700
+            color #ffffff
+            cursor pointer
+            transition background 0.15s
+
+            &:hover,
+            &[aria-pressed="true"]
+                background linear-gradient(#ff8a2c, #e8541c)
+                box-shadow none
 
         .note
             margin 0

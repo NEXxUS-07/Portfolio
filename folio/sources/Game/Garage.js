@@ -23,6 +23,17 @@ export class Garage
         this.note = this.element.querySelector('.js-garage-note')
         this.setButtons()
 
+        const alone = this.element.querySelector('.js-garage-alone')
+        alone.addEventListener('click', () =>
+        {
+            const { rider } = this.game.studio.showroom
+            if(!rider)
+                return
+            rider.group.visible = !rider.group.visible
+            alone.textContent = rider.group.visible ? 'Only the bike' : 'With rider'
+            alone.setAttribute('aria-pressed', !rider.group.visible)
+        })
+
         // Rewards picked in the achievements replace the colour of the garage
         this.game.achievements.events.on('rewardActiveChange', () =>
         {
@@ -112,6 +123,9 @@ export class Garage
             this.game.materials.bikePaint(name, colour, kind)
         if(kind === 'fire')
             this.game.world.visualVehicle.boostTrails.instance.setColour(name === 'orange' ? null : colour)
+        // The stand glows in the colour of the fire
+        this.showFire = () => { this.game.studio?.showroom.ring.value.set(this.getCurrent('fire') === 'orange' ? '#ff7a1c' : choices.fire.find(item => item[0] === this.getCurrent('fire'))[2]) }
+        this.showFire()
     }
 
     update()
