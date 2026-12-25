@@ -10,17 +10,21 @@
 
 </div>
 
-| Endless Canyon | Motocross Championship | The city below the sea |
+| NEXX Peak | The bike station on top | Endless Canyon |
 | :---: | :---: | :---: |
-| ![Riding between rocks and coins down an endless road](docs/canyon.jpg) | ![Leading the final in the stadium](docs/motocross.jpg) | ![Riding down the glass tunnel past a sunken ship](docs/deep.jpg) |
-| **NEXX Peak** | **Midnight drag race** | **Fire canyon** |
-| ![A giant snowball rolling down the mountain trail](docs/peak.jpg) | ![Two visitors and computer riders in a drag race](docs/together.jpg) | ![Boosting between rows of fire](docs/desert.jpg) |
+| ![A giant snowball rolling down the mountain trail](docs/peak.jpg) | ![Lifting a mug in front of the board with the progress and the summit book](docs/station.jpg) | ![Riding between rocks and coins down an endless road](docs/canyon.jpg) |
+| **Motocross Championship** | **Midnight drag race** | **The city below the sea** |
+| ![Leading the final in the stadium](docs/motocross.jpg) | ![Four riders at the lights of the drag race](docs/together.jpg) | ![Riding down the glass tunnel past a sunken ship](docs/deep.jpg) |
 | **Career road** | **Project worlds** | **Boss fight** |
 | ![Riding along the career road](docs/career.jpg) | ![Riding between skin samples to scan](docs/scanner-lab.jpg) | ![GLITCH, the giant robot on the rooftop](docs/boss.jpg) |
 
 ## What's inside
 
-- **NEXX Peak:** a two-kilometre trail to the snow, alone or against friends. Mud, gravel, snow and ice really slide, tyre pressure and gears matter, and the mountain fights back with snowballs, falling rocks, burning trees, cloudbursts and storm wind. Every climb is different, and close dodges in a row earn coins. A bike station waits on top: your progress on a board, a mug to lift with the barkeeper, and a summit book with the name of every visitor who made it.
+- **NEXX Peak:** two kilometres from the valley up to the snow, alone against three riders or with up to eight in a room.
+  - **Real ground:** mud, gravel, snow and ice slide and slow you down. Tyre pressure, low gear, fuel and a winch matter.
+  - **A living mountain:** giant snowballs, falling rocks, burning trees, cloudbursts and storm wind, different on every climb. Close dodges in a row earn coins.
+  - **The station on top:** your progress on a board, a mug to lift with the barkeeper, and a summit book with the name of every visitor who made it.
+- **Bike upgrades:** coins buy a stronger engine, tyres, nitro and suspension, and each one changes how the bike really rides.
 - **Endless Canyon:** the road never ends and gets faster. Dodge rocks, jump gaps, and raise the multiplier with near misses and flips. One crash ends the run, one tap starts the next. World list, friends list and your own best run as a ghost.
 - **Motocross Championship:** six races against Rio, Yuki, Viper, Nova and Duke, from the desert to a stadium with a singing crowd. Points, a podium and six bike parts to win. Alone or with friends.
 - **The Deep:** ride down a glass tunnel past whales and a sunken ship to a city below the sea, and find seven hidden pearls.
@@ -33,7 +37,7 @@
 - **Daily challenge:** a new one every day, the same for everyone, with a list of the best and your days in a row.
 - **More games:** story mode with a boss, race circuit, bowling, bomb survival, 12 missions and 24 coins.
 - **The island:** home, a fire canyon, a mountain with snow on top, a lighthouse, and rain and thunderstorms.
-- **The ride:** NEXXUS29 dirt bike with stunts, a garage where coins buy a stronger engine, tyres, nitro and suspension, a plane to fly, a drone view, photo mode, music that follows you, and vibration that follows the ground (Android and controllers).
+- **The ride:** NEXXUS29 dirt bike with stunts, a garage with a studio stand, a plane to fly, a drone view, photo mode, music that follows you, and vibration that follows the ground (Android and controllers).
 
 ## Controls
 
@@ -46,7 +50,7 @@
 | Drop a bomb | `X` | Music | `N` |
 | Interact | `Enter` | Respawn | `R` |
 
-NEXX Peak: `Z` winch, `U` gear, `,` and `.` tyre pressure. Drag race: `Space` to start and change gear, `Shift` for nitro. Phones have a slider to steer with a button to go back, or buttons, tilt or a thumb stick, with a sensitivity setting (Options). Gamepads work too.
+NEXX Peak: `Z` winch, `U` gear, `,` and `.` tyre pressure. Drag race: `Space` to start and change gear, `Shift` for nitro. On a phone the mountain has an accelerator pedal, and the slider only steers. Everywhere else phones have a slider to steer with a button to go back, or buttons, tilt or a thumb stick, with a sensitivity setting (Options). Gamepads work too.
 
 Graphics are High or Low, and the frame rate Auto, Medium (60) or High (90), under Menu → Options. On a phone, Buttons → Move puts the controls where you like. Add [`#fps`](https://kaushiknexx.vercel.app/#fps) to the address to see the frame rate, or [`#check`](https://kaushiknexx.vercel.app/#check) for a two-minute speed check of the whole map.
 
