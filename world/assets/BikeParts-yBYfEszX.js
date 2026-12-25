@@ -1,0 +1,1 @@
+export{t as BikeParts}from"./BikeParts-CsfOOG-A.js";

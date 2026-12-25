@@ -1,6 +1,7 @@
 const SERVERS = [ { urls: [ 'stun:stun.l.google.com:19302', 'stun:stun.cloudflare.com:3478' ] } ]
 const PATIENCE = 12             // Seconds to connect directly, then the slow way
 const SLOW = 6, FAST = 1.2      // Seconds between two messages to the server
+const FRESH = 60, NEW = 2       // Alone in a new room: somebody will come any moment
 
 const post = async (op, body, options = {}) =>
 {
@@ -43,6 +44,7 @@ export class Link
         const me = await post('join', options)
         this.close()
         this.me = me
+        this.joined = performance.now()
         this.options = { ...options, room: me.room }
         this.update(me.members, me.online)
         this.plan(0.3)
@@ -85,7 +87,7 @@ export class Link
     {
         clearTimeout(this.timer)
         const isBusy = [ ...this.peers.values() ].some(peer => !peer.isOpen)
-        this.timer = setTimeout(() => { this.beat() }, (seconds ?? (isBusy && !document.hidden ? FAST : SLOW)) * 1000)
+        this.timer = setTimeout(() => { this.beat() }, (seconds ?? (document.hidden ? SLOW : isBusy ? FAST : performance.now() - this.joined < FRESH * 1000 ? NEW : SLOW)) * 1000)
     }
 
     async beat()
@@ -95,7 +97,9 @@ export class Link
             return
         clearTimeout(this.timer)
         this.isBeating = true
+        this.pack()
         const mail = this.mail.splice(0, 8)
+        this.lastBeat = performance.now()
         try
         {
             const answer = await post('beat', { id: me.id, key: me.key, state: this.getState(), mail })
@@ -142,7 +146,7 @@ export class Link
             let peer = this.peers.get(id)
             if(!peer)
             {
-                peer = { id, name: String(n).slice(0, 14), colour: c | 0, number: j, since: now, isOpen: false, tries: 0 }
+                peer = { id, name: String(n).slice(0, 14), colour: c | 0, number: j, since: now, first: now, isOpen: false, tries: 0, letters: [] }
                 this.peers.set(id, peer)
                 this.on.change()
                 // The last to come calls the others
@@ -169,7 +173,7 @@ export class Link
         peer.connection?.close()
         peer.isOpen = false
         peer.since = performance.now()
-        const connection = peer.connection = new RTCPeerConnection({ iceServers: SERVERS })
+        const connection = peer.connection = new RTCPeerConnection({ iceServers: this.me?.relay ? [ ...SERVERS, this.me.relay ] : SERVERS })
         connection.ontrack = ({ track, receiver }) => { this.on.voice?.(peer.id, track, receiver) }
         // Positions may get lost, words may not
         peer.fast = connection.createDataChannel('fast', { negotiated: true, id: 1, ordered: false, maxRetransmits: 0 })
@@ -180,12 +184,7 @@ export class Link
         {
             if(typeof data !== 'string' || data.length > 400)
                 return
-            // Nobody needs more than a few words per second
-            const now = performance.now()
-            peer.words = (peer.words ?? []).filter(time => now - time < 2000)
-            if(peer.words.push(now) > 40)
-                return
-            try { this.on.message(peer.id, JSON.parse(data)) } catch(error) {}
+            this.hear(peer, data)
         }
         peer.safe.onopen = () =>
         {
@@ -205,6 +204,35 @@ export class Link
         peer.safe.onclose = end
         connection.onconnectionstatechange = () => { if(connection.connectionState === 'failed') end() }
         return connection
+    }
+
+    // Nobody needs more than a few words per second
+    hear(peer, text, late = 0)
+    {
+        const now = performance.now()
+        peer.words = (peer.words ?? []).filter(time => now - time < 2000)
+        if(peer.words.push(now) > 40)
+            return
+        try { this.on.message(peer.id, JSON.parse(text), late) } catch(error) {}
+    }
+
+    // Many mobile networks allow no direct connection. After a while everything goes over the server
+    isSlow(id)
+    {
+        const peer = this.peers.get(id)
+        return !!peer && !peer.isOpen && performance.now() - peer.first > PATIENCE * 1000
+    }
+
+    // Words for those without a direct connection go along with the next message to the server
+    pack()
+    {
+        const now = performance.now()
+        for(const peer of this.peers.values())
+        {
+            const letters = peer.letters.splice(0).filter(({ time }) => now - time < 15000)
+            if(letters.length)
+                this.mail.push({ to: peer.id, data: JSON.stringify({ type: 'words', words: letters.map(({ time, text }) => [ Math.round(now - time), text ]) }) })
+        }
     }
 
     // A line for the voice is there from the start, silent until the microphone is on: nothing has to be agreed on again
@@ -257,8 +285,16 @@ export class Link
 
     async receive(from, text)
     {
-        const { type, sdp } = JSON.parse(text)
+        const { type, sdp, words } = JSON.parse(text)
         const peer = this.peers.get(from)
+        if(peer && type === 'words' && Array.isArray(words))
+        {
+            // It lay on the server for half a turn
+            for(const [ age, word ] of words.slice(0, 12))
+                if(typeof word === 'string' && word.length <= 400)
+                    this.hear(peer, word, Math.min(15, Math.max(0, Number(age) || 0) / 1000 + FAST / 2))
+            return
+        }
         if(!peer || typeof sdp !== 'string')
             return
         if(type === 'offer')
@@ -286,8 +322,18 @@ export class Link
     say(message)
     {
         const text = JSON.stringify(message)
-        for(const { isOpen, safe } of this.peers.values())
+        let isWaiting = false
+        for(const { isOpen, safe, letters } of this.peers.values())
+        {
             if(isOpen && safe.readyState === 'open')
                 safe.send(text)
+            else if(letters.push({ time: performance.now(), text }) && letters.length > 12)
+                letters.shift()
+            else
+                isWaiting = true
+        }
+        // At once, but not more than twice per second
+        if(isWaiting && this.me)
+            this.plan(Math.max(0.02, 0.5 - (performance.now() - (this.lastBeat ?? 0)) / 1000))
     }
 }

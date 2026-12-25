@@ -601,3 +601,105 @@ html:has(.party.is-open)
     @media (max-height: 500px)
         li:last-child
             display none
+
+.party .scan
+    display flex
+    align-items center
+    gap 7px
+
+    svg
+        width 20px
+        height 20px
+        color #ff9a3c
+
+// The camera, looking for the code of a room
+.party-scan
+    position absolute
+    inset 0
+    z-index 60
+    display grid
+    place-items center
+    background #0d0a08
+    color #ffffff
+    font 700 16px / 1.35 "Nunito", sans-serif
+
+    video
+        position absolute
+        inset 0
+        width 100%
+        height 100%
+        object-fit cover
+
+    .frame
+        position absolute
+        left 50%
+        top 50%
+        width min(62vw, 62vh)
+        aspect-ratio 1
+        transform translate(-50%, -50%)
+        border-radius 22px
+        box-shadow 0 0 0 100vmax #0d0a0899, inset 0 0 0 3px #ff9a3c
+        overflow hidden
+
+        i
+            position absolute
+            left 6%
+            right 6%
+            top 50%
+            height 3px
+            border-radius 2px
+            background #ff9a3c
+            animation party-scan 1.8s ease-in-out infinite alternate
+
+    p
+        position absolute
+        left 50%
+        bottom calc(18px + env(safe-area-inset-bottom))
+        transform translateX(-50%)
+        width max-content
+        max-width min(420px, 86vw)
+        box-sizing border-box
+        margin 0
+        padding 9px 16px
+        border-radius 20px
+        background #0d0a08cc
+        box-shadow inset 0 0 0 1px #ff9a3c6b
+        text-align center
+
+    .close
+        position absolute
+        right calc(16px + env(safe-area-inset-right))
+        top calc(16px + env(safe-area-inset-top))
+        display grid
+        place-items center
+        width 46px
+        height 46px
+        border-radius 50%
+        background #0d0a08cc
+        box-shadow inset 0 0 0 1px #ff9a3c6b
+        color #ffb45e
+        cursor pointer
+
+        svg
+            width 20px
+            height 20px
+
+    &.is-failed
+        video, .frame
+            display none
+
+        p
+            bottom auto
+            top 50%
+            transform translate(-50%, -50%)
+
+@keyframes party-scan
+    from
+        transform translateY(-26vh)
+
+    to
+        transform translateY(26vh)
+
+@media (prefers-reduced-motion: reduce)
+    .party-scan .frame i
+        animation none
