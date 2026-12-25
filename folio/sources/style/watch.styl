@@ -219,3 +219,40 @@ html.is-watching
     font-weight 700
     line-height 1.1
     letter-spacing 0.5px
+
+// The game does not start, see index.html
+.stuck
+    position fixed
+    left 50%
+    bottom 24px
+    z-index 100
+    display flex
+    align-items center
+    gap 12px
+    width max-content
+    max-width calc(100% - 32px)
+    padding 10px 14px
+    box-sizing border-box
+    border-radius 12px
+    background #0d0a08d9
+    box-shadow inset 0 0 0 1px #ff9a3c6b
+    color #ffffff
+    font-family "Nunito", sans-serif
+    font-size 14px
+    transform translateX(-50%)
+
+    &[hidden]
+        display none
+
+    p
+        margin 0
+
+    button
+        flex none
+        min-height 40px
+        padding 4px 14px
+        border-radius 9px
+        background #ff8a2c
+        color #1d1108
+        font-weight 700
+        cursor pointer

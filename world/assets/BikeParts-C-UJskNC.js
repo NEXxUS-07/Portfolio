@@ -1,1 +1,0 @@
-export{t as BikeParts}from"./BikeParts-0f1B1ngG.js";

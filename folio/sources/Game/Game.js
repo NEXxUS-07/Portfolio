@@ -1,3 +1,4 @@
+import { Rescue } from './Rescue.js'
 import * as THREE from 'three/webgpu'
 
 import { Debug } from './Debug.js'
@@ -89,7 +90,8 @@ export class Game
 
         Game.instance = this
 
-        this.init()
+        // Whatever fails before the start would leave an empty page
+        this.init().catch((error) => { console.error(error); Rescue.start(error?.message) })
     }
 
     async init()
@@ -304,6 +306,7 @@ export class Game
 
         this.ticker.wait(3, () =>
         {
+            document.documentElement.classList.add('is-ready')
             this.reveal.updateStep(0)
         })
 

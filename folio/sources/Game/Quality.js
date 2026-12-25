@@ -1,3 +1,4 @@
+import { Rescue } from './Rescue.js'
 import { Events } from './Events.js'
 import { Game } from './Game.js'
 import { clamp } from './utilities/maths.js'
@@ -43,7 +44,7 @@ export class Quality
         // Android phones draw much faster with WebGL (106 images per second against 59 on a real one), computers are sharper with WebGPU.
         // #webgl or #webgpu in the address to compare both
         this.isTest = /webgl|webgpu/i.test(location.hash)
-        this.isWebGL = /webgl/i.test(location.hash) || (/Android/i.test(navigator.userAgent) && !/webgpu/i.test(location.hash))
+        this.isWebGL = /webgl/i.test(location.hash) || ((/Android/i.test(navigator.userAgent) || Rescue.isSafe) && !/webgpu/i.test(location.hash))
 
         // Kind of device. Doesn't change: framing and simulation depend on it
         this.level = this.isMobile ? 1 : 0

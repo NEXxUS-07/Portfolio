@@ -1,3 +1,4 @@
+import { Rescue } from './Rescue.js'
 import * as THREE from 'three/webgpu'
 import { pass, mrt, output, emissive, renderOutput, vec4, Fn, vec3, mix } from 'three/tsl'
 import { bloom } from 'three/addons/tsl/display/BloomNode.js'
@@ -100,6 +101,7 @@ export class Rendering
             .init()
             .then(() =>
             {
+                Rescue.watch(this.renderer)
                 this.setUploads()
                 this.refresh = new Refresh(this.renderer)
                 this.shaders = new Shaders(this.renderer)

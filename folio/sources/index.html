@@ -1310,6 +1310,23 @@
 
     </div>
 
+    <!-- Works without the game: when nothing comes, or the graphics fail. See Game/Rescue.js -->
+    <div class="stuck" role="alert" hidden><p>Still loading. If nothing appears, open the simple version.</p><button>Simple version</button></div>
+    <script>
+        window.showStuck = function() { document.querySelector('.stuck').hidden = false }
+        document.querySelector('.stuck button').addEventListener('click', function()
+        {
+            try { localStorage.setItem('ride-safe', String(Date.now())); sessionStorage.removeItem('ride-rescued') } catch(error) {}
+            location.reload()
+        })
+        setTimeout(function()
+        {
+            var root = document.documentElement
+            if(root.classList.contains('is-ready')) return
+            showStuck()
+            var timer = setInterval(function() { if(root.classList.contains('is-ready')) { document.querySelector('.stuck').hidden = true; clearInterval(timer) } }, 500)
+        }, 20000)
+    </script>
     <script type="module" src="./index.js"></script>
 </body>
 </html>
