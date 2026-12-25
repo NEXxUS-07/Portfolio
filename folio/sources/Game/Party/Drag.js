@@ -344,6 +344,7 @@ export class Drag
             this.best = runner.time
             try { localStorage.setItem(STORAGE_KEY, runner.time.toFixed(3)) } catch(error) {}
         }
+        this.game.upgrades.earn(place === 0 ? 45 : 15)
         this.game.haptics?.play('win')
         if(place === 0)
         {

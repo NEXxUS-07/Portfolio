@@ -875,6 +875,7 @@ export class Party
             race.target = null
             race.text = `Number ${race.place} · ${race.time.toFixed(1)} s`
             audio.groups.get('fanfare')?.play()
+            this.game.upgrades.earn(race.place === 1 ? 70 : 30)
             this.game.haptics?.play('win')
             world.confetti?.pop(player.position.clone())
         }

@@ -235,11 +235,14 @@ export class Moto
     setBike(isRacing)
     {
         const vehicle = this.game.physicalVehicle
+        const { upgrades } = this.game
+        upgrades.isHeld = isRacing
+        upgrades.apply(true)
         this.usual ??= { topSpeed: vehicle.topSpeed, topSpeedBoost: vehicle.topSpeedBoost, engineForceAmplitude: vehicle.engineForceAmplitude, grip: vehicle.grip }
         Object.assign(vehicle, this.usual)
         this.powers = { grip: 1, power: 1, nitro: 1, refill: 1, guard: 1 }
         if(!isRacing)
-            return
+            return upgrades.apply()
         if(!this.isRoom)
             for(const part of PARTS)
                 if(this.season.parts.includes(part.name))
@@ -764,6 +767,7 @@ export class Moto
             best[name] = Math.round(mine.time * 1000) / 1000
             this.save()
         }
+        game.upgrades.earn([ 90, 60, 40 ][place] ?? 20)
         game.haptics?.play('win')
         game.audio.groups.get('fanfare')?.play()
         if(place < 3)

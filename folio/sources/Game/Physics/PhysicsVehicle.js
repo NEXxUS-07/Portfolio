@@ -15,6 +15,7 @@ export class PhysicsVehicle
         this.grip = 80                  // Turns less at high speed, to slide a bit without falling
         this.steer = 0
         this.balance = 10
+        this.thrust = 0                 // Of the nitro, see Upgrades.js
         this.angular = new THREE.Vector3()
         this.engineForceAmplitude = 300
         this.boostMultiplier = 2
@@ -515,7 +516,22 @@ export class PhysicsVehicle
                 const pitch = angular.dot(this.sideward)
                 angular.addScaledVector(this.sideward, - Math.max(0, pitch) * Math.min(1, delta * this.balance) - Math.max(0, this.forward.y - 0.12) * delta * this.balance)
             }
+            // The same in hard braking, or the bike goes over its front wheel
+            if(!items[2].inContact && !items[3].inContact && this.game.player.braking)
+            {
+                const pitch = angular.dot(this.sideward)
+                angular.addScaledVector(this.sideward, - Math.min(0, pitch) * Math.min(1, delta * 14) + Math.max(0, - this.forward.y - 0.04) * delta * 30)
+            }
             body.setAngvel(angular, true)
+        }
+
+        // Better nitro pushes the whole bike, not only the wheels, so they can't spin it away
+        if(this.thrust && this.game.player.boosting && this.game.player.accelerating > 0 && this.wheels.inContactCount > 1 && this.speed < topSpeed && this.upward.y > 0.5)
+        {
+            const { body } = this.chassis.physical
+            const push = this.thrust * this.game.ticker.deltaScaled
+            const velocity = body.linvel()
+            body.setLinvel({ x: velocity.x + this.forward.x * push, y: velocity.y, z: velocity.z + this.forward.z * push }, true)
         }
 
         // Update wheels
@@ -524,7 +540,8 @@ export class PhysicsVehicle
 
         for(let i = 0; i < 4; i++)
         {
-            this.controller.setWheelBrake(i, brake)
+            // The front brake lets go while the rear wheel is up
+            this.controller.setWheelBrake(i, i < 2 && this.game.player.braking && !items[2].inContact && !items[3].inContact ? brake * 0.1 : brake)
             this.controller.setWheelEngineForce(i, engineForce)
             this.controller.setWheelSuspensionRestLength(i, this.suspensionsHeights[this.game.player.suspensions[i]])
             this.controller.setWheelSuspensionStiffness(i, this.suspensionsStiffness[this.game.player.suspensions[i]])

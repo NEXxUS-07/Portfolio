@@ -1013,6 +1013,7 @@ export class Arena
         }
         this.hud.set('main', mode.name === 'race' ? [ 'You won!', '2nd place', '3rd place', '4th place' ][mode.place - 1] : isWon ? 'You won!' : 'Game over')
         this.hud.set('sub', `${value.toFixed(1)} s${this.best[key] ? ` · Best ${this.best[key]} s` : ''}`)
+        this.game.upgrades.earn(isWon ? 50 : mode.name === 'race' ? 25 : 10)
         if(isWon)
         {
             this.hud.say('You won!', 2.5)

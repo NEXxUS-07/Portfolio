@@ -568,6 +568,7 @@ export class Crown
             game.haptics?.play('win')
             game.world.confetti?.pop(game.player.position.clone())
         }
+        game.upgrades.earn(isWon ? 80 : 25)
         const name = this.getName(state.winner, players)
         world.say(isWon ? 'You won!' : `${name} won`, 2)
         game.worlds.showCard({

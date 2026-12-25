@@ -471,6 +471,7 @@ export class Run
             this.game.audio.groups.get('fanfare')?.play()
             this.game.haptics?.play('win')
         }
+        this.game.upgrades.earn(this.coins + metres / 40, true)
         this.board.finish(this.result)
     }
 

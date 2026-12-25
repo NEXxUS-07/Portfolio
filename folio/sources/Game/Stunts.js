@@ -189,6 +189,7 @@ export class Stunts
         for(const { achievement } of flight.tricks)
             if(achievement)
                 this.game.achievements.setProgress(achievement, 1)
+        this.game.upgrades.earn(Math.min(25, points / 100), true)
         this.events.trigger('land', [ points, flight.tricks.length ])
     }
 

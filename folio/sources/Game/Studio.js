@@ -246,7 +246,7 @@ export class Studio
         if(mode === 'garage')
         {
             this.game.garage.update()
-            this.game.garage.note.textContent = 'Choose your colours'
+            this.game.garage.showTab('upgrades')
             this.showroom.enter()
         }
         else

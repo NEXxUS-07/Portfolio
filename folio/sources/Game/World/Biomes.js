@@ -389,6 +389,7 @@ export class Biomes
             this.coins.lastTime = now
             this.coins.found.add(record.key)
             this.coins.save()
+            this.game.upgrades?.earn(5, true)
             record.collected = true
             this.coins.flying.add(record)
             groups.get('coin').play()
@@ -430,10 +431,10 @@ export class Biomes
     }
 
     // Counter on the screen, for a moment
-    showCoins()
+    showCoins(title = null)
     {
         const { element, text, found, list } = this.coins
-        text.textContent = `${found.size} / ${list.length}`
+        text.textContent = title ?? `${found.size} / ${list.length}`
         element.classList.remove('is-visible')
         void element.offsetWidth
         element.classList.add('is-visible')

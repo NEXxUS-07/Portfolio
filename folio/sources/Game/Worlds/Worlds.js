@@ -374,6 +374,7 @@ export class Worlds
         const { game, hud } = this
         const { name } = world.item
         const isNew = !this.done.has(name)
+        game.upgrades.earn(isNew ? 80 : 20)
         this.done.add(name)
         try { localStorage.setItem(STORAGE_KEY, JSON.stringify([ ...this.done ])) } catch(error) {}
         game.audio.groups.get('fanfare')?.play()

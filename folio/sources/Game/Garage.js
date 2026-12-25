@@ -1,6 +1,8 @@
 import { Game } from './Game.js'
 import { Missions } from './Missions.js'
 import choices from '../data/garage.js'
+import parts from '../data/upgrades.js'
+import { MOST } from './Upgrades.js'
 
 const STORAGE_KEY = 'ride-garage'
 const TITLES = { bike: 'Bike', rider: 'Rider', fire: 'Boost fire' }
@@ -22,6 +24,8 @@ export class Garage
         this.element = this.game.domElement.querySelector('.js-garage')
         this.note = this.element.querySelector('.js-garage-note')
         this.setButtons()
+        this.setTabs()
+        this.setParts()
 
         const alone = this.element.querySelector('.js-garage-alone')
         alone.addEventListener('click', () =>
@@ -87,6 +91,77 @@ export class Garage
                 this.buttons.push({ kind, choice, button })
             }
             rows.append(row)
+        }
+    }
+
+    // Upgrades first, colours second
+    setTabs()
+    {
+        this.tabs = [ ...this.element.querySelectorAll('.js-garage-tab') ]
+        this.pages = { upgrades: this.element.querySelector('.js-garage-parts'), colours: this.element.querySelector('.js-garage-rows') }
+        for(const tab of this.tabs)
+            tab.addEventListener('click', () => { this.showTab(tab.dataset.tab) })
+        this.showTab('upgrades')
+    }
+
+    showTab(name)
+    {
+        for(const tab of this.tabs)
+            tab.setAttribute('aria-selected', tab.dataset.tab === name)
+        for(const key in this.pages)
+            this.pages[key].hidden = key !== name
+        this.note.textContent = name === 'colours' ? 'Choose your colours' : 'Coins come from rides, games and missions. In games against others, everybody rides the same bike.'
+    }
+
+    setParts()
+    {
+        this.purse = this.element.querySelector('.js-garage-coins')
+        this.parts = parts.map(({ name, title, text, icon }) =>
+        {
+            const element = document.createElement('div')
+            element.className = 'part'
+            element.innerHTML = /* html */`${icon}<div class="about"><strong>${title}</strong><span>${text}</span><div class="pips">${'<i></i>'.repeat(MOST)}</div></div><button></button>`
+            const button = element.querySelector('button')
+            button.addEventListener('click', () => { this.buy(name, title) })
+            this.pages.upgrades.append(element)
+            return { name, title, element, button, pips: [ ...element.querySelectorAll('i') ] }
+        })
+        this.showCoins()
+    }
+
+    buy(name, title)
+    {
+        const { upgrades, achievements, haptics } = this.game
+        const price = upgrades.getPrice(name)
+        if(price === null)
+            return
+        if(!upgrades.buy(name))
+        {
+            this.note.textContent = `${price - upgrades.coins} more coins for this one`
+            return
+        }
+        achievements.sounds.paint.play()
+        haptics?.play('boost')
+        this.note.textContent = `${title}: level ${upgrades.levels[name]} of ${MOST}`
+        this.showCoins()
+        const { element } = this.parts.find(part => part.name === name)
+        element.classList.remove('is-new')
+        void element.offsetWidth
+        element.classList.add('is-new')
+    }
+
+    showCoins()
+    {
+        const { upgrades } = this.game
+        this.purse.textContent = upgrades.coins.toLocaleString('en')
+        for(const { name, title, button, pips } of this.parts)
+        {
+            const price = upgrades.getPrice(name)
+            pips.forEach((pip, index) => { pip.classList.toggle('is-on', index < upgrades.levels[name]) })
+            button.textContent = price ?? 'Full'
+            button.disabled = price === null
+            button.classList.toggle('is-dear', price > upgrades.coins)
+            button.setAttribute('aria-label', price === null ? `${title} is complete` : `${title}, next level for ${price} coins`)
         }
     }
 

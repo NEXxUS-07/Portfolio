@@ -157,7 +157,9 @@
             <button class="js-studio-close studio-close" aria-label="Close"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" aria-hidden="true"><path d="M5 5l14 14M19 5L5 19"/></svg></button>
             <div class="js-garage garage">
                 <div class="head"><div class="title">Garage</div><button class="js-garage-alone alone" aria-pressed="false">Only the bike</button></div>
-                <div class="js-garage-rows"></div>
+                <div class="tabs" role="tablist"><button class="js-garage-tab" data-tab="upgrades" role="tab">Upgrades</button><button class="js-garage-tab" data-tab="colours" role="tab">Colours</button><div class="purse" aria-label="Your coins"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="10.500" fill="#ffb31c"/><circle cx="12" cy="12" r="7" fill="#fff0a0"/></svg><span class="js-garage-coins">0</span></div></div>
+                <div class="js-garage-parts parts"></div>
+                <div class="js-garage-rows" hidden></div>
                 <p class="js-garage-note note" role="status"></p>
             </div>
             <div class="photo">

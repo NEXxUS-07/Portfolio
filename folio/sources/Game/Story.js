@@ -219,6 +219,7 @@ export class Story
         this.index = Math.min(CHAPTERS.length - 1, this.index + 1)
         this.save()
         audio.groups.get('fanfare')?.play()
+        this.game.upgrades.earn(100)
         haptics?.play('win')
         world.confetti?.pop(player.position.clone())
         setTimeout(() => { if(!this.isActive) this.tell() }, 1300)

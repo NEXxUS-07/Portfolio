@@ -261,6 +261,7 @@ export class DailyPanel
         if(score !== null)
         {
             audio.groups.get('fanfare')?.play()
+            this.game.upgrades.earn(isBest ? 50 : 15)
             haptics?.play('win')
             world.confetti?.pop(player.position.clone())
         }

@@ -129,6 +129,7 @@ export class Missions
         this.show()
 
         this.game.audio.groups.get('fanfare')?.play()
+        this.game.upgrades.earn(100)
         this.game.haptics?.play('win')
         this.game.world.confetti?.pop(this.game.player.position.clone())
         this.game.notifications.show(/* html */`

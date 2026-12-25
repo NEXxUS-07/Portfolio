@@ -824,6 +824,7 @@ export default class DeepSea extends World
         this.sound('coin')
         this.burst('volt', x, y + 0.6, z, 18, 6, 8)
         this.game.haptics?.play('coin')
+        this.game.upgrades.earn(15)
         this.worlds.setGoal('Find the hidden pearls', size, PEARLS.length)
         if(size < PEARLS.length)
             return this.say(`Pearl ${size} of ${PEARLS.length}`, 1.3)

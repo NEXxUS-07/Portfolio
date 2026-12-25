@@ -353,6 +353,7 @@ export class Train
         this.write(isSafe ? gold === BARS ? 'All the gold!' : 'Safe open!' : time >= TIME ? 'Too slow' : 'You fell off', `${gold} of ${BARS} gold · ${time.toFixed(1)} s${best}`)
         if(isSafe)
         {
+            this.game.upgrades.earn(gold * 10)
             this.say(gold === BARS ? 'All the gold!' : 'Safe open!', 2.5)
             this.game.audio.groups.get('fanfare')?.play()
             this.game.world.confetti?.pop(this.game.player.position.clone())
