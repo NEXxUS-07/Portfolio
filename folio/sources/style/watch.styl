@@ -165,31 +165,27 @@ html.is-watching
     &:focus-visible
         outline 2px solid #ffffff
 
-// One look for all names on the map: small, rounded, the writing of the panels
+// The writing of the landing page all over the map. It is narrow: larger numbers, still small names
 .map
-    .location .name-container .name
-        border-radius 5px
-        background #251f2be0
-        box-shadow none
-        font-family "Nunito", sans-serif
-        font-size 11px
-        font-weight 800
-        line-height 1.25
-        letter-spacing 0
-        text-transform none
+    .location .name-container .name,
+    .friend span,
+    .games button
+        font-family "Amatic SC", sans-serif
+        font-weight 700
+        letter-spacing 0.5px
 
+    .location .name-container .name,
     .location.is-new .name-container .name,
-    .location.is-writing .name-container .name
-        padding 1px 6px
-        font-size 11px
-        letter-spacing 0
+    .location.is-writing .name-container .name,
+    .friend span
+        padding 0 7px
+        font-size 20px
+        line-height 1.15
+        text-transform uppercase
 
         @media (max-width: 1100px), (max-height: 600px)
             padding 0 5px
-            font-size 9.5px
-
-    .location .pin
-        border-radius 5px
+            font-size 16px
 
     .location.is-game .pin
         --size 28px
@@ -210,8 +206,16 @@ html.is-watching
         button
             min-height 36px
             border-radius 8px
-            font-size 13px
+            font-size 21px
+            line-height 1
 
         svg
             width 17px
             height 17px
+
+.minimap .place
+    font-family "Amatic SC", sans-serif
+    font-size 19px
+    font-weight 700
+    line-height 1.1
+    letter-spacing 0.5px
