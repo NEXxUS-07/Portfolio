@@ -175,5 +175,6 @@ export class Flowers
             _transformMatrix.toArray(this.instanceMatrix.array, i * 16)
             i++
         }
+        this.mesh.userData.places = this.instanceMatrix.array
     }
 }

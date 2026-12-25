@@ -228,6 +228,8 @@ export class Foliage
             i++
         }
 
+        this.mesh.userData.places = this.instanceMatrix.array.slice()
+
         // Only draw what can be seen
         this.game.culling.add([ { mesh: this.mesh, attribute: this.instanceMatrix } ], this.instanceMatrix.array.slice(), this.transformMatrices.map(matrix => matrix.getMaxScaleOnAxis() * 1.6), [ this.originsAttribute ])
     }

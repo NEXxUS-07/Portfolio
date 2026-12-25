@@ -50,17 +50,22 @@ export class Warmup
         const measure = (radius = 0) => Math.max(0, Math.hypot(point.x - center.x, point.z - center.z) - radius)
         if(mesh.isBatchedMesh || mesh.isSprite || mesh.isSkinnedMesh)
             return 0
-        if(mesh.isInstancedMesh)
+        if(mesh.isInstancedMesh || mesh.userData.places)
         {
             const matrix = this.matrix ??= new THREE.Matrix4()
             let closest = Infinity
-            for(let i = 0; i < mesh.count; i++)
+            // Leaves and flowers have their places in a list of their own
+            const places = mesh.userData.places ?? mesh.instanceMatrix.array
+            for(let i = 0; i < (mesh.userData.places ? places.length / 16 : mesh.count); i++)
             {
-                mesh.getMatrixAt(i, matrix)
+                matrix.fromArray(places, i * 16)
                 closest = Math.min(closest, (point.setFromMatrixPosition(matrix).applyMatrix4(matrixWorld), measure()))
             }
             return Number.isFinite(closest) ? closest : 0
         }
+        // Follows the visitor, like the grass
+        if(!mesh.frustumCulled)
+            return 0
         if(!geometry.boundingSphere)
             geometry.computeBoundingSphere()
         const { center: middle, radius } = geometry.boundingSphere
@@ -85,6 +90,7 @@ export class Warmup
                 visual.parent.add(visual.object3D)
                 away.push(visual.object3D)
             }
+        this.game.scene.updateMatrixWorld()
         this.game.scene.traverse((child) =>
         {
             if(!child.isMesh && !child.isSprite && !child.isPoints && !child.isLine)
@@ -105,9 +111,14 @@ export class Warmup
                 seen.set(key, [])
             seen.get(key).push(child)
         })
+        // The bike comes to the start later, and is the first thing to see
+        const bike = new Set()
+        const { chassis, wheels = [] } = this.game.world.visualVehicle.parts
+        for(const part of [ chassis, ...wheels.map(wheel => wheel.container ?? wheel) ])
+            part?.traverse?.(child => { bike.add(child) })
         for(const list of seen.values())
         {
-            const isNear = list.some(mesh => away.some(object => object === mesh || object.getObjectById(mesh.id)) || this.getDistance(mesh, position) < NEAR)
+            const isNear = list.some(mesh => bike.has(mesh) || away.some(object => object === mesh || object.getObjectById(mesh.id)) || this.getDistance(mesh, position) < NEAR)
             if(isNear)
                 meshes.push(list[0])
             else
@@ -116,11 +127,25 @@ export class Warmup
 
         // First every shader is asked for, a few objects at a time so the page keeps answering. Then the ones left out are drawn once
         const { shaders } = this.game.rendering
-        const all = [ ...meshes ]
-        shaders.late.clear()
-        return this.go(meshes, 8, 24, progress => onProgress(progress * 0.6))
-            .then(() => shaders.settle(progress => onProgress(0.6 + progress * 0.2)))
-            .then(() => this.go(all.filter(mesh => shaders.late.has(mesh)), 6, 16, progress => onProgress(0.8 + progress * 0.2)))
+        const prepare = (meshes, from, to) =>
+        {
+            const all = [ ...meshes ], part = (at) => onProgress(from + (to - from) * at)
+            shaders.late.clear()
+            return this.go(meshes, 8, 24, progress => part(progress * 0.6))
+                .then(() => shaders.settle(progress => part(0.6 + progress * 0.2)))
+                .then(() => this.go(all.filter(mesh => shaders.late.has(mesh)), 6, 16, progress => part(0.8 + progress * 0.2)))
+        }
+        return prepare(meshes, 0, 0.9)
+            // Benches, lanterns and others got to their places in the meantime
+            .then(() =>
+            {
+                this.game.scene.updateMatrixWorld()
+                const lists = this.far.filter(list => list.some(mesh => this.getDistance(mesh, position) < NEAR))
+                this.far = this.far.filter(list => !lists.includes(list))
+                for(const mesh of lists.flat())
+                    this.waiting.delete(mesh)
+                return prepare(lists.map(list => list[0]), 0.9, 1)
+            })
             .then(() => { for(const object of away) object.removeFromParent() })
     }
 
