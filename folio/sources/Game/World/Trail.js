@@ -559,12 +559,10 @@ export class Trail
         run.blow = (run.blow ?? 0) + over * over * (0.2 + surface.rough) * delta * 0.011
         if(run.blow < 0.035)
             return
-        this.hurt(run.blow)
+        this.hurt(run.blow, `Rough ground: ${Math.round(run.blow * settings.hurt * 100)}% damage. Slower`)
         run.blow = 0
         haptics?.play('crash', 0.4)
         world.effects.burst('spark', { x: player.position.x + vehicle.forward.x * 0.6, y: player.position.y - 0.8, z: player.position.z + vehicle.forward.z * 0.6 }, 6, 4, 2)
-        if((run.scold = (run.scold ?? 0) + 1) % 3 === 1)
-            this.warn('Too fast for this ground', 'hit')
     }
 
     /**
@@ -870,7 +868,8 @@ export class Trail
         if(run.calm === 0 && change > 2.1 && this.hazards.rest <= 0)
         {
             run.calm = 0.5
-            this.hurt(Math.min(0.22, (change - 1.7) * 0.04))
+            const blow = Math.min(0.22, (change - 1.7) * 0.04)
+            this.hurt(blow, `Hard hit: ${Math.round(blow * run.settings.hurt * 100)}% damage`)
             haptics?.play('crash', Math.min(1, change / 6))
             world.effects.burst('spark', { x: player.position.x + vehicle.forward.x, y: player.position.y - 0.6, z: player.position.z + vehicle.forward.z }, 8, 4, 3)
         }

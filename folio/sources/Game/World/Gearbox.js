@@ -59,7 +59,8 @@ export class Gearbox
         if(place === 'N' || !this.settings)
             return 0
         const top = this.getSpeed(this.getRatio(PLACES[place] - 1, place === 'R'))
-        return place === 'A' ? Math.min(top, isFree ? 85 : 66) : top
+        // Backwards nobody drives fast, and the crawler is for control: its foot ends at three quarters
+        return place === 'A' ? Math.min(top, isFree ? 85 : 66) : place === 'R' ? Math.min(top, isFree ? 25 : 18) : place === 'L-' ? top * 0.75 : top
     }
 
     getTorque(rpm)
@@ -122,7 +123,10 @@ export class Gearbox
         // The other way round: the wheels turn the engine
         const isGeared = this.place !== 'N' && isRunning
         const over = Math.max(0, locked - IDLE * 1.15) / (FULL - IDLE)
-        this.braking = isGeared && isDown && (foot < 0.05 || locked > FULL) ? BRAKING * ratio / RATIOS[0] / AXLE * Math.min(1.35, Math.sqrt(over)) : 0
+        this.braking = isGeared && isDown && (foot < 0.05 || locked > FULL) ? BRAKING * ratio / RATIOS[0] / AXLE * Math.min(1.35, Math.sqrt(over)) * (this.place === 'L-' ? 1.5 : 1) : 0
+        // On a trail the car stops soon after the foot is off, as one drives there
+        if(isGeared && isDown && !isFree && !isLow && foot < 0.05)
+            this.braking += 0.2
 
         // The converter slips below its own speed, and in the air or in mud nothing holds the engine
         const pedal = this.pedal = isGeared ? foot : isRunning ? Math.abs(this.raw ?? 0) : 0

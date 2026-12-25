@@ -11,6 +11,7 @@ export class Leave
         this.trail = trail
         this.isOpen = false
         this.element = this.game.domElement.querySelector('.js-leave')
+        this.recover = this.element.querySelector('[data-leave="recover"]')
         this.stay = this.element.querySelector('[data-leave="stay"]')
         for(const button of this.element.querySelectorAll('[data-leave]'))
             button.addEventListener('click', () => { button.blur(); this.go(button.dataset.leave) })
@@ -30,6 +31,9 @@ export class Leave
     {
         if(this.isOpen)
             return this.close()
+        const { run } = this.trail, tows = run?.state === 'running' ? run.tows : 0
+        this.recover.hidden = tows === 0
+        this.recover.lastElementChild.textContent = `${tows} ${tows === 1 ? 'tow' : 'tows'} left`
         this.trail.kit.cockpit.stop()
         this.isOpen = true
         this.element.classList.add('is-visible')
@@ -48,6 +52,8 @@ export class Leave
         const { trail } = this
         if(name === 'stay' || !trail.run || this.game.worlds?.isMoving)
             return
+        if(name === 'recover')
+            return trail.tow('Recovered.')
         this.game.player.respawn(name, () =>
         {
             trail.stop()

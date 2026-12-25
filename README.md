@@ -37,7 +37,7 @@
 | Car: engine / camera | `I` / `C` | Off-road: fold the tilt panel | `Y` |
 | Winch: next / front, rear | `G` / `F` | Winch on: in / out / unhook | `Z` / `X` / `C` |
 
-Cars have a real gearbox. `A` is automatic, up to 66 km/h on a trail. `L+`, `L` and `L-` are low range, up to about 38, 23 and 12 km/h: more pull, and the engine holds the car downhill. `N` rolls freely, `R` goes back. The door icon leaves a trail for the landing or the lighthouse.
+Cars have a real gearbox. `A` is automatic, up to 66 km/h on a trail. `L+`, `L` and `L-` are low range, up to about 38, 23 and 9 km/h: more pull, and the engine holds the car downhill. `N` rolls freely, `R` goes back. The door icon leaves a trail for the landing or the lighthouse, or brings the car back to the last camp for one tow.
 
 Phones have a slider, buttons, tilt or a thumb stick, and gamepads work too. Frame rate (Auto 60, Medium 70, High 90) and graphics are under Menu → Options. Add [`#check`](https://kaushiknexx.vercel.app/#check) to the address for a speed check.
 
