@@ -67,7 +67,7 @@ export class Truck
     {
         const { physicalVehicle: vehicle, world } = this.game
         this.isOn = this.group.visible = isOn
-        const { place: [ x, z ], rise = 0.14, spring = 1 } = CARS[this.name]
+        const { place: [ x, z ], rise = 0.14, spring = 1, mass = 2.5 } = CARS[this.name]
         // Longer or heavier than this, and it hangs on logs and rocks at walking pace: the wheels are felt a little further in than
         // they are drawn
         const front = Math.min(x, 1.12)
@@ -90,7 +90,7 @@ export class Truck
         settings.offset = isOn ? { x: front, y: 0, z: z * 1.1 } : { x: 0.9, y: 0, z: 0.75 }
         settings.radius = isOn ? RADIUS * SIZE : 0.4
         vehicle.wheels.updateSettings()
-        vehicle.car.set(isOn)
+        vehicle.car.set(isOn, mass)
     }
 
     attach(item)

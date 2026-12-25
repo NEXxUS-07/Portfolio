@@ -1,0 +1,406 @@
+// Ropes between cars and the convoy, see World/Recovery/TowPanel.js
+crew-glass()
+    border-radius 14px
+    background radial-gradient(130% 110% at 0 0, #ff9a3c3d, transparent 62%), radial-gradient(90% 90% at 100% 100%, #ff7a2c24, transparent 70%), #0d0a08c4
+    box-shadow inset 0 0 0 1px #ff9a3c6b, inset 0 1px 0 #ffd9b066, 0 4px 16px #0000003d
+    text-shadow 0 1px 2px #000000b3
+    color #ffffff
+
+.crew
+    position absolute
+    inset 0
+    z-index 4
+    pointer-events none
+    font 800 13px/1.25 "Nunito", sans-serif
+    font-variant-numeric tabular-nums
+    user-select none
+    -webkit-user-select none
+    display none
+
+    html.is-in-car &
+        display block
+
+    html.input-filter-menu &,
+    html.input-filter-modal &
+        opacity 0
+        visibility hidden
+
+    [hidden]
+        display none !important
+
+    button
+        font inherit
+        color #ffd9b0
+        border-radius 9px
+        background #ff9a3c1f
+        box-shadow inset 0 0 0 1px #ff9a3c47
+        padding 0 8px
+        min-height 34px
+        pointer-events auto
+        touch-action manipulation
+        cursor pointer
+
+        &.is-on
+            background #ff9a3c
+            color #1d1208
+            text-shadow none
+
+        &.is-main
+            background #ff8a2a
+            color #1d1208
+            text-shadow none
+
+        &:disabled
+            opacity 0.4
+            cursor default
+
+        &.is-at,
+        &:focus-visible
+            outline 2px solid #ffffff
+            outline-offset 1px
+
+    p
+        margin 0
+
+    small
+        font-size 11px
+        color #ffd9b0d9
+
+    .signs span
+        position absolute
+        left 0
+        top 0
+        padding 3px 9px
+        crew-glass()
+        border-radius 9px
+        font-size 12px
+        white-space nowrap
+        will-change transform
+
+        &.is-need
+            box-shadow inset 0 0 0 1.5px #ff6a3c
+
+        &.is-phrase
+            background #ff8a2a
+            color #1d1208
+            font-size 14px
+            text-shadow none
+
+        &.is-mark
+            box-shadow inset 0 0 0 1px #ff9a3c6b, inset 0 -3px 0 var(--mark)
+
+    .log
+        position absolute
+        left 50%
+        top calc(126px + env(safe-area-inset-top))
+        transform translateX(-50%)
+        padding 5px 12px
+        crew-glass()
+        white-space nowrap
+
+    .request
+        position absolute
+        left 50%
+        top 32%
+        width 330px
+        box-sizing border-box
+        transform translateX(-50%)
+        padding 14px
+        crew-glass()
+        display grid
+        gap 8px
+        font-size 15px
+        z-index 2
+
+        .left
+            height 3px
+            border-radius 2px
+            background #ff9a3c
+            transform scaleX(var(--left, 1))
+            transform-origin left
+
+        div
+            display grid
+            grid-template-columns 1fr 1fr
+            gap 8px
+
+        button
+            display flex
+            align-items center
+            justify-content center
+            gap 6px
+            min-height 44px
+
+        svg
+            width 20px
+            height 20px
+
+        kbd
+            font 800 10px "Nunito", sans-serif
+            opacity 0.7
+
+            html.is-mode-touch &
+                display none
+
+    .lines
+        position absolute
+        left 50%
+        top calc(166px + env(safe-area-inset-top))
+        transform translateX(-50%)
+        display flex
+        gap 8px
+
+        section
+            --colour #7be08a
+            width 214px
+            box-sizing border-box
+            padding 8px 10px
+            crew-glass()
+
+            &[data-colour="yellow"]
+                --colour #ffd84a
+
+            &[data-colour="orange"]
+                --colour #ff9a3c
+
+            &[data-colour="red"]
+                --colour #ff5038
+
+        header, p
+            display flex
+            justify-content space-between
+            gap 6px
+            font-size 12px
+
+        header b
+            overflow hidden
+            text-overflow ellipsis
+            white-space nowrap
+
+        em
+            font-style normal
+            color var(--colour)
+            white-space nowrap
+
+        .load
+            height 6px
+            margin 5px 0
+            border-radius 3px
+            background #ffffff26
+            overflow hidden
+
+            i
+                display block
+                height 100%
+                background var(--colour)
+                transform scaleX(0)
+                transform-origin left
+
+        .keys
+            display flex
+            gap 5px
+            margin-top 6px
+
+            button
+                flex 1
+                min-height 32px
+                font-size 12px
+                padding 0 4px
+
+            [data-reel]
+                touch-action none
+
+                &:active
+                    background #ff9a3c
+                    color #1d1208
+
+    .board
+        position absolute
+        left calc(18px + env(safe-area-inset-left))
+        top 50%
+        transform translateY(-50%)
+        width 292px
+        max-height unquote('min(430px, calc(100% - 24px))')
+        box-sizing border-box
+        display flex
+        flex-direction column
+        crew-glass()
+        pointer-events auto
+        z-index 1
+
+        nav
+            display flex
+            gap 4px
+            padding 8px 8px 0
+
+            button
+                flex 1
+                min-height 38px
+                display grid
+                place-items center
+
+            svg
+                width 21px
+                height 21px
+
+        .body
+            padding 9px 10px 10px
+            overflow-y auto
+            overscroll-behavior contain
+            touch-action pan-y
+            scrollbar-width thin
+            scrollbar-color #ff9a3c80 transparent
+            display grid
+            gap 8px
+
+        .grid
+            display grid
+            grid-template-columns 1fr 1fr
+            gap 5px
+
+            button
+                text-align left
+
+            i
+                display inline-block
+                width 9px
+                height 9px
+                border-radius 50%
+                margin-right 6px
+
+        .switch
+            display flex
+            gap 5px
+
+            button
+                flex 1
+                padding 0 4px
+                font-size 12px
+
+            &.is-last button
+                min-height 40px
+                font-size 14px
+
+        .wide
+            width 100%
+
+        .row
+            display flex
+            align-items center
+            gap 7px
+
+            i
+                width 9px
+                height 9px
+                border-radius 50%
+                flex none
+
+            small, span
+                flex 1
+
+            button
+                flex none
+                min-width 38px
+
+            svg
+                width 19px
+                height 19px
+                display block
+                margin auto
+
+        ul
+            margin 0
+            padding 0
+            list-style none
+
+            li
+                display flex
+                justify-content space-between
+                font-size 12px
+
+        .is-good
+            color #a8efb2
+            font-size 12px
+
+        .is-bad
+            color #ff9a80
+            font-size 12px
+
+        .cars
+            display grid
+            grid-template-columns 1fr 1fr
+            gap 8px
+
+        .hooks
+            position relative
+            height 128px
+            margin 0 6px 20px
+
+            span
+                position absolute
+                inset 14px 30%
+                border-radius 14px 14px 9px 9px
+                border 2px solid #ffd9b059
+                box-shadow inset 0 26px 0 -14px #ffd9b033
+
+            button
+                position absolute
+                width 26px
+                height 26px
+                min-height 0
+                padding 0
+                margin -13px
+                border-radius 50%
+                background #2f8f45
+                box-shadow inset 0 0 0 2px #b9ffc6
+
+                &.is-bad
+                    background #8e2a1c
+                    box-shadow inset 0 0 0 2px #ffb0a0
+
+                &.is-on
+                    background #ff9a3c
+                    box-shadow 0 0 0 3px #ffffff
+
+            small
+                position absolute
+                top calc(100% + 5px)
+                left -6px
+                right -6px
+                text-align center
+                white-space nowrap
+
+    // Phones: small, and away from the thumbs
+    html.is-mode-touch &
+        .board
+            top calc(8px + env(safe-area-inset-top))
+            transform none
+            width 288px
+            max-height calc(100% - 16px - env(safe-area-inset-top) - env(safe-area-inset-bottom))
+            background radial-gradient(130% 110% at 0 0, #ff9a3c30, transparent 62%), #0d0a08ed
+
+            // Not over the steering while driving
+            &:not([data-tab="tow"])
+                max-height calc(100% - 162px - env(safe-area-inset-top) - env(safe-area-inset-bottom))
+
+        .hooks
+            height 112px
+
+        .log
+            top calc(92px + env(safe-area-inset-top))
+
+        .lines
+            top auto
+            bottom calc(70px + env(safe-area-inset-bottom))
+
+            section
+                width 196px
+                padding 6px 9px
+
+            .load
+                margin 3px 0
+
+        .request
+            top calc(58px + env(safe-area-inset-top))
+            padding 10px 12px
+            font-size 14px

@@ -296,7 +296,7 @@ export class CarKit
             }
         }
         // Gas lets it go, as a driver does
-        if(this.isParked && player.accelerating > 0.2 && (!run || run.state === 'running'))
+        if(this.isParked && (player.accelerating > 0.2 || this.isRunning && player.accelerating < - 0.2) && (!run || run.state === 'running'))
             this.park(false)
         vehicle.handbrake = this.isHeld || this.isParked ? 1 : 0
 

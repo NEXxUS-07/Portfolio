@@ -16,7 +16,8 @@
   - **Three ways to drive:** a race against rivals and the clock, an expedition without either, and a technical trail with points for clean driving.
   - **Physics:** each wheel has its own load, grip, slip and ruts. The differentials lock in steps, soft tyres flatten and can puncture, and the ruts stay for everyone behind.
   - **Like a real car:** choose solo or together, the map and the car, then the engine starts. Handbrake, horn, fog lights and high beam, night drives, music, a view over the bonnet, and a camera that turns all the way around.
-  - **Ropes:** the winch hooks on to trees, rocks and the ground, and a tow rope pulls another car. Two spare fuel cans are offered when the tank is nearly empty.
+  - **Ropes:** the winch hooks on to trees, rocks and the ground. Two spare fuel cans are offered when the tank is nearly empty.
+  - **Rescue friends:** ask another player for a tow rope, a kinetic strap or the winch (`O`). They have 15 seconds to accept. Both cars stay on their own wheels, the rope only pulls, tears when it is too much, and turns a car on its side back on its wheels. The same panel has 18 short phrases, fuel cans and repair kits to give away, marks on the trail, who may ask for a rope, and a training car.
   - **Garage:** swipe between Ridge Crawler (crawler gear, long springs), S70 Expedition (tank, air pump, winch), Trail Runner (light and quick) and S79 Overland (strong lockers). Each one is tuned differently and wears differently.
   - **NEXX Peak (2 km):** mud, rock steps and ice, with snowballs, rockfalls and burning trees, up to a bike station with a summit book.
   - **Amazon (3.29 km):** a jungle all around the island, on the same map: swamps, rivers and ruins between falling trunks, an anaconda, jaguars, monkeys, macaws and river dolphins.

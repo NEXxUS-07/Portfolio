@@ -360,6 +360,11 @@ export class Player
                 if(this.state !== Player.STATE_DEFAULT)
                     return
 
+                // A friend with a rope is near: that one's turn first, see Recovery/Convoy.js
+                const { convoy, physicalVehicle: vehicle } = this.game
+                if(vehicle.upsideDown.active && vehicle.isTruck && convoy?.isHelped(this.game.world.trail.run?.over ?? Infinity))
+                    return waitAndTest()
+
                 // Still upside down => Flip back
                 if(this.game.physicalVehicle.upsideDown.active)
                 {

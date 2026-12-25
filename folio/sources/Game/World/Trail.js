@@ -382,6 +382,26 @@ export class Trail
         this.warn(run.cans ? 'Spare fuel. One can left' : 'Spare fuel. That was the last can', 'gust')
     }
 
+    // How many spare cans there are, also after one came from a friend
+    showCans()
+    {
+        this.hud.cans.textContent = this.run?.cans ?? 0
+    }
+
+    // A third of the damage, once per kit
+    repair()
+    {
+        const { run } = this
+        if(run?.state !== 'running' || !(run.kits > 0) || this.damage < 0.1)
+            return this.warn(run?.kits > 0 ? 'Nothing to repair' : 'No repair kit left', 'gust')
+        if(this.game.physicalVehicle.xzSpeed > 0.5)
+            return this.warn('Stop first', 'gust')
+        run.kits--
+        this.damage = Math.max(0, this.damage - 0.35)
+        this.warn('Repaired with a kit', 'good')
+        this.game.audio.groups.get('alarm')?.play(this.game.player.position.clone())
+    }
+
     updateFuel(delta)
     {
         const { run, hud } = this
@@ -915,10 +935,31 @@ export class Trail
             return
         if(this.damage >= 1)
             this.tow('Wrecked!')
+        else if(run.over > 2.6 && this.waitsFor(run.over, 'On the roof. Friends can pull you over (O). R: tow truck'))
+            return
         else if(run.over > 2.6)
             this.tow('Rolled over!', 0.25)
+        else if(run.dry > 2.5 && this.waitsFor(run.dry, 'Tank empty. Ask a friend for a can (O). R: tow truck'))
+            return
         else if(run.dry > 2.5)
             this.tow('Out of fuel!')
+    }
+
+    // Friends near by get their chance first
+    waitsFor(seconds, text)
+    {
+        const { rope, convoy = rope.convoy } = this.kit
+        if(!convoy.isHelped(seconds))
+            return false
+        // It stands on its head: the engine dies, gas starts it again
+        if(this.run.over > 2.6 && this.kit.isRunning)
+            this.kit.turnKey()
+        if(performance.now() > (this.nextCall ?? 0))
+        {
+            this.nextCall = performance.now() + 9000
+            this.warn(text, 'gust')
+        }
+        return true
     }
 
     // Back to the last cache. Not for ever
@@ -928,6 +969,9 @@ export class Trail
         if(this.isTowing || run?.state !== 'running')
             return
         this.release()
+        // Nobody is dragged along to the last cache
+        for(const line of this.kit.rope.own)
+            this.kit.rope.end(line)
         if(run.tows === 0)
             return this.lose(reason)
         if(run.mode !== 'explore')
@@ -1044,7 +1088,7 @@ export class Trail
         Object.assign(this.records.choice, { map, stage, car, paint, isNight, mode })
         this.save()
         const end_ = MAPS[map].stages.at(- 1).to, { from, to } = { ...MAPS[map].stages[stage] ?? { from: 0, to: end_ }, ...mode === 'explore' && { to: end_ } }
-        const run = this.run = { state: 'waiting', map, stage, mode, tests: [], hasRivals: mode === 'race' && !isTogether, whole: end_, vehicle, settings: vehicle === 'truck' ? { ...VEHICLES.truck, ...CARS[car] } : VEHICLES[vehicle], isTogether, left: isTogether ? Math.max(4.5, wait) : 4.5, lane, from, to, keep: Math.max(9, from), tows: mode === 'explore' ? 99 : mode === 'skill' ? 2 : stage === 4 ? TOWS.whole : TOWS.stage, cans: CANS, pour: 0, towed: 0, hurt: 0, winches: 0, saved: [], rest: 0, calm: 2, over: 0, dry: 0, time: 0, lost: 0, place: 1, bots: [] }
+        const run = this.run = { state: 'waiting', map, stage, mode, tests: [], hasRivals: mode === 'race' && !isTogether, whole: end_, vehicle, settings: vehicle === 'truck' ? { ...VEHICLES.truck, ...CARS[car] } : VEHICLES[vehicle], isTogether, left: isTogether ? Math.max(4.5, wait) : 4.5, lane, from, to, keep: Math.max(9, from), tows: mode === 'explore' ? 99 : mode === 'skill' ? 2 : stage === 4 ? TOWS.whole : TOWS.stage, cans: CANS, kits: 1, pour: 0, towed: 0, hurt: 0, winches: 0, saved: [], rest: 0, calm: 2, over: 0, dry: 0, time: 0, lost: 0, place: 1, bots: [] }
         const end = performance.now() + run.left * 1000
         this.fuel = this.winch.charge = 1
         this.damage = this.gas = 0
