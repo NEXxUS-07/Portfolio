@@ -108,7 +108,11 @@ export class Guide
             return this.show(false)
 
         this.show(true)
-        this.setPlace()
+        if((this.measure = (this.measure ?? 0) - ticker.delta) <= 0 || !this.place)
+        {
+            this.measure = 0.4
+            this.setPlace()
+        }
         const { isDoing, seconds } = this.steps[this.index]
         this.time += ticker.delta
         if(isDoing())

@@ -293,8 +293,6 @@ export class Game
         this.warmup.end()
         this.warmup.continue()
         this.audio.load()
-        // Tokyo is built now, piece by piece: later it would freeze the ride on phones
-        this.ticker.wait(8, () => { this.world.cityGate?.load() })
 
         this.ticker.wait(3, () =>
         {

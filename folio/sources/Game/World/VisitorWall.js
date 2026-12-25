@@ -13,7 +13,7 @@ const FACE = { width: 10.4, height: 4.456, pixels: 1792, tall: 768, top: 124, co
 const FLAGS = { count: 16, side: 4, width: 192, height: 160 }
 const WOOD = '#a8573f', DARK = '#3a3046', STONE = '#6b5a78', CREAM = '#fff3e2'
 const MINE_KEY = 'ride-wall', MINE = 6      // Left by this visitor and not approved yet: only seen here
-const FRESH = 120       // Seconds before asking again, when somebody comes near
+const FRESH = 5        // Seconds between two looks, while somebody is near
 
 /**
  * Signatures, stickers and small flags left by visitors. Only what the owner approved comes here.
@@ -24,14 +24,15 @@ export class VisitorWall
     constructor()
     {
         this.game = Game.getInstance()
-        this.shown = null
         this.time = 0
         this.matrix = new THREE.Matrix4().makeRotationY(WALL.rotation).setPosition(WALL.x, 0, WALL.z)
 
         this.setWall()
         this.setFlags()
         this.setPoint()
-        this.draw({ wall: [], flags: [] })
+        this.state = { wall: [], flags: [] }
+        this.drawWall([])
+        this.drawFlags([], new Map())
         this.look()
 
         for(const button of this.game.domElement.querySelectorAll('[data-wall]'))
@@ -42,12 +43,16 @@ export class VisitorWall
     getCanvas(width, height, material)
     {
         const canvas = document.createElement('canvas')
-        canvas.width = width
-        canvas.height = height
+        // Phones show fewer pixels: a smaller picture is quicker to send to the graphics card
+        const size = this.game.quality.level === 1 ? 0.6 : 1
+        canvas.width = Math.round(width * size)
+        canvas.height = Math.round(height * size)
         const map = new THREE.CanvasTexture(canvas)
         map.colorSpace = THREE.SRGBColorSpace
         map.anisotropy = 4
-        return { canvas, context: canvas.getContext('2d'), map }
+        const context = canvas.getContext('2d')
+        context.scale(size, size)
+        return { canvas, context, map }
     }
 
     setWall()
@@ -175,88 +180,107 @@ export class VisitorWall
     async look()
     {
         if(this.isLooking)
-        {
-            this.isStale = true
             return
-        }
         this.isLooking = true
-        this.time = 0
+        this.time = performance.now()
         try
         {
             const response = await fetch('/api/wall', { signal: AbortSignal.timeout(8000) })
             const state = response.ok ? await response.json() : null
             if(state && Array.isArray(state.wall) && Array.isArray(state.flags))
-                await this.addMine(state)
-            const text = JSON.stringify(state)
-            // Painted again only when something is new: it is sent to the graphics chip as a whole
-            if(state && Array.isArray(state.wall) && Array.isArray(state.flags) && text !== this.shown)
             {
-                const codes = [ ...new Set(state.flags.map(({ s }) => s)) ].filter(code => /^[a-z-]{2,6}$/.test(code))
-                const images = new Map(await Promise.all(codes.map(async (code) =>
-                {
-                    const image = new Image()
-                    image.src = `ui/flags/${code}.webp`
-                    await image.decode().catch(() => {})
-                    return [ code, image.naturalWidth ? image : null ]
-                })))
-                await document.fonts.load('700 40px "Amatic SC"').catch(() => {})
-                this.draw(state, images)
-                this.shown = text
+                this.state = state
+                await this.checkMine()
+                await this.show()
             }
         }
         catch(error) {}
         this.isLooking = false
-        if(this.isStale)
+    }
+
+    // What everybody sees and what only this visitor sees, painted only when something is new
+    async show()
+    {
+        const isThere = ({ id }) => this.state.wall.some(entry => entry.id === id) || this.state.flags.some(entry => entry.id === id)
+        const mine = this.getMine().filter(entry => !isThere(entry)).map(entry => ({ ...entry, isMine: true }))
+        const wall = [ ...mine.filter(({ k }) => k !== 'flag'), ...this.state.wall ].slice(0, FACE.columns * FACE.rows)
+        const flags = [ ...mine.filter(({ k }) => k === 'flag'), ...this.state.flags ].slice(0, FLAGS.count)
+        const turn = this.turn = (this.turn ?? 0) + 1
+
+        this.images ??= new Map()
+        await Promise.all([ ...new Set(flags.map(({ s }) => s)) ].filter(code => /^[a-z-]{2,6}$/.test(code) && !this.images.has(code)).map(async (code) =>
         {
-            this.isStale = false
-            this.look()
+            const image = new Image()
+            image.src = `ui/flags/${code}.webp`
+            await image.decode().catch(() => {})
+            this.images.set(code, image.naturalWidth ? image : null)
+        }))
+        await (this.font ??= document.fonts.load('700 40px "Amatic SC"').catch(() => {}))
+        // Something newer came meanwhile
+        if(turn !== this.turn)
+            return
+
+        const wallText = JSON.stringify(wall), flagText = JSON.stringify(flags)
+        if(wallText !== this.wallText)
+        {
+            this.wallText = wallText
+            this.drawWall(wall)
+        }
+        if(flagText !== this.flagText)
+        {
+            this.flagText = flagText
+            this.drawFlags(flags, this.images)
         }
     }
 
     getMine()
     {
+        if(this.mine)
+            return this.mine
         try
         {
             const list = JSON.parse(localStorage.getItem(MINE_KEY))
-            return Array.isArray(list) ? list.filter(entry => entry && typeof entry.id === 'string' && typeof entry.n === 'string').slice(0, MINE) : []
+            return this.mine = Array.isArray(list) ? list.filter(entry => entry && typeof entry.id === 'string' && typeof entry.n === 'string').slice(0, MINE) : []
         }
-        catch(error) { return [] }
+        catch(error) { return this.mine = [] }
     }
 
     // The visitor sees it at once. Everybody else does after the owner said yes, and a refused one goes away
     keepMine(entry)
     {
         this.setMine([ entry, ...this.getMine() ])
-        this.shown = null
-        this.look()
+        this.show()
+        this.isNew = true
+    }
+
+    // The answer of the server. Nothing: it was refused
+    replaceMine(id, entry)
+    {
+        this.setMine(this.getMine().flatMap(item => item.id === id ? entry ? [ entry ] : [] : [ item ]))
+        this.show()
     }
 
     setMine(list)
     {
-        try { localStorage.setItem(MINE_KEY, JSON.stringify(list.slice(0, MINE))) } catch(error) {}
+        this.mine = list.slice(0, MINE)
+        try { localStorage.setItem(MINE_KEY, JSON.stringify(this.mine.filter(({ id }) => !id.startsWith('new-')))) } catch(error) {}
     }
 
-    async addMine(state)
+    // Approved ones come with the others, refused ones are gone
+    async checkMine()
     {
-        const isThere = (entry) => state.wall.some(({ id }) => id === entry.id) || state.flags.some(({ id }) => id === entry.id)
-        const saved = this.getMine()
-        let mine = saved.filter(entry => !isThere(entry))
-        if(mine.length)
-        {
-            const response = await fetch(`/api/wall?mine=${mine.map(({ id }) => id).join()}`, { signal: AbortSignal.timeout(8000) }).catch(() => null)
-            if(response?.ok)
-            {
-                const states = await response.json()
-                mine = mine.filter(({ id }) => states[id])
-            }
-        }
-        if(mine.length !== saved.length)
-            this.setMine(mine)
-        for(const entry of [ ...mine ].reverse())
-            (entry.k === 'flag' ? state.flags : state.wall).unshift({ ...entry, isMine: true })
+        const asked = this.getMine().filter(({ id }) => !id.startsWith('new-')).map(({ id }) => id)
+        if(!asked.length)
+            return
+        const response = await fetch(`/api/wall?mine=${asked.join()}`, { signal: AbortSignal.timeout(8000) })
+        if(!response.ok)
+            return
+        const states = await response.json()
+        const all = [ ...this.state.wall, ...this.state.flags ]
+        this.setMine(this.getMine().filter(({ id }) => !asked.includes(id) || states[id] === 'waiting' || states[id] === 'shown' && !all.some(entry => entry.id === id)))
     }
 
-    draw({ wall, flags }, images = new Map())
+    drawWall(wall)
     {
         const { pixels, tall, top, columns, rows } = FACE
         const { context } = this.face
@@ -306,7 +330,10 @@ export class VisitorWall
             context.restore()
         })
         this.face.map.needsUpdate = true
+    }
 
+    drawFlags(flags, images)
+    {
         const { side, count } = FLAGS
         const { context: cloth } = this.cloth
         flags.slice(0, count).forEach((entry, i) =>
@@ -330,8 +357,13 @@ export class VisitorWall
 
     update()
     {
-        this.time += this.game.ticker.delta
-        if(this.time > FRESH && this.game.player.position.distanceToSquared(this.place) < 900)
+        // Back from the window: now they see it
+        if(this.isNew && !this.game.isPanelOpen)
+        {
+            this.isNew = false
+            this.game.world.confetti?.pop(this.place.clone())
+        }
+        if(performance.now() - this.time > FRESH * 1000 && this.game.player.position.distanceToSquared(this.place) < 900)
             this.look()
     }
 }

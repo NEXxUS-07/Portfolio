@@ -113,6 +113,7 @@ export class DailyPanel
         ui.error.textContent = ''
         ui.start.textContent = best === null && !result ? 'Start' : 'Try again'
         this.element.classList.add('is-open')
+        this.game.isPanelOpen = true
         this.load()
         this.result = null
     }
@@ -120,6 +121,7 @@ export class DailyPanel
     hide()
     {
         this.element.classList.remove('is-open')
+        this.game.isPanelOpen = false
         document.activeElement?.blur()
     }
 

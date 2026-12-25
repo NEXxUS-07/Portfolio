@@ -60,8 +60,11 @@ export class Quality
             if(!this.isMobile)
                 saved.scale = saved.learned = null
         }
-        else if(![ 5, 6, 7, 8 ].includes(saved.version))
+        else if(![ 5, 6, 7, 8, 9 ].includes(saved.version))
             saved = {}
+        // Learned while the island was still being prepared: too careful
+        else if(saved.version === 8)
+            saved.scale = null
 
         // Low or High picked by the visitor stays. Until then it follows the device. Sharpness always follows the frame rate
         this.isAuto = !isTier(saved.choice)
@@ -70,7 +73,7 @@ export class Quality
         this.most = this.isMobile ? 0.85 : 1
         this.scale = saved.scale >= 0.45 && saved.scale <= 1 ? Math.min(saved.scale, this.most) : this.isMobile ? 0.75 : 1
         // Fast screens: all the images, or every second, third or fourth one when the device can't follow. Tried again after a few days
-        const isRecent = saved.version === 8 && Date.now() - saved.date < RETRY
+        const isRecent = saved.version === 9 && Date.now() - saved.date < RETRY
         this.divider = isRecent && saved.divider >= 1 && saved.divider <= 4 ? saved.divider : 1
         this.date = this.divider > 1 ? saved.date : null
         // Phones, when the processor is the limit: small things far away are left out, in two steps
@@ -79,6 +82,10 @@ export class Quality
             this.date = saved.date
         // Picked by the visitor: held, and sharpness gives way instead. "isCalm" is the 60 of older visits
         this.target = [ 60, 90 ].includes(saved.target) ? saved.target : saved.isCalm === true && !saved.target ? 60 : 0
+        // Auto on phones holds 60, and goes up once where the phone has a lot of room
+        this.isFast = !this.isMobile || isRecent && saved.isFast === true
+        this.isFastTried = isRecent && saved.isFastTried === true
+        this.room = 0
         this.isLimited = false
         this.canRise = true
         this.rests = [ 45, 240 ]                    // Seconds before trying all the images again
@@ -149,7 +156,7 @@ export class Quality
     {
         if(this.isTest)
             return
-        try { localStorage.setItem(Quality.STORAGE_KEY, JSON.stringify({ [this.isAuto ? 'learned' : 'choice']: this.next?.tier ?? this.tier, scale: this.next?.scale ?? this.scale, divider: this.divider, light: this.light, date: this.date, target: this.target, version: 8 })) } catch(error) {}
+        try { localStorage.setItem(Quality.STORAGE_KEY, JSON.stringify({ [this.isAuto ? 'learned' : 'choice']: this.next?.tier ?? this.tier, scale: this.next?.scale ?? this.scale, divider: this.divider, light: this.light, date: this.date ?? (this.isFastTried ? Date.now() : null), target: this.target, isFast: this.isFast, isFastTried: this.isFastTried, version: 9 })) } catch(error) {}
     }
 
     // Seconds between two images. 0 is as fast as the screen
@@ -168,7 +175,7 @@ export class Quality
     // One of how many images of the screen is drawn
     get step()
     {
-        return this.target ? this.getDivider(this.target) : Math.max(this.divider, this.getDivider(Quality.AUTO))
+        return this.target ? this.getDivider(this.target) : Math.max(this.divider, this.getDivider(this.isFast ? Quality.AUTO : 60))
     }
 
     // 90 on a screen of 120: three images out of four. 60 on a screen of 90: two out of three
@@ -227,6 +234,9 @@ export class Quality
     {
         this.target = target
         // Worth a new try with everything
+        this.isFastTried = false
+        this.isFast = !this.isMobile
+        this.room = 0
         this.divider = 1
         this.light = 0
         this.date = null
@@ -368,6 +378,39 @@ export class Quality
 
         if(this.target && frame > (this.rhythm || this.period || 1 / 60) * 1.12)
             return this.hold(frame, state, change)
+
+        // Auto on a phone
+        if(this.isMobile && !this.target && this.period < SETTLE.fast)
+        {
+            if(this.isFast && this.divider === 1 && frame > (this.rhythm || this.period) * 1.12)
+            {
+                if(++this.room >= 2)
+                {
+                    // Not for this phone: back to an even 60, and it stays
+                    this.isFast = false
+                    this.room = 0
+                    state.wait = 0.6
+                    this.save()
+                    this.events.trigger('change')
+                }
+                return
+            }
+            if(!this.isFast && !this.isFastTried && !this.light && this.divider === 1)
+            {
+                this.room = this.work < 3.8 ? this.room + time : 0
+                if(this.room > 25)
+                {
+                    this.isFast = this.isFastTried = true
+                    this.room = 0
+                    state.wait = 0.6
+                    this.save()
+                    this.events.trigger('change')
+                    return
+                }
+            }
+            else if(this.isFast)
+                this.room = 0
+        }
 
         // Fast screens: 84 images, then 110, then 95 feels worse than an even number. First a bit less sharp, then fewer images.
         const rhythm = this.rhythm || this.period

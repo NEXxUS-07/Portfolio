@@ -302,3 +302,153 @@
         .start
             margin-top 10px
             min-height 46px
+
+// Tapped before everything was there
+.getting-ready
+    panel()
+    position absolute
+    left 50%
+    bottom calc(24px + env(safe-area-inset-bottom))
+    z-index 12
+    width max-content
+    padding 12px 22px 18px
+    box-sizing border-box
+    font-size 16px
+    font-weight 700
+    transform translateX(-50%)
+    visibility hidden
+    opacity 0
+    transition opacity 0.2s, visibility 0s 0.2s
+
+    &.is-visible
+        visibility visible
+        opacity 1
+        transition opacity 0.2s
+
+    span
+        display inline-block
+        min-width 46px
+        color #ff9a3c
+        font-weight 800
+        text-align right
+        font-variant-numeric tabular-nums
+
+    &::after
+        content ''
+        position absolute
+        left 12px
+        right 12px
+        bottom 9px
+        height 3px
+        background #ff5a26
+        transform scaleX(var(--part, 0))
+        transform-origin left
+        transition transform 0.15s linear
+
+// The menu: one compact window, the same size for every page. Only the list inside moves
+.menu
+    .inner
+        width @css{ min(860px, calc(100% - 120px)) }
+        height @css{ min(480px, calc(100% - 120px)) }
+
+        @media only screen and (orientation portrait)
+            top 22px
+            width @css{ min(460px, calc(100% - 20px)) }
+            height @css{ min(560px, calc(100% - 120px)) }
+
+    .previews
+        @media only screen and (orientation portrait)
+            height 24%
+
+        @media only screen and (orientation landscape)
+            width 42%
+
+    .contents
+        @media only screen and (orientation portrait)
+            height 76%
+
+        @media only screen and (orientation landscape)
+            width 58%
+
+        .content-inner
+            width calc(100% - 20px)
+            box-sizing border-box
+
+    @media only screen and (orientation landscape)
+        .navigation
+            left auto
+            right 70px
+
+@media only screen and (orientation landscape) and (max-height 500px)
+    .menu
+        .inner
+            width @css{ min(700px, calc(100% - 116px - env(safe-area-inset-left) - env(safe-area-inset-right))) }
+            height @css{ min(270px, calc(100% - 70px)) }
+
+        .previews
+            width 26%
+
+        .contents
+            width 74%
+
+.menu .contents .options-content
+    width 100%
+    overscroll-behavior contain
+    scrollbar-width thin
+    scrollbar-color #ff5a26 transparent
+    // More below: it fades out
+    mask-image linear-gradient(#000 calc(100% - 26px), transparent)
+
+    .content-inner
+        display block
+        width 100%
+        padding 14px 18px 26px
+
+    .title
+        display none
+
+    table,
+    tr,
+    td
+        display block
+
+    table
+        width 100%
+        border-spacing 0
+
+    tbody
+        display grid
+        grid-template-columns repeat(2, minmax(0, 1fr))
+        gap 8px 18px
+
+        @media only screen and (max-width 620px)
+            grid-template-columns minmax(0, 1fr)
+            gap 6px
+
+    tr
+        display flex
+        align-items center
+        justify-content space-between
+        gap 8px
+
+    td,
+    td:first-child
+        padding 0
+        font-size 14px
+        white-space nowrap
+
+    td:last-child
+        flex 0 0 104px
+        min-width 0
+
+    .button
+        box-sizing border-box
+        min-width 0
+        height 36px
+        padding 0 4px
+        font-size 14px
+        white-space nowrap
+
+    .audio-toggle img
+        width 20px
+        height 19px

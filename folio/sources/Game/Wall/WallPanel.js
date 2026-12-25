@@ -141,7 +141,8 @@ export class WallPanel
             if(Math.hypot(x - points[points.length - 2], y - points[points.length - 1]) < 6)
                 return
             points.push(x, y)
-            this.refresh()
+            // Once per image, however often the finger is measured
+            this.frame ??= requestAnimationFrame(() => { this.frame = null; this.paint() })
         })
         const end = (event) => { if(current?.id === event.pointerId) current = null }
         canvas.addEventListener('pointerup', end)
@@ -178,6 +179,12 @@ export class WallPanel
         mark('sticker', this.sticker)
         for(const pane of element.querySelectorAll('[data-pane]'))
             pane.hidden = pane.dataset.pane !== this.kind
+        this.paint()
+    }
+
+    paint()
+    {
+        const { ui, strokes } = this
         ui.tip.hidden = strokes.length > 0
         const context = ui.canvas.getContext('2d')
         context.clearRect(0, 0, ui.canvas.width, ui.canvas.height)
@@ -201,28 +208,35 @@ export class WallPanel
         }
         if(this.isSending)
             return
-        this.isSending = ui.send.disabled = true
+        this.isSending = true
+
+        // On the wall at once, the server is told meanwhile
+        const { wall } = this
+        const entry = { id: `new-${Date.now()}`, k: kind, n: name.slice(0, 14), t: Date.now(), s: { sign: this.strokes.map(points => [ ...points ]), sticker: this.sticker, flag: ui.select.value }[kind], c: this.colour }
+        const body = JSON.stringify({ kind, name, strokes: this.strokes, colour: this.colour, sticker: this.sticker, country: ui.select.value })
+        wall.keepMine(entry)
+        element.classList.add('is-done')
+        document.activeElement?.blur()
         try
         {
-            const response = await fetch('/api/wall', {
-                method: 'POST', headers: { 'Content-Type': 'application/json', 'X-Studio': '1' }, signal: AbortSignal.timeout(9000),
-                body: JSON.stringify({ kind, name, strokes: this.strokes, colour: this.colour, sticker: this.sticker, country: ui.select.value })
-            })
+            const response = await fetch('/api/wall', { method: 'POST', headers: { 'Content-Type': 'application/json', 'X-Studio': '1' }, signal: AbortSignal.timeout(12000), body })
             const data = await response.json().catch(() => ({}))
-            if(!response.ok)
+            if(!response.ok || !data.entry?.id)
                 throw new Error(data.error || 'No answer. Try again soon.')
             try { localStorage.setItem(STORAGE_KEY, name) } catch(error) {}
-            element.classList.add('is-done')
-            if(data.entry?.id)
-                this.wall.keepMine(data.entry)
-            this.game.world.confetti?.pop(this.wall.place.clone())
+            wall.replaceMine(entry.id, data.entry)
         }
         catch(error)
         {
-            ui.error.textContent = error.name === 'Error' ? error.message : 'No answer. Check the connection and try again.'
+            // Refused: off the wall again, and the drawing is still in the window
+            const text = error.name === 'Error' ? error.message : 'No answer. Check the connection and try again.'
+            wall.replaceMine(entry.id, null)
+            element.classList.remove('is-done')
+            ui.error.textContent = text
+            if(!element.classList.contains('is-open'))
+                this.game.notifications.show(`<div class="top"><div class="title">Not on the wall yet</div></div><div class="bottom"><div class="description"></div><div class="open-icon"></div></div>`, '', 5, () => { this.game.isPanelOpen = true; element.classList.add('is-open') }, 'wall')
         }
-        this.isSending = ui.send.disabled = false
-        document.activeElement?.blur()
+        this.isSending = false
     }
 
     show()
@@ -230,11 +244,13 @@ export class WallPanel
         this.element.classList.remove('is-done')
         this.refresh()
         this.element.classList.add('is-open')
+        this.game.isPanelOpen = true
     }
 
     hide()
     {
         this.element.classList.remove('is-open')
+        this.game.isPanelOpen = false
         document.activeElement?.blur()
     }
 }

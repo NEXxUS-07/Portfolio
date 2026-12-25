@@ -48,6 +48,31 @@ export class Reveal
     {
         const speedMultiplier = location.hash.match(/skip/i) ? 4 : 1
 
+        // Quicker than the island: a moment more, and the ride is smooth from the first metre
+        const { warmup } = this.game
+        if(step === 1 && !warmup.isReady)
+        {
+            if(this.isWaiting)
+                return
+            this.isWaiting = true
+            const element = this.game.domElement.querySelector('.js-getting-ready')
+            const show = () =>
+            {
+                element.querySelector('span').textContent = `${Math.round((warmup.progress ?? 0) * 100)} %`
+                element.style.setProperty('--part', warmup.progress ?? 0)
+            }
+            show()
+            element.classList.add('is-visible')
+            const timer = setInterval(show, 100)
+            warmup.whenReady.then(() =>
+            {
+                clearInterval(timer)
+                element.classList.remove('is-visible')
+                this.updateStep(1)
+            })
+            return
+        }
+
         // Step 0
         if(step === 0)
         {

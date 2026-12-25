@@ -221,7 +221,7 @@ export class Rendering
     isResting()
     {
         const { menu, reveal, quality } = this.game
-        const isResting = quality.isMobile && reveal?.step === 2 && menu?.state === Menu.OPEN
+        const isResting = quality.isMobile && reveal?.step === 2 && (menu?.state === Menu.OPEN || this.game.isPanelOpen)
         if(!isResting || this.isResized)
             this.awake = 8
         return isResting && -- this.awake < 0

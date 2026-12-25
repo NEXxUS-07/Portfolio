@@ -2,12 +2,11 @@ import * as THREE from 'three/webgpu'
 import { Game } from './Game.js'
 
 const NEAR = 28          // Metres around the start that are ready before the visitor can go
-const BUDGET = 9         // Milliseconds of an image, while nobody rides
 
 /**
  * The first time something is drawn, its shader has to be built and its geometry sent to the graphics card.
  * On a phone each one freezes the picture. This draws everything once, a few at a time: the place around the start behind the
- * loading screen, the rest afterwards, the nearest first. What isn't ready is left out, so it can't freeze the ride.
+ * loading screen, the rest while the visitor looks at it. All of it before the ride.
  */
 export class Warmup
 {
@@ -15,6 +14,8 @@ export class Warmup
     {
         this.game = Game.getInstance()
         this.isLoading = false
+        this.isReady = false
+        this.whenReady = new Promise(resolve => { this.tellReady = resolve })
         this.isQuiet = false        // Drawing on the side, during the game
     }
 
@@ -130,10 +131,11 @@ export class Warmup
             this.waiting.add(mesh)
     }
 
-    // The rest of the island, while the visitor reads the start or rides
-    continue()
+    // The rest of the island and Tokyo, while the visitor looks at the start. The ride waits for it: anything prepared
+    // during the ride costs images
+    async continue()
     {
-        const { rendering, ticker } = this.game
+        const { rendering, world } = this.game
         const { renderer, shaders } = rendering
 
         // Not ready: left out of the picture
@@ -144,67 +146,26 @@ export class Warmup
                 direct.call(renderer, object, ...others)
         }
 
-        let asked = [], wait = 0, sorted = - Infinity
-        const tick = () =>
-        {
-            const { reveal, worlds, view, player, plane, physicalVehicle } = this.game
-            const isIntro = reveal.step < 2
-            const isRiding = !isIntro && (plane?.isActive || physicalVehicle.xzSpeed > 1)
-            if(worlds.current || worlds.isMoving || view.chase.isRacing)
-                return
-            const now = ticker.elapsed
-            if(now - sorted > 1)
-            {
-                sorted = now
-                const center = plane?.isActive ? plane.position : isIntro ? this.game.respawns.getDefault().position : player.position
-                for(const list of this.far)
-                    list.distance = Math.min(...list.map(mesh => this.getDistance(mesh, center)))
-                this.far.sort((a, b) => b.distance - a.distance)
-            }
+        this.progress = 0
+        await world.cityGate?.prepareAll()
+        const lists = this.far
+        const meshes = lists.map(list => list[0])
+        shaders.late.clear()
+        await this.go([ ...meshes ], 8, 24, progress => { this.progress = progress * 0.7 }, true)
+        await shaders.settle(progress => { this.progress = 0.7 + progress * 0.15 })
+        await this.go(meshes.filter(mesh => shaders.late.has(mesh)), 6, 16, progress => { this.progress = 0.85 + progress * 0.15 }, true)
 
-            // Their shaders were asked for and are there now: sent to the graphics card
-            const isDone = !this.far.length && !shaders.pending.size
-            const ready = asked.length && (!shaders.pending.size || asked.length > 24) ? asked.splice(0, isIntro ? 12 : 6) : null
-            if(ready)
-                return this.finish(ready)
-            if(isDone)
-            {
-                ticker.events.off('tick', tick)
-                renderer._renderObjectDirect = direct
-                this.isReady = true
-                return
-            }
-            if(!this.far.length)
-                return
-
-            if(-- wait > 0)
-                return
-            wait = !isRiding ? 2 : this.far.at(- 1).distance < 70 ? 4 : 14
-            const start = performance.now()
-            do
-            {
-                // Several at once cost hardly more than one
-                const lists = this.far.splice(- (isIntro ? 8 : isRiding ? 1 : 4)).reverse()
-                this.drawQuietly(lists.map(list => list[0]))
-                asked.push(...lists)
-            }
-            while(!isRiding && this.far.length && performance.now() - start < BUDGET)
-        }
-        // Just before the real picture, which covers this one
-        ticker.events.on('tick', tick, 997)
-    }
-
-    finish(lists)
-    {
-        this.drawQuietly(lists.map(list => list[0]))
-        for(const mesh of lists.flat())
-            this.waiting.delete(mesh)
+        this.waiting.clear()
+        this.far = []
+        renderer._renderObjectDirect = direct
+        this.isReady = true
+        this.tellReady()
     }
 
     // Built after the start, like Tokyo
     add(group)
     {
-        if(!this.far || this.isReady)
+        if(!this.far || this.isReady || this.progress > 0)
             return
         const seen = new Map()
         group.traverse((child) =>
@@ -215,17 +176,10 @@ export class Warmup
             seen.has(key) ? seen.get(key).push(child) : seen.set(key, [ child ])
         })
         for(const list of seen.values())
-            this.addFar(Object.assign(list, { distance: 1000 }))
+            this.addFar(list)
     }
 
-    drawQuietly(meshes)
-    {
-        this.isQuiet = true
-        try { this.draw(meshes) }
-        finally { this.isQuiet = false }
-    }
-
-    go(meshes, count, time, onProgress)
+    go(meshes, count, time, onProgress, isQuiet = false)
     {
         const total = meshes.length
         return new Promise((resolve) =>
@@ -233,9 +187,11 @@ export class Warmup
             const tick = () =>
             {
                 const start = performance.now()
+                this.isQuiet = isQuiet
                 do
                     this.draw(meshes.splice(0, count))
                 while(meshes.length && performance.now() - start < time)
+                this.isQuiet = false
                 onProgress(1 - meshes.length / Math.max(1, total))
                 if(!meshes.length)
                 {

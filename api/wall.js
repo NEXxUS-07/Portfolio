@@ -10,7 +10,7 @@ module.exports=async(req,res)=>{
  if(req.method==='GET'){
  if(req.query.mine!==undefined)return send(200,await states(String(req.query.mine).split(',').filter(v=>/^[0-9a-f-]{36}$/.test(v)).slice(0,6)))
  const state=await shown()
- res.setHeader('Cache-Control','public, max-age=0, s-maxage=10, stale-while-revalidate=30')
+ res.setHeader('Cache-Control','public, max-age=0, s-maxage=4, stale-while-revalidate=6')
  return send(200,state)
  }
  if(req.method!=='POST'||req.headers.origin!=='https://'+req.headers.host||req.headers['x-studio']!=='1'||!req.headers['content-type']?.startsWith('application/json'))return send(403,{error:'Use the same HTTPS site.'})
