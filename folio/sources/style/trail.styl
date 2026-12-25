@@ -1,8 +1,9 @@
 // NEXX Peak: small see-through panels. Time and way above, dials at the left, gear and winch at the right
 glass()
     border-radius 14px
-    background #1d1721b8
-    box-shadow inset 0 0 0 1px #ffffff1f
+    background radial-gradient(130% 110% at 0 0, #ff9a3c3d, transparent 62%), radial-gradient(90% 90% at 100% 100%, #ff7a2c24, transparent 70%), #0d0a08ad
+    box-shadow inset 0 0 0 1px #ff9a3c6b, inset 0 1px 0 #ffd9b066, 0 4px 16px #0000003d
+    text-shadow 0 1px 2px #000000b3
 
 .trail
     --line #ffffff38
@@ -28,7 +29,7 @@ glass()
 
     small
         display block
-        color #ffffffa6
+        color #ffffffe0
         font-size 9px
         font-weight 700
 
@@ -63,7 +64,7 @@ glass()
             display none
 
     .place
-        color #ff9a4a
+        color #ffd27a
 
     .day
         display flex
@@ -373,7 +374,7 @@ glass()
             top 9px
             height 4px
             border-radius 2px
-            background linear-gradient(90deg, #9c5f3e 0 22%, #b7a4e0 22% 45%, #e0a05a 45% 74%, #8a86a0 74%)
+            background linear-gradient(90deg, #8a3a10, #ff9a3c 45%, #ffe0bd)
 
         i
             position absolute
@@ -1274,6 +1275,33 @@ html.is-cheering
         grid-template-columns auto 1fr
         gap 8px
 
+    .modes
+        display grid
+        grid-template-columns repeat(3, 1fr)
+        gap 5px
+
+        @media (orientation: landscape)
+            padding-right 44px
+
+        button
+            padding 6px 4px
+            text-align center
+            line-height 1.1
+
+        strong,
+        span
+            display block
+
+        strong
+            font-size 14px
+            font-weight 900
+
+        span
+            margin-top 2px
+            font-size 10px
+            font-weight 700
+            color #ffceca
+
     .night
         display flex
         align-items center
@@ -1304,7 +1332,7 @@ html.is-cheering
             display flex
             align-items center
             gap 9px
-            height 37px
+            height 34px
             padding 0 11px
             text-align left
             font-size 14px
@@ -1373,7 +1401,10 @@ html.is-cheering
 
     @media (max-height: 400px)
         .stages button
-            height 33px
+            height 30px
+
+        .modes span
+            display none
 
         .go
             height 40px
@@ -1674,3 +1705,11 @@ html.input-filter-menu, html.input-filter-modal, html.is-on-trail
     .ride-choice, .ride-bike
         opacity 0
         pointer-events none
+
+// The round buttons on a phone: black glass with orange signs, orange when on
+.trail .tools button:not(.is-on):not(.is-needed),
+.car-kit button:not(.is-on)
+    color #ffae5e
+
+.trail .close
+    color #ffae5e

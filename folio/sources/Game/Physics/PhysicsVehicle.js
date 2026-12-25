@@ -1,6 +1,7 @@
 import * as THREE from 'three/webgpu'
 import { Game } from '../Game.js'
 import { Events } from '../Events.js'
+import { CarPhysics } from './CarPhysics.js'
 import { clamp, lerp, remap, remapClamp, smallestAngle } from '../utilities/maths.js'
 
 export class PhysicsVehicle
@@ -17,7 +18,6 @@ export class PhysicsVehicle
         this.balance = 10
         this.thrust = 0                 // Of the nitro, see Upgrades.js
         this.angular = new THREE.Vector3()
-        this.loads = [ 0, 0, 0, 0 ]
         this.ground = { grip: 1, power: 1, top: 1, drag: 0, loose: 0, deep: 0, dig: 0, hold: 0, resist: 0, turn: 1, isOffroad: false }        // Mud, ice, tyre pressure and gear, see World/Trail.js
         this.slide = 0                  // Angle between the nose and the way it really goes, positive when it goes to the left
         this.spin = 0                   // Rear wheel turning faster than the ground, 0 to 1
@@ -79,6 +79,7 @@ export class PhysicsVehicle
         this.setChassis()
         this.controller = this.game.physics.world.createVehicleController(this.chassis.physical.body)
         this.setWheels()
+        this.car = new CarPhysics(this)
         this.setStop()
         this.setUpsideDown()
         this.setStuck()
@@ -468,11 +469,15 @@ export class PhysicsVehicle
 
     updatePrePhysics()
     {
+        // A car is moved by its own wheels, see CarPhysics.js
+        if(this.isTruck)
+            return this.updateSlide()
+
         // Engine force
         const { ground } = this
-        const topSpeed = lerp(this.topSpeed, this.topSpeedBoost, ground.isOffroad || ground.isGeared ? 0 : this.game.player.boosting) * ground.top
+        const topSpeed = lerp(this.topSpeed, this.topSpeedBoost, this.game.player.boosting) * ground.top
         const overflowSpeed = Math.max(0, this.speed - topSpeed)
-        let engineForce = ((ground.isOffroad || ground.isGeared ? ground.gas : this.game.player.accelerating * (1 + this.game.player.boosting * this.boostMultiplier))) * this.engineForceAmplitude * ground.power / (1 + overflowSpeed) * this.game.ticker.deltaScaled
+        let engineForce = (this.game.player.accelerating * (1 + this.game.player.boosting * this.boostMultiplier)) * this.engineForceAmplitude * ground.power / (1 + overflowSpeed) * this.game.ticker.deltaScaled
 
         // The rear wheels are locked, and slide
         if(this.handbrake)
@@ -508,8 +513,7 @@ export class PhysicsVehicle
 
         // A rider keeps the balance in the turns, and leans forward when the front wheel goes up
         const { items } = this.wheels
-        const isBalanced = !this.isTruck || !ground.isOffroad       // A car on the road doesn't roll over either
-        if(isBalanced && this.upward.y > 0 && this.wheels.inContactCount < 4)
+        if(this.upward.y > 0 && this.wheels.inContactCount < 4)
         {
             const { body } = this.chassis.physical
             const delta = this.game.ticker.deltaScaled
@@ -517,7 +521,7 @@ export class PhysicsVehicle
             angular.addScaledVector(this.forward, this.sideward.y * delta * this.balance * 2.5 - angular.dot(this.forward) * Math.min(1, delta * 4))
             body.setAngvel(angular, true)
         }
-        if(isBalanced && this.wheels.inContactCount > 1 && this.upward.y > 0.3)
+        if(this.wheels.inContactCount > 1 && this.upward.y > 0.3)
         {
             const { body } = this.chassis.physical
             const delta = this.game.ticker.deltaScaled
@@ -534,31 +538,6 @@ export class PhysicsVehicle
                 const pitch = angular.dot(this.sideward)
                 angular.addScaledVector(this.sideward, - Math.min(0, pitch) * Math.min(1, delta * 14) + Math.max(0, - this.forward.y - 0.04) * delta * 30)
             }
-            body.setAngvel(angular, true)
-        }
-
-        // A car off the road goes where its wheels point, also on loose ground: the nose turns with the speed. It rolls slowly
-        if(this.isTruck && ground.isOffroad && this.wheels.inContactCount > 1 && this.upward.y > 0.5)
-        {
-            const { body } = this.chassis.physical, delta = this.game.ticker.deltaScaled
-            const angular = this.angular.copy(body.angvel())
-            const wanted = this.forwardSpeed * Math.tan(steer) / 2.3
-            const bend = 1 - Math.exp(- delta * (this.handbrake ? 0.8 : 4.5))
-            angular.y += (clamp(wanted, - 2.2, 2.2) - angular.y) * bend
-            angular.addScaledVector(this.forward, - angular.dot(this.forward) * Math.min(1, delta * 2.2))
-            body.setAngvel(angular, true)
-        }
-
-        // Low weight and wide axles: it leans far before it goes over, and falls back on its wheels. Too far is too far
-        if(this.isTruck && ground.isOffroad && this.upward.y > 0.12 && this.upward.y < 0.86)
-        {
-            const { body } = this.chassis.physical, delta = this.game.ticker.deltaScaled
-            const angular = this.angular.copy(body.angvel()), lean = 0.86 - this.upward.y
-            const roll = angular.dot(this.forward), pitch = angular.dot(this.sideward)
-            const away = Math.abs(this.sideward.y) > 0.3 ? 1 : 0
-            angular.addScaledVector(this.forward, away * (this.sideward.y * lean * 26 * delta - (roll * this.sideward.y < 0 ? roll : 0) * Math.min(1, delta * 7)))
-            const steep = Math.abs(this.forward.y) > 0.55 ? 1 : 0
-            angular.addScaledVector(this.sideward, steep * (- this.forward.y * lean * 22 * delta - (pitch * this.forward.y > 0 ? pitch : 0) * Math.min(1, delta * 7)))
             body.setAngvel(angular, true)
         }
 
@@ -585,7 +564,7 @@ export class PhysicsVehicle
         this.updateLoose(items)
 
         // Better nitro pushes the whole bike, not only the wheels, so they can't spin it away
-        if(this.thrust && !ground.isOffroad && this.game.player.boosting && this.game.player.accelerating > 0 && this.wheels.inContactCount > 1 && this.speed < topSpeed && this.upward.y > 0.5)
+        if(this.thrust && this.game.player.boosting && this.game.player.accelerating > 0 && this.wheels.inContactCount > 1 && this.speed < topSpeed && this.upward.y > 0.5)
         {
             const { body } = this.chassis.physical
             const push = this.thrust * this.game.ticker.deltaScaled
@@ -597,21 +576,12 @@ export class PhysicsVehicle
         this.controller.setWheelSteering(0, steer)
         this.controller.setWheelSteering(1, steer)
 
-        // Off the road the wheels pull with the weight that is on them. One in the air has none, see Trail.js for the diff lock
-        let weight = 0
-        if(ground.isOffroad)
-            for(let i = 0; i < 4; i++)
-            {
-                const load = this.loads[i] += ((items[i].inContact ? this.controller.wheelSuspensionForce(i) ?? 0 : 0) - this.loads[i]) * 0.3
-                weight += items[i].inContact ? load : 0
-            }
-
         for(let i = 0; i < 4; i++)
         {
             // The front brake lets go while the rear wheel is up
             const isHeld = this.handbrake && (i > 1 || this.xzSpeed < 1.2)
             this.controller.setWheelBrake(i, isHeld ? this.brakeAmplitude * 1.6 * this.game.ticker.deltaScaled : i < 2 && this.game.player.braking && !items[2].inContact && !items[3].inContact ? brake * 0.1 : brake)
-            this.controller.setWheelEngineForce(i, weight > 0.01 ? items[i].inContact ? engineForce * Math.min(3, this.loads[i] / weight * 4) : 0 : engineForce)
+            this.controller.setWheelEngineForce(i, engineForce)
             this.controller.setWheelSuspensionRestLength(i, this.suspensionsHeights[this.game.player.suspensions[i]] + (this.rise ?? 0))
             this.controller.setWheelSuspensionStiffness(i, this.suspensionsStiffness[this.game.player.suspensions[i]] * (this.spring ?? 1))
 
@@ -644,19 +614,11 @@ export class PhysicsVehicle
         const isDriven = this.upward.y > 0.3 && (items[2].inContact || items[3].inContact)
         const throttle = isDriven ? Math.abs(player.accelerating) : 0
         const wanted = ground.loose * throttle * clamp(1.05 - this.xzSpeed / 12 + Math.max(0, this.forward.y) * 1.2 + player.boosting * 0.5, 0, 1)
-        this.spin += ((ground.isOffroad ? ground.slip * throttle : wanted) - this.spin) * Math.min(1, delta * 7)
+        this.spin += (wanted - this.spin) * Math.min(1, delta * 7)
         this.rearGrip = 1 - ground.loose * (0.12 + 0.4 * throttle * Math.abs(player.steering) + 0.22 * Math.min(1, player.braking))
 
-        let slide = 0
-        if(this.xzSpeed > 1.5 && this.wheels.inContactCount > 1)
-        {
-            const { x, z } = this.velocity
-            slide = Math.atan2(this.forward.x * - z + this.forward.z * x, this.forward.x * x + this.forward.z * z)
-            if(Math.abs(slide) > 2)
-                slide = 0                   // Backwards
-        }
-        this.slide += (slide - this.slide) * Math.min(1, delta * 12)
-        if(!ground.loose || !isDriven || this.xzSpeed < 1.5 || this.isTruck)
+        this.measureSlide(delta)
+        if(!ground.loose || !isDriven || this.xzSpeed < 1.5)
             return
 
         const { body } = this.chassis.physical
@@ -676,6 +638,26 @@ export class PhysicsVehicle
         this.shake += delta * (7 + this.xzSpeed)
         angular.y += (Math.sin(this.shake) + Math.sin(this.shake * 2.7 + 1)) * ground.loose * pace * delta * 0.9
         body.setAngvel(angular, true)
+    }
+
+    // How far the way it goes is from where the nose points
+    measureSlide(delta)
+    {
+        let slide = 0
+        if(this.xzSpeed > 1.5 && this.wheels.inContactCount > 1)
+        {
+            const { x, z } = this.velocity
+            slide = Math.atan2(this.forward.x * - z + this.forward.z * x, this.forward.x * x + this.forward.z * z)
+            if(Math.abs(slide) > 2)
+                slide = 0                   // Backwards
+        }
+        this.slide += (slide - this.slide) * Math.min(1, delta * 12)
+    }
+
+    updateSlide()
+    {
+        this.spin = this.car.slip
+        this.measureSlide(this.game.ticker.deltaScaled / 2)
     }
 
     updatePostPhysics()
@@ -708,7 +690,8 @@ export class PhysicsVehicle
         {
             const wheel = this.wheels.items[i]
 
-            const inContact = this.controller.wheelIsInContact(i)
+            const tyre = this.isTruck ? this.car.items[i] : null
+            const inContact = tyre ? tyre.inContact : this.controller.wheelIsInContact(i)
 
             if(inContact && !wheel.inContact)
             {
@@ -716,8 +699,8 @@ export class PhysicsVehicle
             }
 
             wheel.inContact = inContact
-            wheel.contactPoint = this.controller.wheelContactPoint(i)
-            wheel.suspensionLength = this.controller.wheelSuspensionLength(i)
+            wheel.contactPoint = tyre ? tyre.point : this.controller.wheelContactPoint(i)
+            wheel.suspensionLength = tyre ? tyre.length : this.controller.wheelSuspensionLength(i)
 
             if(wheel.inContact)
                 inContactCount++

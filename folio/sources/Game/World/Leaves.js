@@ -40,16 +40,17 @@ export class Leaves
 
     setGeometry()
     {
-        this.geometry = new THREE.PlaneGeometry(1, 1)
-
-        const positionsArray = this.geometry.attributes.position.array
-
-        positionsArray[0] += 0.15
-        positionsArray[3] += 0.15
-        positionsArray[6] -= 0.15
-        positionsArray[9] -= 0.15
-
-        this.geometry.rotateX(- Math.PI * 0.5)
+        // A leaf: round at the stem, a long tip, and bent up on both sides of the rib
+        const edge = [ [ - 0.62, 0 ], [ - 0.34, 0.24 ], [ 0, 0.34 ], [ 0.34, 0.2 ], [ 0.72, 0 ] ]
+        const positions = [ - 0.62, 0, 0, 0.72, 0, 0 ]
+        for(const side of [ 1, - 1 ])
+            for(const [ x, z ] of edge.slice(1, - 1))
+                positions.push(x, z * 0.45, z * side)
+        this.geometry = new THREE.BufferGeometry()
+        this.geometry.setAttribute('position', new THREE.Float32BufferAttribute(positions, 3))
+        this.geometry.setAttribute('normal', new THREE.Float32BufferAttribute(positions.map((_, i) => i % 3 === 1 ? 1 : 0), 3))
+        this.geometry.setAttribute('uv', new THREE.Float32BufferAttribute(positions.filter((_, i) => i % 3 !== 1), 2))
+        this.geometry.setIndex([ 0, 2, 3, 0, 3, 4, 0, 4, 1, 0, 6, 5, 0, 7, 6, 0, 1, 7 ])
     }
 
     setMaterial()
@@ -99,8 +100,12 @@ export class Leaves
         const colorB = uniform(color(0xf56a3a))// 0xcc8214
         const colorNode = Fn(() =>
         {
-            const mixStrength = hash(instanceIndex.add(99))
-            return vec3(mix(colorA, colorB, mixStrength))
+            const mixStrength = hash(instanceIndex.add(99)), other = hash(instanceIndex.add(517))
+            // Under the trees of the jungle most are green or brown, and only a few are still bright
+            const place = this.positionBuffer.toAttribute().xz
+            const wild = place.sub(vec2(120, 0)).length().smoothstep(225, 245)
+            const jungle = mix(mix(color(0x4e6b2c), color(0x7a5a30), mixStrength), color(0xb08a3a), other.step(0.12))
+            return vec3(mix(mix(colorA, colorB, mixStrength), jungle, wild))
         })()
 
         // Normal buffer

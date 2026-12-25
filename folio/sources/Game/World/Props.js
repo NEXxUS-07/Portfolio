@@ -54,6 +54,9 @@ const NOTES = [ '#ff4d5e', '#ff8a3c', '#ffc93c', '#8fdc4f', '#3cd6a3', '#3cb4ff'
 // colliders: solid. mass: can be pushed. trigger: something happens when the bike is on it.
 const leaves = (points, colours) => points.map(([ x, y, z, r ], i) => rock(r, colours[i % colours.length], [ x, y, z ], [ i, i * 2, 0 ], [ 1.15, 0.85, 1.1 ]))
 const hull = (...points) => ({ shape: 'hull', points: points.flat() })
+const DOME = { bank: [ 1.9, 0.52, 1.25 ], crest: [ 1.5, 0.66, 2 ] }
+const dome = ([ a, h, c ]) => hull(...[ 0, 0.3, 0.6, 0.85, 1 ].flatMap(t => Array.from({ length: 12 }, (_, i) => [ Math.cos(i / 6 * Math.PI) * Math.cos(t * Math.PI / 2) * a, Math.sin(t * Math.PI / 2) * h - 0.06, Math.sin(i / 6 * Math.PI) * Math.cos(t * Math.PI / 2) * c ])))
+const ringOf = (r, y) => Array.from({ length: 7 }, (_, i) => [ Math.sin(i / 7 * Math.PI * 2 + 0.3) * r, y, Math.cos(i / 7 * Math.PI * 2 + 0.3) * r ])
 const PENNANTS = [ '#ff5a26', '#ffd84a', '#5fd0c0', '#f4faff', '#b46bff' ]
 
 // Tiers of branches around a trunk: [ height, length, how many ]
@@ -65,6 +68,10 @@ export const props = {
     gum: { leaves: () => crown([ [ 1.2, 4, 0.1, 1 ], [ - 0.9, 4.1, - 0.6, 0.95 ], [ 0.1, 4.7, 0.2, 1.15 ], [ - 0.2, 4, 0.9, 0.75 ] ], { cards: 16, size: 0.7, colours: [ '#667f38', '#7e9440', '#56743a' ], seed: 61 }), build: () => [ tube(0.17, 0.3, 3.6, 6, '#7d6450', [ 0.05, 1.5, 0 ], [ 0, 0, - 0.05 ]), tube(0.09, 0.13, 1.6, 5, '#8c7159', [ 0.6, 3.1, 0.1 ], [ 0, 0, - 0.8 ]), tube(0.09, 0.13, 1.5, 5, '#6f5846', [ - 0.4, 3.2, - 0.3 ], [ - 0.5, 0, 0.6 ]) ], colliders: [ post(0.32, 1.7) ] },
     crag: { build: () => [ wildRock(1.75, [ 0, 0.7, 0 ], [ 1.1, 1.35, 1 ], { seed: 12, moss: 0.35 }), wildRock(1.05, [ 1.4, 0.3, 0.5 ], [ 1, 1, 1 ], { seed: 15, moss: 0.4 }), wildRock(0.8, [ - 1.1, 0.3, - 0.9 ], [ 1, 1, 1 ], { seed: 17, moss: 0.4 }) ], colliders: [ sphere(1.6, 0.8) ] },
     stone: { build: () => [ wildRock(0.9, [ 0, 0.02, 0 ], [ 1.05, 0.62, 0.95 ], { seed: 6, moss: 0.2 }) ], follows: true, colliders: [ hull([ - 0.95, - 0.3, - 0.5 ], [ - 0.95, - 0.3, 0.5 ], [ 0.95, - 0.3, - 0.5 ], [ 0.95, - 0.3, 0.5 ], [ - 0.4, - 0.3, 0.9 ], [ 0.4, - 0.3, - 0.9 ], [ - 0.32, 0.44, - 0.3 ], [ 0.32, 0.44, 0.3 ], [ 0.32, 0.44, - 0.3 ], [ - 0.32, 0.44, 0.3 ]) ] },
+    bank: { build: () => [ part(new THREE.SphereGeometry(1, 14, 7, 0, Math.PI * 2, 0, Math.PI / 2), '#84664a', [ 0, - 0.06, 0 ], [ 0, 0, 0 ], DOME.bank) ], follows: true, colliders: [ dome(DOME.bank) ] },
+    bankSnow: { build: () => [ part(new THREE.SphereGeometry(1, 14, 7, 0, Math.PI * 2, 0, Math.PI / 2), '#e8eef6', [ 0, - 0.06, 0 ], [ 0, 0, 0 ], DOME.bank) ], follows: true, colliders: [ dome(DOME.bank) ] },
+    crest: { build: () => [ part(new THREE.SphereGeometry(1, 16, 7, 0, Math.PI * 2, 0, Math.PI / 2), '#8a6b4d', [ 0, - 0.06, 0 ], [ 0, 0, 0 ], DOME.crest) ], follows: true, colliders: [ dome(DOME.crest) ] },
+    slab: { build: () => [ tube(1.12, 1.5, 0.5, 7, '#8d8a92', [ 0, 0.13, 0 ], [ 0, 0.3, 0 ]), tube(1, 1.12, 0.05, 7, '#a3a0a8', [ 0, 0.4, 0 ], [ 0, 0.3, 0 ]) ], follows: true, colliders: [ hull(...ringOf(1.5, - 0.12), ...ringOf(1.12, 0.38), ...ringOf(1, 0.425)) ] },
     log: { build: () => [ tube(0.3, 0.33, 5.8, 8, '#8f5c3c', [ 0, 0.12, 0 ], [ Math.PI / 2, 0, 0 ]), ...[ - 1, 1 ].map(s => tube(0.25, 0.25, 0.04, 8, '#e0b27c', [ 0, 0.12, s * 2.91 ], [ Math.PI / 2, 0, 0 ])), tube(0.05, 0.08, 0.6, 5, '#7a4a32', [ 0.1, 0.45, 1.1 ], [ 0.5, 0, 0.3 ]) ], follows: true, colliders: [ hull(...[ - 2.9, 2.9 ].map(z => [ - 0.9, - 0.12, z, 0.9, - 0.12, z, - 0.2, 0.3, z, 0.2, 0.3, z ])) ] },
     fallen: { build: () => [ tube(0.26, 0.38, 6, 7, '#7d5038', [ 0, 0.36, 0 ], [ Math.PI / 2, 0, 0 ]), tube(0.07, 0.1, 1.3, 5, '#8f5c3c', [ 0.4, 0.9, - 1.5 ], [ 0.3, 0, - 0.7 ]), tube(0.06, 0.09, 1.1, 5, '#8f5c3c', [ - 0.3, 0.9, - 2.2 ], [ - 0.3, 0, 0.6 ]), ...leaves([ [ 0.1, 0.62, 1.4, 0.24 ], [ - 0.12, 0.64, 0.2, 0.2 ] ], [ '#8fb544' ]) ], follows: true, colliders: [ cuboid(0.36, 0.36, 3) ] },
     stump: { build: () => [ tube(0.42, 0.6, 0.6, 8, '#7d5038', [ 0, 0.24, 0 ]), tube(0.36, 0.36, 0.05, 8, '#e0b27c', [ 0, 0.55, 0 ]), rock(0.2, '#ff8a4a', [ 0.5, 0.2, 0.3 ]) ], colliders: [ post(0.5, 0.28) ] },

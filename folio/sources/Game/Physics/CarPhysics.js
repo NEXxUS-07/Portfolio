@@ -1,0 +1,398 @@
+import * as THREE from 'three/webgpu'
+import { clamp, lerp } from '../utilities/maths.js'
+
+const GRAVITY = 9.81
+const SUBSTEP = 1 / 260
+const INERTIA = { x: 1, y: 2.2, z: 2 }          // Of a body that is longer than wide
+const MIDDLE = { x: 0, y: - 0.64, z: 0 }
+const WHEEL = 0.05                              // Weight of a turning wheel with its shafts, in parts of the car
+const RAYS = [ - 0.84, - 0.62, - 0.4, - 0.2, 0, 0.2, 0.4, 0.62, 0.84 ]   // Along the tyre, in parts of its radius
+const MIDDLE_RAY = 4
+const ABOVE = 0.45                              // The rays begin this far over the hub
+const SAG = 0.17                                // How far the springs give under the weight
+const TRAVEL = { up: 0.36, down: 0.3 }          // From where it stands
+const CELL = 0.3, RUTS = 9000
+
+/**
+ * A 4x4, wheel by wheel. Each tyre feels the ground with a fan of rays, so it meets a stone as a circle does: the edge pushes back and
+ * up. Springs and dampers carry the body, the load on a tyre and the ground under it say what it holds, and torque it can't hold
+ * spins the wheel. Open differentials send every wheel the same torque, so one in the air ends the pull until they are locked.
+ * Nothing sets the speed of the car: it only moves by the forces at its four tyres
+ */
+export class CarPhysics
+{
+    constructor(vehicle)
+    {
+        this.vehicle = vehicle
+        this.game = vehicle.game
+        const vector = () => new THREE.Vector3()
+        this.items = [ 0, 1, 2, 3 ].map((i) => ({
+            isFront: i < 2, side: i % 2 ? - 1 : 1, spin: 0, turn: 0, load: 0, slip: 0, length: 0.9, inContact: false, rut: 0, ground: null, room: 0, rate: 0, sink: 0,
+            hub: vector(), point: vector(), arm: vector(), normal: vector(), along: vector(), across: vector(), ahead: vector()
+        }))
+        this.speed = vector()
+        this.turning = vector()
+        this.impulse = vector()
+        this.cross = vector()
+        this.at = vector()
+        this.local = vector()
+        this.back = new THREE.Quaternion()
+        this.middle = vector()
+        this.ruts = new Map()
+        this.lengths = RAYS.map(() => 0)
+        this.drops = RAYS.map(() => 0)
+        this.weights = RAYS.map(() => 0)
+        this.steer = 0
+        this.reset()
+    }
+
+    reset()
+    {
+        for(const wheel of this.items)
+            wheel.spin = wheel.slip = wheel.load = wheel.rate = wheel.sink = 0
+        this.reference = 0          // Speed the driver asks of the wheels
+        this.force = 0              // At the wheels, in parts of the weight
+        this.share = 0              // Of what the engine can give now
+        this.slip = 0
+        this.mean = 0
+    }
+
+    // A heavier body to turn than the bike's
+    set(isOn)
+    {
+        const { body } = this.vehicle.chassis.physical
+        body.collider(0).setMassProperties(2.5, isOn ? MIDDLE : { x: 0, y: - 0.5, z: 0 }, isOn ? INERTIA : { x: 1, y: 1, z: 1 }, { x: 0, y: 0, z: 0, w: 1 })
+        body.recomputeMassPropertiesFromColliders()
+        this.reset()
+    }
+
+    /**
+     * Ruts: every tyre presses its own into soft ground, and they stay
+     */
+    getRut(x, z)
+    {
+        if(!this.ruts.size)
+            return 0
+        const u = x / CELL, w = z / CELL, i = Math.floor(u), k = Math.floor(w), a = u - i, b = w - k
+        const at = (p, q) => this.ruts.get(p * 65536 + q) ?? 0
+        return lerp(lerp(at(i, k), at(i + 1, k), a), lerp(at(i, k + 1), at(i + 1, k + 1), a), b)
+    }
+
+    press(x, z, amount, most)
+    {
+        const i = Math.round(x / CELL), k = Math.round(z / CELL)
+        for(let p = - 1; p < 2; p++)
+            for(let q = - 1; q < 2; q++)
+            {
+                const key = (i + p) * 65536 + k + q, was = this.ruts.get(key) ?? 0
+                const now = Math.min(Math.max(was, most), was + amount * (p || q ? p && q ? 0.35 : 0.6 : 1))
+                now > was && this.ruts.set(key, now)
+            }
+        // The oldest are washed out
+        if(this.ruts.size > RUTS)
+            for(const key of this.ruts.keys())
+            {
+                this.ruts.delete(key)
+                if(this.ruts.size < RUTS * 0.95)
+                    break
+            }
+    }
+
+    addImpulse(x, y, z, arm)
+    {
+        const { speed, turning, local, back, quaternion, mass } = this
+        speed.x += x / mass
+        speed.y += y / mass
+        speed.z += z / mass
+        local.set(arm.y * z - arm.z * y, arm.z * x - arm.x * z, arm.x * y - arm.y * x).applyQuaternion(back)
+        local.set(local.x / INERTIA.x, local.y / INERTIA.y, local.z / INERTIA.z).applyQuaternion(quaternion)
+        turning.add(local)
+    }
+
+    // How easily this point gives way along a direction
+    getGive(arm, way)
+    {
+        const { local, back, mass } = this
+        local.crossVectors(arm, way).applyQuaternion(back)
+        return 1 / mass + local.x * local.x / INERTIA.x + local.y * local.y / INERTIA.y + local.z * local.z / INERTIA.z
+    }
+
+    getSpeed(arm, way)
+    {
+        const { speed: v, turning: w } = this
+        return (v.x + w.y * arm.z - w.z * arm.y) * way.x + (v.y + w.z * arm.x - w.x * arm.z) * way.y + (v.z + w.x * arm.y - w.y * arm.x) * way.z
+    }
+
+    // Where the tyre stands: its lowest circle over nine rays
+    feel(wheel, radius, soft)
+    {
+        const { vehicle, game } = this, { upward: up, sideward } = vehicle, { ahead, hub } = wheel
+        const { world } = game.physics, { body } = vehicle.chassis.physical
+        const ray = this.ray ??= new game.RAPIER.Ray({ x: 0, y: 0, z: 0 }, { x: 0, y: - 1, z: 0 })
+        const { lengths, weights, drops } = this
+        ray.dir.x = - up.x
+        ray.dir.y = - up.y
+        ray.dir.z = - up.z
+        const reach = ABOVE + this.rest + radius + 0.1
+        let best = Infinity, tilt = 0
+        for(let i = 0; i < RAYS.length; i++)
+        {
+            const out = RAYS[i] * radius, high = Math.sqrt(radius * radius - out * out)
+            const x = hub.x + ahead.x * out, y = hub.y + ahead.y * out, z = hub.z + ahead.z * out
+            ray.origin.x = x + up.x * ABOVE
+            ray.origin.y = y + up.y * ABOVE
+            ray.origin.z = z + up.z * ABOVE
+            const hit = world.castRayAndGetNormal(ray, reach, true, 8, undefined, undefined, body)
+            if(!hit)
+            {
+                lengths[i] = drops[i] = Infinity
+                continue
+            }
+            const rut = wheel.ground.deep > 0.05 ? this.getRut(x, z) : 0
+            drops[i] = hit.timeOfImpact - ABOVE + rut
+            lengths[i] = drops[i] - high
+            if(lengths[i] < best)
+            {
+                best = lengths[i]
+                tilt = hit.normal.x * sideward.x + hit.normal.y * sideward.y + hit.normal.z * sideward.z
+                wheel.rut = rut
+            }
+        }
+        const was = wheel.inContact
+        // Higher than the hub it is a wall: the bumper stands against it, the tyre stays on the ground below
+        const wall = drops[MIDDLE_RAY] - radius * 1.2
+        if(Math.min(...drops) < wall)
+        {
+            best = Infinity
+            for(let i = 0; i < RAYS.length; i++)
+            {
+                if(drops[i] < wall)
+                    lengths[i] = Infinity
+                best = Math.min(best, lengths[i])
+            }
+        }
+        wheel.inContact = best < this.rest
+        if(!wheel.inContact)
+        {
+            wheel.length += (this.rest - wheel.length) * 0.35
+            return
+        }
+        // Soft tyres lie around an edge: the rays next to the lowest count too
+        let sum = 0, out = 0
+        for(let i = 0; i < RAYS.length; i++)
+        {
+            const weight = weights[i] = lengths[i] === Infinity ? 0 : Math.exp(- (lengths[i] - best) / soft)
+            sum += weight
+            out += weight * RAYS[i]
+        }
+        out = clamp(out / sum, - 0.8, 0.8)
+        // The jump of one frame is not a jump of the spring
+        const now = Math.max(best, this.rest - SAG - TRAVEL.up - 0.1)
+        wheel.length = was ? Math.max(now, wheel.length - 0.16) : now
+        const down = Math.sqrt(1 - out * out), lean = clamp(tilt, - 0.6, 0.6)
+        wheel.normal.copy(up).multiplyScalar(down).addScaledVector(ahead, - out).addScaledVector(sideward, lean).normalize()
+        const deep = Math.max(0, wheel.length) + radius * down
+        wheel.point.copy(hub).addScaledVector(up, - deep).addScaledVector(ahead, out * radius)
+        wheel.arm.copy(wheel.point).sub(this.middle)
+        wheel.across.crossVectors(ahead, wheel.normal).normalize()
+        wheel.along.crossVectors(wheel.normal, wheel.across).normalize()
+        wheel.room = 1 / Math.max(0.35, wheel.normal.dot(up))
+    }
+
+    /**
+     * "drive": what Trail.js and Gearbox.js ask for. Forces in parts of the weight, speeds in metres per second of the physics
+     */
+    update(drive)
+    {
+        const { vehicle, items, game } = this, { ticker, player } = game
+        const { body } = vehicle.chassis.physical, { settings } = vehicle.wheels
+        const time = Math.min(0.12, ticker.deltaScaled), steps = clamp(Math.ceil(time / SUBSTEP), 4, 24), h = time / steps
+        if(!time)
+            return
+        const mass = this.mass = body.mass(), weight = mass * GRAVITY, radius = settings.radius
+        this.quaternion = vehicle.quaternion
+        this.back.copy(vehicle.quaternion).invert()
+        this.speed.copy(body.linvel())
+        this.turning.copy(body.angvel())
+        this.middle.copy(body.worldCom())
+        this.rest = 0.9 + vehicle.rise * 0.6 + SAG
+
+        // The rack takes its time, both ways
+        const wish = clamp(player.steering + (drive.pull ?? 0), - 1, 1) * vehicle.steeringAmplitude * Math.min(1, 17 / Math.max(1, vehicle.xzSpeed * vehicle.xzSpeed)) * drive.turn
+        this.steer += (wish - this.steer) * (1 - Math.exp(- time / (Math.abs(wish) < Math.abs(this.steer) ? 0.13 : 0.17)))
+        vehicle.steer = this.steer
+        const long = settings.offset.x * 2, bend = Math.tan(this.steer) / long
+        const { forward, sideward, upward: up, position } = vehicle
+
+        // Pressure in the tyre: soft ones lie flat
+        const soft = lerp(0.045, 0.012, clamp((drive.psi - 8) / 22, 0, 1))
+        let inContact = 0
+        items.forEach((wheel, i) =>
+        {
+            const base = vehicle.wheels.items[i].basePosition
+            wheel.hub.copy(position).addScaledVector(forward, base.x).addScaledVector(up, base.y).addScaledVector(sideward, base.z)
+            // The inner wheel turns further than the outer one
+            wheel.turn = wheel.isFront ? Math.atan(bend * long / (1 + bend * base.z)) : 0
+            wheel.ahead.copy(forward).multiplyScalar(Math.cos(wheel.turn)).addScaledVector(sideward, - Math.sin(wheel.turn))
+            wheel.ground = drive.getGround(wheel, base.x)
+            this.feel(wheel, radius, soft)
+            wheel.inContact && inContact++
+        })
+
+        const stiff = weight / 4 / SAG * (vehicle.spring ?? 1), critical = 2 * Math.sqrt(stiff * mass / 4)
+        const bar = stiff * 0.3, inner = mass * WHEEL
+        const isHeld = drive.isHeld && Math.abs(this.mean) < 0.35
+        const { most, goal, gain, band, engineBrake } = drive
+        let slipping = 0, held = 0, given = 0
+
+        for(let n = 0; n < steps; n++)
+        {
+            this.speed.y -= GRAVITY * h
+            const mean = this.mean = (items[0].spin + items[1].spin + items[2].spin + items[3].spin) / 4
+
+            // The foot asks for a speed, and the engine pushes as hard as it can and needs to
+            this.reference += clamp(goal - this.reference, - drive.ease * h, gain * GRAVITY * h)
+            this.reference = clamp(this.reference, mean - band, mean + band)
+            const over = (this.reference - mean) / band, isPushed = Math.abs(this.reference) > Math.abs(mean) || this.reference * mean < 0
+            const wanted = this.force = drive.isDriven ? over * (isPushed ? most : engineBrake) : 0
+            given += Math.abs(wanted)
+
+            // Springs, dampers and the bars between left and right
+            for(let i = 0; i < 4; i++)
+            {
+                const wheel = items[i], other = items[i ^ 1]
+                if(!wheel.inContact)
+                {
+                    wheel.load = 0
+                    continue
+                }
+                const rate = wheel.rate = this.getSpeed(wheel.arm, wheel.normal) * wheel.room
+                wheel.length += rate * h
+                const squeeze = this.rest - wheel.length
+                if(squeeze <= 0)
+                {
+                    wheel.load = 0
+                    continue
+                }
+                const stop = Math.max(0, squeeze - SAG - TRAVEL.up * 0.7)
+                let spring = stiff * squeeze + stiff * stop * 5 + bar * (other.length - wheel.length)
+                spring -= rate * critical * (rate < 0 ? 0.34 : 0.55)
+                spring = clamp(spring, 0, weight * 1.6)
+                // What the tyre pulls up at an edge, the spring doesn't carry
+                const lift = (wheel.hold ?? 0) * wheel.along.dot(up)
+                wheel.load = clamp((spring - lift) * wheel.room, spring * 0.12, weight * 1.8)
+                const push = wheel.load * h, { normal } = wheel
+                this.addImpulse(normal.x * push, normal.y * push, normal.z * push, wheel.arm)
+            }
+
+            // Differentials. Open ones share the torque, locked ones the speed
+            // 1: the one in the middle is locked, 2: the rear axle too, 3: all of them. A little friction is in every open one
+            const [ fl, fr, rl, rr ] = items, { locks } = drive
+            const rigid = 1 - Math.exp(- h * 260), slack = drive.lsd * weight * h / inner
+            const even = (a, b, isLocked) =>
+            {
+                const by = (b.spin - a.spin) * 0.5, given = isLocked ? by * rigid : clamp(by, - slack, slack)
+                a.spin += given
+                b.spin -= given
+            }
+            even(fl, fr, locks > 2)
+            even(rl, rr, locks > 1)
+            const gap = (rl.spin + rr.spin - fl.spin - fr.spin) * 0.25, pass = locks > 0 ? gap * rigid : clamp(gap, - slack * 1.5, slack * 1.5)
+            fl.spin += pass
+            fr.spin += pass
+            rl.spin -= pass
+            rr.spin -= pass
+
+            for(let i = 0; i < 4; i++)
+            {
+                const wheel = items[i], { arm, along, across, ground } = wheel
+                let spin = wheel.spin + wanted * weight / 4 * h / inner
+                const brake = (drive.brake * (wheel.isFront ? 0.3 : 0.2) + (drive.handbrake && (!wheel.isFront || Math.abs(mean) < 0.5) ? 0.5 : 0) + (isHeld ? 0.5 : 0)) * weight * h
+                if(!wheel.inContact || wheel.load <= 0)
+                {
+                    wheel.hold = 0
+                    const by = (brake + 0.004 * weight * h) / inner
+                    wheel.spin = Math.abs(spin) < by ? 0 : spin - Math.sign(spin) * by
+                    continue
+                }
+                const vLong = this.getSpeed(arm, along), vSide = this.getSpeed(arm, across)
+                const sliding = Math.hypot(spin - vLong, vSide * 0.6)
+                // Tread blocks take hold of an edge: more than smooth rubber on a flat stone
+                const bite = 1 + ground.bite * clamp(Math.abs(wheel.normal.dot(wheel.ahead)) * 1.6, 0, 1) * clamp((0.84 - Math.abs(wheel.normal.dot(wheel.ahead))) * 5, 0, 1)
+                const limit = ground.grip * bite * (1 - ground.fade * clamp((sliding - 0.25) / 2.2, 0, 1)) * wheel.load * h
+                const giveLong = this.getGive(arm, along), giveSide = this.getGive(arm, across)
+                // Rolling costs torque, but the bank of mud in front of the tyre pushes the car back: that takes grip
+                const stop = brake + ground.resist * 0.3 * wheel.load * h
+                const bank = ground.resist * 0.7 * wheel.load * h, dam = clamp(- vLong / giveLong * 0.25, - bank, bank)
+                this.addImpulse(along.x * dam, along.y * dam, along.z * dam, arm)
+                // Held by the brake: the whole weight is on the tyre. Else the wheel gives way too
+                let push = clamp(- vLong / giveLong * 0.45, - limit, limit), next = 0
+                const need = inner * spin - push
+                if(Math.abs(need) > stop)
+                {
+                    spin -= Math.sign(need) * stop / inner
+                    push = clamp(- (vLong - spin) / (giveLong + 1 / inner), - limit, limit)
+                    next = spin - push / inner
+                }
+                let side = - vSide / giveSide * 0.3
+                const both = Math.hypot(push, side)
+                if(both > limit)
+                {
+                    const k = limit / both
+                    if(next !== 0)
+                        next += push * (1 - k) / inner
+                    push *= k
+                    side *= k
+                }
+                wheel.spin = next
+                wheel.hold = push / h
+                this.addImpulse(along.x * push + across.x * side, along.y * push + across.y * side, along.z * push + across.z * side, arm)
+                const over = Math.abs(next - vLong)
+                wheel.slip += (clamp((over - 0.2) / 1.6, 0, 1) - wheel.slip) * Math.min(1, h * 9)
+            }
+        }
+
+        // Soft ground gives way under the load, and spinning wheels throw it out
+        this.isMoving = Math.abs(this.mean) > 0.05 || Math.hypot(this.speed.x, this.speed.z) > 0.2
+        for(const [ i, wheel ] of items.entries())
+        {
+            slipping += wheel.slip
+            const { ground, point } = wheel
+            if(!wheel.inContact)
+            {
+                wheel.slip *= 0.9
+                wheel.sink = 0
+                continue
+            }
+            held++
+            this.isMoving && ground.deep > 0.3 && !wheel.isFront && game.world.trail.marks?.add(i, point, this.quaternion, wheel.sink, ground)
+            const load = wheel.load / weight * 4, pressed = ground.deep * lerp(0.05, 0.13, clamp((drive.psi - 8) / 20, 0, 1)) * Math.min(1.6, load)
+            wheel.sink = wheel.rut
+            if(ground.deep > 0.05)
+                this.press(point.x, point.z, (Math.max(0, pressed - wheel.rut) * 3 + ground.deep * wheel.slip * 0.22) * time, ground.deep * 0.34)
+        }
+        this.slip = slipping / 4
+        this.share = most > 0 ? Math.min(1, given / steps / most) : 0
+
+        // Mud in front of the tyres and water have to be moved away: harder the faster
+        if(held)
+        {
+            const deep = items.reduce((sum, wheel) => sum + (wheel.inContact ? wheel.ground.drag : 0), 0) / 4
+            const keep = Math.exp(- deep * (0.3 + Math.hypot(this.speed.x, this.speed.z) * 0.12) * time)
+            this.speed.x *= keep
+            this.speed.z *= keep
+        }
+
+        // A driver leans on the wheel before it goes over. Too far is too far
+        const roll = this.turning.dot(forward)
+        if(up.y > 0.25 && up.y < 0.84 && Math.abs(sideward.y) > 0.4)
+            this.turning.addScaledVector(forward, sideward.y * (0.84 - up.y) * 17 * time - (roll * sideward.y < 0 ? roll : 0) * Math.min(1, time * 4))
+        if(!held)
+            this.turning.multiplyScalar(Math.exp(- time * 0.8))
+
+        // The world adds the gravity itself
+        this.speed.y += GRAVITY * time
+        body.setLinvel(this.speed, true)
+        body.setAngvel(this.turning, true)
+    }
+}

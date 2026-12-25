@@ -3,15 +3,16 @@ u(n)
     unquote('calc(var(--u) * ' + n + ')')
 
 pane()
-    background linear-gradient(#3b342eeb, #2a2523f2)
-    box-shadow inset 0 0 0 1px #ffffff1c, 0 6px 22px #1d172140
-    color #fff8ec
+    background radial-gradient(130% 110% at 0 0, #ff9a3c3d, transparent 62%), radial-gradient(90% 90% at 100% 100%, #ff7a2c24, transparent 70%), #0d0a08ad
+    box-shadow inset 0 0 0 1px #ff9a3c6b, inset 0 1px 0 #ffd9b066, 0 4px 16px #0000003d
+    color #ffffff
+    text-shadow 0 1px 2px #000000b3
 
 .trail,
 .cockpit
-    --u clamp(0.86px, min(0.135vh, 0.078vw), 1.7px)
+    --u clamp(0.8px, min(0.103vh, 0.06vw), 1.45px)
     --cream #fff4e0
-    --amber #f5a83c
+    --amber #ff9a3c
 
 .cockpit
     display none
@@ -36,7 +37,7 @@ pane()
     small
         font-size u(12)
         font-weight 800
-        color #fff4e0b3
+        color #ffd9b0d9
 
     button
         font-family inherit
@@ -54,10 +55,10 @@ pane()
         position absolute
         right calc(18px + env(safe-area-inset-right))
         bottom calc(18px + env(safe-area-inset-bottom))
-        width u(410)
+        width u(372)
         box-sizing border-box
         display grid
-        grid-template-columns u(104) 1fr u(152)
+        grid-template-columns u(96) 1fr u(138)
         border-radius u(18)
         overflow hidden
         z-index 1
@@ -66,11 +67,11 @@ pane()
 
         > div:not(.main):not(.more)
             position relative
-            padding u(10) u(8) u(9)
+            padding u(8) u(6) u(7)
             text-align center
 
             & + div:not(.main)
-                border-left 1px solid #ffffff17
+                border-left 1px solid #ff9a3c29
 
             > small
                 display block
@@ -96,17 +97,17 @@ pane()
         display block
         box-sizing border-box
         width u(17)
-        height u(80)
-        margin u(6) 0 u(7)
+        height u(62)
+        margin u(5) 0 u(6)
         padding u(3)
         border-radius u(9)
-        background #15110f
+        background #000000a6
 
         i
             display block
             height 100%
             border-radius u(6)
-            background var(--cream)
+            background linear-gradient(#ffb866, #ff7a2c)
             transform-origin 50% 100%
             transition transform 0.2s
 
@@ -120,8 +121,8 @@ pane()
     .speedo
         svg
             display block
-            width u(128)
-            height u(112)
+            width u(108)
+            height u(94)
             margin u(1) auto 0
 
         path
@@ -145,12 +146,12 @@ pane()
             position absolute
             left 0
             right 0
-            top u(56)
+            top u(45)
             margin 0
 
             b
                 display block
-                font-size u(38)
+                font-size u(34)
                 font-weight 900
                 line-height 1
 
@@ -158,7 +159,7 @@ pane()
         position absolute
         left 0
         right 0
-        bottom u(9)
+        bottom u(6)
         font-size u(11)
         color var(--amber)
 
@@ -167,10 +168,12 @@ pane()
         position relative
         width u(130)
         height u(88)
-        margin u(7) auto u(7)
+        margin u(4) auto u(-6)
+        transform scale(0.86)
+        transform-origin 50% 0
         border-radius u(12)
-        background #1a1614
-        box-shadow inset 0 2px 6px #0009, 0 0 0 1px #ffffff1f
+        background #0000006b
+        box-shadow inset 0 0 0 1px #ff9a3c40
         pointer-events auto
         touch-action none
         cursor pointer
@@ -185,7 +188,7 @@ pane()
             height u(62)
             left u(39)
             border-radius u(7)
-            background #050404
+            background #000000cc
 
             &:nth-child(2)
                 left u(78)
@@ -201,7 +204,7 @@ pane()
             width u(30)
             font-size u(15)
             line-height u(18)
-            color #ffffff73
+            color #ffffffc4
             text-align center
 
             &.is-on
@@ -252,8 +255,7 @@ pane()
         grid-column 1 / -1
         display grid
         grid-template-columns repeat(4, 1fr)
-        border-top 1px solid #ffffff17
-        background #0000002e
+        border-top 1px solid #ff9a3c33
 
         button
             position relative
@@ -261,21 +263,21 @@ pane()
             align-items center
             justify-content center
             gap u(6)
-            height u(46)
-            padding 0 0 u(5)
-            font-size u(13)
+            height u(35)
+            padding 0 0 u(4)
+            font-size u(12)
             text-transform uppercase
 
             & + button
-                border-left 1px solid #ffffff17
+                border-left 1px solid #ff9a3c29
 
             &::after
                 content ''
                 position absolute
                 left 14%
                 right 14%
-                bottom u(5)
-                height u(4)
+                bottom u(3)
+                height u(3)
                 border-radius u(2)
                 background #ffffff26
 
@@ -289,6 +291,9 @@ pane()
             &.is-brake.is-on
                 color #ff6152
 
+                svg
+                    color #ff6152
+
                 &::after
                     background #ff4d3a
                     box-shadow 0 0 8px #ff4d3a
@@ -299,27 +304,45 @@ pane()
                 background-size calc(var(--charge, 1) * 100%) 100%
 
     svg
-        width u(22)
-        height u(22)
+        width u(19)
+        height u(19)
         flex none
         pointer-events none
+        color var(--amber)
+        filter drop-shadow(0 1px 1px #000000b3)
+
+    .main kbd
+        display none
+
+    // Which differentials are locked
+    [data-locks]:not([data-locks=''])::after
+        content attr(data-locks)
+        position absolute
+        right u(3)
+        top u(1)
+        padding 0 u(3)
+        border-radius u(4)
+        background var(--amber)
+        color #2a2523
+        font-size u(9)
+        text-shadow none
 
     .more
         grid-column 1 / -1
         display grid
         grid-template-columns repeat(5, 1fr)
-        border-top 1px solid #ffffff17
-        background #0000002e
+        border-top 1px solid #ff9a3c33
 
         button
             display flex
             align-items center
             justify-content center
+            position relative
             gap u(6)
-            height u(38)
+            height u(30)
 
             & + button
-                border-left 1px solid #ffffff17
+                border-left 1px solid #ff9a3c29
 
             &.is-on
                 color var(--amber)
@@ -345,8 +368,9 @@ pane()
         border-radius u(5)
         background var(--cream)
         color #2a2523
-        font-size u(11)
+        font-size u(10)
         text-align center
+        text-shadow none
 
     // Where to hook on
     .ask
@@ -580,11 +604,11 @@ html:not(.is-mode-touch) .trail.is-car
     small
         font-size u(12)
         font-weight 800
-        color #fff4e0b3
+        color #ffd9b0d9
 
     .way
-        width u(430)
-        padding u(11) u(20) u(13)
+        width u(410)
+        padding u(8) u(18) u(11)
         border-radius u(18)
         pane()
 
@@ -655,9 +679,9 @@ html:not(.is-mode-touch) .trail.is-car
 
     .strip
         display flex
-        width u(290)
-        height u(25)
-        margin u(6) auto 0
+        width u(250)
+        height u(22)
+        margin u(5) auto 0
         border-radius u(13)
         overflow hidden
         pane()
@@ -669,7 +693,7 @@ html:not(.is-mode-touch) .trail.is-car
                 font-size u(15)
 
         b
-            line-height u(25)
+            line-height u(22)
             color var(--cream)
 
             &:nth-child(8n + 7)
@@ -679,8 +703,8 @@ html:not(.is-mode-touch) .trail.is-car
             display block
             width u(82)
             text-align center
-            font-size u(13)
-            line-height u(25)
+            font-size u(12)
+            line-height u(22)
             border-left 1px solid #ffffff24
 
     .close
@@ -706,13 +730,13 @@ html:not(.is-mode-touch) .trail.is-car
             visibility hidden
 
     .panel
-        width u(360)
+        width u(318)
         padding 0
         border-radius u(18)
         pane()
 
     .dials
-        padding u(9) u(10) u(16)
+        padding u(7) u(8) u(12)
 
     .dial
         position relative
@@ -723,7 +747,7 @@ html:not(.is-mode-touch) .trail.is-car
         align-items center
 
         & + .dial
-            border-left 1px solid #ffffff17
+            border-left 1px solid #ff9a3c29
 
         small
             order -1
@@ -732,27 +756,27 @@ html:not(.is-mode-touch) .trail.is-car
 
         b
             position absolute
-            bottom u(9)
-            font-size u(17)
+            bottom u(5)
+            font-size u(15)
 
         &.down b
-            right u(20)
-            bottom u(-3)
+            right u(12)
+            bottom u(-5)
 
     .face
-        width u(92)
-        height u(92)
+        width u(74)
+        height u(74)
         margin 0
-        border 2px solid #ffffff4d
-        background linear-gradient(#5b534b 50%, #3d3733 50%)
+        border 1.5px solid #ff9a3c80
+        background linear-gradient(#ff9a3c33 50%, #00000080 50%)
 
         &.is-danger
             background linear-gradient(#a03326 50%, #6d2118 50%)
 
         svg
-            inset u(6)
-            width u(78)
-            height u(66)
+            inset u(5)
+            width u(62)
+            height u(52)
 
         // Out of the way of the number
         g
@@ -760,16 +784,16 @@ html:not(.is-mode-touch) .trail.is-car
 
     // Two axles, the shaft between them, four tyres
     .frame
-        width u(76)
-        height u(70)
-        margin u(3) 0 u(18)
+        width u(68)
+        height u(58)
+        margin u(2) 0 u(15)
 
         &::before
             inset u(6) 50% u(6) 50%
             margin 0 u(-2)
             border 0
             border-radius 0
-            background #a69b8d
+            background #ffc48a80
 
         &::after
             content ''
@@ -778,7 +802,7 @@ html:not(.is-mode-touch) .trail.is-car
             right u(8)
             top u(10)
             bottom u(10)
-            border solid #a69b8d
+            border solid #ffc48a80
             border-width u(4) 0
 
         i
@@ -788,7 +812,9 @@ html:not(.is-mode-touch) .trail.is-car
             width u(15)
             height u(25)
             border-radius u(4)
-            background repeating-linear-gradient(#ffffff40 0 3px, #ffffff24 3px 5px)
+            background repeating-linear-gradient(var(--tone, #ffffff59) 0 3px, #000000a6 3px 4px)
+            box-shadow 0 0 0 1px #00000099
+            transition none
 
             &:nth-child(even)
                 left 0
@@ -797,15 +823,28 @@ html:not(.is-mode-touch) .trail.is-car
                 top auto
                 bottom 0
 
-            &.is-down
-                background repeating-linear-gradient(var(--cream) 0 3px, #c9bda9 3px 5px)
+            // How far this spring is pressed
+            &::after
+                content ''
+                position absolute
+                left u(-5)
+                bottom 0
+                width u(3)
+                height calc(var(--load, 0.5) * 100%)
+                border-radius u(2)
+                background #ffffffd9
+
+            &:nth-child(odd)::after
+                left auto
+                right u(-5)
 
     .drive
         display block
         position absolute
-        left u(14)
-        bottom u(-4)
-        padding u(4) u(8)
+        left u(10)
+        bottom u(-12)
+        padding u(2) u(7)
+        text-shadow none
         border-radius u(7)
         background var(--cream)
         color #2a2523
@@ -818,12 +857,14 @@ html:not(.is-mode-touch) .trail.is-car
     .tilt
         display block
         position absolute
-        left u(112)
-        top u(131)
-        padding u(3) u(10)
+        left auto
+        right u(8)
+        top 100%
+        margin-top u(5)
+        padding u(3) u(9)
         border-radius u(8)
-        background #2a2523
-        box-shadow 0 0 0 1px #ffffff40
+        background #0d0a08c7
+        box-shadow inset 0 0 0 1px #ff9a3c6b
         color var(--cream)
         font 900 11px "Nunito", sans-serif
         font-size u(11)
@@ -833,24 +874,23 @@ html:not(.is-mode-touch) .trail.is-car
 
     .tyres
         display grid
-        grid-template-columns u(28) u(92) 1fr
+        grid-template-columns u(24) u(76) 1fr
         align-items center
-        gap u(8)
-        padding u(12) u(16) u(9) u(14)
-        border-top 1px solid #ffffff17
-        background #0000002e
+        gap u(6)
+        padding u(7) u(12) u(5) u(10)
+        border-top 1px solid #ff9a3c33
 
     .tyre
         display block
-        width u(28)
-        height u(28)
+        width u(24)
+        height u(24)
 
     .names
         flex-direction column-reverse
         align-items flex-start
         gap 0
         margin 0
-        font-size u(19)
+        font-size u(17)
 
     .part
         max-width 100%
@@ -885,23 +925,21 @@ html:not(.is-mode-touch) .trail.is-car
             left 0
             right 0
             bottom 0
+            height u(11)
             margin 0
 
         small
-            flex 1
+            position absolute
+            bottom 0
+            transform translateX(-50%)
             font-size u(9.5)
             text-transform uppercase
-            text-align center
 
     .panel.is-folded
         .dials
             display none
 
-        .tilt
-            left auto
-            right u(10)
-            top 100%
-
+        
     .cache
         width 84px
         height 84px
@@ -910,14 +948,15 @@ html:not(.is-mode-touch) .trail.is-car
     // Two cans on the roof, only when they are needed
     .tools
         right calc(22px + env(safe-area-inset-right))
-        bottom calc(30px + env(safe-area-inset-bottom) + var(--u) * 244)
+        bottom calc(30px + env(safe-area-inset-bottom) + var(--u) * 205)
 
         .fuel
             position relative
             right auto
             bottom auto
-            width u(62)
-            height u(62)
+            width u(52)
+            height u(52)
+            pane()
 
 // A narrow window
 @media (max-width: 900px)
@@ -929,7 +968,38 @@ html:not(.is-mode-touch) .car-kit.is-visible
 
 // The map grows with the rest
 html.is-in-car:not(.is-mode-touch) .minimap
-    --size clamp(150px, 21vh, 250px)
+    --size clamp(128px, 17.5vh, 200px)
+
+    .camera,
+    .fps
+        width 38px
+        height 38px
+
+    .camera:not(.drone):not(.photo-button):not(.garage-button):not(.plane-button)
+        left calc(var(--size) * 0.64)
+        top calc(var(--size) * -0.17)
+
+    .drone
+        left calc(var(--size) * 0.9)
+        top calc(var(--size) * 0.06)
+
+    .fps
+        left calc(var(--size) * 0.88)
+        top calc(var(--size) * 0.76)
+
+    .camera:not(.is-active)
+        background radial-gradient(130% 110% at 0 0, #ff9a3c4d, transparent 65%), #0d0a08c7
+        box-shadow inset 0 0 0 1px #ff9a3c6b
+        color #ffb066
+
+// The round buttons at the top right, as light as the rest
+html.is-in-car:not(.is-mode-touch)
+    .menu-trigger .button-inner,
+    .map-trigger .button-inner,
+    .party-trigger
+        background radial-gradient(130% 110% at 0 0, #ff9a3c4d, transparent 65%), #0d0a08c7
+        box-shadow inset 0 0 0 1px #ff9a3c6b
+        color #ffb066
 
 // The phone has its own buttons. From here only the lever, when asked for, and the points
 html.is-mode-touch .cockpit
@@ -1087,3 +1157,54 @@ html.is-mode-touch.is-picking-winch .car-kit
 @media (prefers-reduced-motion: reduce)
     .leave-run.is-visible
         animation none
+
+// The state of each tyre, on every screen
+.trail .frame
+    i[data-state="grip"]
+        --tone #7fe06a
+        background-color #7fe06a
+
+    i[data-state="slip"]
+        --tone #ffa02e
+        background-color #ffa02e
+
+    i[data-state="flat"]
+        --tone #ff4d3a
+        background-color #ff4d3a
+
+    i[data-state="wet"]
+        --tone #58b8ff
+        background-color #58b8ff
+
+    i[data-state="air"]
+        --tone #ffffff59
+        background-color #ffffff4d
+
+html:not(.is-mode-touch) .trail.is-car .frame
+    &[data-locks="1"]::before,
+    &[data-locks="2"]::before,
+    &[data-locks="3"]::before
+        background var(--amber)
+        box-shadow 0 0 6px var(--amber)
+
+    &[data-locks="2"]::after
+        border-bottom-color var(--amber)
+
+    &[data-locks="3"]::after
+        border-color var(--amber)
+
+// Icons in orange, the text beside them stays white. On: orange behind it
+html:not(.is-mode-touch) .cockpit
+    .main button.is-on,
+    .more button.is-on
+        background #ff7a2c33
+        color #ffffff
+
+    .main button.is-brake.is-on
+        background #ff4d3a2e
+
+.trail .face svg .of-car
+    color #ffc48a
+
+.trail .tyre
+    color #ff9a3c

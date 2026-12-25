@@ -28,13 +28,13 @@ export class Truck
         // Hang on the body until they tear off
         this.loose = BREAKS.map(() => ({ mesh: add(this.body), isOff: false, time: 0, speed: new THREE.Vector3(), spin: new THREE.Vector3(), middle: new THREE.Vector3() }))
         this.name = 'ridge'
-        this.wheels = getWheels(this.name).map(([ x, z ]) => { const mesh = add(this.group); mesh.position.set(x, GROUND + RADIUS, z); mesh.rotation.order = 'YXZ'; return mesh })
+        this.wheels = getWheels(this.name).map(([ x, z ]) => { const holder = new THREE.Group(), mesh = add(holder); holder.position.set(x, GROUND + RADIUS, z); this.group.add(holder); return mesh })
         this.meshes = [ this.body, ...this.wheels, ...this.loose.map(({ mesh }) => mesh) ]
         this.group.scale.setScalar(SIZE)
         this.group.visible = false
         this.game.scene.add(this.group)
         this.isOn = false
-        this.steering = this.roll = 0
+        
         this.turn = new THREE.Quaternion()
         this.euler = new THREE.Euler()
     }
@@ -52,8 +52,8 @@ export class Truck
         this.wheels.forEach((mesh, i) =>
         {
             mesh.geometry = i % 2 ? car.mirrored : car.wheel
-            mesh.position.x = places[i][0]
-            mesh.position.z = places[i][1]
+            mesh.parent.position.x = places[i][0]
+            mesh.parent.position.z = places[i][1]
         })
         this.loose.forEach((item, i) =>
         {
@@ -90,6 +90,7 @@ export class Truck
         settings.offset = isOn ? { x: front, y: 0, z: z * 1.1 } : { x: 0.9, y: 0, z: 0.75 }
         settings.radius = isOn ? RADIUS * SIZE : 0.4
         vehicle.wheels.updateSettings()
+        vehicle.car.set(isOn)
     }
 
     attach(item)
@@ -153,35 +154,27 @@ export class Truck
         if(!this.isOn)
             return
         const { physicalVehicle: vehicle } = this.game
-        const { ground, wheels } = vehicle
+        const { ground } = vehicle
+        const weight = vehicle.chassis.physical.body.mass() * 9.81
         this.group.position.copy(vehicle.position)
         this.group.quaternion.copy(vehicle.quaternion)
-        this.steering += (vehicle.steer - this.steering) * Math.min(1, delta * 12)
-        this.roll -= (vehicle.forwardSpeed * 2 + vehicle.spin * 9 * Math.sign(this.game.player.accelerating)) / RADIUS / SIZE * delta
-        const sink = ground.deep * 0.1 + (ground.dig ?? 0) * 0.2
         this.wheels.forEach((mesh, i) =>
         {
-            const { suspensionLength, inContact } = wheels.items[i]
-            const y = clamp(- (suspensionLength ?? 0.5), - 1, - 0.18) - (inContact ? sink : 0)
-            mesh.position.y += (y / SIZE - mesh.position.y) * Math.min(1, delta * 22)
-            mesh.rotation.set(0, i < 2 ? this.steering : 0, this.roll)
+            // Each wheel turns, steers and moves as the physics has it
+            const tyre = vehicle.car.items[i], y = clamp(- tyre.length, - 1.35, - 0.3)
+            mesh.userData.roll = ((mesh.userData.roll ?? 0) - tyre.spin * 2 / RADIUS / SIZE * delta) % (Math.PI * 2)
+            // The load presses a soft tyre flat: lower and wider, and the hub comes down with it
+            const soft = tyre.isFlat ? 0.24 : clamp((30 - (this.game.world.trail?.psi ?? 21)) / 23, 0, 1) * 0.12, { parent } = mesh
+            const flat = tyre.inContact ? clamp(tyre.load / weight * 4, 0, 1.6) * soft : 0
+            mesh.userData.flat = (mesh.userData.flat ?? 0) + (flat - (mesh.userData.flat ?? 0)) * Math.min(1, delta * 12)
+            const low = mesh.userData.flat
+            parent.position.y += (y / SIZE - low * RADIUS - parent.position.y) * Math.min(1, delta * 22)
+            parent.rotation.y = tyre.turn
+            parent.scale.set(1 + low * 0.3, 1 - low, 1 + low * 0.5)
+            mesh.rotation.z = mesh.userData.roll
         })
         // The body follows the middle of its wheels, with the springs in between
-        const middle = this.wheels.reduce((sum, mesh) => sum + mesh.position.y, 0) / 4
-        // Leans out of the turns, squats under power and dives when it brakes
-        const speed = vehicle.forwardSpeed
-        const push = delta > 0 ? clamp((speed - (this.lastSpeed ?? speed)) / delta, - 14, 14) : 0
-        this.lastSpeed = speed
-        const sway = this.sway ??= { roll: 0, rollSpeed: 0, pitch: 0, pitchSpeed: 0 }, soft = 1 / (CARS[this.name].spring ?? 1)
-        const swing = (name, target) =>
-        {
-            const rate = `${name}Speed`
-            sway[rate] += ((target - sway[name]) * 90 - sway[rate] * 9) * Math.min(delta, 0.03)
-            sway[name] += sway[rate] * Math.min(delta, 0.03)
-        }
-        swing('roll', clamp(speed * vehicle.chassis.physical.body.angvel().y * 0.012 * soft, - 0.1, 0.1))
-        swing('pitch', clamp(push * 0.008 * soft, - 0.07, 0.07))
-        this.body.rotation.set(sway.roll, 0, sway.pitch)
+        const middle = this.wheels.reduce((sum, mesh) => sum + mesh.parent.position.y, 0) / 4
         const shake = Math.abs(this.game.player.accelerating) * 0.006 * Math.sin(this.game.ticker.elapsed * 60)
         this.body.position.y = middle - RADIUS + shake
 

@@ -6,6 +6,7 @@ import { AmazonAnimals } from './AmazonAnimals.js'
 import { jungle } from './jungle.js'
 import { ball, box, buildProp, part, props, tube } from '../World/Props.js'
 import { MeshDefaultMaterial } from '../Materials/MeshDefaultMaterial.js'
+import { getExtras, withExtras } from '../World/Obstacles.js'
 import { daylight, getLeafMaterial, loadPictures, wildGround } from '../World/Wild.js'
 import { loadCars } from '../World/Cars.js'
 import { JungleGrass } from './JungleGrass.js'
@@ -66,6 +67,7 @@ export default class Amazon extends World
         // The trail in metres of the whole game
         const turn = ([ x, z, ...rest ]) => [ ORIGIN[0] - x, ORIGIN[2] - z, ...rest ]
         this.points = data.points.map(([ x, z, y ]) => [ ...turn([ x, z ]), y + ORIGIN[1] ])
+        data.parts = withExtras('amazon', data.parts)
         this.game.world.trail.addMap('amazon', { data, points: this.points, checks: data.checks, anchors: data.anchors.map(([ metres, x, z ]) => [ metres, ...turn([ x, z ]) ]), isRound: false })
         this.animals = new AmazonAnimals(this)
         this.extras.push(...this.animals.meshes)
@@ -292,6 +294,8 @@ export default class Amazon extends World
         const up = new THREE.Vector3(0, 1, 0), object = new THREE.Object3D(), normal = new THREE.Vector3(), tilt = new THREE.Quaternion(), point = new THREE.Vector3()
         const colliders = []
         const { trail } = this
+        for(const [ type, ...place ] of getExtras('amazon', data.points))
+            (data.plants[type] ??= []).push(place)
         const waterAt = (x, z) => data.river.reduce((best, place) => { const away = (place[0] - x) ** 2 + (place[1] - z) ** 2; return away < best.away ? { away, y: place[2] } : best }, { away: Infinity }).y
         for(const type in data.plants)
         {
@@ -405,10 +409,10 @@ export default class Amazon extends World
         this.collide([ wall(at, 0, 19, 11, 19), ...[ - 1, 1 ].flatMap(s => [ wall(5.2, s * 5.6, 1.5, 3.4, 1.5), ...[ 0, 1, 2 ].map(i => wall(- 7 + i * 6.4, s * 9.6, 1.3, 4, 1.3)) ]) ])
         this.torches = [ - 1, 1 ].map(s => { const p = local(5.2, 3.5, s * 5.6); return this.at(p.x, p.y, p.z) })
 
-        // Over the start
-        const start = data.points[2], [ sx, sz, sy ] = start, angle = Math.atan2(data.points[2][1] - data.points[4][1], data.points[4][0] - data.points[2][0])
-        const place = new THREE.Vector3(sx, sy + 5.7, sz)
-        this.add([ ...[ - 1, 1 ].flatMap(s => [ tube(0.3, 0.42, 6.6, 7, '#8f5c3c', [ 0, 3.1, s * 4.6 ]), part(new THREE.DodecahedronGeometry(0.9, 0), '#6fae3e', [ 0, 6.6, s * 4.7 ], [ s, 0, 0 ], [ 1.2, 0.7, 1.1 ]) ]), box(0.3, 1.9, 9.6, '#5a3320', [ 0, 5.7, 0 ]), box(0.36, 0.16, 9.9, GOLD, [ 0, 6.7, 0 ]) ].map(piece => piece.rotateY(angle).translate(sx, sy, sz)))
+        // Over the start, high enough for the camera, and far enough ahead to be seen
+        const [ sx, sz, sy ] = data.points[13], angle = Math.atan2(data.points[13][1] - data.points[15][1], data.points[15][0] - data.points[13][0])
+        const place = new THREE.Vector3(sx, sy + 8.7, sz)
+        this.add([ ...[ - 1, 1 ].flatMap(s => [ tube(0.3, 0.42, 9.6, 7, '#8f5c3c', [ 0, 4.6, s * 4.6 ]), part(new THREE.DodecahedronGeometry(0.9, 0), '#6fae3e', [ 0, 9.6, s * 4.7 ], [ s, 0, 0 ], [ 1.2, 0.7, 1.1 ]) ]), box(0.3, 1.9, 9.6, '#5a3320', [ 0, 8.7, 0 ]), box(0.36, 0.16, 9.9, GOLD, [ 0, 9.7, 0 ]) ].map(piece => piece.rotateY(angle).translate(sx, sy, sz)))
         this.addBoard(9, 1.7, 1024, (c, w, h) =>
         {
             c.fillStyle = '#2b2233'
