@@ -13,6 +13,8 @@
 ## What's inside
 
 - **Off-road:** drive one of four cars with real grip, tyre pressure, low gear, diff lock, fuel, damage and a winch. Two maps, four stages each. It is meant to be hard.
+  - **Three ways to drive:** a race against rivals and the clock, an expedition without either, and a technical trail with points for clean driving.
+  - **Physics:** each wheel has its own load, grip, slip and ruts. The differentials lock in steps, soft tyres flatten and can puncture, and the ruts stay for everyone behind.
   - **Like a real car:** choose solo or together, the map and the car, then the engine starts. Handbrake, horn, fog lights and high beam, night drives, music, a view over the bonnet, and a camera that turns all the way around.
   - **Ropes:** the winch hooks on to trees, rocks and the ground, and a tow rope pulls another car. Two spare fuel cans are offered when the tank is nearly empty.
   - **Garage:** swipe between Ridge Crawler (crawler gear, long springs), S70 Expedition (tank, air pump, winch), Trail Runner (light and quick) and S79 Overland (strong lockers). Each one is tuned differently and wears differently.
@@ -64,4 +66,4 @@ Riders in a room connect directly, so their devices can see each other's interne
 
 ## Credits
 
-The NEXXUS29 bike, the off-road cars, the fire canyon, NEXX Peak, the Amazon, the games and the content are made for this portfolio by Kaushik. The home island and the engine are built on open source code under the [MIT license](folio/license.md). Music by Kounine, CC0, and Neon Rider, Full Throttle and Deep Packet, made for this site by `folio/scripts/music.py`. City signs drawn with Dela Gothic One and Reggae One (SIL Open Font License). Engine recordings by [martian](https://freesound.org/s/148868/) and [craigsmith](https://freesound.org/s/675214/), crowd recordings by [FoolBoyMedia](https://freesound.org/s/397434/), [benfree](https://freesound.org/s/130568/) and [itmightgetloud](https://freesound.org/s/829453/), all CC0.
+The NEXXUS29 bike, the off-road cars, the fire canyon, NEXX Peak, the Amazon, the games and the content are made for this portfolio by Kaushik. The home island and the engine are built on open source code under the [MIT license](folio/license.md). Music by Kounine, CC0, and Neon Rider, Full Throttle and Deep Packet, made for this site by `folio/scripts/music.py`. City signs drawn with Dela Gothic One and Reggae One (SIL Open Font License). Engine recordings by [martian](https://freesound.org/s/148868/) and [craigsmith](https://freesound.org/s/675214/), crowd recordings by [FoolBoyMedia](https://freesound.org/s/397434/), [benfree](https://freesound.org/s/130568/) and [itmightgetloud](https://freesound.org/s/829453/), all CC0. Icons on the dashboard from [Material Design Icons](https://pictogrammers.com/library/mdi/), Apache 2.0.

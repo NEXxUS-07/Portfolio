@@ -6,6 +6,8 @@ import { clamp, lerp } from './utilities/maths.js'
 
 const STORAGE_KEY = 'ride-camera'
 const SEAT = { x: 0.78, y: 0.86 }       // Of the view over the bonnet, from the middle of the physics
+const WHEEL_SEAT = { x: - 2.7, y: 0.35, z: 2.15 }     // Beside the car: the front and the rear tyre are seen
+const CAR_VIEWS = [ 'far', 'close', 'wheel', 'front' ]
 const wrap = (angle) => Math.atan2(Math.sin(angle), Math.cos(angle))
 
 /**
@@ -38,8 +40,10 @@ export class Chase
         this.arrival = 0        // After a change of place the camera comes closer, 1 to 0
         this.push = 0           // Speed: the view opens, 0 to 1 and a bit more
         this.kick = { value: 0, speed: 0 }          // A landing goes through the camera
-        this.isFront = false    // Over the bonnet of a car
+        this.carView = 'far'    // In a car: 'far' over what comes next, 'close', 'wheel' beside the tyres, 'front' over the bonnet
+        this.seated = null      // The last seat in the car, 'wheel' or 'front'
         this.front = 0
+        this.far = 0
         this.look = { yaw: 0, pitch: 0, rest: 0, touch: null }      // Turned by hand, all the way around
         this.seat = new THREE.Vector3()
         this.seatTurn = new THREE.Quaternion()
@@ -48,6 +52,8 @@ export class Chase
 
         this.choice = { race: true, ride: true }
         try { Object.assign(this.choice, JSON.parse(localStorage.getItem(STORAGE_KEY))) } catch(error) {}
+        if([ 'far', 'close' ].includes(this.choice.car))
+            this.carView = this.choice.car
 
         this.game.inputs.addActions([ { name: 'camera', categories: [ 'wandering', 'racing' ], keys: [ 'Keyboard.KeyC' ] } ])
         this.game.inputs.events.on('camera', (action) => { if(action.active) this.toggle() })
@@ -134,12 +140,17 @@ export class Chase
     toggle()
     {
         const key = this.isRacing ? 'race' : 'ride'
-        // In a car: behind it, or over the bonnet
+        // In a car: from above, close behind, beside the wheels, over the bonnet
         if(this.game.physicalVehicle?.isTruck && this.active && !this.isDrone)
         {
-            this.isFront = !this.isFront
+            this.carView = CAR_VIEWS[(CAR_VIEWS.indexOf(this.carView) + 1) % CAR_VIEWS.length]
             this.look.yaw = this.look.pitch = 0
             this.game.audio.groups.get('click')?.play()
+            if([ 'far', 'close' ].includes(this.carView))
+            {
+                this.choice.car = this.carView
+                try { localStorage.setItem(STORAGE_KEY, JSON.stringify(this.choice)) } catch(error) {}
+            }
             return
         }
         if(!this.hasLeft && !this.isRacing && !this.isDrone)
@@ -153,6 +164,27 @@ export class Chase
         if(this.isDrone)
             this.toggleDrone()
         try { localStorage.setItem(STORAGE_KEY, JSON.stringify(this.choice)) } catch(error) {}
+    }
+
+    // Sits on the car
+    get isFront()
+    {
+        return this.carView === 'front' || this.carView === 'wheel'
+    }
+
+    leaveCar()
+    {
+        if(this.isFront)
+            this.carView = this.choice.car ?? 'far'
+    }
+
+    // Whether something stands between the camera and the car
+    isBetween(position, room = 6)
+    {
+        const { position: from } = this.game.view.camera, { position: to } = this.game.physicalVehicle
+        const x = to.x - from.x, z = to.z - from.z, length = Math.hypot(x, z) || 1
+        const along = ((position.x - from.x) * x + (position.z - from.z) * z) / length, side = Math.abs((position.x - from.x) * z - (position.z - from.z) * x) / length
+        return along > - 1.5 && along < length + 0.5 && side < room
     }
 
     toggleDrone()
@@ -265,7 +297,7 @@ export class Chase
         // The close-ups of projects, career... are framed for the usual camera
         const p = this.amount = this.progress * (1 - (this.game.view?.cinematic?.progress ?? 0))
         const isPortrait = camera.aspect < 1
-        const fov = lerp(this.fov.base, (isPortrait ? this.fov.portrait : this.fov.landscape) + this.getPush() * 9, p)
+        const fov = lerp(this.fov.base, (isPortrait ? this.fov.portrait : this.fov.landscape) + this.far * 6 + this.getPush() * 9, p)
         if(camera.fov !== fov)
         {
             for(const item of [ camera, this.game.view.camera ])
@@ -296,10 +328,11 @@ export class Chase
         }
 
         // Look a little ahead of the rider
-        const wide = vehicle?.isTruck ? 1.14 : 1
-        const radius = lerp(lerp(12, 7, zoom) * wide, lerp(22, 14, zoom) + Math.sin(this.time * 0.8) * 0.5, this.drone)
-        const ahead = lerp(2.5, 4, this.drone) * p
-        const phi = clamp(lerp(this.phi, Math.PI * 0.21, this.drone) + look.pitch, 0.35, 1.62)
+        const isCar = vehicle?.isTruck
+        this.far += ((isCar && this.carView === 'far' ? 1 : 0) - this.far) * Math.min(1, delta * 3)
+        const radius = lerp(lerp(lerp(12, 7, zoom) * (isCar ? 1.14 : 1), lerp(16, 8.5, zoom), this.far), lerp(22, 14, zoom) + Math.sin(this.time * 0.8) * 0.5, this.drone)
+        const ahead = lerp(lerp(2.5, 3.4, this.far), 4, this.drone) * p * (isCar && vehicle.forwardSpeed < - 0.6 ? 0.3 : 1)
+        const phi = clamp(lerp(lerp(this.phi, Math.PI * 0.35, this.far), Math.PI * 0.21, this.drone) + look.pitch, 0.35, 1.62)
         this.target.copy(focus)
         this.target.x -= Math.sin(this.yaw + this.orbit + look.yaw) * ahead
         this.target.z -= Math.cos(this.yaw + this.orbit + look.yaw) * ahead
@@ -343,17 +376,22 @@ export class Chase
     applyFront(camera, vehicle, delta)
     {
         const wanted = this.isFront && vehicle?.isTruck && !this.isDrone && this.active ? 1 : 0
-        this.front = this.reduced_ ? wanted : clamp(this.front + Math.sign(wanted - this.front) * delta * 3, 0, 1)
+        if(wanted)
+            this.seated = this.carView
+        this.front = clamp(this.front + Math.sign(wanted - this.front) * delta * 3, 0, 1)
         if(this.front === 0)
             return
+        const isWheel = this.seated === 'wheel', place = isWheel ? WHEEL_SEAT : SEAT
         const k = this.front * this.front * (3 - 2 * this.front), { look, seat, seatTurn, seatLook } = this
         // The physics looks along x, the camera along -z
         seatLook.setFromEuler(this.seatEuler ??= new THREE.Euler(0, - Math.PI / 2, 0))
         const turn = (this.seatGoal ??= new THREE.Quaternion()).copy(vehicle.quaternion).multiply(seatLook)
         this.front < 0.05 ? seatTurn.copy(turn) : seatTurn.slerp(turn, 1 - Math.exp(- delta * 11))
-        seatLook.setFromEuler((this.headEuler ??= new THREE.Euler(0, 0, 0, 'YXZ')).set(clamp(look.pitch * - 1 - 0.07, - 0.7, 0.6), look.yaw, 0))
+        seatLook.setFromEuler((this.headEuler ??= new THREE.Euler(0, 0, 0, 'YXZ')).set(clamp(look.pitch * - 1 - (isWheel ? 0.3 : 0.07), - 0.8, 0.6), look.yaw + (isWheel ? 0.3 : 0), 0))
         turn.copy(seatTurn).multiply(seatLook)
-        seat.set(SEAT.x, SEAT.y + this.kick.value * 0.4, 0).applyQuaternion(vehicle.quaternion).add(vehicle.position)
+        seat.set(place.x, place.y + this.kick.value * 0.4, place.z ?? 0).applyQuaternion(vehicle.quaternion).add(vehicle.position)
+        if(isWheel)
+            seat.y = Math.max(seat.y, this.game.terrain.getHeight(seat.x, seat.z) + 0.35)
         camera.position.lerp(seat, k)
         camera.quaternion.slerp(turn, k)
         camera.updateMatrixWorld()

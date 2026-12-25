@@ -263,7 +263,7 @@ export class CarKit
             return this.fit()
         vehicle.handbrake = 0
         this.trail.release()
-        view.chase.isFront = false
+        view.chase.leaveCar()
         this.honk(false)
         this.rope.release()
         this.game.lighting.lampPower.value = this.power = 0

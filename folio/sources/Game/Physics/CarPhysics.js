@@ -286,26 +286,22 @@ export class CarPhysics
             }
 
             // Differentials. Open ones share the torque, locked ones the speed
-            if(drive.isLocked)
+            // 1: the one in the middle is locked, 2: the rear axle too, 3: all of them. A little friction is in every open one
+            const [ fl, fr, rl, rr ] = items, { locks } = drive
+            const rigid = 1 - Math.exp(- h * 260), slack = drive.lsd * weight * h / inner
+            const even = (a, b, isLocked) =>
             {
-                const k = 1 - Math.exp(- h * 260)
-                for(const wheel of items)
-                    wheel.spin += (mean - wheel.spin) * k
+                const by = (b.spin - a.spin) * 0.5, given = isLocked ? by * rigid : clamp(by, - slack, slack)
+                a.spin += given
+                b.spin -= given
             }
-            else
-            {
-                // A little friction is in every differential
-                const share = (a, b, limit) =>
-                {
-                    const most = limit * weight * h / inner, by = clamp((b.spin - a.spin) * 0.5, - most, most)
-                    a.spin += by
-                    b.spin -= by
-                }
-                share(items[0], items[1], drive.lsd)
-                share(items[2], items[3], drive.lsd)
-                share(items[0], items[2], drive.lsd * 1.5)
-                share(items[1], items[3], drive.lsd * 1.5)
-            }
+            even(fl, fr, locks > 2)
+            even(rl, rr, locks > 1)
+            const gap = (rl.spin + rr.spin - fl.spin - fr.spin) * 0.25, pass = locks > 0 ? gap * rigid : clamp(gap, - slack * 1.5, slack * 1.5)
+            fl.spin += pass
+            fr.spin += pass
+            rl.spin -= pass
+            rr.spin -= pass
 
             for(let i = 0; i < 4; i++)
             {
@@ -357,7 +353,8 @@ export class CarPhysics
         }
 
         // Soft ground gives way under the load, and spinning wheels throw it out
-        for(const wheel of items)
+        this.isMoving = Math.abs(this.mean) > 0.05 || Math.hypot(this.speed.x, this.speed.z) > 0.2
+        for(const [ i, wheel ] of items.entries())
         {
             slipping += wheel.slip
             const { ground, point } = wheel
@@ -368,6 +365,7 @@ export class CarPhysics
                 continue
             }
             held++
+            this.isMoving && ground.deep > 0.3 && !wheel.isFront && game.world.trail.marks?.add(i, point, this.quaternion, wheel.sink, ground)
             const load = wheel.load / weight * 4, pressed = ground.deep * lerp(0.05, 0.13, clamp((drive.psi - 8) / 20, 0, 1)) * Math.min(1.6, load)
             wheel.sink = wheel.rut
             if(ground.deep > 0.05)

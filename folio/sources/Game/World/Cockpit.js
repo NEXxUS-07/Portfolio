@@ -176,13 +176,13 @@ export class Cockpit
             start: () => { kit.turnKey() },
             brake: () => { kit.park(!kit.isParked) },
             winch: () => { this.toggle() },
-            // Behind the car, over the bonnet, from above
+            // The four places of the camera in a car, then from above
             view: () =>
             {
                 const { chase } = view
                 if(chase.isDrone)
                     return chase.toggleDrone()
-                if(chase.isFront)
+                if(chase.carView === 'front')
                 {
                     chase.toggle()
                     return chase.toggleDrone()
@@ -421,6 +421,9 @@ export class Cockpit
             this.ticks.forEach((tick, i) => { tick.classList.toggle('is-lit', speed > 0 && i <= lit) })
             ui.dial.classList.toggle('is-slipping', slip)
         }
+        const lock = [ '', 'C', 'C+R', 'All' ][trail.locks]
+        if(acts.lock.dataset.locks !== lock)
+            acts.lock.dataset.locks = lock
         ui.fuel.style.transform = `scaleY(${trail.fuel.toFixed(2)})`
         ui.fuel.classList.toggle('is-low', trail.fuel < 0.25)
         this.set('flow', box.flow.toFixed(1))
@@ -441,10 +444,10 @@ export class Cockpit
                 this.letters[name].classList.toggle('is-on', name === this.gear)
         }
         const { chase } = view
-        this.set('camera', chase.isDrone ? 'Drone' : chase.isFront ? 'Bonnet' : 'Chase')
+        this.set('camera', chase.isDrone ? 'Drone' : { far: 'Trail', close: 'Close', wheel: 'Wheels', front: 'Bonnet' }[chase.carView])
         this.set('key', isOff ? 'Start' : 'Engine')
         const { run } = trail
-        this.set('tows', run ? `Tows ${run.tows}` : 'Free ride')
+        this.set('tows', run ? run.mode === 'explore' ? 'Expedition' : `Tows ${run.tows}` : 'Free ride')
         const states = { start: !isOff, brake: !!vehicle.handbrake, winch: trail.winch.isOn || this.isPicking, view: chase.isFront || chase.isDrone, lights: kit.lights > 0, lock: trail.isLocked, tow: !!kit.rope.partner, music: !!this.game.radio?.station }
         for(const name in states)
             acts[name].classList.toggle('is-on', !!states[name])

@@ -91,6 +91,7 @@ export class TrailGates
             plate.position.set(0, 6.65, 0.1)
             mesh.add(plate)
             add(mesh, place.x, place.z)
+            this.items.at(- 1).isGate = true
         })
         trail.map.checks.forEach((metres, i) =>
         {
@@ -196,9 +197,11 @@ export class TrailGates
             item.boom.position.y = y + 1.15
             item.boom.rotation.z = item.open * 1.35
         }
-        for(const { mesh, x, z, fire } of this.items)
+        const { chase } = view, isNearby = (x, z) => Math.hypot(x - eye.x, z - eye.z) < 26
+        for(const { mesh, x, z, fire, isGate } of this.items)
         {
-            mesh.visible = !isAway && Math.hypot(x - eye.x, z - eye.z) < FAR
+            // Not between the camera and the car
+            mesh.visible = !isAway && Math.hypot(x - eye.x, z - eye.z) < FAR && !(isGate && isNearby(x, z) && this.trail.truck.isOn && chase.isBetween({ x, z }))
             if(fire && mesh.visible)
                 fire.scale.set(1, 0.85 + Math.sin(ticker.elapsed * 13 + x) * 0.16 + Math.sin(ticker.elapsed * 7.3) * 0.1, 1)
         }

@@ -32,9 +32,9 @@ export class Map
         { name: 'Social', respawnName: 'social', offset: { x: -0.005, y: -0.02 } },
         { name: 'Canyon race and bombs', icon: 'flame', respawnName: 'desert', offset: { x: 0.05, y: -0.015 } },
         { name: 'Oasis', respawnName: 'oasis', offset: { x: 0, y: 0 } },
-        { name: 'NEXX Peak', icon: 'peak', game: 'trail', respawnName: 'peak', isNew: true, offset: { x: 0.13, y: -0.17 } },
+        { name: 'NEXX Peak', icon: 'peak', game: 'trail', map: 'peak', respawnName: 'peak', isNew: true, offset: { x: 0.13, y: -0.17 } },
         { name: 'Base camp', respawnName: 'peak', offset: { x: 0, y: 0 } },
-        { name: 'Amazon', icon: 'jungle', respawnName: 'amazon', isNew: true, offset: { x: 0.03, y: 0.24 } },
+        { name: 'Amazon', icon: 'jungle', game: 'trail', map: 'amazon', respawnName: 'amazon', isNew: true, offset: { x: 0.03, y: 0.24 } },
         { name: 'Airfield', respawnName: 'airfield', offset: { x: 0.03, y: 0 } },
         { name: 'Lighthouse', respawnName: 'lighthouse', offset: { x: 0, y: 0 } },
         { name: 'Project worlds', icon: 'portal', respawnName: 'worlds', offset: { x: -0.005, y: 0.02 } },
@@ -138,7 +138,7 @@ export class Map
         if(item.game)
         {
             this.game.modals.close()
-            return item.game === 'sea' ? this.game.worlds.enter('sea') : (await import('./Party/Party.js')).Party.play(item.game)
+            return item.game === 'sea' ? this.game.worlds.enter('sea') : (await import('./Party/Party.js')).Party.play(item.game, item.map)
         }
         this.game.player.respawn(item.respawnName, () =>
         {

@@ -28,7 +28,7 @@ export class Truck
         // Hang on the body until they tear off
         this.loose = BREAKS.map(() => ({ mesh: add(this.body), isOff: false, time: 0, speed: new THREE.Vector3(), spin: new THREE.Vector3(), middle: new THREE.Vector3() }))
         this.name = 'ridge'
-        this.wheels = getWheels(this.name).map(([ x, z ]) => { const mesh = add(this.group); mesh.position.set(x, GROUND + RADIUS, z); mesh.rotation.order = 'YXZ'; return mesh })
+        this.wheels = getWheels(this.name).map(([ x, z ]) => { const holder = new THREE.Group(), mesh = add(holder); holder.position.set(x, GROUND + RADIUS, z); this.group.add(holder); return mesh })
         this.meshes = [ this.body, ...this.wheels, ...this.loose.map(({ mesh }) => mesh) ]
         this.group.scale.setScalar(SIZE)
         this.group.visible = false
@@ -52,8 +52,8 @@ export class Truck
         this.wheels.forEach((mesh, i) =>
         {
             mesh.geometry = i % 2 ? car.mirrored : car.wheel
-            mesh.position.x = places[i][0]
-            mesh.position.z = places[i][1]
+            mesh.parent.position.x = places[i][0]
+            mesh.parent.position.z = places[i][1]
         })
         this.loose.forEach((item, i) =>
         {
@@ -155,6 +155,7 @@ export class Truck
             return
         const { physicalVehicle: vehicle } = this.game
         const { ground } = vehicle
+        const weight = vehicle.chassis.physical.body.mass() * 9.81
         this.group.position.copy(vehicle.position)
         this.group.quaternion.copy(vehicle.quaternion)
         this.wheels.forEach((mesh, i) =>
@@ -162,11 +163,18 @@ export class Truck
             // Each wheel turns, steers and moves as the physics has it
             const tyre = vehicle.car.items[i], y = clamp(- tyre.length, - 1.35, - 0.3)
             mesh.userData.roll = ((mesh.userData.roll ?? 0) - tyre.spin * 2 / RADIUS / SIZE * delta) % (Math.PI * 2)
-            mesh.position.y += (y / SIZE - mesh.position.y) * Math.min(1, delta * 22)
-            mesh.rotation.set(0, tyre.turn, mesh.userData.roll)
+            // The load presses a soft tyre flat: lower and wider, and the hub comes down with it
+            const soft = tyre.isFlat ? 0.24 : clamp((30 - (this.game.world.trail?.psi ?? 21)) / 23, 0, 1) * 0.12, { parent } = mesh
+            const flat = tyre.inContact ? clamp(tyre.load / weight * 4, 0, 1.6) * soft : 0
+            mesh.userData.flat = (mesh.userData.flat ?? 0) + (flat - (mesh.userData.flat ?? 0)) * Math.min(1, delta * 12)
+            const low = mesh.userData.flat
+            parent.position.y += (y / SIZE - low * RADIUS - parent.position.y) * Math.min(1, delta * 22)
+            parent.rotation.y = tyre.turn
+            parent.scale.set(1 + low * 0.3, 1 - low, 1 + low * 0.5)
+            mesh.rotation.z = mesh.userData.roll
         })
         // The body follows the middle of its wheels, with the springs in between
-        const middle = this.wheels.reduce((sum, mesh) => sum + mesh.position.y, 0) / 4
+        const middle = this.wheels.reduce((sum, mesh) => sum + mesh.parent.position.y, 0) / 4
         const shake = Math.abs(this.game.player.accelerating) * 0.006 * Math.sin(this.game.ticker.elapsed * 60)
         this.body.position.y = middle - RADIUS + shake
 

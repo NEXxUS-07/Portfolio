@@ -164,7 +164,7 @@ export class Worlds
         for(const button of this.game.domElement.querySelectorAll('[data-world]'))
             button.addEventListener('click', () => { button.blur(); this.game.menu.close(); this.enter(button.dataset.world) })
         for(const button of this.game.domElement.querySelectorAll('[data-play]'))
-            button.addEventListener('click', () => { button.blur(); this.game.menu.close(); this.play(button.dataset.play) })
+            button.addEventListener('click', () => { button.blur(); this.game.menu.close(); this.play(button.dataset.play, button.dataset.map) })
         for(const button of this.game.domElement.querySelectorAll('[data-doors]'))
             button.addEventListener('click', () =>
             {
@@ -374,10 +374,10 @@ export class Worlds
     }
 
     // A door to a game with rules of its own
-    async play(name)
+    async play(name, map = null)
     {
         this.rest = 3
-        ;(await import('../Party/Party.js')).Party.play(name)
+        ;(await import('../Party/Party.js')).Party.play(name, map)
     }
 
     open(world)

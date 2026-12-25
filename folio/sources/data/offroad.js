@@ -19,7 +19,7 @@ export const GROUNDS = {
 }
 export const KINDS = {
     Gravel: 'gravel', Creek: 'water', River: 'water', Logs: 'logs', Mud: 'mud', 'Mud hole': 'mud', Swamp: 'swamp', 'Rock garden': 'rock', 'Rock steps': 'rock', 'Steep climb': 'slope', 'Plank bridge': 'wood',
-    Ruts: 'dirt', 'Side slope': 'slope', 'Leaf track': 'leaves', Roots: 'roots', Snow: 'snow', Ice: 'ice'
+    Ruts: 'dirt', 'Side slope': 'slope', 'Leaf track': 'leaves', Roots: 'roots', Snow: 'snow', Ice: 'ice', 'Cross axle': 'dirt', 'Rock slabs': 'rock', Crest: 'dirt'
 }
 
 // "high" and "low" are the pull of the gears, in parts of the weight. "top" is their speed. "hurt" is what a hit costs, "safe" how
@@ -51,19 +51,34 @@ export const CARS = {
     }
 }
 
+// Three ways to drive a trail. "explore": nobody else, no clock, always a way back to the last camp. "skill": every hard part is judged
+export const MODES = {
+    race: { title: 'Race', text: 'Rivals, clock and stars' },
+    explore: { title: 'Expedition', text: 'No rivals, no clock' },
+    skill: { title: 'Technical', text: 'Points for clean driving' }
+}
+// Tyre pressure for a kind of ground
+export const PRESSURES = { Mud: 10, Trail: 16, Gravel: 26, Road: 36 }
+
+// Obstacles between the parts of the terrain: wheels in the air, ledges of granite, a hump that catches the belly
+export const EXTRAS = {
+    peak: [ [ 'Cross axle', 118, 140 ], [ 'Crest', 518, 540 ], [ 'Rock slabs', 1057, 1079 ], [ 'Crest', 1306, 1326 ], [ 'Cross axle', 1743, 1757 ], [ 'Rock slabs', 1926, 1946 ] ],
+    amazon: [ [ 'Cross axle', 270, 296 ], [ 'Crest', 454, 474 ], [ 'Rock slabs', 978, 1002 ], [ 'Cross axle', 1634, 1652 ], [ 'Crest', 2234, 2256 ], [ 'Rock slabs', 2410, 2432 ], [ 'Rock slabs', 3070, 3092 ] ]
+}
+
 // "pace" in metres per second is worth the third star
 export const MAPS = {
     peak: {
         title: 'NEXX Peak', text: '2 km up to the snow', image: '/world/ui/map/trail.webp', top: 'Summit', pace: 4.1,
         stages: peak.stages.map(([ name, from, to ]) => ({ name, from, to })),
-        clear: [ 'Plank bridge', 'Logs', 'Rock garden', 'Rock steps', 'Ice' ],
+        clear: [ 'Plank bridge', 'Logs', 'Rock garden', 'Rock steps', 'Ice', 'Cross axle', 'Rock slabs', 'Crest' ],
         rain: peak.parts.filter(([ name ]) => name.startsWith('Mud')).map(([ , from ]) => from - 48),
         hazards: { snowball: { from: 1440, to: 1880, count: 2 }, gust: { from: 1390, to: 1900, count: 2 }, rocks: { from: 330, to: 1420, count: 5 }, fire: { from: 150, to: 1300, count: 3 } }
     },
     amazon: {
         title: 'Amazon', text: '3.29 km around the island', image: '/world/ui/map/amazon.webp', top: 'Lost temple', pace: 4.1,
         stages: [ { name: 'River bank', from: 0, to: 885 }, { name: 'Deep jungle', from: 885, to: 1838 }, { name: 'Waterfall', from: 1838, to: 2787 }, { name: 'Lost temple', from: 2787, to: 3289 } ],
-        clear: [ 'Plank bridge', 'Logs', 'Rock garden', 'Rock steps', 'River' ],
+        clear: [ 'Plank bridge', 'Logs', 'Rock garden', 'Rock steps', 'River', 'Cross axle', 'Rock slabs', 'Crest' ],
         rain: null,
         hazards: { snake: { from: 60, to: 3180, count: 7 }, nuts: { from: 120, to: 3150, count: 6 }, tree: { from: 240, to: 3180, count: 5 } }
     }

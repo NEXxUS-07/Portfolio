@@ -33,7 +33,7 @@ export class Leave
             return this.close()
         const { run } = this.trail, tows = run?.state === 'running' ? run.tows : 0
         this.recover.hidden = tows === 0
-        this.recover.lastElementChild.textContent = `${tows} ${tows === 1 ? 'tow' : 'tows'} left`
+        this.recover.lastElementChild.textContent = run?.mode === 'explore' ? 'As often as you like' : `${tows} ${tows === 1 ? 'tow' : 'tows'} left`
         this.trail.kit.cockpit.stop()
         this.isOpen = true
         this.element.classList.add('is-visible')
