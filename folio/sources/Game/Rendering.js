@@ -240,13 +240,12 @@ export class Rendering
         if(this.game.quality.level === 1)
         {
             const updateBefore = this.bloomPass.updateBefore.bind(this.bloomPass)
-            let isSkipped = true
             this.bloomPass.updateBefore = (frame) =>
             {
                 if(this.game.warmup?.isQuiet)
                     return
-                isSkipped = !isSkipped
-                if(!isSkipped)
+                // Not in the image that gets new shadows: every image takes the same time
+                if(!this.game.lighting.isTurn)
                     return updateBefore(frame)
             }
         }

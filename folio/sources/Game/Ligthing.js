@@ -198,7 +198,8 @@ export class Lighting
         // Phones draw the shadows for every second image. They stay where they were made, so only the one of the bike is late
         const { shadow } = this.light
         shadow.autoUpdate = !this.game.quality.isMobile
-        if(!shadow.autoUpdate && (this.isTurn = !this.isTurn))
+        // Without new shadows only in the speed check
+        if(!shadow.autoUpdate && (this.isTurn = !this.isTurn) && !this.game.quality.isShadowHeld)
             shadow.needsUpdate = true
 
         // Spherical coordinates

@@ -216,7 +216,8 @@ export class Quality
     // The calculation takes nearly all the time there is: fewer pixels wouldn't help
     get isBusy()
     {
-        return this.work > (this.rhythm || this.period || 1 / 60) * 1000 * 0.62
+        // On a real phone 7 of 16 milliseconds were enough to miss images: the system and the driver need the rest
+        return this.work > (this.rhythm || this.period || 1 / 60) * 1000 * (this.isMobile ? 0.42 : 0.62)
     }
 
     setLight()
@@ -346,9 +347,46 @@ export class Quality
             change(this.tier, Math.max(0.45, this.scale - 0.15))
     }
 
+    // A new sharpness builds the picture anew, and on phones that stops the ride for a moment.
+    // It waits until nobody sees it: standing still, or behind the curtain of a new place
+    get isQuiet()
+    {
+        return !this.isMobile || !!this.game.overlay?.mesh.visible || (this.game.physicalVehicle?.xzSpeed ?? 0) < 0.6
+    }
+
+    // Calls back once the change is made. Without a quiet moment for a long time, a really slow ride is worth one stop
+    setLater(tier, scale, frame)
+    {
+        this.later = { tier, scale, since: performance.now(), isUrgent: frame > (this.rhythm || this.period || 1 / 60) * 1.45 && scale < this.scale }
+    }
+
+    applyLater()
+    {
+        const { later, state } = this
+        if(!later)
+            return
+        const now = performance.now()
+        const isDue = later.isUrgent && now - later.since > 6000 && now - (this.lastStop ?? - Infinity) > 45000
+        if(!this.isQuiet && !isDue)
+            return
+        if(!this.isQuiet)
+            this.lastStop = now
+        this.later = null
+        this.changes = (this.changes ?? 0) + 1
+        this.set(later.tier, later.scale)
+        if(state)
+        {
+            state.deltas.length = 0
+            state.wait = 0.6
+        }
+    }
+
     // Called every frame with the real time between two frames
     follow(delta)
     {
+        if(this.isHeld)
+            return
+        this.applyLater()
         // Nobody rides: slower on purpose
         if(this.isIdle)
         {
@@ -401,7 +439,28 @@ export class Quality
             state.before = frame
             state.calm = state.slow = 0
             state.wait = 0.6
-            this.set(tier, scale)
+            if(this.isQuiet)
+            {
+                this.changes = (this.changes ?? 0) + 1
+                this.set(tier, scale)
+            }
+            else
+                this.setLater(tier, scale, frame)
+        }
+
+        // Still waiting for its moment. A ride that is smooth again doesn't need fewer pixels
+        if(this.later)
+        {
+            if(this.later.scale < this.scale && frame < (this.rhythm || this.period || 1 / 60) * 1.05)
+                state.calmLater = (state.calmLater ?? 0) + 1
+            else
+                state.calmLater = 0
+            if(state.calmLater >= 6)
+            {
+                this.later = null
+                state.calmLater = 0
+            }
+            return
         }
 
         if(this.target && frame > (this.rhythm || this.period || 1 / 60) * 1.12)

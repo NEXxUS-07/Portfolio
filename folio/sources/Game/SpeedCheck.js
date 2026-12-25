@@ -8,6 +8,16 @@ const PLACES = [
 ]
 const SETTLE = 1.6, MEASURE = 6         // Seconds
 
+// At the circuit, one part after the other is left out: what makes the biggest difference is what this device suffers from
+const TRIALS = [
+    [ 'All of it', () => () => {} ],
+    [ 'Fewer pixels', ({ quality, viewport }) => { const { scale } = quality; quality.scale = 0.45; viewport.refresh(); return () => { quality.scale = scale; viewport.refresh() } } ],
+    [ 'No glow', ({ rendering: { bloomPass } }) => { const { updateBefore } = bloomPass; bloomPass.updateBefore = () => {}; return () => { bloomPass.updateBefore = updateBefore } } ],
+    [ 'No new shadows', ({ quality }) => { quality.isShadowHeld = true; return () => { quality.isShadowHeld = false } } ],
+    [ 'Fewer things', ({ quality }) => { const { light } = quality; quality.light = 2; return () => { quality.light = light } } ],
+    [ 'Nothing drawn', ({ rendering }) => { rendering.render = () => {}; return () => { delete rendering.render } } ]
+]
+
 const wait = (seconds) => new Promise(resolve => setTimeout(resolve, seconds * 1000))
 const until = async (test, seconds) => { for(let i = 0; i < seconds * 10 && !test(); i++) await wait(0.1) }
 
@@ -23,7 +33,7 @@ export class SpeedCheck
         this.gaps = null
         this.element = document.createElement('div')
         this.element.className = 'speed-check'
-        this.element.innerHTML = '<p class="now" role="status">Speed check: start the ride and put the phone down. It takes about 2 minutes.</p>'
+        this.element.innerHTML = '<p class="now" role="status">Speed check: start the ride and put the phone down. It takes about 3 minutes.</p>'
         this.game.domElement.append(this.element)
         this.now = this.element.querySelector('.now')
         this.run()
@@ -51,6 +61,7 @@ export class SpeedCheck
             {
                 this.gaps.push(now - last)
                 this.work += now - begin
+                this.works.push(now - begin)
             }
             last = now
         }, 999)
@@ -88,8 +99,26 @@ export class SpeedCheck
             await this.measure(name, extra === 'explosions' ? () => { this.explode() } : null)
             this.isRiding = false
         }
-        climate.forced = null
+        climate.forced = 'clear'
         worlds.leave()
+        await wait(1)
+        await until(() => !worlds.current && !worlds.isMoving && !overlay.mesh.visible, 12)
+        player.respawn('circuit')
+        await wait(1.4)
+        await until(() => !overlay.mesh.visible, 12)
+        player.state = Player.STATE_DEFAULT
+        this.isRiding = game.quality.isHeld = true
+        await wait(3)
+        for(const [ index, [ name, start ] ] of TRIALS.entries())
+        {
+            this.now.textContent = `Now without some parts, ${index + 1}/${TRIALS.length}: ${name}`
+            const stop = start(game)
+            await wait(1.2)
+            await this.measure(name, null, 4)
+            stop()
+        }
+        this.isRiding = game.quality.isHeld = false
+        climate.forced = null
         await this.show()
     }
 
@@ -99,11 +128,13 @@ export class SpeedCheck
         world.effects?.explode?.(player.position.clone().add({ x: 5, y: 0, z: 3 }))
     }
 
-    async measure(name, action)
+    async measure(name, action, seconds = MEASURE)
     {
         this.gaps = []
+        this.works = []
         this.work = 0
-        for(let i = 0; i < MEASURE; i++)
+        const changes = this.game.quality.changes ?? 0
+        for(let i = 0; i < seconds; i++)
         {
             action?.()
             await wait(1)
@@ -114,9 +145,11 @@ export class SpeedCheck
             return
         const total = gaps.reduce((sum, gap) => sum + gap, 0)
         const slow = gaps.slice(Math.floor(gaps.length * 0.95))
+        const works = this.works.sort((a, b) => a - b).slice(Math.floor(this.works.length * 0.95))
         this.results.push({
             name, fps: gaps.length * 1000 / total, low: 1000 / (slow.reduce((sum, gap) => sum + gap, 0) / slow.length), worst: gaps.at(- 1),
-            script: this.work / gaps.length, freezes: gaps.filter(gap => gap > 100).length, scale: quality.scale
+            script: this.work / gaps.length, freezes: gaps.filter(gap => gap > 100).length, scale: quality.scale,
+            peak: works.reduce((sum, value) => sum + value, 0) / works.length, changes: (quality.changes ?? 0) - changes, light: quality.light
         })
     }
 
@@ -137,11 +170,11 @@ export class SpeedCheck
         }
         catch(error) {}
 
-        const rows = this.results.map(({ name, fps, low, worst, script, freezes }) => `<tr class="${fps < 50 ? 'is-slow' : ''}"><td>${name}</td><td>${Math.round(fps)}</td><td>${Math.round(low)}</td><td>${Math.round(worst)}</td><td>${script.toFixed(1)}</td><td>${freezes}</td></tr>`).join('')
+        const rows = this.results.map(({ name, fps, low, worst, script, peak }) => `<tr class="${fps < 50 ? 'is-slow' : ''}"><td>${name}</td><td>${Math.round(fps)}</td><td>${Math.round(low)}</td><td>${Math.round(worst)}</td><td>${script.toFixed(1)}</td><td>${Math.round(peak)}</td></tr>`).join('')
         this.element.classList.add('is-done')
         this.element.innerHTML = `<div class="head"><h2>${code ? `Your code: <b>${code}</b>` : 'Done. Take a picture of this table'}</h2><button type="button">Close</button></div>
             <p>${device.quality} · ${device.size} · ${device.renderer} · ${device.cores} cores · screen ${device.hertz} Hz, wants ${device.wanted}</p>
-            <table><thead><tr><th>Place</th><th>FPS</th><th>Slowest 5%</th><th>Worst ms</th><th>Script ms</th><th>Freezes</th></tr></thead><tbody>${rows}</tbody></table>`
+            <table><thead><tr><th>Place</th><th>FPS</th><th>Slowest 5%</th><th>Worst ms</th><th>Script ms</th><th>Its peak</th></tr></thead><tbody>${rows}</tbody></table>`
         this.element.querySelector('button').addEventListener('click', () => { this.element.remove() })
     }
 }

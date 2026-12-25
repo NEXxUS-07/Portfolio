@@ -19,9 +19,9 @@ module.exports=async(req,res)=>{
  }
  if(req.method!=='POST'||req.headers.origin!=='https://'+req.headers.host||req.headers['x-studio']!=='1'||!req.headers['content-type']?.startsWith('application/json'))return send(403,{error:'Use the same HTTPS site.'})
  const {device={},places}=req.body||{}
- if(!Array.isArray(places)||!places.length||places.length>20)return send(400,{error:'This check could not be saved.'})
+ if(!Array.isArray(places)||!places.length||places.length>24)return send(400,{error:'This check could not be saved.'})
  if(await limited(req,'speed',10))return send(429,{error:'Too many checks. Try again in 10 minutes.'})
- const saved={date:new Date().toISOString().slice(0,16),device:{cores:number(device.cores,256),hertz:number(device.hertz,500),wanted:number(device.wanted,500),size:text(device.size,16),renderer:text(device.renderer,10),system:text(device.system,12),quality:text(device.quality,8)},places:places.map(p=>({name:text(p?.name,24),fps:number(p?.fps,500),low:number(p?.low,500),worst:number(p?.worst,9999),script:number(p?.script,9999),freezes:number(p?.freezes,999),scale:number(p?.scale*100,100)}))}
+ const saved={date:new Date().toISOString().slice(0,16),device:{cores:number(device.cores,256),hertz:number(device.hertz,500),wanted:number(device.wanted,500),size:text(device.size,16),renderer:text(device.renderer,10),system:text(device.system,12),quality:text(device.quality,8)},places:places.map(p=>({name:text(p?.name,24),fps:number(p?.fps,500),low:number(p?.low,500),worst:number(p?.worst,9999),script:number(p?.script,9999),freezes:number(p?.freezes,999),scale:number(p?.scale*100,100),peak:number(p?.peak,9999),changes:number(p?.changes,99),light:number(p?.light,2)}))}
  let code=null
  for(let i=0;i<4&&!code;i++){
  const next=Array.from({length:5},()=>LETTERS[randomInt(LETTERS.length)]).join('')
