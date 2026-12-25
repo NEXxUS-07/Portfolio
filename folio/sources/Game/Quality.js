@@ -70,8 +70,8 @@ export class Quality
         this.isAuto = !isTier(saved.choice)
         this.tier = this.isAuto ? (isTier(saved.learned) ? saved.learned : this.guess()) : saved.choice
         // Phones start light and get sharper. The last bit is hard to see on their small pixels, but it makes them hot
-        this.most = this.isMobile ? 0.85 : 1
-        this.scale = saved.scale >= 0.45 && saved.scale <= 1 ? Math.min(saved.scale, this.most) : this.isMobile ? 0.75 : 1
+        this.most = this.isMobile ? 0.74 : 1
+        this.scale = saved.scale >= 0.45 && saved.scale <= 1 ? Math.min(saved.scale, this.most) : this.isMobile ? 0.7 : 1
         // Fast screens: all the images, or every second, third or fourth one when the device can't follow. Tried again after a few days
         const isRecent = saved.version === 9 && Date.now() - saved.date < RETRY
         this.divider = isRecent && saved.divider >= 1 && saved.divider <= 4 ? saved.divider : 1
@@ -559,8 +559,9 @@ export class Quality
                 return
             }
 
-            // The processor is the limit, not the pixels: the picture stays sharp
-            this.isLimited ||= this.isMobile && this.isBusy
+            // The processor is the limit, not the pixels: the picture stays sharp. But waiting for the graphics chip looks like
+            // calculating too, so fewer pixels come first: a real phone went from 39 to 58 with them, and was held at 30 instead
+            this.isLimited ||= this.isMobile && this.isBusy && this.scale <= 0.56
             if(this.isLimited && (this.isBusy || state.stuck >= 2))
                 return state.slow >= 3 && this.setSteady(frame)
 

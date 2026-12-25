@@ -4,28 +4,17 @@ import { uniform } from '../utilities/uniform.js'
 import { Game } from '../Game.js'
 import { MeshDefaultMaterial } from '../Materials/MeshDefaultMaterial.js'
 
-const LAND = { x: 196, z: - 92, width: 76, depth: 62 }
-const NEAR = 75             // Metres before the coast where the city starts to load
-const FAR = 130
-
 /**
- * The code, buildings and lights of Tokyo are in a separate file, fetched while the rest is loading and built behind the loading screen.
- * On a slow network the ride starts without it, and it comes once the bike is near.
+ * Walls, neon lights, signs and rings: the materials all the small worlds share, ready before the first ride.
  */
-export class CityGate
+export class NeonKit
 {
     constructor()
     {
         this.game = Game.getInstance()
-        this.city = null
-        this.loading = null
-
         this.wetness = uniform(0)
         this.setMaterials()
         this.setSamples()
-        this.game.ticker.events.on('tick', () => { this.update() }, 10)
-        this.code = import('./City.js')
-        this.code.catch(() => {})
     }
 
     setMaterials()
@@ -150,71 +139,6 @@ export class CityGate
         this.samples.add(new THREE.InstancedMesh(ring, rings, 8))
         this.samples.visible = false
         this.game.scene.add(this.samples)
-    }
-
-    // Metres to the coast
-    getDistance({ x, z })
-    {
-        return Math.hypot(Math.max(0, Math.abs(x - LAND.x) - LAND.width), Math.max(0, Math.abs(z - LAND.z) - LAND.depth))
-    }
-
-    load()
-    {
-        const code = this.code ?? import('./City.js')
-        this.code = null
-        return this.loading ??= code
-            .then(async ({ City }) =>
-            {
-                const city = new City(this)
-                await city.build(this.game.reveal?.step === 2)
-                this.city = city
-                this.game.warmup.add(city.group)
-            })
-            .catch((error) =>
-            {
-                // No network: try again next time
-                console.warn('City', error)
-                this.loading = null
-            })
-    }
-
-    // Behind the loading screen, but nobody waits long for it
-    prepareAll()
-    {
-        return Promise.race([ this.load(), new Promise(resolve => setTimeout(resolve, 5000)) ])
-    }
-
-    // Before someone is moved there
-    async prepare(position)
-    {
-        if(this.getDistance(position) < NEAR)
-            await Promise.race([ this.load(), new Promise(resolve => setTimeout(resolve, 6000)) ])
-    }
-
-    // Height of what one can ride on, for the tricks and the animals
-    getRoof(x, z)
-    {
-        return this.city?.getRoof(x, z) ?? - Infinity
-    }
-
-    update()
-    {
-        const { view } = this.game
-        const distance = this.getDistance(view.place)
-        if((distance < NEAR || this.game.plane?.isActive) && !this.loading && this.game.reveal.step === 2)
-            this.load()
-        if(!this.city)
-            return
-        this.city.group.visible = distance < FAR || !!this.game.plane?.isShown
-        if(!this.city.group.visible)
-            return
-
-        // Shop windows light the rider
-        if(!this.game.studio?.mode && !this.game.studio?.progress)
-            this.game.materials.bikeLamp.value = Math.max(0, 1 - distance / 14) * 0.42
-        this.updateBike()
-        this.city.hide()
-        this.city.update()
     }
 
     // Where the bike is on the screen, for the walls that open around it

@@ -15,7 +15,7 @@ export class Tracks
 
         this.focusPoint = new THREE.Vector2()
         
-        this.camera = new THREE.OrthographicCamera(- this.halfSize,  this.halfSize,  this.halfSize, - this.halfSize, 0.1, 10)
+        this.camera = new THREE.OrthographicCamera(- this.halfSize,  this.halfSize,  this.halfSize, - this.halfSize, 0.1, 60)
         this.camera.position.y = 5
         this.camera.rotation.x = - Math.PI * 0.5
         
@@ -83,6 +83,8 @@ export class Tracks
         this.game.terrain?.tracksDelta.value.copy(this.focusPoint)
         this.camera.position.x = this.focusPoint.x
         this.camera.position.z = this.focusPoint.y
+        // Up on the mountain too
+        this.camera.position.y = (this.game.player?.position?.y ?? 0) + 20
 
         // Render
         const rendererState = THREE.RendererUtils.resetRendererState(this.game.rendering.renderer)

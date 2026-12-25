@@ -8,11 +8,10 @@ const presets = {
     dawn:  { revealColor: new THREE.Color('#ff9d9d'), revealIntensity: 4.85, electricField: 0.25, temperature: 0, lightColor: new THREE.Color('#ffa882'), lightIntensity: 1.2, shadowColor: new THREE.Color('#db004f'), fogColorA: new THREE.Color('#f885ff'), fogColorB: new THREE.Color('#ff7d24'), fogNearRatio: 0.3, fogFarRatio: 1.25 },
 }
 
-// A warmer light in the canyon, and always the night of the first island in the city
-const { revealColor, revealIntensity, electricField, temperature, ...night } = presets.night
+// A warmer light in the canyon, a colder one on the mountain
 const lands = {
     desert: { strength: 0.16, lightColor: new THREE.Color('#ffc08a'), fogColorA: new THREE.Color('#ffb45e'), fogColorB: new THREE.Color('#ff7a5a') },
-    city: { strength: 1, ...night }
+    peak: { strength: 0.14, lightColor: new THREE.Color('#e6e4ff'), fogColorA: new THREE.Color('#8fdcff'), fogColorB: new THREE.Color('#a9a0ff') }
 }
 
 export class DayCycles extends Cycles

@@ -3,7 +3,7 @@
 const {randomUUID,randomBytes,generateKeyPairSync,createPrivateKey,sign}=require('node:crypto')
 const {url,token,hash,db,prefix,limited,rude,link}=require('./_shared.js')
 const USERS=prefix+'friends:users',SEEN=prefix+'friends:seen',VAPID=prefix+'friends:vapid',PLAYERS=prefix+'play:players'
-const ID=/^[0-9a-f-]{36}$/,GAMES=['','moto','crown','drag']
+const ID=/^[0-9a-f-]{36}$/,GAMES=['','moto','crown','drag','trail']
 // Only the message services of the browsers, never another address
 const SERVICES=/^https:\/\/(fcm\.googleapis\.com|[a-z0-9-]+\.push\.services\.mozilla\.com|updates\.push\.services\.mozilla\.com|web\.push\.apple\.com|[a-z0-9.-]+\.notify\.windows\.com)\/[\x21-\x7e]{1,900}$/
 

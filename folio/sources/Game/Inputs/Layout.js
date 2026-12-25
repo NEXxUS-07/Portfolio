@@ -3,7 +3,7 @@ import { clamp } from '../utilities/maths.js'
 
 const STORAGE_KEY = 'ride-layout'
 const LEAST = 0.6, MOST = 1.6, STEP = 0.1
-const NAMES = { slider: 'Slider', boost: 'Nitro', brake: 'Brake', jump: 'Jump', trick: 'Trick', left: 'Left', right: 'Right', gas: 'Gas' }
+const NAMES = { slider: 'Slider', boost: 'Nitro', brake: 'Brake', jump: 'Jump', trick: 'Trick', left: 'Left', right: 'Right', gas: 'Gas', pedal: 'Accelerator', peakBoost: 'Nitro' }
 
 /**
  * Touch buttons where the visitor wants them. Kept as a part of the screen, once for each way of holding the phone,
@@ -39,6 +39,17 @@ export class Layout
         return this.saved[width > height ? 'wide' : 'tall']
     }
 
+    // On the mountain the accelerator has the place of the nitro, and the nitro another one
+    getKey(name)
+    {
+        return name === 'boost' && document.documentElement.classList.contains('is-on-trail') ? 'peakBoost' : name
+    }
+
+    getPlace(name)
+    {
+        return this.places[this.getKey(name)] ?? (name === 'pedal' ? this.places.boost : undefined)
+    }
+
     // On the screen, with the button to go back that belongs to the slider
     getBox(name)
     {
@@ -54,7 +65,7 @@ export class Layout
         for(const name of names)
         {
             const element = this.items[name]
-            const place = this.places[name]
+            const place = this.getPlace(name)
             element.style.translate = element.style.scale = ''
             if(!place || !element.offsetWidth)
                 continue
@@ -122,7 +133,7 @@ export class Layout
                 this.resize(action === 'more' ? STEP : - STEP)
             else if(action === 'reset')
             {
-                for(const name in this.items)
+                for(const name in NAMES)
                     delete this.places[name]
                 this.picked = null
                 this.apply()
@@ -167,13 +178,13 @@ export class Layout
     }
 
     // Middle of the button, in pixels
-    put(name, { x, y } = {}, size = this.places[name]?.size ?? 1)
+    put(name, { x, y } = {}, size = this.getPlace(name)?.size ?? 1)
     {
         const { width, height } = this.game.viewport
         const box = this.getBox(name)
         x ??= box.left + box.width / 2
         y ??= box.top + box.height / 2
-        this.places[name] = { x: clamp(x / width, 0, 1), y: clamp(y / height, 0, 1), size }
+        this.places[this.getKey(name)] = { x: clamp(x / width, 0, 1), y: clamp(y / height, 0, 1), size }
         this.apply([ name ])
         this.setHandles()
     }
@@ -182,7 +193,7 @@ export class Layout
     resize(step)
     {
         for(const name of this.picked ? [ this.picked ] : Object.keys(this.items).filter(name => this.items[name].offsetWidth))
-            this.put(name, {}, Math.round(clamp((this.places[name]?.size ?? 1) + step, LEAST, MOST) * 10) / 10)
+            this.put(name, {}, Math.round(clamp((this.getPlace(name)?.size ?? 1) + step, LEAST, MOST) * 10) / 10)
         this.save()
     }
 
@@ -200,7 +211,7 @@ export class Layout
             handle.classList.toggle('is-picked', name === this.picked)
         }
         this.element.querySelector('p').textContent = this.picked ? `${NAMES[this.picked]}: drag it, or change its size` : 'Drag them. Tap one to change its size'
-        this.element.querySelector('output').textContent = this.picked ? `${Math.round((this.places[this.picked]?.size ?? 1) * 100)} %` : 'All'
+        this.element.querySelector('output').textContent = this.picked ? `${Math.round((this.getPlace(this.picked)?.size ?? 1) * 100)} %` : 'All'
     }
 
     close()

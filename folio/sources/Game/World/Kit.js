@@ -5,8 +5,8 @@ import { Game } from '../Game.js'
 const UP = new THREE.Vector3(0, 1, 0)
 
 /**
- * Pieces of the places that load on their own: Tokyo and the small worlds.
- * They share the materials of CityGate.js, whose shaders are ready before the ride starts.
+ * Pieces of the places that load on their own: the night city and the small worlds.
+ * They share the materials of NeonKit.js, whose shaders are ready before the ride starts.
  */
 export class Kit
 {
@@ -40,7 +40,7 @@ export class Kit
         this.parts.walls.push(geometry)
     }
 
-    // Any shape, painted. "kind" is explained in CityGate.js
+    // Any shape, painted. "kind" is explained in NeonKit.js
     addPart(geometry, colour, kind = 0)
     {
         if(geometry.index)

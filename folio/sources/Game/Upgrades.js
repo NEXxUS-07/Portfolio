@@ -44,8 +44,8 @@ export class Upgrades
     // The same bike for everybody
     get isFair()
     {
-        const { worlds, party, daily } = this.game
-        return !!(party?.race || daily?.run || worlds?.current?.item?.name === 'crown')
+        const { worlds, party, daily, world } = this.game
+        return !!(party?.race || world.trail?.run?.isTogether || daily?.run || worlds?.current?.item?.name === 'crown')
     }
 
     // Everything as it left the factory, then what each part adds

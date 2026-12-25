@@ -2,7 +2,7 @@ import * as THREE from 'three/webgpu'
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'
 import { World } from './World.js'
 import { TrackLine } from './TrackLine.js'
-import { Tokyo, PINK, CYAN, GOLD, WARM } from '../World/Tokyo.js'
+import { NightCity, PINK, CYAN, GOLD, WARM } from '../World/NightCity.js'
 import { Crowd } from '../World/Crowd.js'
 import { CrowdSounds } from '../World/CrowdSounds.js'
 import { ball, box, buildProp, part, tube } from '../World/Props.js'
@@ -29,7 +29,7 @@ const LOOKS = {
  * The tracks of the Motocross Championship. All six are made here, from data/championship.js: the item says which one.
  * The rules are in Party/Moto.js
  */
-export default class Motocross extends Tokyo(World)
+export default class Motocross extends NightCity(World)
 {
     constructor(worlds, item)
     {
@@ -68,7 +68,8 @@ export default class Motocross extends Tokyo(World)
         this.setCans()
         if(this.track.name === 'tokyo')
             await this.loadSigns()
-        this[`set${this.track.name[0].toUpperCase()}${this.track.name.slice(1)}`]()
+        // Best times are stored under the name of the track, so it keeps its old one
+        this[this.track.name === 'tokyo' ? 'setNight' : `set${this.track.name[0].toUpperCase()}${this.track.name.slice(1)}`]()
         this.setStands()
         for(const name of [ 'walls', 'neon', 'signs' ])
             if(this.parts[name].length)
@@ -497,7 +498,7 @@ export default class Motocross extends Tokyo(World)
         })
     }
 
-    setTokyo()
+    setNight()
     {
         // The harbour: towers behind the fence, boxes and cranes inside
         for(let i = 0; i < 46; i++)
@@ -508,7 +509,7 @@ export default class Motocross extends Tokyo(World)
             const h = 15 + this.next() * 20 + i % 2 * 12
             this.addSkyline(x, - 1, z, 13 + this.next() * 5, h, 12, i, Math.abs(x) > Math.abs(z) * 1.2 ? (x > 0 ? - 1 : 1) * Math.PI / 2 : z > 0 ? Math.PI : 0)
         }
-        this.addTokyoTower(- 96, - 104, - 1, 1.6)
+        this.addRedTower(- 96, - 104, - 1, 1.6)
         this.addTorii(this.line.at(this.line.length - 60).x, this.line.at(this.line.length - 60).z, 0, 7.2, 6)
         const colours = [ '#e0342c', '#2f7bd8', '#ffb02e', '#29a58a', '#f0ece4' ]
         for(const [ x, z, , turn ] of this.scatter(20, 4.6, { x: 80, z: 58 }))

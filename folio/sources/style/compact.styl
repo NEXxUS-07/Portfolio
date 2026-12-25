@@ -1,0 +1,123 @@
+// The riding screen: everything small, dark and see-through
+
+// Three round buttons at the right
+.menu-trigger,
+.map-trigger
+    right calc(12px + env(safe-area-inset-right))
+    width 40px
+    height 40px
+
+    .button-inner,
+    html:not(.is-mode-touch) &:hover .button-inner
+        width 100%
+        border-radius 50%
+        background #1d1721b8
+        box-shadow inset 0 0 0 1px #ffffff2e
+        transform none
+        transition background 0.15s, opacity 0.2s
+
+        &::after
+            display none
+
+        .icon-container
+            left 0
+
+    html:not(.is-mode-touch) &:hover .button-inner
+        background #ff6a26
+
+    html.input-filter-menu &,
+    html.input-filter-modal &,
+    html.input-filter-cinematic &,
+    html.input-filter-intro &
+        .button-inner
+            opacity 0
+
+.menu-trigger
+    top calc(12px + env(safe-area-inset-top))
+
+.map-trigger
+    top calc(60px + env(safe-area-inset-top))
+
+.party-trigger
+    right calc(12px + env(safe-area-inset-right))
+    top calc(108px + env(safe-area-inset-top))
+
+    &.is-emoji
+        top calc(156px + env(safe-area-inset-top))
+
+    html.is-mode-touch &
+        right calc(60px + env(safe-area-inset-right))
+        top calc(60px + env(safe-area-inset-top))
+
+    html.is-mode-touch &.is-emoji
+        right calc(108px + env(safe-area-inset-right))
+        top calc(60px + env(safe-area-inset-top))
+
+// Goal
+.mission
+    padding 6px 14px 7px 10px
+    gap 9px
+
+    .title
+        font-size 13px
+
+    .sub
+        font-size 11px
+
+    .arrow
+        width 20px
+        height 20px
+
+.minimap .place
+    border-radius 9px
+    background #1d1721db
+    font-size 11px
+
+// Messages
+.notifications
+    --max-width @css{ min(270px, calc(100% - 40px)) }
+
+    html.is-mode-touch &
+        --max-width @css{ min(240px, calc(100% - 88px)) }
+
+    .notification
+        padding 7px 14px 9px
+        border-radius 14px
+        overflow hidden
+        background #1d1721db
+        font-size 12px
+        box-sizing border-box
+
+        &.is-achievement .top,
+        &.is-song .top
+            margin-bottom 0
+
+        &.is-achievement .top .title,
+        &.is-song .top .title,
+        &.is-server-connected .top .title,
+        &.is-server-disconnected .top .title
+            font-size 22px
+            margin-bottom 0
+
+        &.is-achievement .bottom .description
+            font-size 12px
+            line-height 1.2
+
+        .time-bar
+            background #ff7a2c
+
+// Races
+.arena
+    .panel
+        padding 7px 8px 8px 14px
+        min-width 130px
+        gap 10px
+
+    .title
+        font-size 11px
+
+    .main
+        font-size 32px
+
+    .sub
+        font-size 12px

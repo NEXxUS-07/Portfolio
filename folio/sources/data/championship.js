@@ -6,7 +6,7 @@ export const POINTS = [ 25, 22, 20, 18, 16, 15, 14, 13 ]
 // "skill" is the speed, "start" how fast out of the gate, "home" the round they love
 export const RIVALS = [
     { name: 'Rio', number: 7, colour: 0, main: '#ff5a3c', skill: 1, start: 0.12, home: 4, text: 'Fast out of the gate' },
-    { name: 'Yuki', number: 21, colour: 5, main: '#ff6fb1', skill: 0.985, start: 0.25, home: 3, text: 'At home in Tokyo' },
+    { name: 'Yuki', number: 21, colour: 5, main: '#ff6fb1', skill: 0.985, start: 0.25, home: 3, text: 'At home between the neon lights' },
     { name: 'Viper', number: 13, colour: 7, main: '#7bd13b', skill: 0.965, start: 0.2, home: 0, text: 'Never lifts in the sand' },
     { name: 'Nova', number: 5, colour: 3, main: '#b46bff', skill: 0.945, start: 0.32, home: 1, text: 'Loves the night' },
     { name: 'Duke', number: 88, colour: 1, main: '#3aa0ff', skill: 0.92, start: 0.4, home: 2, text: 'Slow start, strong end' }
@@ -43,7 +43,7 @@ export const TRACKS = [
         jumps: [ 'table', 'roller', 'table', 'whoops', 'roller', 'table', 'step', 'step', 'step' ]
     },
     {
-        name: 'tokyo', title: 'Neon Harbour', place: 'Tokyo', colour: '#ff5fc0', laps: 2,
+        name: 'tokyo', title: 'Neon Harbour', place: 'The night city', colour: '#ff5fc0', laps: 2,
         points: [ [ 62, 40 ], [ 62, 12 ], [ 22, 12 ], [ 22, - 13 ], [ 62, - 13 ], [ 62, - 40 ], [ - 62, - 40 ], [ - 62, - 13 ], [ - 20, - 13 ], [ - 20, 13 ], [ - 62, 13 ], [ - 62, 40 ] ],
         jumps: [ 'table', 'double', 'whoops', 'roller', 'table', 'step', 'step', 'step' ]
     },

@@ -1,7 +1,7 @@
 import * as THREE from 'three/webgpu'
 import { Game } from '../Game.js'
 import { Events } from '../Events.js'
-import { lerp, remap, remapClamp, smallestAngle } from '../utilities/maths.js'
+import { clamp, lerp, remap, remapClamp, smallestAngle } from '../utilities/maths.js'
 
 export class PhysicsVehicle
 {
@@ -17,6 +17,10 @@ export class PhysicsVehicle
         this.balance = 10
         this.thrust = 0                 // Of the nitro, see Upgrades.js
         this.angular = new THREE.Vector3()
+        this.ground = { grip: 1, power: 1, top: 1, drag: 0, loose: 0, deep: 0 }        // Mud, ice, tyre pressure and gear, see World/Trail.js
+        this.slide = 0                  // Angle between the nose and the way it really goes, positive when it goes to the left
+        this.spin = 0                   // Rear wheel turning faster than the ground, 0 to 1
+        this.shake = 0
         this.engineForceAmplitude = 300
         this.boostMultiplier = 2
         this.topSpeed = 5
@@ -33,6 +37,7 @@ export class PhysicsVehicle
         this.velocity = new THREE.Vector3()
         this.direction = this.forward.clone()
         this.speed = 0
+        this.xzSpeed = 0
         this.suspensionsHeights = {
             low: 0.88,
             mid: 1.23,
@@ -463,9 +468,10 @@ export class PhysicsVehicle
     updatePrePhysics()
     {
         // Engine force
-        const topSpeed = lerp(this.topSpeed, this.topSpeedBoost, this.game.player.boosting)
+        const { ground } = this
+        const topSpeed = lerp(this.topSpeed, this.topSpeedBoost, this.game.player.boosting) * ground.top
         const overflowSpeed = Math.max(0, this.speed - topSpeed)
-        let engineForce = (this.game.player.accelerating * (1 + this.game.player.boosting * this.boostMultiplier)) * this.engineForceAmplitude / (1 + overflowSpeed) * this.game.ticker.deltaScaled
+        let engineForce = (this.game.player.accelerating * (1 + this.game.player.boosting * this.boostMultiplier)) * this.engineForceAmplitude * ground.power / (1 + overflowSpeed) * this.game.ticker.deltaScaled
 
         // Under a thumb it pulls back harder
         if(this.game.player.isBacking)
@@ -525,6 +531,16 @@ export class PhysicsVehicle
             body.setAngvel(angular, true)
         }
 
+        // Deep mud and snow hold the wheels back
+        if(ground.drag && this.wheels.inContactCount > 1)
+        {
+            const { body } = this.chassis.physical
+            const velocity = body.linvel(), keep = Math.exp(- ground.drag * this.game.ticker.deltaScaled)
+            body.setLinvel({ x: velocity.x * keep, y: velocity.y, z: velocity.z * keep }, true)
+        }
+
+        this.updateLoose(items)
+
         // Better nitro pushes the whole bike, not only the wheels, so they can't spin it away
         if(this.thrust && this.game.player.boosting && this.game.player.accelerating > 0 && this.wheels.inContactCount > 1 && this.speed < topSpeed && this.upward.y > 0.5)
         {
@@ -554,13 +570,59 @@ export class PhysicsVehicle
                 const onIce = groundObject.parent() === this.game.world.waterSurface.ice.physical.body
                 const iceFriction = lerp(this.wheels.settings.frictionSlip, 0.04, this.game.world.waterSurface.iceRatio.value)
 
-                this.controller.setWheelFrictionSlip(i, onIce ? iceFriction : this.wheels.settings.frictionSlip)
+                this.controller.setWheelFrictionSlip(i, onIce ? iceFriction : this.wheels.settings.frictionSlip * ground.grip * (i < 2 ? 1 - ground.loose * 0.08 : this.rearGrip))
             }
         }
 
         // Update controller
         const delta = this.game.quality.level === 1 ? 1/60 : Math.min(1/60, this.game.ticker.deltaAverage)
         this.controller.updateVehicle(delta)
+    }
+
+    /**
+     * Mud, snow, gravel: under power the rear wheel spins and steps out, the front wheel searches its way, and the rider
+     * catches the slide. Nothing of this on asphalt and in races against the clock
+     */
+    updateLoose(items)
+    {
+        const { ground } = this
+        const { player } = this.game
+        const delta = this.game.ticker.deltaScaled / 2
+        const isDriven = this.upward.y > 0.3 && (items[2].inContact || items[3].inContact)
+        const throttle = isDriven ? Math.abs(player.accelerating) : 0
+        const wanted = ground.loose * throttle * clamp(1.05 - this.xzSpeed / 12 + Math.max(0, this.forward.y) * 1.2 + player.boosting * 0.5, 0, 1)
+        this.spin += (wanted - this.spin) * Math.min(1, delta * 7)
+        this.rearGrip = 1 - ground.loose * (0.12 + 0.4 * throttle * Math.abs(player.steering) + 0.22 * Math.min(1, player.braking))
+
+        let slide = 0
+        if(this.xzSpeed > 1.5 && this.wheels.inContactCount > 1)
+        {
+            const { x, z } = this.velocity
+            slide = Math.atan2(this.forward.x * - z + this.forward.z * x, this.forward.x * x + this.forward.z * z)
+            if(Math.abs(slide) > 2)
+                slide = 0                   // Backwards
+        }
+        this.slide += (slide - this.slide) * Math.min(1, delta * 12)
+        if(!ground.loose || !isDriven || this.xzSpeed < 1.5)
+            return
+
+        const { body } = this.chassis.physical
+        const angular = this.angular.copy(body.angvel())
+        const pace = Math.min(1, this.xzSpeed / 6)
+        // Out with the rear wheel
+        if(player.accelerating > 0)
+            angular.y += player.steering * throttle * ground.loose * pace * delta * 11
+        // Not further than a rider can hold
+        const over = Math.abs(this.slide) - 0.42
+        if(over > 0)
+            angular.y += Math.sign(this.slide) * over * delta * 60
+        // Without steering it comes back by itself
+        else if(Math.abs(player.steering) < 0.15)
+            angular.y += this.slide * delta * 9
+        // The front wheel follows ruts and stones
+        this.shake += delta * (7 + this.xzSpeed)
+        angular.y += (Math.sin(this.shake) + Math.sin(this.shake * 2.7 + 1)) * ground.loose * pace * delta * 0.9
+        body.setAngvel(angular, true)
     }
 
     updatePostPhysics()

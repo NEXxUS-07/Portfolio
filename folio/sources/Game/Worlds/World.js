@@ -16,7 +16,7 @@ export class World extends Kit
 {
     constructor(worlds, item, origin, settings)
     {
-        super(worlds.game.world.cityGate)
+        super(worlds.game.world.neonKit)
         this.worlds = worlds
         this.item = item
         this.origin = new THREE.Vector3(...origin)

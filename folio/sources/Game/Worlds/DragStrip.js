@@ -1,15 +1,15 @@
 import * as THREE from 'three/webgpu'
 import { World } from './World.js'
-import { Tokyo, RED, PINK, CYAN, GOLD, WARM, LINE, INK, STEEL, GLOW, WET, VERMILION } from '../World/Tokyo.js'
+import { NightCity, RED, PINK, CYAN, GOLD, WARM, LINE, INK, STEEL, GLOW, WET, VERMILION } from '../World/NightCity.js'
 
 const HALF = 14.4                       // From the middle to the barrier
 const LAMPS = { x: - 172, y: 7.7 }   // High enough for the camera to pass below
 const OFF = [ 0.09, 0.07, 0.1 ], AMBER = [ 3, 1.5, 0.2 ], GREEN = [ 0.3, 3, 0.7 ], STOP = [ 3.2, 0.2, 0.12 ]
 
 /**
- * The strip of the drag race: a motorway over Tokyo at night, eight lanes and 360 metres. The rules are in Party/Drag.js
+ * The strip of the drag race: a motorway over a city at night, eight lanes and 360 metres. The rules are in Party/Drag.js
  */
-export default class DragStrip extends Tokyo(World)
+export default class DragStrip extends NightCity(World)
 {
     constructor(worlds, item)
     {
@@ -99,8 +99,8 @@ export default class DragStrip extends Tokyo(World)
                 const h = (isFar ? 34 : 19) + n * 0.7548 % 1 * (isFar ? 24 : 17)
                 this.addSkyline(- 210 + i * 19, - 16, side * ((isFar ? 47 : 27) + d / 2), w, h, d, n, side > 0 ? Math.PI : 0)
             }
-        this.addTokyoTower(330, 62, - 14, 1.7)
-        this.addTokyoTower(120, - 74, - 14, 1.2)
+        this.addRedTower(330, 62, - 14, 1.7)
+        this.addRedTower(120, - 74, - 14, 1.2)
 
         // Mount Fuji behind the end
         for(const [ top, bottom, y, h, colour ] of [ [ 30, 118, 14, 56, '#4a3f78' ], [ 11, 30, 52, 20, '#f1e6f4' ] ])

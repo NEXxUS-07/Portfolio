@@ -70,7 +70,7 @@ export class DailyPanel
     // Lights to ride through. Their material has been ready since the start
     setMarks()
     {
-        const { neon } = this.game.world.cityGate.materials
+        const { neon } = this.game.world.neonKit.materials
         const make = (pieces) =>
         {
             const mesh = new THREE.Mesh(mergeGeometries(pieces.map(([ geometry, colour ]) =>

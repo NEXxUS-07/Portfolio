@@ -51,7 +51,7 @@ export class Chase
     get isRacing()
     {
         const circuit = this.game.world?.areas?.circuit
-        return this.game.world?.arena?.mode?.name === 'race' || !!circuit && circuit.state !== circuit.constructor.STATE_PENDING
+        return this.game.world?.arena?.mode?.name === 'race' || !!this.game.world?.trail?.run || !!circuit && circuit.state !== circuit.constructor.STATE_PENDING
     }
 
     toggle()
@@ -200,7 +200,13 @@ export class Chase
 
         this.theta = spherical.theta + (this.turn + (this.orbit + Math.sin(this.time * 0.5) * 0.05) * this.drone) * p
         if(p === 0)
+        {
+            // Not inside the mountain
+            const ground = (this.game.terrain?.getHeight(camera.position.x, camera.position.z) ?? - 9) + 1.5
+            if(camera.position.y < ground)
+                camera.position.y = ground
             return
+        }
 
         // Look a little ahead of the rider
         const radius = lerp(lerp(12, 7, zoom), lerp(22, 14, zoom) + Math.sin(this.time * 0.8) * 0.5, this.drone)

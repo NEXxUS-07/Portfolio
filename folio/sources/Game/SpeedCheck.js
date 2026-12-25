@@ -4,7 +4,7 @@ import { Player } from './Player.js'
 // Name, respawn, and what happens there
 const PLACES = [
     [ 'Landing', 'landing' ], [ 'Projects', 'projects' ], [ 'Circuit', 'circuit' ], [ 'Fire canyon', 'desert', 'explosions' ], [ 'Oasis', 'oasis' ],
-    [ 'Tokyo', 'city' ], [ 'Drag street', 'dragRace' ], [ 'Lighthouse', 'lighthouse' ], [ 'Project worlds', 'worlds' ], [ 'Storm', 'landing', 'storm' ], [ 'Endless Canyon', null, 'canyon' ]
+    [ 'NEXX Peak', 'peak' ], [ 'Airfield', 'airfield' ], [ 'Lighthouse', 'lighthouse' ], [ 'Project worlds', 'worlds' ], [ 'Storm', 'landing', 'storm' ], [ 'Endless Canyon', null, 'canyon' ]
 ]
 const SETTLE = 1.6, MEASURE = 6         // Seconds
 

@@ -100,7 +100,7 @@ export class Missions
             row.classList.toggle('is-current', index === this.index)
         })
         this.element.classList.toggle('is-over', !this.current)
-        this.places ??= { ramp: ramps[0], ...Object.fromEntries([ 'projects', 'career', 'landing', 'lab', 'desert', 'city', 'rooftops' ].map(name => [ name, this.game.respawns.getByName(name).position ])) }
+        this.places ??= { ramp: ramps[0], ...Object.fromEntries([ 'projects', 'career', 'landing', 'lab', 'desert', 'peak' ].map(name => [ name, this.game.respawns.getByName(name).position ])) }
         this.target = this.current?.place ? this.places[this.current.place] : null
         if(this.current)
             this.title.textContent = this.current.title
@@ -180,8 +180,8 @@ export class Missions
         }
         else if(mission.event[0] === 'desert' && terrain.getBiome(position.x, position.z).desert > 0.6)
             this.report('desert')
-        else if(mission.event[0] === 'city' && terrain.getBiome(position.x, position.z).city > 0.6 && position.z < - 45)
-            this.report('city')
+        else if(mission.event[0] === 'peak' && terrain.getBiome(position.x, position.z).peak > 0.6 && position.z < - 34)
+            this.report('peak')
         else if(mission.event[0] === 'race' && world.arena?.mode?.name === 'race' && world.arena.mode.state === 'done')
             this.report('race')
         if(mission !== this.current || isBusy)

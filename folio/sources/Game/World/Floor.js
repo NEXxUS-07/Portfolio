@@ -45,6 +45,16 @@ export class Floor
         }
         let geometry = createGeometry()
 
+        // On the mountain, steep, white
+        const { normalNode, heightNode } = this.game.terrain
+        const peak = varying(Fn(() =>
+        {
+            const height = heightNode(positionWorld.xz)
+            const flat = normalNode(positionWorld.xz).y
+            const isPeak = smoothstep(104, 112, positionWorld.x).mul(smoothstep(- 36, - 44, positionWorld.z))
+            return vec3(isPeak, smoothstep(0.93, 0.8, flat), smoothstep(33, 40, height).mul(smoothstep(0.5, 0.75, flat)).mul(isPeak))
+        })())
+
         // Terrain data
         const terrainData = this.game.terrain.terrainNode(positionWorld.xz)
         const slabHighColor = uniform(color('#ffcf8b'))
@@ -68,6 +78,17 @@ export class Floor
             // return vec3(slab)
             
             const finalColor = mix(baseColor, slabColor, slab).toVar()
+
+            // NEXX Peak: brown trail, bare rock where it is steep, snow at the top. Worked out for each corner of the ground, not each pixel
+            const isPeak = peak.x.toVar()
+            const dirt = mix(vec3(0.42, 0.17, 0.075), vec3(0.6, 0.27, 0.12), slabNoise.mul(0.75).add(slabsTexture.mul(0.25)))
+            finalColor.assign(mix(finalColor, dirt.mul(smoothstep(0.36, 0.6, slabTerrain).mul(- 0.45).add(1)), slabTerrain.mul(3).clamp(0, 1).mul(isPeak)))
+            const rockColor = mix(vec3(0.42, 0.31, 0.62), vec3(0.72, 0.58, 0.92), slabsTexture.mul(0.6).add(slabNoise.mul(0.4)))
+            finalColor.assign(mix(finalColor, rockColor, peak.y.mul(isPeak)))
+            finalColor.assign(mix(finalColor, vec3(0.93, 0.93, 1), peak.z.mul(smoothstep(0.34, 0.1, slabTerrain).mul(0.42).add(0.58))))
+
+            // What the wheels leave behind: dark in the earth, blue in the snow
+            finalColor.mulAssign(mix(vec3(1), mix(vec3(0.5, 0.42, 0.42), vec3(0.66, 0.72, 0.92), peak.z), terrainData.a.mul(1.5).clamp(0, 1).mul(terrainData.b.mul(4).clamp(0, 1).oneMinus()).mul(0.85)))
 
             // Light of the waves on the bottom, where it is not deep. In a condition only a fixed level can be read
             if(!this.game.quality.isMobile)

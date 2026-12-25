@@ -17,7 +17,7 @@ export const WORLDS = [
     { name: 'vault', title: 'Hacker vault', project: 'Security tools', colour: '#b46bff', x: 80, z: 44, load: () => import('./HackerVault.js') },
     { name: 'rooftop', title: 'GLITCH', project: null, load: () => import('./Rooftop.js') },
     { name: 'crown', title: 'Crown Chase', project: null, load: () => import('./CrownArena.js') },
-    { name: 'drag', title: 'Tokyo drag race', project: null, load: () => import('./DragStrip.js') },
+    { name: 'drag', title: 'Midnight drag race', project: null, load: () => import('./DragStrip.js') },
     { name: 'sea', title: 'Ride below the sea', project: 'The Deep', colour: '#2fc8ff', x: 81, z: 52, load: () => import('./DeepSea.js') },
     { name: 'canyon', title: 'Ride as far as you can', project: 'Endless Canyon', colour: '#ff5a26', x: 92.5, z: 60.5, load: () => import('./Canyon.js') },
     // Which of the six tracks is known by Party/Moto.js
@@ -484,7 +484,7 @@ export class Worlds
         if(this.current)
         {
             this.disc.visible = false
-            this.game.world.cityGate.updateBike()
+            this.game.world.neonKit.updateBike()
             this.game.materials.bikeLamp.value = this.current.settings.lamp ?? 0
             const local = this.local ??= new THREE.Vector3()
             local.set(this.current.origin.x - position.x, position.y - this.current.origin.y, this.current.origin.z - position.z)

@@ -1,15 +1,15 @@
-"""Builds the large terrain: one big round island around the first one (terrain-base.png), with a canyon and a night city.
+"""Builds the large terrain: one big round island around the first one (terrain-base.png), with a canyon and a mountain.
 
     python3 folio/scripts/terrain.py          needs numpy, scipy and Pillow. Run track.py after it: it lays the railway
 
 Writes world/terrain/terrain-large.png (R paving, G grass, B water depth),
-world/terrain/heights.bin (two 321 x 321 uint16 grids, row = z: hill height in metres, then water depth 0..1, both x 10000)
-the two map pictures in world/ui/map/ and the object layouts in sources/data/biomesLayout.json and cityLayout.json. The world spans x -120..360 and z -240..240.
+world/terrain/heights.bin (two 321 x 321 uint16 grids, row = z: hill height in metres, then water depth 0..1, both x 1000)
+the two map pictures in world/ui/map/ and the object layouts in sources/data/biomesLayout.json, plants.json and trail.json. The world spans x -120..360 and z -240..240.
 """
 import json, os
 import numpy as np
 from PIL import Image, ImageDraw, ImageFilter
-from scipy.ndimage import distance_transform_edt, gaussian_filter, zoom
+from scipy.ndimage import gaussian_filter1d, distance_transform_edt, gaussian_filter, zoom
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 WORLD = os.path.join(HERE, '../../world')
@@ -50,20 +50,22 @@ DESERT_ROAD = [(122, 44), (160, 31), (200, 45), (240, 32), (263, 58), (243, 88),
 LINKS = [[(70, 12), (84, 22), (104, 36), (122, 44)]]
 OASIS = (166, 116)
 VOLCANO = (200, 92)
-# Tokyo: a grid of streets on its own island, reached from the bridge and from the canyon
-CITY = (196, -92)
-CITY_LINKS = [[(88, 24), (100, 14), (112, -8), (126, -32), (140, -48)], [(172, 33), (169, 12), (168, -20), (168, -48)],
+# NEXX Peak: a trail of two kilometres that winds around it six times
+FOOT = [(128, -42), (115, -62), (110, -90), (109, -124), (112, -158), (126, -186), (152, -202), (186, -209), (222, -210), (256, -202), (285, -183), (306, -154), (313, -124), (307, -94), (289, -67), (270, -49), (248, -42), (214, -40), (170, -41)]
+SUMMIT, TOP, LEAD = (212, -124), 62, (150, -44)
+# The railway goes around it: points 341 to 433 of the track
+AROUND = [(160, -221), (212, -227), (264, -215), (305, -187), (328, -148), (331, -112), (320, -83), (304, -63), (295.5, -49)]
+CITY_LINKS = [[(88, 24), (100, 14), (112, -8), (126, -28), (146, -38), (162, -42)], [(172, 33), (169, 12), (168, -20), (166, -40)],
     # Around the island: north and south of the first part, and along the east coast
-    [(140, -114), (116, -114), (84, -130), (40, -126), (4, -142), (-30, -136), (-54, -118)],
+    [(130, -31), (107, -50), (98, -80), (96, -108), (82, -130), (40, -126), (4, -142), (-30, -136), (-54, -118)],
     [(118, 122), (94, 134), (56, 124), (16, 140), (-22, 130), (-52, 114)],
-    [(252, -70), (276, -56), (292, -14), (286, 28), (263, 58)],
+    [(166, -36), (200, -31), (236, -31), (268, -34), (286, -26), (292, -14), (286, 28), (263, 58)],
     [(169, -6), (177, -8), (188, -9)]]
 AIRFIELD = (186, 258, -9)      # The runway: from x, to x, z
 HANGAR = (206, 7)
 LIGHTHOUSE = (120, 12)
 ROUND = 212         # Radius of the island, around the middle of the world
 LAKES = [(30, -176, 26, 13), (-14, -112, 14, 9), (88, -168, 15, 11), (30, 178, 28, 13), (76, 160, 13, 10), (-10, 108, 13, 8), (136, -4, 14, 11), (308, 62, 11, 22), (306, -64, 10, 20), (290, 120, 12, 14), (120, 186, 20, 10)]
-STREETS_X, STREETS_Z = (140, 168, 196, 224, 252), (-136, -92, -48)
 
 def island(c, rx, rz, seed):
     a = np.arctan2(Z - c[1], X - c[0])
@@ -74,12 +76,88 @@ links = np.min([path(l) for l in LINKS], axis=0)
 road = path(DESERT_ROAD, True)
 city_links = np.min([path(l) for l in CITY_LINKS], axis=0)
 street = lambda x0, z0, x1, z1: np.hypot(np.maximum(np.maximum(x0 - X, X - x1), 0), np.maximum(np.maximum(z0 - Z, Z - z1), 0))
-streets = np.min([street(a, -136, a, -48) for a in STREETS_X] + [street(140, a, 252, a) for a in STREETS_Z], axis=0)
+
+def spline(points):
+    """The trail, every half metre: x, z, height"""
+    p = np.array(points, float); p = np.vstack([2 * p[0] - p[1], p, 2 * p[-1] - p[-2]]); out = []
+    for i in range(1, len(p) - 2):
+        a, b, c, d = p[i - 1:i + 3]
+        for t in np.linspace(0, 1, 80, endpoint=False): out.append(.5 * (2 * b + (c - a) * t + (2 * a - 5 * b + 4 * c - d) * t * t + (3 * b - a - 3 * c + d) * t ** 3))
+    out = np.array(out + [p[-2]]); s = np.concatenate([[0], np.cumsum(np.hypot(*np.diff(out[:, :2], axis=0).T))])
+    m = np.arange(0, s[-1], .5); return np.column_stack([np.interp(m, s, out[:, k]) for k in range(3)])
+foot_line = spline([(*q, 0) for q in FOOT + FOOT[:2]])
+fa, fr = np.arctan2(foot_line[:, 1] - SUMMIT[1], foot_line[:, 0] - SUMMIT[0]), np.hypot(foot_line[:, 0] - SUMMIT[0], foot_line[:, 1] - SUMMIT[1])
+order = np.argsort(fa); wide = lambda a: np.interp((a + np.pi) % (2 * np.pi) - np.pi, fa[order], fr[order], period=2 * np.pi)
+TURNS = 6.62; t_ = np.linspace(0, 1, 9000); turn = np.arctan2(-47 - SUMMIT[1], 166 - SUMMIT[0]) - t_ * TURNS * 2 * np.pi
+share = .915 - t_ * .87; far = wide(turn) * share + share * (2.6 * np.sin(4 * turn + 1) + 1.6 * np.sin(7 * turn))
+way = np.column_stack([SUMMIT[0] + np.cos(turn) * far, SUMMIT[1] + np.sin(turn) * far, (1 - share - .085) / .87 * TOP])
+lead = spline([LEAD + (0,), (157, -45, 0), tuple(way[60]), tuple(way[140])])
+way = np.vstack([lead[:-30], way[150:]]); s_ = np.concatenate([[0], np.cumsum(np.hypot(*np.diff(way[:, :2], axis=0).T))]); m_ = np.arange(0, s_[-1], .5)
+trail_line = np.column_stack([np.interp(m_, s_, way[:, k]) for k in range(3)])
+for k in range(3): trail_line[:, k] = gaussian_filter1d(trail_line[:, k], 8, mode='nearest')
+LONG = len(trail_line) / 2          # Metres
+# What waits on the way: [name, from, to] in parts of the whole
+PARTS = [['Gravel', 0, .03], ['Creek', .042, .054], ['Logs', .075, .1], ['Mud', .12, .15], ['Rock garden', .18, .21], ['Steep climb', .23, .255], ['Plank bridge', .285, .293], ['Ruts', .32, .352], ['Side slope', .4, .435], ['Logs', .465, .49],
+    ['Mud', .515, .54], ['Rock garden', .575, .605], ['Plank bridge', .64, .648], ['Steep climb', .672, .7], ['Snow', .745, .8], ['Rock garden', .82, .845], ['Ice', .865, .885], ['Steep climb', .902, .925], ['Snow', .94, .985],
+    ['Jump', .1535, .1625], ['Whoops', .354, .37], ['Jump', .4365, .447], ['Jump', .5625, .574], ['Whoops', .607, .622]]
+CAMPS = [.38, .725]
+CHECK = [.036, .11, .165, .22, .272, .305, .365, .45, .502, .56, .625, .66, .712, .81, .855, .893, .934]
+part = lambda name: [(a * LONG, b * LONG) for n, a, b in PARTS if n == name]
+metres = np.arange(len(trail_line)) / 2
+def within(name, soft=4): return np.max([smooth(a - soft, a + soft, metres) * (1 - smooth(b - soft, b + soft, metres)) for a, b in part(name)], axis=0)
+level = trail_line[:, 2].copy()
+for a, b_ in part('Steep climb'): level += 2.8 * (smooth(a, b_, metres) - smooth(b_, b_ + 70, metres))
+level += within('Ruts') * np.sin(metres * 1.05) * .28
+for a, b_ in part('Whoops'): k = smooth(a - 3, a + 3, metres) * (1 - smooth(b_ - 3, b_ + 3, metres)); level += k * (.5 - .5 * np.cos((metres - a) / 6.8 * 2 * np.pi)) * .62
+for a, b_ in part('Jump'): level += 1.35 * smooth(a, a + 7, metres) * (1 - smooth(b_ - 8, b_ + 1, metres))
+canyon_cut = np.zeros(len(metres)); bridges = [np.mean(q) for q in part('Plank bridge')]
+for m in bridges:
+    canyon_cut += np.exp(-((metres - m) / 4.2) ** 4); k = np.exp(-((metres - m) / 13) ** 4); level = level * (1 - k) + level[int(m * 2)] * k
+creek = np.mean(part('Creek')[0]); level *= 1 - np.exp(-((metres - creek) / 14) ** 4)
+camp = np.max([np.exp(-((metres - c * LONG) / 9) ** 4) for c in CAMPS], axis=0)
+for c in CAMPS: k = np.exp(-((metres - c * LONG) / 12) ** 4); level = level * (1 - k) + level[int(c * LONG * 2)] * k
+index_grid = np.zeros((N, N), bool); ti, tj = ((trail_line[:, 0] - WEST) * PX).astype(int), ((trail_line[:, 1] - NORTH) * PX).astype(int)
+index_grid[tj, ti] = True
+trail_index = np.zeros((N, N), int); trail_index[tj, ti] = np.arange(len(trail_line))
+trail, (nj, ni) = distance_transform_edt(~index_grid, return_indices=True); trail = trail / PX; nearest = trail_index[nj, ni]
+tangent = np.gradient(trail_line[:, :2], axis=0); tangent /= np.hypot(*tangent.T)[:, None]
+trail_side = (X - trail_line[nearest, 0]) * -tangent[nearest, 1] + (Z - trail_line[nearest, 1]) * tangent[nearest, 0]
+im = Image.new('L', (N, N)); ImageDraw.Draw(im).polygon([((a - WEST) * PX, (b - NORTH) * PX) for a, b, _ in foot_line], fill=255)
+inside_foot = np.array(im) > 0
+foot = np.where(inside_foot, distance_transform_edt(inside_foot), 0) / PX
+from scipy.interpolate import RBFInterpolator
+from scipy.ndimage import map_coordinates
+known = np.vstack([np.column_stack([trail_line[8::8, :2], level[8::8]]), foot_line[::10], [[*SUMMIT, TOP]]])
+cells = np.meshgrid(np.arange(102, 324, 2.), np.arange(-218, -32, 2.))
+body = RBFInterpolator(known[:, :2], known[:, 2], kernel='linear', neighbors=40)(np.column_stack([c.ravel() for c in cells])).reshape(cells[0].shape)
+mountain = map_coordinates(body, [(Z + 218) / 2, (X - 102) / 2], order=1, mode='nearest')
+crags = ((1 - np.abs(noise(9, 91) * 2 - 1)) * 3 + noise(4, 92) * 1.4 - 1.7) * smooth(4.2, 6.4, trail) * smooth(2, 10, foot)
+mountain = np.maximum(gaussian_filter(np.where(inside_foot, mountain, 0) + crags, 1.6), 0)
+# Gorges below the plank bridges, and room for the camps
+mountain -= 4.4 * canyon_cut[nearest] * (1 - smooth(5, 8, trail))
+broad = 3.1 + 3.6 * camp[nearest]; on_trail = 1 - smooth(broad, broad + 2.3, trail)
+tilt = within('Side slope', 8)[nearest] * trail_side * .22
+mountain = mountain * (1 - on_trail) + (level[nearest] - 4.4 * canyon_cut[nearest] + tilt) * on_trail
+# The earth that wheels push aside: a low wall on the side of the valley
+out_x, out_z = trail_line[:, 0] - SUMMIT[0], trail_line[:, 1] - SUMMIT[1]; valley = np.sign(out_x * -tangent[:, 1] + out_z * tangent[:, 0])
+calm = (1 - camp) * (1 - np.minimum(1, canyon_cut * 1.5)) * smooth(20, 40, metres) * (1 - smooth(LONG - 40, LONG - 25, metres)) * (1 - np.exp(-((metres - creek) / 14) ** 4))
+mountain += .62 * np.exp(-((trail - 4.1) / 1.1) ** 2) * (trail_side * valley[nearest] > 0) * calm[nearest]
+summit_flat = 1 - smooth(8, 12, np.hypot(X - SUMMIT[0], Z - SUMMIT[1])); mountain = mountain * (1 - summit_flat) + TOP * summit_flat
+mountain = np.clip(mountain * smooth(0, 6, foot), 0, 65)
+TRACK = f'{HERE}/../sources/data/track.json'
+rails = json.load(open(TRACK)); around = spline([(*q, 0) for q in [rails[340][:2], *AROUND, rails[434][:2]]])
+ends = [np.argmin(np.hypot(*(around[:, :2] - rails[k][:2]).T)) for k in (340, 434)]; around = around[ends[0]:ends[1] + 1]
+for k in range(341, 434): rails[k][:2] = [round(float(v), 2) for v in around[int((k - 340) / 94 * (len(around) - 1)), :2]]
+soft = gaussian_filter1d(np.array([q[:2] for q in rails[330:446]]), 2.5, axis=0, mode='nearest')
+for k in range(8, 108): rails[330 + k][:2] = [round(float(v), 2) for v in soft[k]]
+json.dump(rails, open(TRACK, 'w'), separators=(',', ':'))
+rail = np.min([street(*rails[k][:2], *rails[k + 1][:2]) for k in range(338, 436)], axis=0)
 land |= links < 8 + (noise(8, 5) - .5) * 5
 land |= road < 9
-corner = np.hypot(np.maximum(np.abs(X - CITY[0]) - 58, 0), np.maximum(np.abs(Z - CITY[1]) - 38, 0))
+corner = np.where(inside_foot, 0, distance_transform_edt(~inside_foot) / PX)         # Metres to the foot of the mountain
 strip = np.maximum(street(AIRFIELD[0], AIRFIELD[2], AIRFIELD[1], AIRFIELD[2]) - 5, 0)
-land |= corner < 21 + (noise(14, 71) - .5) * 9
+land |= corner < 9
+land |= rail < 11 + (noise(9, 85) - .5) * 9
 land |= city_links < 8 + (noise(8, 5) - .5) * 5
 whole = ROUND - np.hypot(X - CX, Z) + (noise(40, 81) - .5) * 22 + (noise(13, 82) - .5) * 9
 land |= whole > 0
@@ -104,7 +182,7 @@ b = np.where(to_home > 0, b, old[..., 2] * (1 - opened) + np.minimum(b, old[...,
 was_sea = smooth(1, 5, distance_transform_edt(old[..., 2] > .12) / PX) * opened
 
 desert_roads = np.minimum(road, links)
-roads = np.minimum(np.minimum(np.minimum(desert_roads, city_links), streets), strip)
+roads = np.minimum(np.minimum(desert_roads, city_links), strip)
 edge = (noise(3, 41) - .5) * 1.6
 paving = 1 - smooth(3.2, 5.0, roads + edge)
 r = np.maximum(old[..., 0], paving * (b < .1))
@@ -113,20 +191,25 @@ g = np.zeros((N, N))
 ring = smooth(9, 12, pond) * (1 - smooth(15, 21, pond))
 g = np.maximum(g, ring)
 # Meadows everywhere, as on the first island
-PARKS = [(196 + 14 + 4.9, -57), (252 - 14 + 4.9, -57), (154 - 4.9, -101), (210 - 4.9, -101)]
 # Green islands with round edges, sand along the water and the roads
 rim = (noise(7, 53) - .5) * 5
 meadow = smooth(.32, .37, noise(17, 51) * .8 + noise(6, 52) * .2) * smooth(3.6, 5, inside + rim) * smooth(5.2, 6.4, roads + rim * .5) * np.where(to_home > 0, 1, was_sea)
-beach = smooth(6, 9, streets)
-g = np.maximum(g, meadow * beach)
-for px_, pz_ in PARKS: g = np.maximum(g, 1 - smooth(3.6, 4.6, np.maximum(np.abs(X - px_), np.abs(Z - pz_))))
+g = np.maximum(g, meadow * smooth(1, 4, corner))
+# Meadows on the mountain, where it isn't steep. Trail and creek are bare
+gz_, gx__ = np.gradient(gaussian_filter(mountain, 2) * PX); steep = np.hypot(gx__, gz_)
+g = np.maximum(g, inside_foot * smooth(.3, .42, noise(12, 95) * .7 + noise(5, 96) * .3) * (1 - smooth(.55, .9, steep)) * smooth(3.2, 4.6, trail + edge) * (1 - smooth(34, 46, mountain)))
+stream = np.exp(-((metres - creek) / 5.5) ** 4)[nearest] * (1 - smooth(5, 8, trail))
+b = np.maximum(b, stream * .42); mountain *= 1 - stream; g *= 1 - stream
+ruts = np.exp(-((np.abs(trail_side + (noise(6, 97) - .5) * .7) - .72) / .3) ** 2) * (trail < 2.2) * (1 - canyon_cut[nearest])
+r = np.where(inside_foot, np.maximum(r * smooth(0, 4, trail), .34 * (1 - smooth(1.6, 4.2, trail + edge)) + ruts * .3), r)
 g = np.maximum(g * (1 - paving), old[..., 1] * smooth(2.8, 4.6, np.minimum(links, city_links) + edge))
 g *= b < .1
 
 # Hills: flat on roads, shores and the first island
-flat = smooth(5, 17, roads) * smooth(4, 20, inside) * smooth(4, 24, to_home) * smooth(26, 44, corner) * smooth(6, 20, np.hypot(X - LIGHTHOUSE[0], Z - LIGHTHOUSE[1])) * smooth(8, 20, np.hypot(X - HANGAR[0], Z - HANGAR[1]))
+flat = smooth(5, 17, roads) * smooth(4, 20, inside) * smooth(4, 24, to_home) * smooth(3, 20, corner) * smooth(6, 20, np.hypot(X - LIGHTHOUSE[0], Z - LIGHTHOUSE[1])) * smooth(8, 20, np.hypot(X - HANGAR[0], Z - HANGAR[1]))
 dunes = (1 - np.abs(noise(24, 61) * 2 - 1)) ** 1.5 * 4.6 + noise(11, 62) * 1.2
 h = gaussian_filter(dunes * smooth(17, 30, pond) * smooth(14, 26, np.hypot(X - VOLCANO[0], Z - VOLCANO[1])) * flat, 3)
+h = np.maximum(h, mountain)
 
 Image.fromarray((np.dstack([r, g, b]) * 255 + .5).astype(np.uint8)).save(f'{WORLD}/terrain/terrain-large.png', optimize=True)
 def sample(a, wx, wz):
@@ -136,7 +219,7 @@ def sample(a, wx, wz):
     return (a[j0, i0] * (1 - u) + a[j0, i1] * u) * (1 - v) + (a[j1, i0] * (1 - u) + a[j1, i1] * u) * v
 gx, gz = np.meshgrid(np.linspace(WEST, WEST + SIZE, 321), np.linspace(NORTH, NORTH + SIZE, 321))
 hills_grid, water_grid = sample(h, gx, gz), sample(b, gx, gz)
-np.concatenate([hills_grid.ravel(), water_grid.ravel()]).__mul__(10000).round().astype('<u2').tofile(f'{WORLD}/terrain/heights.bin')
+np.concatenate([hills_grid.ravel(), water_grid.ravel()]).__mul__(1000).round().astype('<u2').tofile(f'{WORLD}/terrain/heights.bin')
 
 # Objects: [type, x, z, rotation, scale]
 items, taken = [], []
@@ -204,32 +287,72 @@ def scatter(kind, count, area, gap, clear, lo=.8, hi=1.3, box_=(104, 6, 276, 180
     done = tries = 0
     while done < count and tries < count * 60:
         tries += 1; wx = rng.uniform(box_[0], box_[2]); wz = rng.uniform(box_[1], box_[3])
-        if at(roads, wx, wz) < clear or at(corner, wx, wz) < 14 or at(to_home, wx, wz) < 3 or at(b, wx, wz) > .02 or any(np.hypot(wx - q[0], wz - q[1]) < q[2] + gap for q in taken): continue
+        if at(roads, wx, wz) < clear or at(corner, wx, wz) < 3 or at(to_home, wx, wz) < 3 or at(b, wx, wz) > .02 or any(np.hypot(wx - q[0], wz - q[1]) < q[2] + gap for q in taken): continue
         put(kind, wx, wz, rng.uniform(0, 6.28), rng.uniform(lo, hi), gap); done += 1
 scatter('cactus', 50, 'desert', 2, 6.5); scatter('cactusSmall', 40, 'desert', 1, 5.5); scatter('rock', 34, 'desert', 1.5, 6.5, .5, 1.5); scatter('skull', 8, 'desert', 1.5, 6)
 for box_, count in (((-80, -205, 120, -98), 20), ((-80, 98, 104, 205), 20), ((262, -150, 330, 150), 12), ((100, 180, 220, 210), 6)): scatter('rock', count, '', 3, 6.5, .6, 1.8, box_)
 put('campfire', -58, -124, 0, 1, 2); put('tent', -63, -119, .6, 1, 4); put('campfire', -56, 119, 0, 1, 2); put('tent', -61, 113, -.4, 1, 4)
-# Nothing on the way to the city
+# Nothing on the way to the mountain
 items = [i for i in items if at(city_links, i[1], i[2]) > 6.5 or i[0] in ('coin', 'boost', 'ramp', 'torch', 'arch') or i[0].startswith('mine')]
 
-# The city: [x, z, width, depth, height]. The two rows of low roofs are made to jump from one to the next
-city_rng = np.random.default_rng(29)
-city = {'towers': [], 'roofs': [], 'ramps': []}
-ROOF = 4.4
-def tower(x_, z_, w, d, lo, hi): city['towers'].append([round(float(v), 2) for v in (x_, z_, w, d, city_rng.uniform(lo, hi))])
-for k in range(4):
-    mid = (STREETS_X[k] + STREETS_X[k + 1]) / 2
-    for line, z_, start in ((0, -70, 0), (1, -114, 3)):
-        # Ramps go up to the right on the south side, to the left on the north side
-        city['ramps' if k == start else 'roofs'].append([mid, z_, 19, 14, ROOF] + ([1 if line == 0 else -1] if k == start else []))
-    for side in (-1, 1):
-        tower(mid + side * 4.9, -83, 9.2, 9, 9, 21)
-        if (mid + side * 4.9, -57) not in PARKS: tower(mid + side * 4.9, -57, 9.2, 9, 2.8, 4)
-        tower(mid + side * 4.9, -127, 9.2, 9, 12, 27)
-        if (mid + side * 4.9, -101) not in PARKS: tower(mid + side * 4.9, -101, 9.2, 9, 4, 7.5)
-for k in range(9): tower(140 + k * 14, -147, 11, 9, 9, 28)
-for z_ in (-131, -96, -83): tower(127, z_, 10, 11, 8, 20)
-json.dump(city, open(f'{HERE}/../sources/data/cityLayout.json', 'w'), separators=(',', ':'))
+# The mountain: forest, and what lies on the trail
+wood = np.random.default_rng(29)
+def beside(m, side=0):
+    k = int(np.clip(m * 2, 0, len(trail_line) - 1)); q, t = trail_line[k], tangent[k]
+    return q[0] - t[1] * side, q[1] + t[0] * side, float(np.arctan2(-t[1], t[0]))
+def lay(kind, m, side=0, turn=0, scale=1, radius=1.5): X_, Z_, a = beside(m, side); put(kind, X_, Z_, a + turn, scale, radius)
+for a, b_ in part('Logs'):
+    for k, m in enumerate(np.linspace(a, b_, 8)): lay('log', m, wood.uniform(-.5, .5), wood.uniform(-.12, .12), (.6, .75, .65, .85)[k % 4])
+for a, b_ in part('Rock garden'):
+    for m in np.arange(a, b_, 2.6):
+        side = wood.uniform(-2.8, 2.8); lay('stone', m, side, wood.uniform(0, 6), wood.uniform(.5, .95), .8)
+        lay('stone', m + 1.2, -side * .8 + wood.uniform(-.7, .7), wood.uniform(0, 6), wood.uniform(.35, .7), .8)
+for a, b_ in part('Mud'):
+    for m in np.arange(a + 2, b_, 4.2): lay('puddle', m, wood.uniform(-1, 1), wood.uniform(-.4, .4), wood.uniform(.9, 1.25), 1)
+for a, b_ in part('Ice'):
+    for m in np.arange(a + 2, b_, 4): lay('icePatch', m, wood.uniform(-.7, .7), wood.uniform(-.4, .4), wood.uniform(1, 1.3), 1)
+for m in bridges: lay('bridge', m, 0, 0, 1, 6)
+for c in CHECK: lay('trailGate', c * LONG, 0, 0, 1, 3)
+outside = -1            # The valley is on the left on the way up
+for m in np.arange(14, LONG - 14, 26):
+    if min(abs(m - q) for q in bridges + [c * LONG for c in CHECK]) > 8: lay('marker', m, 3.7 * (1 if int(m / 26) % 2 else -1), 0, 1, .7)
+for m in np.arange(LONG * .2, LONG - 20, 47):
+    if min(abs(m - q) for q in bridges + [c * LONG for c in CHECK + CAMPS]) > 9: lay('cairn', m, 3.9, wood.uniform(0, 6), wood.uniform(.8, 1.2), .7)
+# Base camp, two camps on the way, and the summit
+for kind, x_, z_, a, k in (('tent', 134, -47, .6, 1.1), ('tent', 141, -53, 2, .9), ('campfire', 141, -46, 0, 1), ('flags', 152, -51, .3, 1.2), ('barrel', 137, -53, 0, 1)): put(kind, x_, z_, a, k, 2.5)
+for c in CAMPS:
+    inner = 1 if np.hypot(*(np.array(beside(c * LONG, 5)[:2]) - SUMMIT)) < np.hypot(*(np.array(beside(c * LONG, -5)[:2]) - SUMMIT)) else -1
+    lay('cabin' if c < .5 else 'tent', c * LONG - 1, inner * 5.6, 0 if inner < 0 else np.pi, .8 if c > .5 else 1, 3); lay('campfire', c * LONG + 5, inner * 5, 0, .8, 1.5); lay('flags', c * LONG + 1, -inner * 5.2, 0, 1, 1)
+# On top: everything where the trail leaves the most room
+end = trail_line[-200:, :2]; room = sorted((-(np.hypot(*(end - (SUMMIT[0] + np.cos(a) * 7.2, SUMMIT[1] + np.sin(a) * 7.2)).T)).min(), a) for a in np.arange(0, 6.28, .1))
+# The station needs the most, and looks to the end of the trail
+a = room[0][1]; x_, z_ = SUMMIT[0] + np.cos(a) * 5.6, SUMMIT[1] + np.sin(a) * 5.6; station = [round(x_, 1), round(z_, 1), round(np.pi / 2 - (a + np.pi), 2)]
+top = [a, a + .42, a - .42]
+for kind, scale in (('summit', 1), ('telescope', 1), ('campfire', .9)):
+    a = next(a for d, a in room if all(abs((a - q + np.pi) % (2 * np.pi) - np.pi) > .55 for q in top)); top.append(a)
+    x_, z_ = SUMMIT[0] + np.cos(a) * 7.2, SUMMIT[1] + np.sin(a) * 7.2
+    put(kind, x_, z_, -a, scale, 1.6)
+def forest(kind, count, gap, clear, lo, hi, low=0, top=40, most=2.2):
+    done = tries = 0
+    while done < count and tries < count * 60:
+        tries += 1; wx, wz = wood.uniform(108, 317), wood.uniform(-212, -38)
+        if at(foot, wx, wz) < 1.5 or at(trail, wx, wz) < clear or not low <= at(mountain, wx, wz) <= top or at(steep, wx, wz) > most or at(roads, wx, wz) < 6 or at(b, wx, wz) > .02 or at(camp_room, wx, wz) > .3 or any(np.hypot(wx - q[0], wz - q[1]) < q[2] + gap for q in taken): continue
+        put(kind, wx, wz, wood.uniform(0, 6.28), wood.uniform(lo, hi), gap); done += 1
+camp_room = camp[nearest] * (trail < 8) + (np.hypot(X - SUMMIT[0], Z - SUMMIT[1]) < 9)
+forest('fir', 330, 1.3, 4.9, .8, 1.5); forest('gum', 70, 1.4, 4.9, .8, 1.25, 0, 26); forest('pine', 80, 1.4, 4.9, .7, 1.2, 40, 59); forest('crag', 90, 1.6, 5.6, .6, 1.4, 6, 61, 4)
+forest('stone', 120, .7, 4.4, .5, 1.3, 0, 61, 4); forest('stump', 26, .8, 4.6, .7, 1.1, 0, 38); forest('fern', 150, .3, 4, .8, 1.4, 0, 34); forest('fallen', 22, 1.3, 5.2, .7, 1, 0, 34, 1)
+# Rock walls on the inside, loose stones and roots along the edges, a tyre wall where it jumps
+for m in np.arange(LONG * .1, LONG * .93, 17):
+    if min(abs(m - q) for q in bridges + [creek] + [c * LONG for c in CHECK + CAMPS]) > 11: lay('crag', m + wood.uniform(-3, 3), -valley[int(m * 2)] * wood.uniform(6, 6.8), wood.uniform(0, 6), wood.uniform(.7, 1.25), 1.6)
+for m in np.arange(30, LONG - 25, 6.5):
+    if min(abs(m - q) for q in bridges + [c * LONG for c in CAMPS]) > 8: lay('pebbles', m, wood.choice([-1, 1]) * wood.uniform(2.5, 3.6), wood.uniform(0, 6), wood.uniform(.7, 1.3), .4)
+for m in np.arange(LONG * .06, LONG * .7, 31):
+    if min(abs(m - q) for q in bridges + [creek] + [c * LONG for c in CHECK + CAMPS]) > 7: lay('roots', m, valley[int(m * 2)] * wood.uniform(.4, 2.2), wood.uniform(-.5, .5), wood.uniform(.8, 1.2), .8)
+for a, b_ in part('Jump'):
+    for m in np.arange(a + 2, b_, 1.5): lay('tyre', m, valley[int(m * 2)] * 4.3, 0, 1, .5)
+rise = np.maximum(level, 0)
+steps = trail_line[::6]
+json.dump({'points': [[round(float(v), 2) for v in q[:2]] + [round(float(l), 2)] for q, l in zip(steps, np.where(np.hypot(trail_line[:, 0] - SUMMIT[0], trail_line[:, 1] - SUMMIT[1]) < 15, [at(h, *q[:2]) for q in trail_line], rise)[::6])], 'length': round(LONG, 1), 'station': [float(v) for v in station], 'parts': [[n, round(a * LONG, 1), round(b_ * LONG, 1)] for n, a, b_ in PARTS], 'camps': [round(c * LONG, 1) for c in CAMPS], 'checks': [round(c * LONG, 1) for c in CHECK]}, open(f'{HERE}/../sources/data/trail.json', 'w'), separators=(',', ':'))
 # The first island's trees, bushes, flowers and lamps, planted in both lands: kind: [x, z, rotation, scale]
 wild = np.random.default_rng(41)
 plants = {k: [] for k in ('birch', 'oak', 'cherry', 'bushes', 'flowers', 'poleLights', 'lanterns', 'benches')}
@@ -246,16 +369,12 @@ def grow(kind, count, box_, gap, clear, lo=1, hi=1, near=None):
         else: wx, wz = wild.uniform(box_[0], box_[2]), wild.uniform(box_[1], box_[3])
         if not (box_[0] < wx < box_[2] and box_[1] < wz < box_[3]): continue
         if at(roads, wx, wz) < clear or at(b, wx, wz) > .02 or at(g, wx, wz) < .7 or any(np.hypot(wx - q[0], wz - q[1]) < q[2] + gap for q in used): continue
-        if -156 < wz < -28 and (118 < wx < 256 and wz < -52 or -80 < wz < -60 or -124 < wz < -104): continue
+        if at(corner, wx, wz) < 2: continue
         plant(kind, wx, wz, None, wild.uniform(lo, hi), gap); done += 1
-canyon, shore = (104, -8, 282, 184), (118, -156, 275, -30)
+canyon, shore = (104, -8, 282, 184), (118, -222, 338, -30)
 around = [(-85, -208, 118, -78), (-85, 78, 104, 208), (262, -160, 332, 160), (104, 170, 240, 212), (112, -212, 262, -152)]
 grow('birch', 22, canyon, 2.2, 7); grow('oak', 16, canyon, 2.2, 7); grow('cherry', 16, canyon, 2.2, 7)
 grow('birch', 7, shore, 2, 6.5); grow('oak', 6, shore, 2, 6.5); grow('cherry', 9, shore, 2, 6.5)
-for j, (px_, pz_) in enumerate(PARKS):
-    plant('cherry' if j % 2 else 'birch', px_ - 2, pz_ - 1.5); plant('oak' if j % 2 else 'cherry', px_ + 2.2, pz_ + 1.4)
-    for dx, dz in ((3, -3), (-3.4, 2.8), (.4, -3.2)): plant('bushes', px_ + dx, pz_ + dz, None, wild.uniform(.75, 1.05))
-    plant('flowers', px_ + 1, pz_ - 1); plant('benches', px_ - .4, pz_ + 3.4, 0)
 for near in ('birch', 'oak', 'cherry'): grow('bushes', 26, canyon, .7, 6, .75, 1.09, near); grow('bushes', 9, shore, .7, 6, .75, 1.09, near)
 grow('flowers', 34, canyon, 1, 6); grow('flowers', 14, shore, 1, 6)
 for box_ in around:
@@ -273,12 +392,7 @@ for l in CITY_LINKS + LINKS:
     for j in range(len(q) - 1):
         m, d = (q[j] + q[j + 1]) / 2, q[j + 1] - q[j]; n = np.array([-d[1], d[0]]) / np.hypot(*d) * 6 * (1 if j % 2 else -1)
         if at(to_home, *m) > 0 and at(b, *(m + n)) < .1 and at(roads, *(m + n)) > 4: plant('poleLights', *(m + n), np.arctan2(-d[1], d[0]))
-for a in STREETS_X[1:4]:
-    for z_ in (-136, -92, -48):
-        for sx, sz in ((-5.2, 5.2), (5.2, -5.2)):
-            if not (z_ == -48 and sz > 0) or True: plant('poleLights', a + sx, z_ + sz, 0)
-for x_ in (150, 182, 210, 238): plant('benches', x_, -41.5, 0); plant('lanterns', x_ + 2.2, -41.5, 0)
-plant('benches', 262, -96, 1.57); plant('benches', 176, 130, .4); plant('benches', 158, 101, 2.4); plant('lanterns', 174, 128); plant('lanterns', 156, 103)
+plant('benches', 146, -41, 0); plant('lanterns', 148.5, -41); plant('benches', 176, 130, .4); plant('benches', 158, 101, 2.4); plant('lanterns', 174, 128); plant('lanterns', 156, 103)
 json.dump(plants, open(f'{HERE}/../sources/data/plants.json', 'w'), separators=(',', ':'))
 json.dump(roads_out, open(f'{HERE}/../sources/data/biomesRoads.json', 'w'), separators=(',', ':'))
 json.dump(items, open(f'{HERE}/../sources/data/biomesLayout.json', 'w'), separators=(',', ':'))
@@ -319,6 +433,15 @@ def sprites():
     for kind, px, pz, rot, sc in items:
         if kind == 'volcano': stone(px, pz, 12 * sc, (122, 100, 156), ((1, .7), (.8, .85), (.6, 1), (.42, 1.2)), 14); ball(px, pz, 3.6 * sc, (235, 96, 30))
         elif kind == 'mesa': stone(px, pz, 4 * sc, LAV, ((1, .72), (.78, .95), (.56, 1.15)))
+        elif kind == 'fir':
+            for f, v in ((1, .6), (.7, .85), (.38, 1.15)): stone(px, pz, 1.9 * sc * f, tuple(int(c * v) for c in (74, 128, 84)), ((1, 1),), 9)
+        elif kind == 'gum': cluster(px, pz, 1.9 * sc, (104, 142, 62), 5)
+        elif kind == 'crag': stone(px, pz, 1.8 * sc, LAV, sides=7)
+        elif kind == 'stone': stone(px, pz, .8 * sc, LAV, sides=6)
+        elif kind == 'pine':
+            for f, v in ((1, (120, 160, 168)), (.6, (226, 234, 246))): stone(px, pz, 1.6 * sc * f, v, ((1, 1),), 9)
+        elif kind in ('cabin',): square(px, pz, 5, 4, (214, 70, 48))
+        elif kind == 'bridge': square(px, pz, 4, 4, (168, 112, 66))
         elif kind == 'rock': stone(px, pz, 1.1 * sc, LAV, sides=6)
         elif kind in ('cactus', 'cactusSmall'): cluster(px, pz, .8 * sc, (84, 130, 52), 3)
         elif kind == 'palm':
@@ -336,10 +459,6 @@ def sprites():
     for px, pz, rot, sc in plants['birch']: cluster(px, pz, 2.5, (226, 92, 32), 7)
     for px, pz, rot, sc in plants['cherry']: cluster(px, pz, 2.5, (226, 104, 150), 7)
     for px, pz, *_ in plants['benches']: square(px, pz, 2, .7, (228, 214, 214))
-    neon = ['#ff8641', '#ff2eb4', '#5aa8ff', '#b39ae0']
-    for j, (px, pz, bw, bd, bh, *_) in enumerate(city['towers'] + city['roofs'] + city['ramps']):
-        square(px, pz, bw, bd, (112, 92, 140) if bh > 5 else (158, 136, 176), neon[j % 4], 5 if bh > 5 else 3)
-        if bh > 8: square(px, pz, bw * .6, bd * .6, (136, 114, 164), None, 2)
     x0, x1, sz_ = AIRFIELD
     square((x0 + x1) / 2, sz_, x1 - x0 + 4, 12, (84, 74, 92), None, 1)
     for j in range(9): square(x0 + 8 + j * 7, sz_, 3.4, .7, (250, 240, 226), None, 0)
@@ -368,7 +487,10 @@ def picture(name):
     core = smooth(.45, 1, gaussian_filter(lawn, 3)); full_lawn = smooth(.3, .6, lawn)
     blades = (tint((138, 128, 52)) * (1 - core[..., None]) + tint((96, 104, 42)) * core[..., None]) * (1 + patches * .07 + speckle * .075)[..., None]
     out = out * (1 - full_lawn[..., None]) + blades * full_lawn[..., None]
-    gy, gx_ = np.gradient(big(h) * PX * .8); out *= np.clip(1 - (gx_ + gy) * .3, .72, 1.16)[..., None]
+    path = big((1 - smooth(1.7, 3.2, trail + edge * .5)) * inside_foot)[..., None]; out = out * (1 - path * .8) + tint((166, 104, 70)) * path * .8
+    snow = big(smooth(43, 49, h) * smooth(3, 5, trail))[..., None]; bare = big(inside_foot * smooth(.7, 1.1, steep))[..., None]
+    out = out * (1 - bare * .7) + tint((158, 138, 188)) * bare * .7; out = out * (1 - snow) + tint((236, 234, 246)) * snow
+    gy, gx_ = np.gradient(big(h) * PX * .8); out *= np.clip(1 - (gx_ + gy) * .3, .55, 1.22)[..., None]
     out *= (1 - SHADOW * .45)[..., None]
     alpha = SPRITES[..., 3:] / 255; out = out * (1 - alpha) + SPRITES[..., :3] * alpha
     if night: out = curved(np.clip(out, 0, 255)) @ NIGHT

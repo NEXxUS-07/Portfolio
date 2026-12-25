@@ -11,7 +11,7 @@ const ICONS = {
     road: '<path d="M8 21 10.500 3M16 21 13.500 3M12 19v-3M12 12.500v-2.500M12 7V5.500"/>',
     pen: '<path d="M4 20l1-5L16 4l4 4L9 19l-5 1M13.500 6.500l4 4"/>',
     calendar: '<path d="M4 6h16v14H4zM4 10.500h16M8.500 3.500v4M15.500 3.500v4M9 15.500l2 2 4-4"/>',
-    roofs: '<path d="M3 21V11h7v10M14 21V5h7v16"/>', sea: '<path d="M3 8c3-3 6 3 9 0s6 3 9 0M3 13c3-3 6 3 9 0s6 3 9 0M3 18c3-3 6 3 9 0s6 3 9 0"/>', crown: '<path d="M3 8l4.500 4L12 5l4.500 7L21 8l-2 11H5z"/>'
+    peak: '<path d="M2 20 9.500 6l4 7 2.500-4L22 20zM9.500 6v-4l4 1.500-4 1.500"/>', sea: '<path d="M3 8c3-3 6 3 9 0s6 3 9 0M3 13c3-3 6 3 9 0s6 3 9 0M3 18c3-3 6 3 9 0s6 3 9 0"/>', crown: '<path d="M3 8l4.500 4L12 5l4.500 7L21 8l-2 11H5z"/>'
 }
 const getIcon = (name) => `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${ICONS[name]}</svg>`
 
@@ -31,9 +31,9 @@ export class Map
         { name: 'Social', respawnName: 'social', offset: { x: -0.005, y: -0.02 } },
         { name: 'Canyon race and bombs', icon: 'flame', respawnName: 'desert', offset: { x: 0.05, y: -0.015 } },
         { name: 'Oasis', respawnName: 'oasis', offset: { x: 0, y: 0 } },
-        { name: 'Tokyo', respawnName: 'city', offset: { x: 0, y: 0 } },
-        { name: 'Rooftop jumps', icon: 'roofs', respawnName: 'rooftops', offset: { x: 0, y: 0 } },
-        { name: 'Drag race', icon: 'bolt', respawnName: 'dragRace', offset: { x: 0, y: 0 } },
+        { name: 'NEXX Peak', icon: 'peak', game: 'trail', respawnName: 'peak', isNew: true, offset: { x: 0.13, y: -0.17 } },
+        { name: 'Base camp', respawnName: 'peak', offset: { x: 0, y: 0 } },
+        { name: 'Midnight drag', icon: 'bolt', game: 'drag', respawnName: 'airfield', offset: { x: 0.15, y: 0 } },
         { name: 'Airfield', respawnName: 'airfield', offset: { x: 0.03, y: 0 } },
         { name: 'Lighthouse', respawnName: 'lighthouse', offset: { x: 0, y: 0 } },
         { name: 'Project worlds', icon: 'portal', respawnName: 'worlds', offset: { x: -0.005, y: 0.02 } },
@@ -194,7 +194,7 @@ export class Map
         
         this.texture.update = () =>
         {
-            const url = this.game.dayCycles.intervalEvents.get('night').inInterval ? 'ui/map/map-night.webp?cb=7' : 'ui/map/map-day.webp?cb=7'
+            const url = this.game.dayCycles.intervalEvents.get('night').inInterval ? 'ui/map/map-night.webp?cb=8' : 'ui/map/map-day.webp?cb=8'
 
             if(url !== this.texture.previousUrl)
             {

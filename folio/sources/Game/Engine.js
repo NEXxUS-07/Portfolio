@@ -103,6 +103,8 @@ export class Engine
         const locked = 2600 + clamp(speed / gears[this.gear], 0, 1.08) * 7600
         const slipping = 1900 + this.throttle * 4600
         let target = speed < 0.6 && wanted < 0.1 ? 1900 : Math.max(locked, this.gear === 0 ? slipping : 0)
+        // The rear wheel spins in the mud
+        target += (10200 - target) * vehicle.spin * 0.55
         if(inAir)
             target = wanted > 0.1 ? 10800 : Math.max(3200, this.rpm - 2500)
         this.wobble += delta * (6 + Math.random() * 5)

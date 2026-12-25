@@ -357,15 +357,19 @@ export class VisualVehicle
         {
             const spin = physicalVehicle.forwardSpeed / WHEEL_RADIUS * delta
             bike.frontWheel.rotation.z -= spin
-            bike.rearWheel.rotation.z -= spin + (this.game.player.boosting && this.game.player.accelerating > 0 ? delta * 6 : 0)
+            bike.rearWheel.rotation.z -= spin + physicalVehicle.spin * delta * 16 + (this.game.player.boosting && this.game.player.accelerating > 0 ? delta * 6 : 0)
         }
 
         // Lean into the corner
         const speedRatio = clamp(physicalVehicle.xzSpeed / 8, 0, 1)
         const inAir = physicalVehicle.wheels.inContactCount === 0
-        const leanTarget = - this.wheels.steering / physicalVehicle.steeringAmplitude * (inAir ? 0.25 : speedRatio * 0.72)
+        const leanTarget = - this.wheels.steering / physicalVehicle.steeringAmplitude * (inAir ? 0.25 : speedRatio * 0.72) + (inAir ? 0 : clamp(physicalVehicle.slide * 0.45, - 0.22, 0.22) * physicalVehicle.ground.loose)
         bike.leanAngle += (leanTarget - bike.leanAngle) * Math.min(1, delta * 6)
         bike.lean.rotation.x = bike.leanAngle
+        // Deep mud and snow: the wheels sink in, more when they spin
+        const { slide, spin: wheelSpin, ground } = physicalVehicle
+        bike.sink = (bike.sink ?? 0) + ((inAir ? 0 : ground.deep * (0.09 + wheelSpin * 0.05)) - (bike.sink ?? 0)) * Math.min(1, delta * 3)
+        bike.lean.position.y = bike.groundY - bike.sink
 
         // The springs give way when it lands, and the whole bike with the rider goes down a bit and comes back
         const feel = this.feel ??= { fall: 0, squash: 0, speed: 0, inAir: false, burst: 0 }
@@ -405,7 +409,8 @@ export class VisualVehicle
         const rideY = RIDE_Y
         bike.fork.position.set(frontX, rideY - bike.groundY, 0)
         bike.fork.rotation.z = FORK_ANGLE
-        bike.steering.rotation.y = this.wheels.steering * lerp(0.75, 0.3, speedRatio)
+        bike.steering.rotation.y = this.wheels.steering * lerp(0.75, 0.3, speedRatio) + clamp(slide * 0.75, - 0.5, 0.5) * Math.min(1, ground.loose * 1.4)      // Against the slide
+            + Math.sin(physicalVehicle.shake * 2) * ground.loose * speedRatio * 0.05
         bike.slider.position.y = clamp((bike.frontY - rideY) / Math.cos(FORK_ANGLE), - 0.26, 0.2)
 
         this.bikeRider.update(this.game.ticker.delta, {
@@ -619,7 +624,7 @@ export class VisualVehicle
         }
 
         // Main ground track
-        this.mainGroundTrack.update(physicalVehicle.position, physicalVehicle.position.y < 1.5)
+        this.mainGroundTrack.update(physicalVehicle.position, physicalVehicle.wheels.inContactCount > 0)
 
         // Antenna
         if(this.antenna)

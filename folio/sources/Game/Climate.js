@@ -20,7 +20,11 @@ const VALUES = {
     thunder: { temperature: 15, humidity: 1, clouds: 1, wind: 0.75, rain: 0.5, snow: - 1, electricField: 0.12 },
     fair: { rain: 0, snow: - 1, electricField: 0, clouds: - 0.4 }
 }
-const FLASH = new Color('#dfe6ff')
+const LOCAL = {
+    rain: { humidity: 1, clouds: 1, wind: 0.6, rain: 0.9, snow: - 1, electricField: 0 },
+    wind: { wind: 1.4, clouds: 0.6 }
+}
+const FLASH = new Color('#dfe6ff'), SNOW = new Color('#e2e4ff')
 
 /**
  * Light rain and thunderstorms that come and go. It only sets the numbers: the wind, the grass, the rain and the sounds
@@ -90,7 +94,12 @@ export class Climate
     // Called by each value of Weather.js, after the regions
     apply(name, value)
     {
-        const { amounts } = this
+        const { amounts, local } = this
+        // Cloudburst and wind of the mountain, see World/Hazards.js
+        if(local?.rain && LOCAL.rain[name] !== undefined)
+            return lerp(value, LOCAL.rain[name], local.rain)
+        if(local?.wind && LOCAL.wind[name] !== undefined)
+            return lerp(value, LOCAL.wind[name], local.wind)
         if(!this.isLiving)
             return VALUES.fair[name] ?? value
         const { desert } = this.game.weather.biomes
@@ -114,7 +123,7 @@ export class Climate
         if(worlds?.current)
             return
         const high = plane?.isActive ? 0.35 : 1
-        const wet = Math.max(this.amounts.rain * 0.4, this.amounts.thunder * 0.9) * high
+        const wet = Math.max(this.amounts.rain * 0.4, this.amounts.thunder * 0.9, this.local?.rain ?? 0) * high
         if(wet > 0.005)
         {
             for(const { value } of [ colorA, colorB ])
@@ -123,6 +132,14 @@ export class Climate
                 value.setRGB(lerp(value.r, grey * 0.72, wet * 0.5), lerp(value.g, grey * 0.78, wet * 0.5), lerp(value.b, grey, wet * 0.5))
             }
             far.value *= 1 - wet * 0.12
+        }
+        // Blown snow
+        const { wind = 0 } = this.local ?? {}
+        if(wind > 0.01)
+        {
+            colorA.value.lerp(SNOW, wind * 0.5)
+            colorB.value.lerp(SNOW, wind * 0.5)
+            far.value *= 1 - wind * 0.3
         }
         if(this.flash > 0.01)
         {
@@ -144,7 +161,7 @@ export class Climate
     {
         const { notifications, inputs, reveal, worlds } = this.game
         this.isNews = false
-        const text = { rain: [ 'Light rain', 'Tokyo shines when it is wet' ], thunder: [ 'Thunderstorm', 'Lightning hunts you: turn away from the blue ring' ] }[this.sky]
+        const text = { rain: [ 'Light rain', 'The ground is wet and shiny' ], thunder: [ 'Thunderstorm', 'Lightning hunts you: turn away from the blue ring' ] }[this.sky]
         if(!text || reveal.step < 2 || worlds.current || !inputs.filters.has('wandering'))
             return
         notifications.show(`<div class="top"><div class="title">${text[0]}</div></div><div class="bottom"><div class="description">${text[1]}</div></div>`, 'achievement', 3, null, 'climate')
@@ -198,7 +215,7 @@ export class Climate
         const room = location.hash.match(/join=([1-9]\d{4})(?!\d)/)?.[1]
         if(!room)
             return
-        const game = location.hash.match(/play=(moto|crown|drag)\b/)?.[1]
+        const game = location.hash.match(/play=(moto|crown|drag|trail)\b/)?.[1]
         // Reloading doesn't ask again
         history.replaceState(null, '', location.pathname + location.search)
         const { Party } = await import('./Party/Party.js')
@@ -219,7 +236,7 @@ export class Climate
         if(this.isNews)
             this.tell()
         this.flash = Math.max(0, this.flash - ticker.delta * 2.4)
-        if(world.cityGate?.wetness)
-            world.cityGate.wetness.value = Math.max(this.amounts.rain * 0.6, this.amounts.thunder)
+        if(world.neonKit?.wetness)
+            world.neonKit.wetness.value = Math.max(this.amounts.rain * 0.6, this.amounts.thunder)
     }
 }

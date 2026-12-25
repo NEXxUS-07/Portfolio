@@ -1,10 +1,10 @@
 import { Game } from './Game.js'
 
-const TEXTURE = 'ui/map/map-day.webp?cb=7'
+const TEXTURE = 'ui/map/map-day.webp?cb=8'
 const THEMES = {
     home: { title: 'Home', accent: '#ffb98f' },
     desert: { title: 'Fire canyon', accent: '#ff7a3c' },
-    city: { title: 'Tokyo', accent: '#25e6ff' }
+    peak: { title: 'NEXX Peak', accent: '#b9d8ff' }
 }
 
 /**
@@ -77,7 +77,7 @@ export class MiniMap
     setPlace(player)
     {
         const biome = this.game.terrain.getBiome(player.x, player.z)
-        const name = biome.city > 0.5 ? 'city' : biome.desert > 0.5 ? 'desert' : 'home'
+        const name = biome.peak > 0.5 ? 'peak' : biome.desert > 0.5 ? 'desert' : 'home'
         if(this.theme !== name)
         {
             this.theme = name
@@ -242,6 +242,20 @@ export class MiniMap
         for(const { group, position, tint } of Object.values(this.game.world.ghosts?.riders ?? {}))
             if(group.visible)
                 dot(position.x, position.z, 4, tint, true)
+
+        // The trail, its riders and the next flag
+        const { trail } = this.game.world
+        if(trail?.run)
+        {
+            context.beginPath()
+            for(let i = Math.max(0, trail.index - 14); i < Math.min(trail.points.length, trail.index + 30); i++)
+                context.lineTo(...place(trail.points[i][0], trail.points[i][1]))
+            context.lineWidth = 3 * unit
+            context.strokeStyle = '#ffd84ac0'
+            context.stroke()
+            for(const { rider } of trail.run.bots)
+                dot(rider.mesh.position.x, rider.mesh.position.z, 4.5, rider.color, true)
+        }
 
         // Mission
         const goal = this.game.party?.race?.target ? this.game.party.race.target : this.game.story?.isActive ? this.game.story.target : this.game.missions?.target

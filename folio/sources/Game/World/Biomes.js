@@ -137,7 +137,7 @@ export class Biomes
             const quaternion = new THREE.Quaternion().setFromAxisAngle(up, item.rotation)
 
             // Pads and tiles follow the slope
-            if(prop.flat || type === 'ramp' || type === 'skiJump' || prop.arena === 'spikes' || prop.arena === 'mine')
+            if(prop.flat || prop.follows || type === 'ramp' || type === 'skiJump' || prop.arena === 'spikes' || prop.arena === 'mine')
             {
                 const h = (x, z) => this.game.terrain.getHeight(item.x + x, item.z + z)
                 const normal = new THREE.Vector3(h(- 1, 0) - h(1, 0), 2, h(0, - 1) - h(0, 1)).normalize()
@@ -563,8 +563,8 @@ export class Biomes
 
         // Say hello on arrival
         const biome = this.game.terrain.getBiome(player.x, player.z)
-        const name = biome.city > 0.5 ? 'Tokyo' : biome.desert > 0.5 ? 'Fire canyon' : null
-        if(name && name !== this.lastBiome && this.game.reveal.step === 2)
+        const name = biome.peak > 0.5 ? 'NEXX Peak' : biome.desert > 0.5 ? 'Fire canyon' : null
+        if(name && name !== this.lastBiome && !this.game.world.trail?.run && this.game.reveal.step === 2)
             this.notify(name, `biome${name}`)
         this.lastBiome = name
     }

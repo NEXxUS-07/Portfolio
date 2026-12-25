@@ -27,7 +27,7 @@ const getRandom = (seed) => () =>
 }
 
 /**
- * Tokyo drag race: 360 metres straight ahead, with one button. Start at green, then change gear in the green of the bar.
+ * Midnight drag race: 360 metres straight ahead, with one button. Start at green, then change gear in the green of the bar.
  * Everybody runs on their own clock from the same start, and tells the others only the time at the line, so a slow
  * connection never costs a win. One of the players is the referee, as in Crown.js, and says when a round begins and ends.
  */

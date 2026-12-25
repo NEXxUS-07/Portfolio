@@ -19,16 +19,16 @@ export const BIG_SHOPS = [ 'konbini', 'game', 'drug', 'books', 'cafe', 'flowers'
 const toUV = ([ x, y, w, h ]) => [ (x + 1) / 2048, 1 - (y + h - 1) / 2048, (w - 2) / 2048, (h - 2) / 2048 ]
 
 /**
- * Pieces of Tokyo, for the city and the drag race: signs, shops, roofs, gates, towers and cars.
+ * Pieces of the night city, for the drag race and the motocross: signs, shops, roofs, gates, towers and cars.
  * "Base" is Kit.js or something made from it.
  */
-export const Tokyo = (Base) => class extends Base
+export const NightCity = (Base) => class extends Base
 {
     // The picture is shared: the first place that needs it loads it
     async loadSigns()
     {
         const { gate } = this
-        const map = await (gate.pictures ??= new THREE.TextureLoader().loadAsync('city/signs.webp').catch((error) =>
+        const map = await (gate.pictures ??= new THREE.TextureLoader().loadAsync('city/signs.webp?cb=2').catch((error) =>
         {
             gate.pictures = null
             throw error
@@ -173,8 +173,8 @@ export const Tokyo = (Base) => class extends Base
         }
     }
 
-    // Tokyo Tower: red and white, with two decks
-    addTokyoTower(x, z, ground, scale = 1)
+    // The tower: red and white, with two decks
+    addRedTower(x, z, ground, scale = 1)
     {
         const width = (y) => (0.5 + 5.2 * Math.pow(1 - y / 52, 2.6)) * scale
         const levels = [ 0, 5, 10, 14.5, 19, 23.5, 28, 33, 38, 44 ]

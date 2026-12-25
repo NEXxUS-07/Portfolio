@@ -1,4 +1,4 @@
-"""Signs and shops of Tokyo in one picture: world/city/signs.webp
+"""Signs and shops of the night city in one picture: world/city/signs.webp
 
     python3 folio/scripts/signs.py DelaGothicOne-Regular.ttf ReggaeOne-Regular.ttf
 
@@ -24,7 +24,7 @@ def fit(text, path, w, h, size):
 def centred(text, path, x, y, w, h, colour, size=200):
     f, b = fit(text, path, w, h, size); d.text((x + (w - b[2] + b[0]) / 2 - b[0], y + (h - b[3] + b[1]) / 2 - b[1]), text, font=f, fill=colour)
 
-tall = [('ラーメン', RED, WHITE), ('居酒屋', INK, GOLD), ('カラオケ', PINK, WHITE), ('寿司', WHITE, RED), ('電気街', BLUE, WHITE), ('焼肉', GOLD, INK), ('秋葉原', INK, PINK), ('東京', RED, GOLD),
+tall = [('ラーメン', RED, WHITE), ('居酒屋', INK, GOLD), ('カラオケ', PINK, WHITE), ('寿司', WHITE, RED), ('電気街', BLUE, WHITE), ('焼肉', GOLD, INK), ('秋葉原', INK, PINK), ('夜市', RED, GOLD),
         ('ゲーム', VIOLET, WHITE), ('薬局', WHITE, '#12935a'), ('喫茶', INK, '#5fd0ff'), ('牛丼', '#ff7a1c', WHITE), ('渋谷', PINK, INK), ('新宿', RED, WHITE), ('麻雀', '#12935a', WHITE), ('祭', RED, WHITE)]
 for i, (word, back, ink) in enumerate(tall):
     x, y = i % 8 * 128, i // 8 * 512; panel(x, y, 128, 512, back, ink); each = min(140, 452 / len(word))
@@ -33,7 +33,7 @@ for i, (word, back, ink) in enumerate(tall):
         if letter == 'ー':       # Stands up in vertical writing
             d.rounded_rectangle((x + 57, cy + each * .12, x + 71, cy + each * .88), 6, fill=ink)
         else: centred(letter, DELA, x + 18, cy + 4, 92, each - 8, ink)
-wide = [('NEXXUS29', INK, PINK), ('PYTHON パイソン', BLUE, WHITE), ('REACT リアクト', INK, '#5fd0ff'), ('PYTORCH AI', '#ff5a1c', WHITE), ('CYBER 警備', INK, '#53f0a0'), ('HIRE ME 採用', RED, WHITE), ('東京 TOKYO', INK, GOLD), ('KAUSHIK DB', PINK, WHITE)]
+wide = [('NEXXUS29', INK, PINK), ('PYTHON パイソン', BLUE, WHITE), ('REACT リアクト', INK, '#5fd0ff'), ('PYTORCH AI', '#ff5a1c', WHITE), ('CYBER 警備', INK, '#53f0a0'), ('HIRE ME 採用', RED, WHITE), ('夜 NIGHT CITY', INK, GOLD), ('KAUSHIK DB', PINK, WHITE)]
 for i, (word, back, ink) in enumerate(wide):
     x, y = 1024 + i % 2 * 512, i // 2 * 128; panel(x, y, 512, 128, back, ink); centred(word, DELA, x + 28, y + 22, 456, 84, ink)
 
@@ -143,7 +143,7 @@ for j, (base, c) in enumerate(((300, '#2f7fd0'), (360, '#1c5aa8'), (420, '#163f8
 q.polygon([(0, 420), (0, 190), (60, 110), (150, 84), (226, 120), (250, 176), (214, 160), (190, 178), (160, 170), (150, 204), (128, 250), (150, 330), (210, 420)], fill='#1c5aa8')
 for x, y, s in ((226, 128, 22), (250, 160, 18), (206, 160, 20), (176, 170, 18), (150, 92, 20), (190, 102, 20), (110, 92, 18), (152, 194, 15), (74, 108, 17), (262, 190, 11), (276, 214, 8), (244, 208, 9)): q.ellipse((x - s, y - s, x + s, y + s), fill=WHITE)
 for k in range(3): q.arc((-120 + k * 26, 130 + k * 24, 210 - k * 14, 470), 210, 330, fill='#7fc4ff', width=7)
-im.paste(layer, (1024, 1024)); centred('東京', DELA, 1024 + 260, 1024 + 400, 230, 96, WHITE)
+im.paste(layer, (1024, 1024)); centred('夜市', DELA, 1024 + 260, 1024 + 400, 230, 96, WHITE)
 layer = Image.new('RGBA', (512, 512), RED); q = ImageDraw.Draw(layer)
 for a in range(0, 360, 24): q.pieslice((-200, -200, 712, 712), a, a + 12, fill='#ff6a3a')
 q.ellipse((150, 230, 362, 520), fill=WHITE); q.ellipse((146, 110, 366, 300), fill=WHITE)

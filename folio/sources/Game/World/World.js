@@ -38,7 +38,8 @@ import { Arena } from './Arena.js'
 import { Effects } from './Effects.js'
 import { Ghosts } from './Ghosts.js'
 import { Biomes } from './Biomes.js'
-import { CityGate } from './CityGate.js'
+import { Trail } from './Trail.js'
+import { NeonKit } from './NeonKit.js'
 import { plant } from './Plants.js'
 import { breathe } from '../utilities/breathe.js'
 
@@ -137,9 +138,11 @@ export class World
         }
         catch(error) {}
         await breathe()
-        this.cityGate = new CityGate()
+        this.neonKit = new NeonKit()
         await breathe()
         this.arena = new Arena()
+        await breathe()
+        this.trail = new Trail()
         await breathe()
         this.effects = new Effects()
         await breathe()

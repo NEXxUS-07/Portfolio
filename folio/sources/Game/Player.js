@@ -469,12 +469,13 @@ export class Player
                 callback()
 
             // Find respawn
-            let respawn = respawnName ? this.game.respawns.getByName(respawnName) : this.game.respawns.getClosest(this.position)
+            const { trail } = this.game.world
+            if(respawnName)
+                trail?.stop()
+            let respawn = trail?.run ? trail.getRespawn() : respawnName ? this.game.respawns.getByName(respawnName) : this.game.respawns.getClosest(this.position)
 
-            this.game.worlds?.onRespawn(respawn)
-
-            // The city may still have to load
-            await this.game.world.cityGate?.prepare(respawn.position)
+            if(!trail?.run)
+                this.game.worlds?.onRespawn(respawn)
 
             // Update physical vehicle
             this.game.physicalVehicle.moveTo(
@@ -626,11 +627,12 @@ export class Player
         }
         else if(stick.isUsable)
         {
-            if(stick.active || stick.boost)
-                this.accelerating = stick.boost ? 1 : stick.throttle
+            const isGas = stick.boost || stick.hasPedal && stick.pedal
+            if(stick.active || isGas)
+                this.accelerating = isGas ? 1 : stick.hasPedal ? Math.min(0, stick.throttle) : stick.throttle
             if(stick.active)
                 this.steering = stick.steering
-            this.isBacking = stick.active && !stick.boost && stick.throttle < 0
+            this.isBacking = stick.active && !isGas && stick.throttle < 0
             if(stick.boost)
                 this.boosting = 1
             if(stick.brake)

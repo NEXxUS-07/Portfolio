@@ -27,14 +27,13 @@ const PLACES = [
     [ 'Circuit', 'circuit', 'Three laps against the clock' ],
     [ 'Bowling', 'bowling', 'Knock the pins down with the bike' ],
     [ 'Bomb Drop', 'timeMachine', 'Bombs away' ],
-    [ 'Tokyo', 'city', 'Shibuya crossing, green trains and drifting cars', [ 196, - 92 ] ],
-    [ 'Rooftops', 'rooftops', 'Jump from roof to roof through the rings' ],
+    [ 'NEXX Peak', 'peak', 'Two kilometres of trail to the snow', [ 212, - 124 ] ],
     [ 'Fire canyon', 'desert', 'Races, traps and a volcano', [ 190, 52 ] ],
     [ 'Oasis', 'oasis', 'The quiet side of the canyon' ],
     [ 'Lighthouse', 'lighthouse', 'The NEXXUS light in the middle of the island', [ LIGHTHOUSE.x, LIGHTHOUSE.z ] ]
 ]
 // Names on the whole map, with some room between them
-const WHOLE = { landing: [ 46, 74 ], projects: [ 44, 14 ], circuit: [ - 60, 4 ], timeMachine: [ - 34, - 84 ], city: [ 196, - 92 ], desert: [ 176, 88 ], oasis: [ 166, 138 ], airfield: [ 226, - 10 ], lighthouse: [ 160, 35 ] }
+const WHOLE = { landing: [ 46, 74 ], projects: [ 44, 14 ], circuit: [ - 60, 4 ], timeMachine: [ - 34, - 84 ], peak: [ 212, - 124 ], desert: [ 176, 88 ], oasis: [ 166, 138 ], airfield: [ 226, - 10 ], lighthouse: [ 160, 35 ] }
 const WHEELS = 1.3           // From the ground to the middle of the plane
 
 /**
@@ -689,16 +688,16 @@ export class Plane
             this.along = null
 
         // Never too low, too high or too far
-        const biome = terrain.getBiome(position.x, position.z)
-        const floor = Math.max(0, terrain.getHeight(position.x, position.z)) + lerp(9, 27, biome.city * (position.z < - 40 ? 1 : 0))
+        // Mountains ahead count too
+        const floor = Math.max(0, ...[ 0, 14, 28, 42, 60 ].map(ahead => terrain.getHeight(position.x + Math.cos(this.yaw) * ahead, position.z - Math.sin(this.yaw) * ahead) - ahead * 0.12)) + 9
         // Over the lamp of the lighthouse
         const tower = Math.hypot(position.x - LIGHTHOUSE.x, position.z - LIGHTHOUSE.z)
         if(tower < 30 && position.y < 28 && this.isActive)
             wanted.y = 1
         if(position.y < floor + 6 && this.isActive)
             wanted.y = Math.max(wanted.y, (floor + 6 - position.y) / 6)
-        if(position.y > 62)
-            wanted.y = Math.min(wanted.y, (62 - position.y) / 8)
+        if(position.y > 95)
+            wanted.y = Math.min(wanted.y, (95 - position.y) / 8)
         const away = Math.hypot(position.x - terrain.center.x, position.z - terrain.center.z)
         if(away > 205 && this.phase === 'air')
         {
@@ -769,12 +768,8 @@ export class Plane
         this.propeller.rotation.x += delta * 26 * this.power
         this.clouds.visible = this.whole < 0.3
 
-        // Day everywhere, night over the city
         if(this.isActive)
-        {
-            this.night = (this.night ?? 0) + (biome.city * clamp((- position.z - 20) / 30, 0, 1) * (1 - this.whole) - (this.night ?? 0)) * (1 - Math.exp(- delta * 1.2))
-            dayCycles.override.progress = lerp(0.07, 0.5, this.night)
-        }
+            dayCycles.override.progress = 0.07
         this.updateTrails()
         this.updateHud()
     }

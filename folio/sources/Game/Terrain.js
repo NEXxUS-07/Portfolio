@@ -44,8 +44,8 @@ export class Terrain
 
         for(let i = 0; i < count; i++)
         {
-            const hill = source[i] / 10000
-            this.heights[i] = hill - source[count + i] / 10000 * 1.5
+            const hill = source[i] / 1000
+            this.heights[i] = hill - source[count + i] / 1000 * 1.5
             hills[i] = THREE.DataUtils.toHalfFloat(hill)
         }
 
@@ -74,7 +74,7 @@ export class Terrain
     getBiome(x, z)
     {
         const east = smoothstep(x, 92, 106), north = smoothstep(- z, 14, 28)
-        return { desert: east * (1 - north), city: east * north }
+        return { desert: east * (1 - north), peak: east * north }
     }
 
     setGradient()
@@ -149,6 +149,7 @@ export class Terrain
                 position.sub(- this.game.tracks.halfSize).sub(this.tracksDelta).div(this.game.tracks.size)
             )
             data.g.mulAssign(groundDataColor.r.oneMinus())
+            data.a.assign(groundDataColor.r)        // For the marks on bare ground, see World/Floor.js
 
             return data
         })
@@ -167,7 +168,7 @@ export class Terrain
             return vec3(x, shift * 2, z).normalize()
         })
 
-        // How much of the canyon and the city
+        // How much of the canyon and the peak
         this.biomeNode = Fn(([position]) =>
         {
             const wobble = texture(this.game.noises.perlin, position.mul(0.03)).r.sub(0.5).mul(6)

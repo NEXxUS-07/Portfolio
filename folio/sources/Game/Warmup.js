@@ -156,7 +156,7 @@ export class Warmup
             this.waiting.add(mesh)
     }
 
-    // The rest of the island and Tokyo, while the visitor looks at the start. The ride waits for it: anything prepared
+    // The rest of the island, while the visitor looks at the start. The ride waits for it: anything prepared
     // during the ride costs images
     async continue()
     {
@@ -172,7 +172,6 @@ export class Warmup
         }
 
         this.progress = 0
-        await world.cityGate?.prepareAll()
         const lists = this.far
         const meshes = lists.map(list => list[0])
         shaders.late.clear()
@@ -187,7 +186,7 @@ export class Warmup
         this.tellReady()
     }
 
-    // Built after the start, like Tokyo
+    // Built after the start
     add(group)
     {
         if(!this.far || this.isReady || this.progress > 0)

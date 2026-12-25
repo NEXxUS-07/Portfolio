@@ -25,6 +25,7 @@ export class Stick
         this.boost = false
         this.brake = false
         this.gas = this.left = this.right = false      // Only with the buttons
+        this.pedal = false              // Only on the mountain
         this.origin = { x: 0, y: 0 }
 
         this.element = this.game.domElement.querySelector('.js-stick')
@@ -47,6 +48,12 @@ export class Stick
     {
         const { inputs, view } = this.game
         return inputs.mode === Inputs.MODE_TOUCH && !!view?.chase?.active && (inputs.filters.has('wandering') || inputs.filters.has('racing'))
+    }
+
+    // On the mountain the accelerator is a button, and the slider only turns and goes back
+    get hasPedal()
+    {
+        return !!this.game.world?.trail?.run && !this.game.controls.isButtons
     }
 
     setTouches()
@@ -162,6 +169,8 @@ export class Stick
             if(item in this)
                 this[item] = isHeld
             this.held[item].classList.toggle('is-held', isHeld)
+            if(isHeld)
+                this.held[item].classList.remove('is-new')
         }
     }
 

@@ -15,6 +15,7 @@ const KINDS = {
     snow: { from: [ 0.95, 1, 1.05 ], to: [ 0.75, 0.88, 1.05 ], life: [ 0.35, 0.7 ], size: [ 0.1, 0.24 ], gravity: - 9, drag: 1 },
     splash: { from: [ 1.1, 1.15, 1.2 ], to: [ 0.45, 0.8, 1.05 ], life: [ 0.35, 0.75 ], size: [ 0.07, 0.17 ], gravity: - 13, drag: 0.8 },
     dust: { from: [ 0.95, 0.42, 0.2 ], to: [ 0.7, 0.27, 0.14 ], life: [ 0.35, 0.75 ], size: [ 0.14, 0.34 ], gravity: - 1, drag: 2, grows: true },
+    mud: { from: [ 0.4, 0.17, 0.085 ], to: [ 0.27, 0.11, 0.06 ], life: [ 0.45, 0.95 ], size: [ 0.07, 0.21 ], gravity: - 12, drag: 0.7 },
     earth: { from: [ 1, 0.5, 0.24 ], to: [ 0.78, 0.36, 0.2 ], life: [ 0.35, 0.8 ], size: [ 0.08, 0.2 ], gravity: - 9, drag: 1.2 }
 }
 
@@ -213,7 +214,7 @@ export class Effects
             this.burst('dust', { x: position.x, y: position.y - 0.9, z: position.z }, Math.min(16, 5 + this.fall * 9), 5, 1.6, 0.9)
         if(!isFlying)
             this.fall = 0
-        if(isFlying || speed < 3)
+        if(isFlying || speed < 3 && vehicle.spin < 0.2)
             return
         if(this.burn > 0)
             for(const side of [ - 0.25, 0.25 ])
@@ -222,6 +223,24 @@ export class Effects
                 this.emit('boost', x, position.y - 0.45, z, 0, random(1, 3), 0, 0.6)
             }
         // Clods of earth from the rear wheel in turns, when braking and when pulling away
+        // Roost: the spinning wheel throws the ground in a high arc behind it, away from the turn
+        const { spin, slide, ground } = vehicle
+        const thrown = Math.min(1, spin * 1.1 + Math.abs(slide) * ground.loose * 0.9)
+        if(thrown > 0.12)
+        {
+            const kind = this.getRoost()
+            for(let i = 0; i < 1 + thrown * 3; i++)
+            {
+                const [ x, z ] = back(1, random(- 0.14, 0.14))
+                const push = random(3, 9) * thrown, aside = slide * 7 + random(- 1.3, 1.3)
+                this.emit(kind, x, position.y - 0.6, z, - forward.x * push - forward.z * aside, random(2.5, 7.5) * (0.4 + thrown * 0.6), - forward.z * push + forward.x * aside, random(0.7, 1.25))
+            }
+            // Both wheels plough through
+            if(ground.deep > 0.4 && speed > 3)
+                for(const side of [ - 1, 1 ])
+                    this.emit(kind, position.x + forward.x * 0.9, position.y - 0.6, position.z + forward.z * 0.9, forward.x * speed * 0.3 - forward.z * side * random(1.5, 3.5), random(1.5, 3.5), forward.z * speed * 0.3 + forward.x * side * random(1.5, 3.5), 0.8)
+            return
+        }
         const isDigging = Math.abs(player.steering ?? 0) > 0.35 || player.braking > 0 || isPushing && speed < 7
         if(isDigging && position.y > 0 && speed > 3.5)
         {
@@ -237,25 +256,34 @@ export class Effects
         }
     }
 
+    getRoost()
+    {
+        const { trail } = this.game.world
+        if(!(trail?.aside < 4.6))
+            return 'earth'
+        return { mud: 'mud', snow: 'snow', ice: 'snow', water: 'splash' }[trail.kind] ?? 'earth'
+    }
+
     updateAir(delta)
     {
         const { air, game } = this
         const biome = game.terrain.getBiome(game.view.place.x, game.view.place.z)
-        const wanted = biome.desert + biome.city * 0.6
+        const wanted = biome.desert + biome.peak * 0.45
         air.land = biome.desert > 0.5 ? 'desert' : null
         const { worlds } = game
         air.strength += ((worlds?.current ? 0 : wanted * 0.22) - air.strength) * Math.min(1, delta * 1.5)
-        air.amount.value = air.strength
-        air.mesh.visible = air.strength > 0.01
+        const { wind: blown = 0 } = game.climate?.local ?? {}
+        air.amount.value = Math.max(air.strength, blown * 0.75)
+        air.mesh.visible = air.amount.value > 0.01
         if(!air.mesh.visible)
             return
         const wind = game.weather.wind.value
-        air.color.value.setRGB(3 - biome.city * 1.1, 0.9, 0.15 + biome.city * 1.2)       // Embers in the canyon, cherry petals in the city
-        air.scale.value = 0.045 + biome.city * 0.035
+        air.color.value.setRGB(3 - biome.peak * 1.4, 0.9 + biome.peak * 0.75, 0.15 + biome.peak * 1.75)       // Embers in the canyon, snowflakes on the mountain
+        air.scale.value = 0.045 + biome.peak * 0.03
         air.time.value += delta
-        air.travel.value.x += delta * (1 + wind * 3)
+        air.travel.value.x += delta * (1 + wind * 3 + blown * 16)
         air.travel.value.y += delta * 1.5
-        air.travel.value.z += delta * (0.5 + wind * 2)
+        air.travel.value.z += delta * (0.5 + wind * 2 + blown * 7)
 
         const { camera, optimalArea, chase, focusPoint } = game.view
         const k = chase.amount * 0.55

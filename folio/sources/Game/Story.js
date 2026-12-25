@@ -18,9 +18,9 @@ const CHAPTERS = [
         help: 'power cores', getPoints: () => [ 0.08, 0.22, 0.38, 0.55, 0.72 ].map(k => roads.desert[Math.floor(k * roads.desert.length)])
     },
     {
-        name: 'Neon relays', place: 'city', seconds: 0,
-        intro: 'Now the city needs its lights. Ride through the five relays between the towers.',
-        help: 'relays', getPoints: () => [ [ 168, - 48 ], [ 140, - 92 ], [ 196, - 92 ], [ 196, - 136 ], [ 252, - 92 ] ]
+        name: 'Peak beacons', place: 'peak', seconds: 0,
+        intro: 'Now the mountain needs its beacons. Climb NEXX Peak and light five of them along the trail.',
+        help: 'beacons', getPoints: (game) => [ 60, 150, 240, 330, 420 ].map(metres => { const { x, z } = game.world.trail.getPlace(metres); return [ x, z ] })
     },
     {
         name: 'Catch the signal', place: 'circuit', seconds: 100, isOrdered: true,
@@ -34,7 +34,7 @@ const CHAPTERS = [
     },
     {
         name: 'GLITCH', world: 'rooftop',
-        intro: 'There it is, behind the highest roof of the city. Bring energy cells to the cannons and switch it off.'
+        intro: 'There it is, on the highest roof of its own city. Bring energy cells to the cannons and switch it off.'
     }
 ]
 
@@ -89,7 +89,7 @@ export class Story
     // Lights to ride or fly through. Their material has been ready since the start
     setMarks()
     {
-        const { neon } = this.game.world.cityGate.materials
+        const { neon } = this.game.world.neonKit.materials
         const make = (pieces) =>
         {
             const mesh = new THREE.Mesh(mergeGeometries(pieces.map(([ geometry, colour ]) =>

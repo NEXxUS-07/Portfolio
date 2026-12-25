@@ -27,7 +27,7 @@ def line(n, width=1):
 
 # Hills: the height along the track, softened, in the middle and slowly back to the hills beside it
 R = 321
-grids = np.fromfile(f'{WORLD}/terrain/heights.bin', '<u2').astype(float) / 10000
+grids = np.fromfile(f'{WORLD}/terrain/heights.bin', '<u2').astype(float) / 1000
 hill, water = grids[:R * R].reshape(R, R), grids[R * R:].reshape(R, R)
 cell = SIZE / (R - 1)
 at = lambda a, x, z: a[np.clip(np.round((z - NORTH) / cell).astype(int), 0, R - 1), np.clip(np.round((x - WEST) / cell).astype(int), 0, R - 1)]
@@ -37,7 +37,7 @@ near = np.hypot(gx[..., None] - track[None, None, :, 0], gz[..., None] - track[N
 closest, away = near.argmin(-1), near.min(-1)
 part = 1 - smooth(4.5, 13, away)
 hill = hill * (1 - part) + level[closest] * part
-np.concatenate([hill.ravel(), water.ravel()]).__mul__(10000).round().astype('<u2').tofile(f'{WORLD}/terrain/heights.bin')
+np.concatenate([hill.ravel(), water.ravel()]).__mul__(1000).round().astype('<u2').tofile(f'{WORLD}/terrain/heights.bin')
 # Over the sea the track stays at the height of the beach
 points = [[round(float(x), 2), round(float(z), 2), round(float(max(0, y)), 3), round(float(w), 2)] for (x, z), y, w in zip(track, level, at(water, track[:, 0], track[:, 1]))]
 json.dump(points, open(DATA, 'w'), separators=(',', ':'))

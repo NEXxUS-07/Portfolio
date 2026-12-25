@@ -1,0 +1,813 @@
+// NEXX Peak: small see-through panels. Time and way above, dials at the left, gear and winch at the right
+glass()
+    border-radius 14px
+    background #1d1721b8
+    box-shadow inset 0 0 0 1px #ffffff1f
+
+.trail
+    --line #ffffff38
+    display none
+    position absolute
+    inset 0
+    pointer-events none
+    color #ffffff
+    font-family "Nunito", sans-serif
+    font-size 11px
+    font-weight 800
+    line-height 1.1
+    font-variant-numeric tabular-nums
+    user-select none
+    -webkit-user-select none
+
+    &.is-visible
+        display block
+
+    html.input-filter-menu &,
+    html.input-filter-modal &
+        opacity 0
+
+    small
+        display block
+        color #ffffffa6
+        font-size 9px
+        font-weight 700
+
+    b
+        font-weight 900
+
+    // Time of the day, time of the ride, place and what is left
+    .top
+        position absolute
+        top calc(12px + env(safe-area-inset-top))
+        left 50%
+        transform translateX(-50%)
+
+    .way
+        box-sizing border-box
+        width 270px
+        padding 7px 14px 9px
+        glass()
+        border-radius 18px
+
+    .row
+        display flex
+        align-items center
+        justify-content space-between
+        gap 8px
+        white-space nowrap
+
+        > b
+            font-size 14px
+
+    .place
+        color #ff9a4a
+
+    .day
+        display flex
+        align-items center
+        gap 5px
+
+    .arc
+        position relative
+        width 20px
+        height 10px
+        overflow hidden
+
+        &::before
+            content ''
+            position absolute
+            inset 0
+            height 20px
+            box-sizing border-box
+            border 1.5px solid var(--line)
+            border-radius 50%
+
+        i
+            position absolute
+            inset 0
+            height 20px
+
+            &::before
+                content ''
+                position absolute
+                left 7px
+                top -1px
+                width 6px
+                height 6px
+                border-radius 50%
+                background #ffd84a
+
+            &.is-night::before
+                background #a9b8ff
+
+    .line
+        position relative
+        height 3px
+        margin-top 6px
+        border-radius 2px
+        background var(--line)
+
+        .fill
+            position absolute
+            left 0
+            top 0
+            bottom 0
+            border-radius 2px
+            background #ff7a2c
+
+        .marks i
+            position absolute
+            top 0
+            width 3px
+            height 3px
+            margin-left -1px
+            border-radius 50%
+            background #ffffff8c
+
+            &.is-done
+                background #1d1721
+
+        .dots i
+            position absolute
+            top -2px
+            width 7px
+            height 7px
+            margin-left -3px
+            border-radius 50%
+
+    .strip
+        position relative
+        width 150px
+        height 14px
+        margin 3px auto 0
+        overflow hidden
+        -webkit-mask-image linear-gradient(90deg, transparent, #000 35%, #000 65%, transparent)
+        mask-image linear-gradient(90deg, transparent, #000 35%, #000 65%, transparent)
+
+        > div
+            display flex
+            position absolute
+            left 50%
+
+        b
+            width 26px
+            flex none
+            text-align center
+            font-size 9px
+            line-height 14px
+            text-shadow 0 1px 2px #1d1721
+
+    .close
+        display flex
+        align-items center
+        justify-content center
+        position absolute
+        right calc(100% + 6px)
+        top 5px
+        width 30px
+        height 30px
+        glass()
+        border-radius 50%
+        color #ffffff
+        pointer-events auto
+        cursor pointer
+
+        // Easier to hit than it looks
+        &::before
+            content ''
+            position absolute
+            inset -7px
+
+        svg
+            width 14px
+            height 14px
+
+
+    // What the mountain does, and what a dodge is worth
+    .warn
+        position absolute
+        top calc(78px + env(safe-area-inset-top))
+        left 50%
+        padding 7px 16px 8px
+        border-radius 17px
+        background #d8331f
+        font-size 15px
+        font-weight 900
+        white-space nowrap
+        opacity 0
+        transform translateX(-50%)
+
+        &.is-visible
+            animation trail-warn 2.4s ease-out both
+
+        &[data-kind="good"]
+            background #4f9a2c
+
+        &[data-kind="rain"],
+        &[data-kind="gust"]
+            background #3f56c4
+
+        &[data-kind="fire"]
+            background #ff6a26
+
+    // Roll, pitch, wheels and tyres
+    .panel
+        position absolute
+        left calc(16px + env(safe-area-inset-left))
+        top calc(12px + env(safe-area-inset-top))
+        width 142px
+        box-sizing border-box
+        padding 8px 11px 5px
+        glass()
+
+    .dials
+        display flex
+        justify-content space-between
+
+    .dial
+        width 36px
+        text-align center
+
+    .face,
+    .axle
+        display block
+        position relative
+        width 30px
+        height 30px
+        margin 0 auto 2px
+
+    .face
+        box-sizing border-box
+        overflow hidden
+        border 1.5px solid #ffffff73
+        border-radius 50%
+        background linear-gradient(transparent 50%, #ffffff1f 50%)
+
+        &.is-danger
+            border-color #ff4d3a
+            background linear-gradient(#ff4d3a40 50%, #ff4d3a80 50%)
+
+        svg
+            position absolute
+            inset 3px
+            width 21px
+            height 21px
+
+    .axle
+        &::before
+            content ''
+            position absolute
+            left 7px
+            right 7px
+            top 14px
+            height 2px
+            background var(--line)
+
+        i
+            position absolute
+            left 0
+            top 9px
+            width 11px
+            height 11px
+            box-sizing border-box
+            border 2.5px solid var(--line)
+            border-radius 50%
+
+            &:last-child
+                left auto
+                right 0
+
+            &.is-down
+                border-color #8fe35a
+
+    .names
+        display flex
+        align-items center
+        justify-content space-between
+        gap 4px
+        margin-top 6px
+        font-size 10px
+        white-space nowrap
+
+    .part
+        flex 1
+        overflow hidden
+        text-overflow ellipsis
+
+        &.is-new
+            animation trail-new 0.7s ease-out
+
+    .auto
+        position relative
+        padding 1px 6px 2px
+        border-radius 7px
+        background var(--line)
+        color #ffffff
+        font-size 9px
+        font-weight 800
+        pointer-events auto
+        cursor pointer
+
+        &.is-on
+            background #ff6a26
+
+        &::before
+            content ''
+            position absolute
+            inset -8px -8px -2px
+
+    // Mud, rock, gravel, road
+    .slider
+        position relative
+        height 22px
+        margin 0 5px
+        pointer-events auto
+        touch-action none
+        cursor pointer
+
+        &::before
+            content ''
+            position absolute
+            left -5px
+            right -5px
+            top 9px
+            height 4px
+            border-radius 2px
+            background linear-gradient(90deg, #9c5f3e 0 22%, #b7a4e0 22% 45%, #e0a05a 45% 74%, #8a86a0 74%)
+
+        i
+            position absolute
+            top 5px
+            width 12px
+            height 12px
+            margin-left -6px
+            border-radius 50%
+            background #ffffff
+
+        em
+            position absolute
+            top 6px
+            width 3px
+            height 10px
+            margin-left -1px
+            border-radius 2px
+            background #8fe35a
+
+    .gauges
+        display flex
+        align-items center
+        gap 12px
+        position absolute
+        right calc(150px + env(safe-area-inset-right))
+        bottom calc(26px + env(safe-area-inset-bottom))
+        height 40px
+        box-sizing border-box
+        padding 0 14px
+        glass()
+        text-align center
+
+        b
+            display block
+            min-width 22px
+            font-size 16px
+            line-height 17px
+
+        .gear b
+            color #ffb04a
+
+    .fuel
+        text-align left
+
+        span
+            display block
+            width 40px
+            height 5px
+            margin-top 4px
+            border-radius 3px
+            overflow hidden
+            background var(--line)
+
+        i
+            display block
+            height 100%
+            border-radius 3px
+            background #8fe35a
+
+            &.is-low
+                background #ff4d3a
+
+    .tools
+        display flex
+        gap 8px
+        position absolute
+        right calc(20px + env(safe-area-inset-right))
+        bottom calc(20px + env(safe-area-inset-bottom))
+
+        button
+            width 54px
+            height 54px
+            glass()
+            border-radius 50%
+            color #ffffff
+            font-size 11px
+            font-weight 800
+            pointer-events auto
+            touch-action none
+            cursor pointer
+            transition transform 0.12s
+            display flex
+            align-items center
+            justify-content center
+
+            svg
+                width 54%
+                height 54%
+                pointer-events none
+
+            &:active
+                transform scale(0.9)
+
+            &.is-on
+                background #ff6a26
+
+            &.is-needed
+                animation trail-needed 0.8s ease-in-out infinite
+
+    // Phones: the dials under the map, the rest between the map and the menu
+    html.is-mode-touch &
+        .panel
+            top calc(106px + env(safe-area-inset-top))
+            left calc(12px + env(safe-area-inset-left))
+            padding 7px 10px 2px
+            pointer-events none
+
+        .panel small
+            display none
+
+        .gauges
+            top calc(12px + env(safe-area-inset-top))
+            right calc(62px + env(safe-area-inset-right))
+            bottom auto
+            gap 9px
+            padding 0 11px
+
+        .tools
+            flex-direction column
+            right calc(252px + env(safe-area-inset-right))
+            bottom calc(16px + env(safe-area-inset-bottom))
+
+            button
+                width 50px
+                height 50px
+
+        @media (max-height: 350px), (max-width: 760px)
+            .top
+                left calc(192px + env(safe-area-inset-left))
+                transform none
+
+            .way
+                width 210px
+                padding 7px 11px 9px
+
+            .day
+                display none
+
+        @media (max-height: 350px)
+            .panel
+                top calc(104px + env(safe-area-inset-top))
+                padding 5px 10px 0
+
+            .face,
+            .axle
+                margin-bottom 0
+
+            .names
+                margin-top 3px
+
+            .slider
+                height 18px
+                margin-top -2px
+
+            .tools
+                right calc(204px + env(safe-area-inset-right))
+
+        @media (orientation: portrait)
+            .top
+                left calc(194px + env(safe-area-inset-left))
+
+            .way
+                max-width calc(100vw - 252px)
+                box-sizing border-box
+
+            .place
+                display none
+
+            .gauges
+                top calc(60px + env(safe-area-inset-top))
+
+            .tools
+                flex-direction row
+                right calc(20px + env(safe-area-inset-right))
+                bottom calc(20vh + 236px)
+
+@keyframes trail-needed
+    50%
+        background #ff6a26
+        transform scale(1.12)
+
+@keyframes trail-warn
+    0%
+        opacity 0
+        transform translateX(-50%) scale(0.6)
+
+    8%
+        opacity 1
+        transform translateX(-50%) scale(1.12)
+
+    14%, 80%
+        opacity 1
+        transform translateX(-50%)
+
+    100%
+        opacity 0
+        transform translateX(-50%) translateY(-8px)
+
+@keyframes trail-new
+    30%
+        color #ffb04a
+
+// What would be below it
+html.is-on-trail
+    .party-hint,
+    .js-mission,
+    .minimap .garage-button,
+    .minimap .photo-button,
+    .minimap .plane-button
+        visibility hidden
+
+html.is-on-trail.is-mode-touch
+    .map-trigger,
+    .party-trigger
+        visibility hidden
+
+    .notifications
+        top calc(84px + env(safe-area-inset-top)) !important
+
+        @media (orientation: portrait)
+            top calc(208px + env(safe-area-inset-top)) !important
+
+html.is-on-trail.is-mode-touch .minimap
+    .place,
+    .drone
+        visibility hidden
+
+    .fps
+        left calc(var(--size) + 8px)
+
+// The accelerator takes the place of the nitro, and the nitro that of the tricks
+.ride-buttons .pedal
+    display none
+    --size 116px
+    --x 0px
+    --y 0px
+    width 98px
+    left -49px
+    border-radius 30px
+    background linear-gradient(#ff8a3a, #d9371f 75%, #8f1530)
+    transform-origin 50% 100%
+
+    &::before,
+    &::after
+        border-radius 26px
+
+    svg
+        width 70%
+        height 70%
+
+    // Pressed down like a pedal
+    &.is-held
+        background linear-gradient(#ffb04a, #ff5a26)
+        color #ffffff
+        transform perspective(260px) rotateX(24deg)
+
+        &::after
+            inset 4px
+            border 2px solid #ffffff
+
+    &.is-new
+        animation trail-pedal 0.9s ease-in-out infinite
+
+html.is-on-trail
+    .ride-buttons .trick
+        display none
+
+    &:not(.has-ride-pads) .ride-buttons
+        .pedal
+            display flex
+
+        .boost
+            --size 74px
+            --x -8px
+            --y -124px
+
+@keyframes trail-pedal
+    50%
+        transform scale(1.07)
+        box-shadow 0 0 0 7px #ff8a3a66
+
+// Bike station on the summit
+.station-panel
+    .sheet
+        max-width 660px
+        padding 16px 18px
+        display grid
+        grid-template-columns 1fr 1fr
+        gap 18px
+
+        @media (orientation: portrait)
+            grid-template-columns 1fr
+            gap 12px
+
+    h2
+        font-size 34px
+        line-height 1
+        white-space nowrap
+
+    .way
+        position relative
+        height 5px
+        margin 12px 4px 13px
+        border-radius 3px
+        background #ffffff2e
+
+        i
+            display block
+            height 100%
+            border-radius 3px
+            background #ff7a2c
+
+        b
+            position absolute
+            top -1px
+            width 7px
+            height 7px
+            margin-left -3px
+            border-radius 50%
+            background #6a5f7c
+
+            &.is-on
+                background #8fe35a
+
+    ul,
+    ol
+        margin 0
+        padding 0
+        list-style none
+
+    ul
+        display grid
+        grid-template-columns repeat(3, 1fr)
+        gap 6px
+
+        li
+            padding 7px 4px
+            border-radius 10px
+            background #ffffff14
+            text-align center
+
+        strong
+            display block
+            font-size 16px
+            font-weight 900
+            font-variant-numeric tabular-nums
+
+        span
+            font-size 11px
+            font-weight 700
+            color #ffceca
+
+    .cheers
+        display flex
+        align-items center
+        justify-content center
+        gap 8px
+        width 100%
+        height 44px
+        margin-top 10px
+        border-radius 22px
+        background linear-gradient(#ffb02e, #ff6a26)
+        color #ffffff
+        font-size 17px
+        font-weight 900
+
+        svg
+            width 26px
+            height 26px
+            flex none
+
+        &:active
+            transform scale(0.97)
+
+    .book
+        display flex
+        flex-direction column
+        min-width 0
+
+    .tabs
+        display flex
+        gap 6px
+        padding-right 48px
+
+        button
+            height 32px
+            padding 0 13px
+            border-radius 16px
+            background #ffffff1f
+            color #ffffff
+            font-size 13px
+            font-weight 800
+            white-space nowrap
+
+            &[aria-selected="true"]
+                background #ff6a26
+
+    ol
+        height 138px
+        margin-top 9px
+        overflow-y auto
+        overscroll-behavior contain
+
+        li
+            display flex
+            align-items center
+            gap 8px
+            padding 4px 9px
+            border-radius 8px
+            font-size 14px
+
+            &:nth-child(odd)
+                background #ffffff0f
+
+            &.is-me
+                background #ff6a2666
+
+        strong
+            flex 1
+            overflow hidden
+            text-overflow ellipsis
+            white-space nowrap
+
+        span
+            font-size 12px
+            opacity 0.75
+
+        em
+            font-style normal
+            font-weight 800
+            font-variant-numeric tabular-nums
+
+    .note
+        margin 8px 2px 0
+        font-size 12px
+        font-weight 600
+        line-height 1.3
+
+    form
+        display flex
+        gap 6px
+        margin-top 8px
+
+        input
+            flex 1
+            min-width 0
+            height 38px
+            padding 0 14px
+            box-sizing border-box
+            border 0
+            border-radius 19px
+            background #ffffff
+            color #2b2233
+            font inherit
+            font-size 16px
+
+        button
+            height 38px
+            padding 0 18px
+            border-radius 19px
+            background #ff6a26
+            color #ffffff
+            font-weight 800
+
+// Everybody looks at the mugs
+html.is-cheering
+    .ride-slider,
+    .ride-buttons,
+    .ride-pads,
+    .minimap,
+    .menu-trigger,
+    .map-trigger,
+    .party-trigger,
+    .js-mission,
+    .notifications,
+    .touch-buttons
+        visibility hidden

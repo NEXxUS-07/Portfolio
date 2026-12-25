@@ -3,7 +3,7 @@ import { Game } from './Game.js'
 
 const KEY = 'ride-friends', NAME_KEY = 'ride-party'
 const PAUSE = 8        // Seconds between two looks, only with friends or in a room
-export const GAMES = { '': 'Just ride', moto: 'Motocross', crown: 'Crown Chase', drag: 'Drag race' }
+export const GAMES = { '': 'Just ride', moto: 'Motocross', crown: 'Crown Chase', drag: 'Drag race', trail: 'NEXX Peak' }
 
 const post = async (op, body) =>
 {

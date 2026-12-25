@@ -152,7 +152,7 @@ export class Lighthouse
 
         // Stronger in the dark
         const { place, camera } = view
-        const isDark = dayCycles.intervalEvents.get('night')?.inInterval || terrain.getBiome(place.x, place.z).city > 0.5
+        const isDark = dayCycles.intervalEvents.get('night')?.inInterval
         this.power.value += ((isDark ? 1 : 0.5) - this.power.value) * Math.min(1, delta)
         lighting.beamPower.value = this.power.value ** 2 * 1.5
 

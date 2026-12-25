@@ -149,8 +149,11 @@ export class Haptics
             return GROUNDS.train
         if(terrain.getHeight(position.x, position.z) < - 0.35)
             return GROUNDS.water
-        const { desert, city } = terrain.getBiome(position.x, position.z)
-        return city > 0.5 ? GROUNDS.street : desert > 0.5 ? GROUNDS.sand : GROUNDS.path
+        const { trail } = world
+        if(trail?.aside < 4.6)
+            return { mud: GROUNDS.water, water: GROUNDS.water, ice: GROUNDS.street, wood: GROUNDS.train }[trail.kind] ?? GROUNDS.path
+        const { desert } = terrain.getBiome(position.x, position.z)
+        return desert > 0.5 ? GROUNDS.sand : GROUNDS.path
     }
 
     update()

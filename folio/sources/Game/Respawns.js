@@ -47,8 +47,8 @@ export class Respawns
             place = worlds.back ?? this.items.get('landing').position
         const ground = terrain.getHeight(place.x, place.z)
         const isHigh = !worlds?.current && player.position.y - ground > 2
-        // On a roof, in the water, or in the city that isn't there yet: the closest starting point
-        if(isHigh || ground < - 0.4 || world.cityGate?.getDistance(place) < 5 || this.game.plane?.isActive)
+        // High up, or in the water: the closest starting point
+        if(isHigh || ground < - 0.4 || this.game.plane?.isActive)
         {
             let best = Infinity
             for(const item of this.items.values())

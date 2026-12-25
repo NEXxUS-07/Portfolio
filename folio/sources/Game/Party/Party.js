@@ -119,10 +119,11 @@ export class Party
                     <p class="error" role="alert"></p>
                     <ul class="list"></ul>
                     <div class="games">
+                        <div class="play"><div><strong>NEXX Peak</strong><span>Two kilometres of trail to the snow</span></div><button data-game="trail">Climb</button></div>
                         <div class="play"><div><strong>Endless Canyon</strong><span>Beat the list of your friends</span></div><button data-world-game="canyon">Ride</button></div>
                         <div class="play"><div><strong>Motocross Championship</strong><span>Six tracks, five rivals, one cup</span></div><button data-game="moto">Race</button></div>
                         <div class="play"><div><strong>Crown Chase</strong><span>Try it now against computer riders</span></div><button data-game="crown">Play</button></div>
-                        <div class="play"><div><strong>Tokyo drag race</strong><span>One button, 360 metres</span></div><button data-game="drag">Race</button></div>
+                        <div class="play"><div><strong>Midnight drag race</strong><span>One button, 360 metres</span></div><button data-game="drag">Race</button></div>
                     </div>
                     <p class="note">Riders in your room see your name and where you are. The devices connect directly, so another rider's device can see your internet address.</p>
                 </div>
@@ -131,9 +132,10 @@ export class Party
                     <p class="hint">Friends scan the code, or type the number.</p>
                     <ul class="list"></ul>
                     <div class="games">
+                        <div class="play"><div><strong>NEXX Peak</strong><span>First to the summit, up to 8 riders</span></div><button data-game="trail" class="is-main">Race</button></div>
                         <div class="play"><div><strong>Motocross Championship</strong><span>Six tracks against each other and the rivals</span></div><button data-game="moto" class="is-main">Race</button></div>
                         <div class="play"><div><strong>Crown Chase</strong><span>Keep the crown for 40 seconds while all hunt you</span></div><button data-game="crown" class="is-main">Play</button></div>
-                        <div class="play"><div><strong>Tokyo drag race</strong><span>Start at green, change gear at the right moment</span></div><button data-game="drag" class="is-main">Race</button></div>
+                        <div class="play"><div><strong>Midnight drag race</strong><span>Start at green, change gear at the right moment</span></div><button data-game="drag" class="is-main">Race</button></div>
                         <div class="play"><div><strong>Canyon race</strong><span>First around the fire canyon</span></div><button class="race">Race</button></div>
                     </div>
                 </div>
@@ -483,7 +485,7 @@ export class Party
     {
         const { plane, player, physicalVehicle } = this.game
         const isFlying = plane.isActive
-        return { position: isFlying ? plane.position : player.position, quaternion: physicalVehicle.quaternion, flags: isFlying ? FLYING : 0, progress: this.race?.state === 'running' ? Math.round(this.race.progress / this.race.length * 250) : this.race?.state === 'done' ? 251 : this.moto.world ? this.moto.getProgress() : 255 }
+        return { position: isFlying ? plane.position : player.position, quaternion: physicalVehicle.quaternion, flags: isFlying ? FLYING : 0, progress: this.game.world.trail?.run ? this.game.world.trail.getProgress() : this.race?.state === 'running' ? Math.round(this.race.progress / this.race.length * 250) : this.race?.state === 'done' ? 251 : this.moto.world ? this.moto.getProgress() : 255 }
     }
 
     getSlowState()
@@ -605,7 +607,6 @@ export class Party
             const { x, z } = rider.position
             if(worlds.current && !there)
                 worlds.close()
-            await world.cityGate.prepare(rider.position)
             // On the ground below, if it flies
             const place = new THREE.Vector3(x + 3, there ? 1.6 : Math.max(0, terrain.getHeight(x + 3, z + 1.5), rider.isFlying ? 0 : rider.position.y - 1) + 1.6, z + 1.5)
             physicalVehicle.moveTo(place, rider.yaw ?? 0)
@@ -672,6 +673,21 @@ export class Party
         }
         else if(message.e === 'race' && !this.race)
             this.invite(`${peer.name} starts a race`, 'Race!', () => { this.startRace(1 + [ ...this.link.peers.keys() ].indexOf(peer.id) % 3) })
+        else if(message.e === 'trail-invite' && !this.game.world.trail.run)
+        {
+            const since = performance.now(), seed = Number.isInteger(message.r) ? message.r : 1
+            this.invite(`${peer.name} climbs NEXX Peak`, 'Race!', () => { this.game.world.trail.start(1 + [ ...this.link.peers.keys() ].indexOf(peer.id) % 6, true, 9 - (performance.now() - since) / 1000, seed) })
+        }
+        else if(message.e === 'trail-done' && Number.isFinite(message.t) && message.t > 20 && message.t < 1800)
+        {
+            rider.trailTime = message.t
+            this.tell(`${peer.name} reached the summit`, `${Math.floor(message.t / 60)}:${(message.t % 60).toFixed(1).padStart(4, '0')}`, 3)
+        }
+        else if(message.e === 'cheers')
+        {
+            this.game.world.trail.station.lift()
+            this.tell(`${peer.name} says cheers`, 'On top of NEXX Peak', 3)
+        }
         else if(message.e === 'crown-invite' && this.game.worlds.current?.item.name !== 'crown')
             this.invite(`${peer.name} starts Crown Chase`, 'Play!', () => { this.enterGame('crown') })
         else if(message.e === 'crown' || message.e === 'again')
@@ -707,6 +723,8 @@ export class Party
     // "crown" or "drag": a small world, and who is in the room is asked to come
     play(name)
     {
+        if(name === 'trail')
+            return this.callClimb()
         if(this.game.worlds.current?.item.name === name || name === 'moto' && this.moto.world)
             return this.hide()
         const hasFriends = [ ...this.link.peers.values() ].some(peer => peer.isOpen)
@@ -715,6 +733,19 @@ export class Party
         this.hide()
         if(hasFriends)
             this.link.say({ e: `${name}-invite`, k: name === 'moto' ? this.moto.round : 0 })
+    }
+
+    // NEXX Peak, see World/Trail.js
+    callClimb()
+    {
+        const hasFriends = [ ...this.link.peers.values() ].some(peer => peer.isOpen)
+        const { trail } = this.game.world
+        const wait = 9, seed = Math.floor(Math.random() * 1e9)
+        if(!trail.start(0, hasFriends, wait, seed))
+            return
+        this.hide()
+        if(hasFriends)
+            this.link.say({ e: 'trail-invite', r: seed })
     }
 
     enterGame(name, isWaiting = false)
@@ -761,7 +792,7 @@ export class Party
                 return this.show()
         }
         this.hide()
-        if(![ 'moto', 'crown', 'drag' ].includes(game))
+        if(![ 'moto', 'crown', 'drag', 'trail' ].includes(game))
             return
         // The others are asked too, as soon as there is a connection
         for(let i = 0; i < 40 && this.isOn && ![ ...this.link.peers.values() ].some(peer => peer.isOpen); i++)

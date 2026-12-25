@@ -28,7 +28,7 @@ export class Radio
         day: { station: 2 },
         night: { station: 3 },
         canyon: { station: 1 },
-        city: { station: 0 },
+        peak: { station: 0 },
         flight: { station: 2, open: 0.4 },
         action: { station: 4, open: 0.45, wait: 0.3 },
         scanner: { station: 3, open: 0.3, wait: 0 },
@@ -238,9 +238,9 @@ export class Radio
             return 'action'
         if(terrain && weather)
         {
-            const { desert, city } = weather.biomes
-            if(city.strength > 0.5)
-                return 'city'
+            const { desert, peak } = weather.biomes
+            if(peak.strength > 0.5)
+                return 'peak'
             if(desert.strength > 0.5)
                 return 'canyon'
         }

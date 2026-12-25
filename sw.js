@@ -1,6 +1,6 @@
 // Tells about invitations of friends while the page is closed. Nothing else: it doesn't touch the page or its files.
 const getMe = async () => (await (await caches.open('ride-friends')).match('/ride-friends-me'))?.json()
-const GAMES = { moto: 'the Motocross Championship', crown: 'Crown Chase', drag: 'a Tokyo drag race' }
+const GAMES = { moto: 'the Motocross Championship', crown: 'Crown Chase', drag: 'a midnight drag race', trail: 'a race up NEXX Peak' }
 
 self.addEventListener('install', () => self.skipWaiting())
 self.addEventListener('activate', event => event.waitUntil(self.clients.claim()))

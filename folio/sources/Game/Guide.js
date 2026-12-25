@@ -103,7 +103,7 @@ export class Guide
         if(reveal.step !== 2)
             return
         // The hints are about the slider. Not in the middle of something else
-        const isFree = stick.isUsable && controls.isSlider && !worlds.current && !party?.isOn && !tour.isActive && !layout.isOpen && !domElement.querySelector('.turn.is-visible, .wall-panel.is-open')
+        const isFree = stick.isUsable && controls.isSlider && !worlds.current && !this.game.world.trail?.run && !party?.isOn && !tour.isActive && !layout.isOpen && !domElement.querySelector('.turn.is-visible, .wall-panel.is-open')
         if(!isFree || (this.wait -= ticker.delta) > 0)
             return this.show(false)
 

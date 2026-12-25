@@ -10,6 +10,6 @@ export default [
     { title: 'Reach the Fire canyon', help: 'Over the bridge. Mind the lava.', place: 'desert', event: [ 'desert' ], reward: [ 'fire', 'pink' ] },
     { title: 'Finish a race', help: 'In the canyon or on the circuit.', place: 'desert', event: [ 'race' ], reward: [ 'rider', 'gold' ] },
     { title: 'Take a photo', help: 'Press P, or open it from the menu.', event: [ 'photo' ], reward: [ 'bike', 'gold' ] },
-    { title: 'Ride to Tokyo', help: 'Over the bridge, then left. It is always night there.', place: 'city', event: [ 'city' ], reward: [ 'bike', 'violet' ] },
-    { title: 'Fly through 8 neon rings', help: 'Boost up the ramps, roof to roof, both ways.', place: 'rooftops', event: [ 'rings' ], goal: 8, reward: [ 'fire', 'white' ] },
+    { title: 'Ride to NEXX Peak', help: 'Over the bridge, then left to the mountain.', place: 'peak', event: [ 'peak' ], reward: [ 'bike', 'violet' ] },
+    { title: 'Reach the summit', help: 'Climb NEXX Peak: start at the sign of the base camp.', place: 'peak', event: [ 'summit' ], reward: [ 'fire', 'white' ] },
 ]
