@@ -316,6 +316,10 @@ export class Cockpit
         }
         const { isRear } = this
         this.stop()
+        // The car of a friend is asked first, then both feel the rope
+        const { rope } = this.kit, other = spot.vehicle?.id && rope.getEnd(spot.vehicle.id)
+        if(other)
+            return rope.askNear(other, isRear)
         this.trail.pull(spot, isRear)
     }
 

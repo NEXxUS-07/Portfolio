@@ -150,6 +150,21 @@ export class TowRope
         }
     }
 
+    // Over the server the other car is seen where it was some seconds ago. Each device then works out its own end, softly, at that place
+    getSlow(end)
+    {
+        const last = end.position.clone(), speed = new THREE.Vector3()
+        return { ...end, isLocal: true, isFixed: true, isSlow: true, speed, last, begin: ({ key, far, line }) =>
+        {
+            const item = this.lines.get(key)
+            this.getPlace(end.id, (item.a.who === this.me ? item.b : item.a).hook, far.position)
+            far.velocity.copy(speed)
+            far.age = 0
+            far.isKnown = true
+            far.ack = [ ...line.impulse ]
+        } }
+    }
+
     getState(other)
     {
         const up = this.a.set(0, 1, 0).applyQuaternion(other.quaternion).y, { status } = other.rider ?? {}
@@ -266,12 +281,19 @@ export class TowRope
             this.connect({ key, type, a: { who: me, hook: from }, b: { who: other.id, hook: to } })
             return this.tell(other.bot ? 'A rival gives you a tow' : 'Rope on. Now pull slowly')
         }
-        if(!this.party.link.peers.get(other.id)?.isOpen)
-            return this.tell('A rope needs a direct connection to this player')
         this.pauses.set(other.id, now + PAUSE * 1000)
         this.asked = { key, type, from, hook: to, to: other.id, name: other.name, left: WAIT }
-        this.say('ask', this.asked, { t: TYPES.indexOf(type), f: from, h: to, w: kind === 'help' ? 1 : 0 })
+        this.say('ask', this.asked, { t: TYPES.indexOf(type), f: from, h: to, w: kind === 'help' ? 1 : 0, s: this.isFar(other.id) ? 1 : 0 })
         this.game.audio.groups.get('click')?.play()
+    }
+
+    // With the winch, at the closest end of the other car
+    askNear(other, isRear)
+    {
+        const from = isRear ? REAR : FRONT, at = this.getPlace(this.me, from, new THREE.Vector3())
+        const away = [ FRONT, REAR ].map(hook => this.getPlace(other.id, hook, new THREE.Vector3()).distanceTo(at))
+        this.ask(other, 'winch', from, away[0] < away[1] ? FRONT : REAR)
+        this.asked && this.tell(`Asked ${other.name}. The rope comes with a yes`, 'good')
     }
 
     cancel()
@@ -280,6 +302,12 @@ export class TowRope
             return
         this.say('cancel', this.asked)
         this.asked = null
+    }
+
+    // No direct connection: everything takes seconds over the server
+    isFar(id)
+    {
+        return !this.party?.link.peers.get(id)?.isOpen
     }
 
     isAllowed(rider)
@@ -312,7 +340,7 @@ export class TowRope
                 return answer(2)
             if(this.getProblem({ who: rider.id, hook: message.f }, { who: this.me, hook: message.h }, type))
                 return answer(3)
-            this.request = { key, type, from: rider.id, name: rider.name, hook: message.f, mine: message.h, isHelp: message.w === 1, left: WAIT }
+            this.request = { key, type, from: rider.id, name: rider.name, hook: message.f, mine: message.h, isHelp: message.w === 1, isSlow: message.s === 1 || this.isFar(rider.id), left: WAIT }
             this.panel.showRequest()
             this.game.audio.groups.get('alarm')?.play(this.game.player.position.clone())
             this.game.haptics?.play('near')
@@ -334,7 +362,7 @@ export class TowRope
             if(isMine ? this.asked?.key !== key || this.asked.to !== rider.id : !this.party.riders.has(to))
                 return
             isMine && (this.asked = null)
-            this.connect({ key, type: TYPES[message.t], a: { who: to, hook: message.f }, b: { who: rider.id, hook: message.h } })
+            this.connect({ key, type: TYPES[message.t], a: { who: to, hook: message.f }, b: { who: rider.id, hook: message.h }, isSlow: message.s === 1 })
             isMine && this.tell(`${rider.name} is on the rope`)
         }
         else if(a === 'off' && line && [ line.a.who, line.b.who ].includes(rider.id))
@@ -346,7 +374,11 @@ export class TowRope
         else if(a === 'line' && isGood && !line && this.party.riders.has(message.b) && message.b !== this.me)
             this.connect({ key, type: TYPES[message.t], a: { who: rider.id, hook: message.f }, b: { who: message.b, hook: message.h } })
         else if(a === 'reel' && line?.pull?.isOwner && line.a.who === rider.id && [ - 1, 0, 1 ].includes(message.w))
+        {
             line.line.reel = message.w
+            if(line.other.isSlow && message.l >= 2 && message.l <= 22)
+                line.line.length = message.l
+        }
     }
 
     answer(isYes)
@@ -354,14 +386,14 @@ export class TowRope
         const { request } = this
         if(!request)
             return
-        const { key, type, from, hook, mine } = request
+        const { key, type, from, hook, mine, isSlow } = request
         const problem = isYes && this.getProblem({ who: from, hook }, { who: this.me, hook: mine }, type)
         if(problem)
             this.tell(problem)
-        this.party?.link.say(isYes && !problem ? { e: 'tow', a: 'yes', k: key, to: from, t: TYPES.indexOf(type), f: hook, h: mine } : { e: 'tow', a: 'no', k: key, to: from, r: problem ? 3 : 0 })
+        this.party?.link.say(isYes && !problem ? { e: 'tow', a: 'yes', k: key, to: from, t: TYPES.indexOf(type), f: hook, h: mine, s: isSlow ? 1 : 0 } : { e: 'tow', a: 'no', k: key, to: from, r: problem ? 3 : 0 })
         this.closeRequest()
         if(isYes && !problem)
-            this.connect({ key, type, a: { who: from, hook }, b: { who: this.me, hook: mine } })
+            this.connect({ key, type, a: { who: from, hook }, b: { who: this.me, hook: mine }, isSlow })
     }
 
     closeRequest()
@@ -373,7 +405,7 @@ export class TowRope
     /**
      * On the rope
      */
-    connect({ key, type, a, b })
+    connect({ key, type, a, b, isSlow = false })
     {
         const { me } = this
         if(this.lines.has(key))
@@ -385,11 +417,11 @@ export class TowRope
         const isA = a.who === me
         if(!isA && b.who !== me)
             return
-        const other = item.other = this.getEnd(isA ? b.who : a.who), { party } = this
+        const end = this.getEnd(isA ? b.who : a.who), other = item.other = isSlow && end.rider ? this.getSlow(end) : end, { party } = this
         // Whose winch it is
         line.strength = CARS[isA ? this.car : other.car].rope ?? 1
         // The one who was first in the room works it out
-        const isOwner = !other.rider || party.link.me.number < party.link.peers.get(other.id).number
+        const isOwner = !other.rider || isSlow || party.link.me.number < party.link.peers.get(other.id).number
         item.pull = new Pull({ key, line, local: getHook(this.car, (isA ? a : b).hook, new THREE.Vector3()), isOwner, other })
         this.game.physicalVehicle.car.pulls.push(item.pull)
         item.start = { position: other.position.clone(), isOver: this.getState(other) === 'Overturned', isStuck: !!other.rider?.status?.isStuck }
@@ -447,8 +479,8 @@ export class TowRope
         item.way = way
         if(item.pull.isOwner)
             item.line.reel = way
-        else
-            this.say('reel', item, { w: way })
+        if(!item.pull.isOwner || item.other.isSlow)
+            this.say('reel', item, { w: way, l: Math.round(item.line.length * 10) / 10 })
     }
 
     receive(id, view)
@@ -484,7 +516,7 @@ export class TowRope
     // One word for what is going on, and how bad it is
     getNotice(item)
     {
-        const { line, pull } = item, { flags } = pull.far, load = line.tension / line.most, { player, physicalVehicle: vehicle } = this.game
+        const { line, pull } = item, flags = item.other.isSlow ? 0 : pull.far.flags, load = line.tension / line.most, { player, physicalVehicle: vehicle } = this.game
         if(!pull.isLocal && pull.silence > 1)
             return [ 'Connection lost', 'red' ]
         if(line.is.isWinch && (line.heat > 0.9 || line.isOver || pull.isOwner === false && flags & 64))
@@ -549,14 +581,14 @@ export class TowRope
                 continue
             }
             const { pull, line, other } = item
-            const isThere = other === this.getEnd(other.id) && (!other.bot || item.time < ALONE && kit.trail.run?.state === 'running')
+            const isThere = (other.isSlow ? !!this.getEnd(other.id) : other === this.getEnd(other.id)) && (!other.bot || item.time < ALONE && kit.trail.run?.state === 'running')
             if(!isThere || !pull.update(delta))
             {
                 isThere ? this.tell('Connection lost') : other.bot || this.tell('The other car is gone')
                 this.end(item, 3)
                 continue
             }
-            if(other.bot)
+            if(other.speed)
                 this.moveBot(item, delta)
             if(pull.isOwner)
             {
@@ -569,7 +601,7 @@ export class TowRope
                     this.end(item, 1)
                     continue
                 }
-                if(line.distance > line.length + 14)
+                if(line.distance > line.length + (other.isSlow ? 32 : 14))
                 {
                     this.tell('Too far apart')
                     this.end(item, 2)
@@ -583,7 +615,7 @@ export class TowRope
                     this.say('line', item, { t: TYPES.indexOf(item.type), b: far.who, f: mine.hook, h: far.hook })
                 }
             }
-            if(isTime && other.rider)
+            if(isTime && other.rider && !other.isSlow)
                 party.link.sendTo(other.id, pull.write(this.view, Math.round(performance.now()), this.getFlags(item)))
             load = Math.max(load, line.tension / line.most)
             isIn ||= line.is.isWinch && (pull.isOwner ? line.isIn : !!(pull.far.flags & 128))
@@ -601,7 +633,7 @@ export class TowRope
         this.panel.update(delta)
     }
 
-    // How fast the rival is
+    // How fast the other one is, from where it is seen
     moveBot({ other }, delta)
     {
         const { speed, last, position } = other

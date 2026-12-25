@@ -21,6 +21,15 @@ export class OffroadPanel
         (OffroadPanel.instance ??= new OffroadPanel()).show(map)
     }
 
+    // Asked by a friend: only the car is left to choose, the trail is theirs
+    static join(...call)
+    {
+        const panel = OffroadPanel.instance ??= new OffroadPanel()
+        panel.choice = { ...panel.trail.records.choice }
+        panel.isTogether = true
+        panel.follow(...call)
+    }
+
     constructor()
     {
         this.game = Game.getInstance()
@@ -112,6 +121,8 @@ export class OffroadPanel
         this.choice = { ...this.trail.records.choice }
         const { party } = this.game
         this.isTogether = !!party?.isOn
+        this.hasCar = false
+        this.call = null
         this.step = 'who'
         this.watch()
         if(map && map !== this.choice.map)
@@ -139,27 +150,66 @@ export class OffroadPanel
         this.fill()
     }
 
-    // The others press go: along at once, with the car chosen until then
+    // The others press go: along at once with the chosen car, or to the garage first
     watch()
     {
         const { party, friends } = this.game
         if(!party || this.isWatching)
             return
         this.isWatching = true
-        party.onTrail = (join) =>
+        party.onTrail = (join, end, refuse) =>
         {
             const { studio } = this.game, inGarage = studio.mode === 'offroad'
             if(!this.isTogether || !inGarage && !this.element.classList.contains('is-open'))
                 return false
-            inGarage && studio.close(false)
-            this.hide()
-            this.keep()
-            join()
+            if(!this.hasCar || inGarage)
+                this.follow(join, end, refuse)
+            else
+            {
+                this.hide()
+                this.keep()
+                join()
+            }
             return true
         }
         const refresh = () => { if(this.step === 'lobby' && this.element.classList.contains('is-open')) this.fillLobby() }
         friends.events.on('change', refresh)
         setInterval(refresh, 1000)
+    }
+
+    // The garage with a clock. "end" is when the others leave
+    follow(join, end, refuse)
+    {
+        clearInterval(this.clock)
+        const call = this.call = { join, end, refuse }
+        this.game.studio.mode === 'offroad' || this.openGarage()
+        // The garage is closed to somebody in the middle of another game
+        if(this.game.studio.mode !== 'offroad')
+            return this.leave(true)
+        const tick = () =>
+        {
+            if(this.call !== call)
+                return clearInterval(this.clock)
+            const left = Math.ceil((end - performance.now()) / 1000)
+            this.garage.querySelector('.go').textContent = `Drive  ${Math.max(0, left)}`
+            left <= 0 && this.leave(true)
+        }
+        this.clock = setInterval(tick, 250)
+        tick()
+    }
+
+    // Out of the garage: to the friends, or not
+    leave(isIn)
+    {
+        const { call, game: { studio } } = this
+        this.call = null
+        clearInterval(this.clock)
+        this.hide()
+        studio.mode === 'offroad' && studio.close()
+        if(!isIn)
+            return call.refuse()
+        this.keep()
+        call.join()
     }
 
     async enter()
@@ -308,7 +358,10 @@ export class OffroadPanel
                     (this.paints ??= {})[choice.car] = choice.paint = Number(paint)
                 else
                 {
+                    if(this.call)
+                        return this.leave(button.classList.contains('go'))
                     studio.close()
+                    this.hasCar = button.classList.contains('go')
                     return this.back(button.classList.contains('go') ? 'map' : this.isTogether ? 'lobby' : 'who')
                 }
                 this.game.audio.groups.get('click')?.play()
@@ -322,7 +375,7 @@ export class OffroadPanel
         studio.open('offroad')
         // Not possible now, in a race for example
         if(studio.mode !== 'offroad')
-            return this.back('map')
+            return this.call || this.back('map')
         this.fillGarage()
     }
 

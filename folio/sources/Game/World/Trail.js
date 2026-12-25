@@ -1,3 +1,4 @@
+import { makeRope } from './Recovery/RopeView.js'
 import * as THREE from 'three/webgpu'
 import { vec4 } from 'three/tsl'
 import { loadPictures } from './Wild.js'
@@ -162,12 +163,7 @@ export class Trail
         const geometry = part(new THREE.CylinderGeometry(0.035, 0.035, 1, 6), '#e0301e', [ 0.5, 0, 0 ], [ 0, 0, Math.PI / 2 ])
         geometry.setAttribute('tint', new THREE.Float32BufferAttribute(new Float32Array(geometry.attributes.position.count * 3).fill(1.4), 3))
         this.ropeGeometry = geometry
-        this.rope = new THREE.InstancedMesh(geometry, this.game.world.biomes.material, 12)
-        this.rope.instanceMatrix.setUsage(THREE.DynamicDrawUsage)
-        this.rope.frustumCulled = false
-        this.rope.receiveShadow = true
-        this.rope.visible = false
-        this.game.scene.add(this.rope)
+        this.rope = makeRope(this.game, geometry, 12)
 
         // Hangs over the tree or rock the winch would take
         const ring = (r, thick, colour, y) => part(new THREE.TorusGeometry(r, thick, 5, 16), colour, [ 0, y, 0 ], [ 0, 0, 0 ])
@@ -647,7 +643,7 @@ export class Trail
         for(const [ , x, z ] of this.isHere ? this.map.anchors : [])
             if(Math.abs(x - position.x) < REACH + 8 && Math.abs(z - position.z) < REACH + 8)
                 add({ x, y: terrain.getHeight(x, z) + 1.2, z })
-        const others = [ ...this.run?.isTogether ?? true ? [ ...this.game.party?.riders.values() ?? [] ].filter(rider => rider.isKnown && !rider.isFlying).map(rider => ({ position: rider.position })) : [], ...this.run?.bots.map(({ rider }) => ({ position: rider.mesh.position })) ?? [] ]
+        const others = [ ...this.run?.isTogether ?? true ? [ ...this.game.party?.riders.values() ?? [] ].filter(rider => rider.isKnown && !rider.isFlying).map(rider => ({ position: rider.position, id: rider.isTruck ? rider.id : null })) : [], ...this.run?.bots.map(({ rider }) => ({ position: rider.mesh.position })) ?? [] ]
         for(const vehicle of others)
             add({ x: vehicle.position.x, y: vehicle.position.y + 0.6, z: vehicle.position.z, vehicle })
         // Walls, logs and the slope itself
@@ -860,7 +856,7 @@ export class Trail
             const length = Math.max(0.01, a.length())
             turn.setFromUnitVectors(axis, a.divideScalar(length))
             a.set(x, y, z)
-            rope.setMatrixAt(i, matrix.compose(a, turn, scale.set(length, 1, 1)))
+            rope.setMatrixAt(i, matrix.compose(a, turn, scale.set(length, 1.9, 1.9)))
             a.copy(b)
         }
         rope.instanceMatrix.needsUpdate = true
@@ -1088,8 +1084,8 @@ export class Trail
         Object.assign(this.records.choice, { map, stage, car, paint, isNight, mode })
         this.save()
         const end_ = MAPS[map].stages.at(- 1).to, { from, to } = { ...MAPS[map].stages[stage] ?? { from: 0, to: end_ }, ...mode === 'explore' && { to: end_ } }
-        const run = this.run = { state: 'waiting', map, stage, mode, tests: [], hasRivals: mode === 'race' && !isTogether, whole: end_, vehicle, settings: vehicle === 'truck' ? { ...VEHICLES.truck, ...CARS[car] } : VEHICLES[vehicle], isTogether, left: isTogether ? Math.max(4.5, wait) : 4.5, lane, from, to, keep: Math.max(9, from), tows: mode === 'explore' ? 99 : mode === 'skill' ? 2 : stage === 4 ? TOWS.whole : TOWS.stage, cans: CANS, kits: 1, pour: 0, towed: 0, hurt: 0, winches: 0, saved: [], rest: 0, calm: 2, over: 0, dry: 0, time: 0, lost: 0, place: 1, bots: [] }
-        const end = performance.now() + run.left * 1000
+        const run = this.run = { state: 'waiting', map, stage, mode, tests: [], hasRivals: mode === 'race' && !isTogether, whole: end_, vehicle, settings: vehicle === 'truck' ? { ...VEHICLES.truck, ...CARS[car] } : VEHICLES[vehicle], isTogether, left: isTogether ? Math.max(4.5, wait) : 4.5, end: 0, lane, from, to, keep: Math.max(9, from), tows: mode === 'explore' ? 99 : mode === 'skill' ? 2 : stage === 4 ? TOWS.whole : TOWS.stage, cans: CANS, kits: 1, pour: 0, towed: 0, hurt: 0, winches: 0, saved: [], rest: 0, calm: 2, over: 0, dry: 0, time: 0, lost: 0, place: 1, bots: [] }
+        run.end = performance.now() + run.left * 1000
         this.fuel = this.winch.charge = 1
         this.damage = this.gas = 0
         this.setTyres()
@@ -1112,7 +1108,7 @@ export class Trail
             this.setMap(map)
             this.hazards.reset(seed)
             this.hazards.skipTo(run.from)
-            run.left = isTogether ? Math.max(3.2, (end - performance.now()) / 1000) : 3.6
+            run.left = isTogether ? Math.max(3.2, (run.end - performance.now()) / 1000) : 3.6
             vehicle === 'truck' && this.truck.setLook(this.records.choice.car, this.records.choice.paint)
             this.choice.end()
             this.gates.build(map)
@@ -1425,6 +1421,10 @@ export class Trail
                 run.left = Math.max(run.left, 0.5)
                 return
             }
+            // Somebody is still in the garage
+            const late = run.isTogether && run.left > 5 ? this.game.party?.getLate() : ''
+            if(late && now !== before && now % 3 === 0)
+                hud.say(`${late} ${late.includes(' and ') ? 'choose' : 'chooses'} a car`, 2.4)
             if(now !== before && now > 0 && now <= 3)
             {
                 hud.say(String(now), 0.8)
