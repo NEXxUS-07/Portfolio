@@ -534,6 +534,7 @@ export class Player
         this.steering = 0
         this.boosting = 0
         this.braking = 0
+        this.isBacking = false
 
         if(this.state !== Player.STATE_DEFAULT)
             return
@@ -629,6 +630,7 @@ export class Player
                 this.accelerating = stick.boost ? 1 : stick.throttle
             if(stick.active)
                 this.steering = stick.steering
+            this.isBacking = stick.active && !stick.boost && stick.throttle < 0
             if(stick.boost)
                 this.boosting = 1
             if(stick.brake)

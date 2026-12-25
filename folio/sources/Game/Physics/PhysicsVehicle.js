@@ -466,6 +466,10 @@ export class PhysicsVehicle
         const overflowSpeed = Math.max(0, this.speed - topSpeed)
         let engineForce = (this.game.player.accelerating * (1 + this.game.player.boosting * this.boostMultiplier)) * this.engineForceAmplitude / (1 + overflowSpeed) * this.game.ticker.deltaScaled
 
+        // Under a thumb it pulls back harder
+        if(this.game.player.isBacking)
+            engineForce *= 1.5
+
         // Brake
         let brake = this.game.player.braking
 
