@@ -27,6 +27,7 @@
 - **Play together:** up to 8 riders in a room. Motocross Championship, Tokyo drag race, Crown Chase, canyon race or free ride. The first three also work alone.
 - **Train heist:** a steam train runs around the whole island. Jump on from a ramp, ride along the roofs, grab the gold and reach the safe.
 - **Visitor Wall:** leave a signature, a sticker or a flag. You see it at once, everyone else once Kaushik approves it.
+- **Friends:** save riders you meet, invite them to ride or play, and get a message on your device when they invite you.
 - **Daily challenge:** a new one every day, the same for everyone, with a list of the best and your days in a row.
 - **More games:** story mode with a boss, race circuit, rooftop jumps, bowling, bomb survival, 12 missions and 24 coins.
 - **The island:** home, a fire canyon, Tokyo at night, a lighthouse, and rain and thunderstorms.

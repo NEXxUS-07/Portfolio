@@ -198,9 +198,14 @@ export class Climate
         const room = location.hash.match(/join=([1-9]\d{4})(?!\d)/)?.[1]
         if(!room)
             return
+        const game = location.hash.match(/play=(moto|crown|drag)\b/)?.[1]
         // Reloading doesn't ask again
         history.replaceState(null, '', location.pathname + location.search)
-        ;(await import('./Party/Party.js')).Party.open(room)
+        const { Party } = await import('./Party/Party.js')
+        if(game && Party.get().name)
+            Party.get().come(room, game)
+        else
+            Party.open(room)
     }
 
     update()

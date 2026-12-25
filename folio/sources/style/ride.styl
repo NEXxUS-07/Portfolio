@@ -452,3 +452,76 @@
     .audio-toggle img
         width 20px
         height 19px
+
+// Friends in the riders panel
+.party .friends
+    margin-top 14px
+
+    &[hidden],
+    [hidden]
+        display none !important
+
+    &.is-busy .list
+        opacity 0.6
+        pointer-events none
+
+    h3
+        margin 0
+        font 700 30px / 1 "Amatic SC", sans-serif
+
+    .empty
+        margin-top 4px
+        color alpha(#ffffff, 0.75)
+        font-size 14px
+
+    .list
+        margin-top 6px
+
+        li.is-away i
+            opacity 0.4
+
+        .choices
+            flex-wrap wrap
+            gap 6px
+            padding 0 0 10px
+            border-top none
+
+    .notify
+        display flex
+        align-items center
+        justify-content space-between
+        gap 12px
+        padding-top 10px
+        border-top 1px solid alpha(#ffceca, 0.18)
+        color alpha(#ffffff, 0.75)
+        font-size 14px
+        line-height 1.3
+
+        button
+            line-button()
+            flex none
+            min-height 36px
+            padding 4px 12px
+            font-size 15px
+
+.party .list button
+    &.is-main
+        border-color #ff5a26
+        background linear-gradient(#ff7a3c, #e8431a)
+
+    &:disabled
+        opacity 0.55
+        pointer-events none
+
+// Upright phones: the question above its buttons
+@media only screen and (max-width 520px)
+    .party .invite
+        flex-wrap wrap
+        justify-content center
+        width max-content
+        top calc(124px + env(safe-area-inset-top))
+
+        p
+            flex 1 0 100%
+            margin 0
+            text-align center

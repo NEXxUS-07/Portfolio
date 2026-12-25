@@ -58,6 +58,7 @@ import { Map } from './Map.js'
 import { Stunts } from './Stunts.js'
 import { Missions } from './Missions.js'
 import { Garage } from './Garage.js'
+import { Friends } from './Friends.js'
 import { Daily } from './Daily.js'
 import { Guide } from './Guide.js'
 import { Layout } from './Inputs/Layout.js'
@@ -263,6 +264,7 @@ export class Game
         await breathe()
         this.missions = new Missions()
         this.daily = new Daily()
+        this.friends = new Friends()
         await breathe()
         this.garage = new Garage()
         await breathe()

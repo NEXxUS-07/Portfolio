@@ -11,6 +11,7 @@ import { WORLD_NAMES } from '../../data/championship.js'
 import { buildRival } from '../World/Props.js'
 import { clamp } from '../utilities/maths.js'
 import { Link } from './Link.js'
+import { FriendsList } from './FriendsList.js'
 
 const COLOURS = [ '#ff5a3c', '#3aa0ff', '#ffc52e', '#b46bff', '#29c7a0', '#ff6fb1', '#f5f0e6', '#7bd13b' ]
 const EMOJIS = [ '👋', '😂', '🔥', '❤️', '👍', '😎', '🏁', '😮' ]
@@ -30,9 +31,13 @@ export class Party
 {
     static async open(room = null)
     {
+        Party.get().show(room)
+    }
+
+    static get()
+    {
         const { game } = Party
-        game.party ??= new Party()
-        game.party.show(room)
+        return game.party ??= new Party()
     }
 
     // Straight into a game, from the map or a place of the city
@@ -160,6 +165,7 @@ export class Party
             this.sendEmoji(+button.dataset.emoji)
             this.toggleEmojis(false)
         })
+        this.friendsList = new FriendsList(this)
         this.trigger = this.game.domElement.querySelector('.js-party-trigger')
         this.badge = this.trigger.querySelector('.count')
         this.smile = this.game.domElement.querySelector('.js-emoji-trigger')
@@ -177,6 +183,7 @@ export class Party
             this.ui.room.value = room
         this.element.classList.add('is-open')
         this.toggleEmojis(false)
+        this.game.friends.look()
         this.refresh()
         if(!this.isOn)
         {
@@ -254,7 +261,8 @@ export class Party
         {
             if(this.isOn)
                 this.leave()
-            const me = await this.link.join({ name, ...options })
+            const friend = await this.game.friends.start(name)
+            const me = await this.link.join({ name, friend, ...options })
             this.name = me.name
             this.save()
             this.drawCode(me.room)
@@ -330,6 +338,7 @@ export class Party
         this.smile.classList.toggle('is-on', isOn)
         this.trigger.classList.toggle('is-active', isOn)
         this.badge.textContent = isOn ? link.peers.size + 1 : ''
+        this.friendsList.refresh()
         if(!isOn)
             return
         const { room, private: isPrivate } = link.me
@@ -351,13 +360,18 @@ export class Party
             const rider = this.riders.get(peer.id)
             const metres = rider?.isKnown ? Math.round(Math.hypot(rider.position.x - position.x, rider.position.z - position.z)) : null
             const place = !peer.isOpen && !rider?.isKnown ? 'Connecting' : rider?.isFlying ? 'In the plane' : this.getWorld(rider)?.title ?? (metres === null ? '' : `${metres} m away`)
-            return [ peer, place ]
+            return [ peer, place, this.friendsList.getState(peer.id) ]
         })
-        const key = JSON.stringify(items.map(([ peer, place ]) => [ peer.id, place ]))
+        const key = JSON.stringify(items.map(([ peer, ...rest ]) => [ peer.id, ...rest ]))
         if(key === this.listKey)
             return
         this.listKey = key
-        ui.members.replaceChildren(this.getRow(`${link.me.name} (you)`, link.me.colour, ''), ...items.map(([ peer, place ]) => this.getRow(peer.name, peer.colour, place, 'Ride to', () => { this.rideTo(peer.id) })))
+        ui.members.replaceChildren(this.getRow(`${link.me.name} (you)`, link.me.colour, ''), ...items.map(([ peer, place, state ]) =>
+        {
+            const row = this.getRow(peer.name, peer.colour, place, 'Ride to', () => { this.rideTo(peer.id) })
+            row.lastChild.before(this.friendsList.getSave(peer, state))
+            return row
+        }))
     }
 
     /**
@@ -697,9 +711,9 @@ export class Party
         return worlds.enter(name === 'moto' ? this.moto.getWorldName(hasRoom) : name)
     }
 
-    invite(title, label, action)
+    invite(title, label, action, seconds = 7)
     {
-        const end = performance.now() + 7000
+        const end = performance.now() + seconds * 1000
         if(!this.game.worlds.canMove)
             return
         const card = document.createElement('div')
@@ -711,12 +725,31 @@ export class Party
         no.textContent = 'Not now'
         card.append(text, yes, no)
         const close = () => { clearTimeout(timer); card.remove() }
-        const timer = setTimeout(close, 7000)
+        const timer = setTimeout(close, seconds * 1000)
         yes.addEventListener('click', () => { close(); if(performance.now() < end) action() })
         no.addEventListener('click', close)
         this.element.querySelector('.invite')?.remove()
         this.element.append(card)
         this.game.audio.groups.get('alarm')?.play(this.game.player.position.clone())
+    }
+
+    // A friend asked: into the room, then into the game
+    async come(room, game = '')
+    {
+        if(this.link.me?.room !== room)
+        {
+            await this.join({ room })
+            if(this.link.me?.room !== room)
+                return this.show()
+        }
+        this.hide()
+        if(![ 'moto', 'crown', 'drag' ].includes(game))
+            return
+        // The others are asked too, as soon as there is a connection
+        for(let i = 0; i < 40 && this.isOn && ![ ...this.link.peers.values() ].some(peer => peer.isOpen); i++)
+            await new Promise(resolve => setTimeout(resolve, 250))
+        if(this.link.me?.room === room)
+            this.play(game)
     }
 
     startRace(lane)

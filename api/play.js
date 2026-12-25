@@ -23,15 +23,15 @@ local sizes={} local open={}
 for _,p in ipairs(all) do sizes[p.r]=(sizes[p.r] or 0)+1 open[p.r]=p.p end
 if room=='' then
  if private=='0' then local best=0 for r,n in pairs(sizes) do if open[r]=='0' and n<${ROOM} and n>best then best=n room=r end end end
- if room=='' then for i=7,#ARGV do if not sizes[ARGV[i]] then room=ARGV[i] break end end end
+ if room=='' then for i=8,#ARGV do if not sizes[ARGV[i]] then room=ARGV[i] break end end end
 else
  if (sizes[room] or 0)>=${ROOM} then return 'full' end
  private=open[room] or '1'
 end
 local number=redis.call('INCR',KEYS[3])
-local me={t=now,h=ARGV[3],n=ARGV[4],c=number%8,r=room,p=private,j=number,s=''}
+local me={t=now,h=ARGV[3],n=ARGV[4],c=number%8,r=room,p=private,j=number,s='',f=ARGV[7]}
 redis.call('HSET',KEYS[1],ARGV[2],cjson.encode(me)) redis.call('EXPIRE',KEYS[1],600) redis.call('EXPIRE',KEYS[2],600)
-me.id=ARGV[2] all[#all+1]=me
+me.h=nil me.f=nil me.id=ARGV[2] all[#all+1]=me
 return cjson.encode({room=room,private=private,number=number,colour=me.c,members=members(room),online=#all})
 `
 const BEAT=`
@@ -74,9 +74,12 @@ module.exports=async(req,res)=>{
  if(rude.test(name)||link.test(name))return send(400,{error:'Please pick another name.'})
  if(room&&!/^[1-9]\d{4}$/.test(room))return send(400,{error:'A room number has 5 digits.'})
  if(await limited(req,'play',40))return send(429,{error:'Too many tries. Wait a few minutes.'})
+ // Who this is for the friends list, only if it is true. Never given to other riders
+ const friend=body.friend&&ID.test(body.friend.id)?await db('HGET',prefix+'friends:users',body.friend.id):null
+ const known=friend&&JSON.parse(friend).h===secret(body.friend.key)?body.friend.id:''
  const id=randomUUID(),key=randomBytes(16).toString('hex')
  const codes=Array.from({length:6},()=>String(randomInt(10000,100000)))
- const result=await db('EVAL',JOIN,3,PLAYERS,MAIL,COUNT,Date.now(),id,secret(key),name,room,body.isPrivate?'1':'0',...codes)
+ const result=await db('EVAL',JOIN,3,PLAYERS,MAIL,COUNT,Date.now(),id,secret(key),name,room,body.isPrivate?'1':'0',known,...codes)
  if(result==='full')return send(409,{error:'This room is full. Eight riders is the most.'})
  const state=JSON.parse(result)
  return send(200,{id,key,name,...state,members:list(state.members)})
