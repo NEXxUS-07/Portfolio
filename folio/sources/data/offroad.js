@@ -1,4 +1,5 @@
 import peak from './trail.json'
+import safari from './safariTrail.json'
 
 // "psi" is the best tyre pressure. "grip" is the friction of the tyres: 0.5 climbs half a metre on one, less what the ground
 // takes. "hold" is that resistance, in parts of the weight. "rough" breaks the truck when it is too fast. "deep" is where wheels dig in
@@ -6,6 +7,8 @@ export const GROUNDS = {
     mud: { title: 'Mud', psi: 9, grip: 0.5, hold: 0.17, rough: 0.05, loose: 1, deep: 1 },
     swamp: { title: 'Swamp', psi: 8, grip: 0.46, hold: 0.19, rough: 0.05, loose: 1, deep: 1 },
     snow: { title: 'Snow', psi: 9, grip: 0.5, hold: 0.13, rough: 0.05, loose: 0.85, deep: 0.8 },
+    sand: { title: 'Sand', psi: 11, grip: 0.48, hold: 0.12, rough: 0.05, loose: 1, deep: 0.7 },
+    deepsand: { title: 'Deep sand', psi: 8, grip: 0.45, hold: 0.18, rough: 0.05, loose: 1, deep: 1 },
     ice: { title: 'Ice', psi: 12, grip: 0.19, hold: 0.01, rough: 0.05, loose: 1, deep: 0 },
     rock: { title: 'Rock', psi: 13, grip: 0.86, hold: 0.05, rough: 1, loose: 0.2, deep: 0 },
     water: { title: 'Creek', psi: 14, grip: 0.52, hold: 0.13, rough: 0.35, loose: 0.45, deep: 0.3 },
@@ -19,7 +22,7 @@ export const GROUNDS = {
 }
 export const KINDS = {
     Gravel: 'gravel', Creek: 'water', River: 'water', Logs: 'logs', Mud: 'mud', 'Mud hole': 'mud', Swamp: 'swamp', 'Rock garden': 'rock', 'Rock steps': 'rock', 'Steep climb': 'slope', 'Plank bridge': 'wood',
-    Ruts: 'dirt', 'Side slope': 'slope', 'Leaf track': 'leaves', Roots: 'roots', Snow: 'snow', Ice: 'ice', 'Cross axle': 'dirt', 'Rock slabs': 'rock', Crest: 'dirt'
+    Ruts: 'dirt', 'Side slope': 'slope', 'Leaf track': 'leaves', Roots: 'roots', Snow: 'snow', Ice: 'ice', Sand: 'sand', 'Deep sand': 'deepsand', 'Cross axle': 'dirt', 'Rock slabs': 'rock', Crest: 'dirt'
 }
 
 // "high" and "low" are the pull of the gears, in parts of the weight. "top" is their speed. "hurt" is what a hit costs, "safe" how
@@ -64,7 +67,8 @@ export const PRESSURES = { Mud: 10, Trail: 16, Gravel: 26, Road: 36 }
 // Obstacles between the parts of the terrain: wheels in the air, ledges of granite, a hump that catches the belly
 export const EXTRAS = {
     peak: [ [ 'Cross axle', 118, 140 ], [ 'Crest', 518, 540 ], [ 'Rock slabs', 1057, 1079 ], [ 'Crest', 1306, 1326 ], [ 'Cross axle', 1743, 1757 ], [ 'Rock slabs', 1926, 1946 ] ],
-    amazon: [ [ 'Cross axle', 270, 296 ], [ 'Crest', 454, 474 ], [ 'Rock slabs', 978, 1002 ], [ 'Cross axle', 1634, 1652 ], [ 'Crest', 2234, 2256 ], [ 'Rock slabs', 2410, 2432 ], [ 'Rock slabs', 3070, 3092 ] ]
+    amazon: [ [ 'Cross axle', 270, 296 ], [ 'Crest', 454, 474 ], [ 'Rock slabs', 978, 1002 ], [ 'Cross axle', 1634, 1652 ], [ 'Crest', 2234, 2256 ], [ 'Rock slabs', 2410, 2432 ], [ 'Rock slabs', 3070, 3092 ] ],
+    safari: safari.extras
 }
 
 // "pace" in metres per second is worth the third star
@@ -82,5 +86,13 @@ export const MAPS = {
         clear: [ 'Plank bridge', 'Logs', 'Rock garden', 'Rock steps', 'River', 'Cross axle', 'Rock slabs', 'Crest' ],
         rain: null,
         hazards: { snake: { from: 60, to: 3180, count: 7 }, nuts: { from: 120, to: 3150, count: 6 }, tree: { from: 240, to: 3180, count: 5 } }
+    },
+    // The hardest one. "hard" is what a hit costs more than on the other maps
+    safari: {
+        title: 'Safari', text: '7 km of Africa, the hardest', image: '/world/ui/map/safari.webp?cb=1', top: 'Old caves', pace: 4.4, hard: 1.35,
+        stages: safari.stages.map(([ name, from, to ]) => ({ name, from, to })),
+        clear: [ 'Plank bridge', 'Logs', 'Rock garden', 'Rock steps', 'River', 'Deep sand', 'Cross axle', 'Rock slabs', 'Crest' ],
+        rain: [ 380, 1370, 2085, 2645 ],
+        hazards: { stampede: { from: 180, to: 5150, count: 9 }, charge: { from: 700, to: 6900, count: 7 }, sand: { from: 3330, to: 5150, count: 5 }, rocks: { from: 5200, to: 6900, count: 6 } }
     }
 }

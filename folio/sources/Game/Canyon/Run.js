@@ -40,8 +40,8 @@ export class Run
 
         const { ticker, stunts, inputs, stick } = this.game
         // After the controls of the bike and before its physics
-        ticker.events.on('tick', () => { this.beforePhysics() }, 1)
-        ticker.events.on('tick', () => { this.steer() }, 2)
+        ticker.steps.on(() => { this.beforePhysics() }, 1)
+        ticker.steps.on(() => { this.steer() }, 2)
         stunts.events.on('land', (points, count) => { this.onFlip(count) })
         inputs.events.on('suspensions', (action) => { if(action.active) this.press() })
         inputs.events.on('interact', (action) => { if(action.active && this.state !== 'ride') this.press() })

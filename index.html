@@ -55,11 +55,11 @@
     <link rel="preload" href="/world/palette.ktx" as="fetch" crossorigin>
     
     <link rel="canonical" href="https://kaushiknexx.vercel.app/">
-  <script type="module" crossorigin src="./assets/index-BRXhvFfz.js"></script>
+  <script type="module" crossorigin src="./assets/index-C-ZwF0nw.js"></script>
   <link rel="modulepreload" crossorigin href="./assets/rolldown-runtime-BWaJ3C7D.js">
   <link rel="modulepreload" crossorigin href="./assets/dist-_V75V5mz.js">
-  <link rel="modulepreload" crossorigin href="./assets/Game-CaPyhKsr.js">
-  <link rel="stylesheet" crossorigin href="./assets/index-9mNJhpfF.css">
+  <link rel="modulepreload" crossorigin href="./assets/Game-D_umGQIA.js">
+  <link rel="stylesheet" crossorigin href="./assets/index-DMEUAcQz.css">
 </head>
 <body>
 
@@ -282,10 +282,12 @@
                     <div class="row"><span class="day"><span class="arc"><i data-hud="sun"></i></span><span class="cell"><span data-hud="clock">12:00</span><small data-hud="hours">Noon</small></span></span><span class="cell"><b data-hud="time">0:00.0</b><small data-hud="timeName">Run time</small></span><span class="cell place"><span data-hud="place">Solo</span><small data-hud="placeName">Place</small></span><span class="cell"><span data-hud="left">2.00 km</span><small data-hud="leftName">To go</small></span></div>
                     <div class="line"><span class="fill" data-hud="fill"></span><span class="marks" data-hud="marks"></span><span class="dots" data-hud="dots"></span></div>
                 </div>
-                <div class="strip"><div class="window"><div data-hud="compass"></div></div><span class="heading" data-hud="heading">000° N</span></div>
+                <div class="strip"><div class="window"><div data-hud="compass"></div></div><i class="aim" data-quest="aim" hidden></i><span class="heading" data-hud="heading">000° N</span></div>
+                <div class="quest" data-quest="box" hidden><svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12,8A4,4 0 0,1 16,12A4,4 0 0,1 12,16A4,4 0 0,1 8,12A4,4 0 0,1 12,8M3.05,13H1V11H3.05C3.5,6.83 6.83,3.5 11,3.05V1H13V3.05C17.17,3.5 20.5,6.83 20.95,11H23V13H20.95C20.5,17.17 17.17,20.5 13,20.95V23H11V20.95C6.83,20.5 3.5,17.17 3.05,13M12,5A7,7 0 0,0 5,12A7,7 0 0,0 12,19A7,7 0 0,0 19,12A7,7 0 0,0 12,5Z"/></svg><p><small data-quest="step">Mission 1/5</small><b data-quest="title"></b></p><span data-quest="far"></span><time data-quest="left"></time></div>
             </div>
             <div class="gauges"><div class="bars"><label><small>Fuel</small><span><i data-hud="fuel"></i></span></label><label><small data-hud="rideName">Car</small><span><i data-hud="hurt"></i></span></label><label><small>Gas</small><span><i data-hud="foot"></i></span></label></div><div><b data-hud="speed">0</b><small>km/h</small></div><div class="gear"><b data-hud="gear">H</b><small>Gear</small></div><div><b class="tows" data-hud="tows">●●●</b><small>Tows</small></div></div>
             <div class="warn" data-hud="warn" role="status"></div>
+            <button class="quest-act" data-quest="act"><kbd data-quest="key">E</kbd><span data-quest="word"></span><i data-quest="bar"></i></button>
             <div class="tools"><button data-hud="fuelButton" class="fuel is-needed" aria-label="Pour a spare can of fuel (K)" title="Spare fuel (K)" hidden><svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M3,2H6C6.28,2 6.53,2.11 6.71,2.29L8.79,4.38L9.59,3.59C10,3.2 10.5,3 11,3H17C17.5,3 18,3.2 18.41,3.59L19.41,4.59C19.8,5 20,5.5 20,6V19A2,2 0 0,1 18,21H8A2,2 0 0,1 6,19V13L6,12V8C6,7.5 6.2,7 6.59,6.59L7.38,5.79L5.59,4H3V2M11,5V7H17V5H11M11.41,11L9.41,9H8V10.41L10,12.41V15.59L8,17.59V19H9.41L11.41,17H14.59L16.59,19H18V17.59L16,15.59V12.41L18,10.41V9H16.59L14.59,11H11.41M12,13H14V15H12V13Z"/></svg><b data-hud="cans">2</b></button><button data-hud="gearButton" aria-label="Change gear (U)"><svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M8 5H4V2H8V5M4 22H8V19H4V22M14 2H10V5H14V2M10 22H14V19H10V22M16 2V5H20V2H16M17 11H13V7H11V11H7V7H5V17H7V13H11V17H13V13H19V7H17V11Z"/></svg></button><button data-hud="lockButton" aria-label="Diff lock (X)"><svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M2 3h4v2h12V3h4v7h-4V7.500H6V10H2zM2 14h4v2.500h12V14h4v7h-4v-2H6v2H2z"/><path d="M9 11h.5v-.8a2.500 2.500 0 0 1 5 0v.8h.5v4.500H9zm2 0h2v-.8a1 1 0 0 0-2 0z"/></svg></button><button data-hud="winchButton" aria-label="Winch (Z)"><svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M18,6C18,7.82 16.76,9.41 15,9.86V17A5,5 0 0,1 10,22A5,5 0 0,1 5,17V12L10,17H7A3,3 0 0,0 10,20A3,3 0 0,0 13,17V9.86C11.23,9.4 10,7.8 10,5.97C10,3.76 11.8,2 14,2C16.22,2 18,3.79 18,6M14,8A2,2 0 0,0 16,6A2,2 0 0,0 14,4A2,2 0 0,0 12,6A2,2 0 0,0 14,8Z"/></svg></button></div>
         </div>
 
@@ -352,7 +354,7 @@
         <div class="js-party-hint party-hint" role="status">
             <button class="js-party-hint-close hint-close" aria-label="Close"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" aria-hidden="true"><path d="M5 5l14 14M19 5L5 19"/></svg></button>
             <h2>Play together</h2>
-            <ul><li><strong>Off-road</strong> NEXX Peak and the Amazon in one of four cars</li><li><strong>Endless Canyon</strong> Faster and faster, one crash ends it</li><li><strong>Motocross Championship</strong> Six tracks, five rivals, one cup</li><li><strong>Crown Chase</strong> Take the crown and ride away</li><li><strong>Midnight drag race</strong> One button, 360 metres</li><li><strong>Canyon race</strong> Up to 8 riders</li><li><strong>Free ride</strong> Emojis, honks and friends by QR code</li></ul>
+            <ul><li><strong>Off-road</strong> NEXX Peak, the Amazon and the Safari in one of four cars</li><li><strong>Endless Canyon</strong> Faster and faster, one crash ends it</li><li><strong>Motocross Championship</strong> Six tracks, five rivals, one cup</li><li><strong>Crown Chase</strong> Take the crown and ride away</li><li><strong>Midnight drag race</strong> One button, 360 metres</li><li><strong>Canyon race</strong> Up to 8 riders</li><li><strong>Free ride</strong> Emojis, honks and friends by QR code</li></ul>
             <button class="hint-open" data-party>See the games</button>
         </div>
 

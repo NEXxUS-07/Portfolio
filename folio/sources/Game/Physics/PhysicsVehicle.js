@@ -86,11 +86,11 @@ export class PhysicsVehicle
         // this.setBackWheel()
         this.setFlip()
 
-        this.game.ticker.events.on('tick', () =>
+        this.game.ticker.steps.on(() =>
         {
             this.updatePrePhysics()
         }, 2)
-        this.game.ticker.events.on('tick', () =>
+        this.game.ticker.steps.on(() =>
         {
             this.updatePostPhysics()
         }, 5)
@@ -598,7 +598,7 @@ export class PhysicsVehicle
         }
 
         // Update controller
-        const delta = this.game.quality.level === 1 ? 1/60 : Math.min(1/60, this.game.ticker.deltaAverage)
+        const delta = Math.min(1/60, this.game.ticker.delta)
         this.controller.updateVehicle(delta)
     }
 
@@ -660,6 +660,13 @@ export class PhysicsVehicle
         this.measureSlide(this.game.ticker.deltaScaled / 2)
     }
 
+    setDirections()
+    {
+        this.sideward.set(0, 0, 1).applyQuaternion(this.quaternion)
+        this.upward.set(0, 1, 0).applyQuaternion(this.quaternion)
+        this.forward.set(1, 0, 0).applyQuaternion(this.quaternion)
+    }
+
     updatePostPhysics()
     {
         // Various measures
@@ -668,9 +675,7 @@ export class PhysicsVehicle
         this.direction = this.velocity.clone().normalize()
         this.position.copy(newPosition)
         this.quaternion.copy(this.chassis.physical.body.rotation())
-        this.sideward.set(0, 0, 1).applyQuaternion(this.quaternion)
-        this.upward.set(0, 1, 0).applyQuaternion(this.quaternion)
-        this.forward.set(1, 0, 0).applyQuaternion(this.quaternion)
+        this.setDirections()
         // this.speed = this.controller.currentVehicleSpeed()
         this.speed = this.velocity.length() / this.game.ticker.deltaScaled
         this.xzSpeed = Math.hypot(this.velocity.x, this.velocity.z) / this.game.ticker.deltaScaled

@@ -4,12 +4,12 @@ import { MeshDefaultMaterial } from '../Materials/MeshDefaultMaterial.js'
 import { GRASS } from '../World/Wild.js'
 
 /**
- * Grass around the rider in the Amazon, the same blades as on the island (World/Grass.js).
+ * Grass around the rider in the Amazon and the Safari, the same blades as on the island (World/Grass.js).
  * "land" has in each corner of the ground: height, metres to the river, how steep. "trail" the metres to the trail / 8
  */
 export class JungleGrass
 {
-    constructor(world, { land, trail, rows, half, step })
+    constructor(world, { land, trail, rows, half, step, from = 0, colours = GRASS, size = 0.95, dense = [ 0.2, 0.42 ], shore = [ 5.5, 8 ], tint = 1.05 })
     {
         const { game } = world, { grass } = game.world
         this.game = game
@@ -30,16 +30,16 @@ export class JungleGrass
         const patch = varying(cloud)
         const random = attribute('heightRandomness', 'float')
         // Not on the trail, in the river, on a wall, nor where the leaves lie
-        const grows = away.add(random.sub(0.5).mul(1.4)).smoothstep(2.7, 4.6).mul(data.y.smoothstep(5.5, 8)).mul(data.z.smoothstep(1.3, 0.8)).mul(cloud.smoothstep(0.2, 0.42)).mul(data.x.smoothstep(3.9, 5.4)).mul(place.sub(origin).length().smoothstep(246, 262)).toVar()
+        const grows = away.add(random.sub(0.5).mul(1.4)).smoothstep(2.7, 4.6).mul(data.y.smoothstep(...shore)).mul(data.z.smoothstep(1.3, 0.8)).mul(cloud.smoothstep(...dense)).mul(data.x.smoothstep(3.9, 5.4)).mul(from ? place.sub(origin).length().smoothstep(from, from + 16) : data.w.smoothstep(0.35, 0.75)).toVar()
 
         const material = this.material = new MeshDefaultMaterial({
-            colorNode: mix(color(GRASS[0]), color(GRASS[1]), patch.smoothstep(0.35, 0.65).mul(0.8).add(varying(random).mul(0.3))).mul(varying(tip).mul(1.05).add(0.34)),
+            colorNode: mix(color(colours[0]), color(colours[1]), patch.smoothstep(0.35, 0.65).mul(0.8).add(varying(random).mul(0.3))).mul(varying(tip).mul(tint).add(0.34)),
             normalNode: vec3(0, 1, 0), hasWater: false, hasLightBounce: false,
             shadowNode: max(varying(tip).oneMinus().mul(0.55), varying(wind.cloudNode(place)))
         })
         material.positionNode = Fn(() =>
         {
-            const height = random.mul(0.75).add(0.25).mul(cloud.mul(1.5).add(0.15)).mul(grows).mul(0.95)
+            const height = random.mul(0.75).add(0.25).mul(cloud.mul(1.5).add(0.15)).mul(grows).mul(size)
             const angle = atan(place.y.sub(cameraPosition.z), place.x.sub(cameraPosition.x)).add(- Math.PI * 0.5)
             const flat = rotateUV(vec2(across.mul(bladeWidth).mul(grows).mul(0.8), 0).add(place), angle, place).toVar()
             const lean = vec2(random.mul(47).sin(), random.mul(91).cos()).mul(0.28).add(wind.offsetNode(place).mul(1.6)).mul(tip).mul(height)

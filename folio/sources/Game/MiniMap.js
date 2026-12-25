@@ -1,11 +1,12 @@
 import { Game } from './Game.js'
 
-const TEXTURE = 'ui/map/world-day.webp?cb=2'
+const TEXTURE = 'ui/map/whole-day.webp?cb=1'
 const THEMES = {
     home: { title: 'Home', accent: '#ffb98f' },
     desert: { title: 'Fire canyon', accent: '#ff7a3c' },
     peak: { title: 'NEXX Peak', accent: '#b9d8ff' },
-    amazon: { title: 'Amazon', accent: '#8fe35a' }
+    amazon: { title: 'Amazon', accent: '#8fe35a' },
+    safari: { title: 'Safari', accent: '#ffb347' }
 }
 
 /**
@@ -34,10 +35,10 @@ export class MiniMap
         this.image.decoding = 'async'
         this.image.addEventListener('load', () =>
         {
-            // A small copy: the full map is 1920 pixels wide, the disc about 150 for a tenth of it
+            // A small copy: the full map is 2200 pixels wide, the disc about 150 for a tenth of it
             const small = document.createElement('canvas')
-            small.width = small.height = 1400
-            small.getContext('2d').drawImage(this.image, 0, 0, 1400, 1400)
+            small.width = small.height = 1880
+            small.getContext('2d').drawImage(this.image, 0, 0, 1880, 1880)
             this.picture = small
         })
         this.game.viewport.events.on('change', () => { this.size = 0 })
@@ -78,7 +79,7 @@ export class MiniMap
     setPlace(player)
     {
         const biome = this.game.terrain.getBiome(player.x, player.z)
-        const name = this.game.terrain.getRadius(player.x, player.z) > 246 ? 'amazon' : biome.peak > 0.5 ? 'peak' : biome.desert > 0.5 ? 'desert' : 'home'
+        const name = this.game.worlds.getRing(player.x, player.z) ?? (biome.peak > 0.5 ? 'peak' : biome.desert > 0.5 ? 'desert' : 'home')
         if(this.theme !== name)
         {
             this.theme = name

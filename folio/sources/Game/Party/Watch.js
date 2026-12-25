@@ -20,7 +20,7 @@ export class Watch
         element.className = 'watch-bar'
         element.setAttribute('role', 'dialog')
         element.setAttribute('aria-label', 'Ghost view')
-        element.innerHTML = `<button data-step="-1" aria-label="Friend before">${ARROW}</button><p>${EYE}<strong></strong><span></span></p><button data-step="1" aria-label="Next friend">${ARROW}</button><button data-act="join">Join</button><button data-act="back" class="is-main">Back to mine</button>`
+        element.innerHTML = `<button data-step="-1" aria-label="Friend before">${ARROW}</button><p>${EYE}<strong></strong><span></span></p><button data-step="1" aria-label="Next friend">${ARROW}</button><button data-act="join" class="is-main">Join</button><button data-act="back">Back to mine</button>`
         this.ui = { name: element.querySelector('strong'), text: element.querySelector('span'), join: element.querySelector('[data-act=join]'), steps: element.querySelectorAll('[data-step]') }
         for(const type of [ 'pointerdown', 'touchstart' ])
             element.addEventListener(type, (event) => { event.stopPropagation() }, { passive: true })
@@ -65,7 +65,7 @@ export class Watch
 
     start(id)
     {
-        const { party, game } = this, { worlds, world: { trail }, overlay, terrain, plane, studio } = game, rider = party.riders.get(id)
+        const { party, game } = this, { worlds, world: { trail }, overlay, plane, studio } = game, rider = party.riders.get(id)
         if(!this.canWatch(rider))
             return party.tell('Not to be seen now', `${rider?.name ?? 'Your friend'} is in another world`)
         // Not in the middle of a countdown, a flight or another game
@@ -77,8 +77,7 @@ export class Watch
         overlay.show(async () =>
         {
             const { x, z } = rider.position
-            if(terrain.getRadius(x, z) > 230)
-                await Promise.race([ worlds.load('amazon').then(world => world && worlds.warm(world)), new Promise(resolve => setTimeout(resolve, 20000)) ])
+            await worlds.ready(x, z)
             this.isWaiting = false
             if(party.riders.has(id))
                 this.set(id)

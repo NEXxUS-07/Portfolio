@@ -217,31 +217,7 @@ export class CarKit
         this.isParked = true
         this.fit()
         player.engine.crank = CRANK + 0.05
-        const context = Howler.ctx
-        if(!context || context.state !== 'running' || this.game.audio.mute.active)
-            return
-        const now = context.currentTime, gain = context.createGain(), filter = context.createBiquadFilter()
-        filter.type = 'bandpass'
-        filter.frequency.value = 900
-        filter.Q.value = 0.8
-        gain.gain.value = 0
-        for(let i = 0; i < 9; i++)
-        {
-            gain.gain.setValueAtTime(0.02, now + i * CRANK / 9)
-            gain.gain.linearRampToValueAtTime(0.2, now + (i + 0.45) * CRANK / 9)
-        }
-        gain.gain.setTargetAtTime(0, now + CRANK, 0.03)
-        filter.connect(gain).connect(Howler.masterGain)
-        for(const frequency of [ 118, 177, 356 ])
-        {
-            const tone = context.createOscillator()
-            tone.type = 'sawtooth'
-            tone.frequency.setValueAtTime(frequency * 0.86, now)
-            tone.frequency.linearRampToValueAtTime(frequency, now + CRANK)
-            tone.connect(filter)
-            tone.start(now)
-            tone.stop(now + CRANK + 0.2)
-        }
+        player.engine.once.start.play()
     }
 
     setOn(isOn)
@@ -255,8 +231,7 @@ export class CarKit
         this.element.classList.toggle('is-visible', isOn)
         document.documentElement.classList.toggle('is-in-car', isOn)
         const { player, view, physicalVehicle: vehicle } = this.game
-        player.engine.isCar = isOn
-        player.engine.isOff = false
+        player.engine.sitIn(isOn)
         for(const holder of [ ...this.front, ...this.back ])
             holder.visible = isOn
         if(isOn)
@@ -314,7 +289,7 @@ export class CarKit
         lighting.lampDirection.value.copy(forward)
         lighting.lampWide.value = this.wide
         // Hardly seen in the sun
-        const night = Math.max(0.3, this.trail.dark)
+        const night = Math.max(0.3, this.trail.dark, this.trail.cover ?? 0)
         lighting.lampPower.value = this.power < 0.01 ? 0 : this.power * (isHigh ? 1.5 : 1) * night
         this.front[0].userData.power.value = this.power * (isHigh ? 1 : 0.7)
         this.back[0].userData.power.value = clamp((player.braking || vehicle.handbrake || player.accelerating < 0 ? 1 : 0) + this.power * 0.35, 0, 1)

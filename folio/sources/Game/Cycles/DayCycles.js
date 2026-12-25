@@ -29,16 +29,15 @@ export class DayCycles extends Cycles
 
         for(const name in lands)
             this.mix(lands[name], (this.game.weather?.biomes[name].strength ?? 0) * lands[name].strength * (1 - this.override.strength))
-        // Floodlights of a small world
-        const light = this.game.worlds?.current?.settings.light
-        if(light)
-            this.mix(light, light.strength * this.game.worlds.mood)
+        // The lands around the island
+        this.game.worlds?.forLights((light, amount) => { this.mix(light, amount) })
         // Off-road on the mountain
         const { trail } = this.game.world ?? {}
         if(trail?.isWild)
             this.mix(mountainLight, 0.92)
         if(trail?.dark > 0)
             this.mix(moonLight, trail.dark * 0.96)
+        this.game.worlds?.forCover((light, amount) => { this.mix(light, amount) })
     }
 
     mix(land, amount)

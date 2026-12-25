@@ -13,6 +13,8 @@ const ICONS = {
     pen: '<path d="M4 20l1-5L16 4l4 4L9 19l-5 1M13.500 6.500l4 4"/>',
     calendar: '<path d="M4 6h16v14H4zM4 10.500h16M8.500 3.500v4M15.500 3.500v4M9 15.500l2 2 4-4"/>',
     jungle: '<path d="M12 21c0-5 .5-8 2-11M14 10c-4-4-8-3-11 0 3-1 6-1 8 1M14 10c-1-4 1-6 6-7-1 3-2 5-4 6 3-1 5 1 5 5-2-2-4-3-7-4"/>',
+    safari: '<path d="M12 21c.5-4 .5-6 0-9M12 14l-5-4M12 13l5-3M3 9c1-4 5-5 9-5s8 1 9 5c-3 1-5 .5-6 0-2 1-4 1-6 0-1 .5-3 1-6 0M7 21h10"/>',
+    globe: '<circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="5.500"/><path d="M12 12v.1"/>',
     peak: '<path d="M2 20 9.500 6l4 7 2.500-4L22 20zM9.500 6v-4l4 1.500-4 1.500"/>', sea: '<path d="M3 8c3-3 6 3 9 0s6 3 9 0M3 13c3-3 6 3 9 0s6 3 9 0M3 18c3-3 6 3 9 0s6 3 9 0"/>', crown: '<path d="M3 8l4.500 4L12 5l4.500 7L21 8l-2 11H5z"/>'
 }
 const getIcon = (name) => `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${ICONS[name]}</svg>`
@@ -36,6 +38,7 @@ export class Map
         { name: 'NEXX Peak', icon: 'peak', game: 'trail', map: 'peak', respawnName: 'peak', isNew: true, offset: { x: 0.13, y: -0.17 } },
         { name: 'Base camp', respawnName: 'peak', offset: { x: 0, y: 0 } },
         { name: 'Amazon', icon: 'jungle', game: 'trail', map: 'amazon', respawnName: 'amazon', isNew: true, offset: { x: 0.03, y: 0.24 } },
+        { name: 'Safari', icon: 'safari', game: 'trail', map: 'safari', respawnName: 'safari', isNew: true, isFar: true, offset: { x: 0, y: 0.02 } },
         { name: 'Airfield', respawnName: 'airfield', offset: { x: 0.03, y: 0 } },
         { name: 'Lighthouse', respawnName: 'lighthouse', offset: { x: 0, y: 0 } },
         { name: 'Project worlds', icon: 'portal', respawnName: 'worlds', offset: { x: -0.005, y: 0.02 } },
@@ -65,6 +68,9 @@ export class Map
                 this.init()
 
             this.texture.update()
+            // Out there the rider is only on the whole map
+            const { x, z } = this.game.player.position
+            this.setView(this.game.terrain.getRadius(x, z) > 402)
         })
     }
 
@@ -88,8 +94,6 @@ export class Map
 
         for(const item of this.locations.items)
         {
-            const mapPosition = this.worldToMap(this.getPosition(item))
-
             // HTML
             const html = /* html */`
                 <div class="pin">${item.icon ? getIcon(item.icon) : ''}</div>
@@ -104,10 +108,8 @@ export class Map
             element.classList.toggle('is-new', !!item.isNew)
             element.classList.toggle('is-writing', !!item.isWriting)
             element.innerHTML = html
-            element.style.left = `${(mapPosition.x + item.offset.x)* 100}%`
-            element.style.top = `${(mapPosition.y + item.offset.y)* 100}%`
-            element.style.zIndex = Math.round(mapPosition.y * 1000)
-            
+            element.classList.toggle('is-far', !!item.isFar)
+            item.element = element
             this.element.append(element)
 
             // With a finger: the first tap shows the name, the second one goes there. Some names are always shown
@@ -119,6 +121,35 @@ export class Map
             })
         }
         this.setGames()
+        this.setView(false)
+    }
+
+    // The island with the jungle, or all of the map: "extent" metres from edge to edge
+    setView(isWhole)
+    {
+        const { whole } = this.game.terrain
+        this.isWhole = isWhole
+        this.extent = isWhole ? whole.size : whole.near
+        this.element.classList.toggle('is-whole', isWhole)
+        for(const { element, offset, ...item } of this.locations.items)
+        {
+            const { x, y } = this.worldToMap(this.getPosition(item)), k = whole.near / this.extent
+            element.style.left = `${(x + offset.x * k) * 100}%`
+            element.style.top = `${(y + offset.y * k) * 100}%`
+            element.style.zIndex = Math.round(y * 1000)
+        }
+        for(const friend of this.friends?.values() ?? [])
+            friend.key = ''
+        if(this.player)
+            this.player.roundedPosition.x = NaN
+        if(!this.zoom)
+        {
+            this.zoom = document.createElement('button')
+            this.zoom.className = 'zoom'
+            this.zoom.addEventListener('click', () => { this.setView(!this.isWhole) })
+            this.element.append(this.zoom)
+        }
+        this.zoom.innerHTML = `${getIcon('globe')}<span>${isWhole ? 'Island' : 'Whole map'}</span>`
     }
 
     select(element)
@@ -199,7 +230,7 @@ export class Map
         
         this.texture.update = () =>
         {
-            const url = this.game.dayCycles.intervalEvents.get('night').inInterval ? 'ui/map/world-night.webp?cb=2' : 'ui/map/world-day.webp?cb=2'
+            const url = this.game.dayCycles.intervalEvents.get('night').inInterval ? 'ui/map/whole-night.webp?cb=1' : 'ui/map/whole-day.webp?cb=1'
 
             if(url !== this.texture.previousUrl)
             {
@@ -247,8 +278,8 @@ export class Map
         let x = coordinates.x
         let y = typeof coordinates.z !== 'undefined' ? coordinates.z : coordinates.y
 
-        x = (x - this.game.terrain.center.x) / this.game.terrain.whole.size
-        y = (y - this.game.terrain.center.z) / this.game.terrain.whole.size
+        x = (x - this.game.terrain.center.x) / this.extent
+        y = (y - this.game.terrain.center.z) / this.extent
 
         x += 0.5
         y += 0.5

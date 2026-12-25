@@ -16,8 +16,8 @@ export class Terrain
         this.center = { x: 120, z: 0 }
         this.rows = 321
         this.maxHeight = 6
-        // All of the map, with the Amazon around the island
-        this.whole = { size: 840, radius: 400 }
+        // All of the map, with the Amazon and the Safari around the island. "near" is the part without the Safari
+        this.whole = { size: 1130, near: 840, radius: 540 }
 
         if(this.game.debug.active)
         {
@@ -63,8 +63,16 @@ export class Terrain
         const worlds = this.game?.worlds
         if(worlds?.current && !worlds.current.settings.isLand)
             return worlds.current.getHeight(x, z)
-        const land = worlds?.land
-        return land && this.getRadius(x, z) > 215 ? Math.max(land.getHeight(x, z), this.getIslandHeight(x, z)) : this.getIslandHeight(x, z)
+        const radius = this.getRadius(x, z)
+        let height = this.getIslandHeight(x, z)
+        if(worlds && radius > 215)
+        {
+            if(radius < 420)
+                height = Math.max(height, worlds.getLand('amazon')?.getHeight(x, z) ?? height)
+            if(radius > 392)
+                height = Math.max(height, worlds.getLand('safari')?.getHeight(x, z) ?? height)
+        }
+        return height
     }
 
     // Metres from the middle of the map

@@ -221,6 +221,43 @@
         &.is-visible
             opacity 1
 
+    // The picture is 1130 metres wide, the first view 840
+    .map-container:not(.is-whole) .texture
+        top -17.262%
+        left -17.262%
+        width 134.524%
+        max-width none
+        height 134.524%
+
+    // All of the map: only what can be played, and the Safari only there
+    .map-container.is-whole .location:not(.is-new),
+    .map-container:not(.is-whole) .location.is-far
+        display none
+
+    .zoom
+        display flex
+        align-items center
+        gap 6px
+        position absolute
+        left 12px
+        bottom 12px
+        z-index 3000
+        height 34px
+        padding 0 12px 0 9px
+        border 1px solid #ffb98f88
+        border-radius 17px
+        background #1d1721dd
+        color #ffffff
+        font-family inherit
+        font-size 13px
+        font-weight 700
+        cursor pointer
+
+        svg
+            width 18px
+            height 18px
+            color #ff8a3c
+
     .player
         display block
         position absolute

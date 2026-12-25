@@ -98,6 +98,8 @@ export class Respawns
             this.items.set(name, { name, position: new THREE.Vector3(x, 5.5, z), rotation })
         // Where the road goes into the jungle
         this.items.set('amazon', { name: 'amazon', position: new THREE.Vector3(322, 4, - 42), rotation: 0.45 })
+        // The first metres of the Safari
+        this.items.set('safari', { name: 'safari', position: new THREE.Vector3(536, 7.4, - 166.5), rotation: 0.67 })
     }
 
     getByName(name)

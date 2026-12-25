@@ -57,7 +57,7 @@ export class Physics
         // this.world.lengthUnit = 1 // 1
         // this.world.integrationParameters.lengthUnit = 1 // 1
         
-        this.game.ticker.events.on('tick', () =>
+        this.game.ticker.steps.on(() =>
         {
             this.update()
         }, 3)

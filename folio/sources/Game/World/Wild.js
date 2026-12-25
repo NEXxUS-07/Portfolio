@@ -1,6 +1,6 @@
 import * as THREE from 'three/webgpu'
-import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'
-import { attribute, cameraPosition, color, float, Fn, mix, normalWorld, normalWorldGeometry, positionLocal, positionView, positionWorld, smoothstep, texture, uv, varying, vec2, vec3, vertexColor } from 'three/tsl'
+import { mergeGeometries, toCreasedNormals } from 'three/addons/utils/BufferGeometryUtils.js'
+import { attribute, cameraPosition, color, float, Fn, max, mix, normalWorld, normalWorldGeometry, positionLocal, positionView, positionWorld, smoothstep, texture, uv, varying, vec2, vec3, vertexColor } from 'three/tsl'
 import { Game } from '../Game.js'
 import { MeshDefaultMaterial } from '../Materials/MeshDefaultMaterial.js'
 
@@ -14,7 +14,7 @@ const picture = (file, change) => Object.assign(new THREE.Texture(), { flipY: fa
 export const pictures = {
     detail: picture('terrain/detail.webp?cb=1', { wrapS: THREE.RepeatWrapping, wrapT: THREE.RepeatWrapping, anisotropy: 4 }),
     leaves: picture('terrain/leaves.webp?cb=1', { anisotropy: 2 }),
-    peak: picture('terrain/peak.webp?cb=1', { generateMipmaps: false, minFilter: THREE.LinearFilter })
+    peak: picture('terrain/peak.webp?cb=2', { generateMipmaps: false, minFilter: THREE.LinearFilter })
 }
 let loading = null
 export const loadPictures = () => loading ??= Promise.all(Object.values(pictures).map(async (texture) =>
@@ -32,12 +32,13 @@ export const moonLight = { lightColor: new THREE.Color('#8fa9e8'), lightIntensit
 export const mountainLight = { ...daylight, lightIntensity: 1.35, shadowColor: new THREE.Color('#74839c'), fogColorA: new THREE.Color('#b9d2e6'), fogColorB: new THREE.Color('#dfe6e6') }
 
 export const GRASS = [ '#46652a', '#7c8c3a', '#6d5a34' ]
+const PALETTE = { grass: GRASS, earth: [ '#5b4029', '#a37d57' ], mud: [ '#2e2015', '#5e452e' ], rock: [ '#4c4a44', '#9b958a' ], sand: '#b89d72' }
 
 /**
  * "p" on the ground, "away" metres to the middle of the trail (up to 8), "wet" 0 to 1, "stone" 0 to 1 bare rock.
  * Gives the colour of the ground
  */
-export const wildGround = ({ p, away, wet = float(0), stone = float(0), sand = float(0), snow = float(0) }) => Fn(() =>
+export const wildGround = ({ p, away, wet = float(0), stone = float(0), sand = float(0), snow = float(0), colours = PALETTE }) => Fn(() =>
 {
     const game = Game.getInstance()
     const map = pictures.detail
@@ -46,12 +47,12 @@ export const wildGround = ({ p, away, wet = float(0), stone = float(0), sand = f
     const relief = game.quality.isMobile ? vec3(0) : near.sub(texture(map, p.mul(0.19).add(game.lighting.directionUniform.xz.mul(0.006))).rgb).mul(1.1).toVar()
 
     const patch = smoothstep(0.25, 0.7, far.r)
-    const grass = mix(color(GRASS[0]), color(GRASS[1]), patch).mul(near.r.mul(0.95).add(0.42)).toVar()
-    grass.assign(mix(grass, color(GRASS[2]).mul(near.r.mul(0.8).add(0.45)), smoothstep(0.52, 0.72, far.g).mul(0.7)))
+    const grass = mix(color(colours.grass[0]), color(colours.grass[1]), patch).mul(near.r.mul(0.95).add(0.42)).toVar()
+    grass.assign(mix(grass, color(colours.grass[2]).mul(near.r.mul(0.8).add(0.45)), smoothstep(0.52, 0.72, far.g).mul(0.7)))
     grass.mulAssign(relief.r.add(1))
 
-    const earth = mix(color('#5b4029'), color('#a37d57'), near.g.mul(0.75).add(far.g.mul(0.35))).toVar()
-    const mud = mix(color('#2e2015'), color('#5e452e'), near.g.mul(0.55).add(far.g.mul(0.3))).toVar()
+    const earth = mix(color(colours.earth[0]), color(colours.earth[1]), near.g.mul(0.75).add(far.g.mul(0.35))).toVar()
+    const mud = mix(color(colours.mud[0]), color(colours.mud[1]), near.g.mul(0.55).add(far.g.mul(0.3))).toVar()
     const way = smoothstep(3.75, 2.75, away.add(near.g.sub(0.5).mul(1.3)).add(far.r.sub(0.4).mul(1.5))).toVar()
     // Two ruts, and what still grows between them
     const rut = away.sub(0.84).div(0.34).pow(2).negate().exp().mul(way).toVar()
@@ -59,9 +60,13 @@ export const wildGround = ({ p, away, wet = float(0), stone = float(0), sand = f
     const ground = mix(earth, mud, wet.clamp(0, 1)).mul(rut.mul(0.34).oneMinus()).toVar()
     ground.mulAssign(relief.g.mul(1.5).add(1))
 
-    const rock = mix(color('#4c4a44'), color('#9b958a'), near.b.mul(0.7).add(far.b.mul(0.4)).sub(0.05)).mul(relief.b.mul(1.6).add(1)).toVar()
+    const rock = mix(color(colours.rock[0]), color(colours.rock[1]), near.b.mul(0.7).add(far.b.mul(0.4)).sub(0.05)).mul(relief.b.mul(1.6).add(1)).toVar()
     rock.assign(mix(rock, grass, smoothstep(0.5, 0.75, far.r.mul(0.6).add(near.r.mul(0.4))).mul(0.45)))
-    const result = mix(grass, color('#b89d72').mul(near.g.mul(0.5).add(0.7)), sand.clamp(0, 1)).toVar()
+    const dune = color(colours.sand).mul(near.g.mul(0.5).add(0.7)).toVar()
+    // The wind draws lines in the sand
+    if(colours.ripples)
+        dune.mulAssign(p.x.mul(5.2).add(p.y.mul(3.6)).add(far.r.mul(16)).add(near.r.mul(1.6)).sin().mul(0.075).mul(positionView.z.negate().smoothstep(70, 25)).add(1))
+    const result = mix(grass, dune, sand.clamp(0, 1)).toVar()
     result.assign(mix(result, rock, smoothstep(0.35, 0.65, stone.add(near.b.sub(0.55).mul(0.5)))))
     result.assign(mix(result, vec3(0.82, 0.87, 0.95).mul(near.g.mul(0.12).add(far.r.mul(0.1)).add(0.86)), snow))
     // On rock the way is worn rock, in snow pressed snow
@@ -189,12 +194,14 @@ const corner = new THREE.Vector3()
 
 export const leafy = (...pieces) => mergeGeometries(pieces)
 
-// Stone with flat faces, broken edges and moss on top. Same attributes as in Props.js
-export const wildRock = (radius, position = [ 0, 0, 0 ], scale = [ 1, 1, 1 ], { seed = 3, moss = 0.6, detail = 2, dark = '#5f5b54', light = '#a39c90', green = '#5d6f33' } = {}) =>
+// Stone with broken faces, layers, worn edges and moss on top. Same attributes as in Props.js. "layers" is how much the beds of the rock show
+export const wildRock = (radius, position = [ 0, 0, 0 ], scale = [ 1, 1, 1 ], { seed = 3, moss = 0.6, detail = 2, dark = '#5f5b54', light = '#a39c90', green = '#5d6f33', layers = 0.5, turn = 0 } = {}) =>
 {
-    const g = new THREE.IcosahedronGeometry(1, detail), at = g.attributes.position, r = random(seed * 7919 + 13), v = new THREE.Vector3()
+    let g = new THREE.IcosahedronGeometry(1, detail)
+    const at = g.attributes.position, r = random(seed * 7919 + 13), v = new THREE.Vector3()
     // Cut by some planes, like stone that broke
-    const cuts = Array.from({ length: 11 }, () => [ new THREE.Vector3(r() - 0.5, r() - 0.5, r() - 0.5).normalize(), 0.7 + r() * 0.24 ])
+    const cuts = Array.from({ length: 15 }, () => [ new THREE.Vector3(r() - 0.5, (r() - 0.5) * 0.9, r() - 0.5).normalize(), 0.64 + r() * 0.28 ])
+    const cos = Math.cos(turn), sin = Math.sin(turn), lean = (r() - 0.5) * 0.5
     for(let i = 0; i < at.count; i++)
     {
         v.fromBufferAttribute(at, i)
@@ -202,23 +209,63 @@ export const wildRock = (radius, position = [ 0, 0, 0 ], scale = [ 1, 1, 1 ], { 
         {
             const over = v.dot(side) - far
             if(over > 0)
-                v.addScaledVector(side, - over)
+                v.addScaledVector(side, - over * 0.94)
         }
-        const bump = Math.sin(v.x * 7.1 + seed) * Math.sin(v.y * 8.3 + seed * 2) * Math.sin(v.z * 6.7 + seed * 3)
-        v.multiplyScalar(radius * (1 + bump * 0.05))
-        at.setXYZ(i, v.x * scale[0] + position[0], v.y * scale[1] + position[1], v.z * scale[2] + position[2])
+        // Small and smaller unevenness, and beds that stand out one after the other
+        const bump = Math.sin(v.x * 7.1 + seed) * Math.sin(v.y * 8.3 + seed * 2) * Math.sin(v.z * 6.7 + seed * 3) + 0.5 * Math.sin(v.x * 15.3 + seed * 1.7) * Math.sin(v.y * 17.1 + seed) * Math.sin(v.z * 14.2 + seed * 2.3)
+        const bed = (v.y + v.x * lean) * 4.2 + seed, step = Math.abs((bed % 1 + 1) % 1 - 0.5) * 2
+        const wide = 1 + bump * 0.06 - (step < 0.32 ? (0.32 - step) * 0.22 : 0) * layers
+        v.set(v.x * wide, v.y * (1 + bump * 0.05), v.z * wide).multiplyScalar(radius)
+        const x = v.x * scale[0], z = v.z * scale[2]
+        at.setXYZ(i, x * cos + z * sin + position[0], v.y * scale[1] + position[1], z * cos - x * sin + position[2])
     }
     g.deleteAttribute('uv')
-    g.computeVertexNormals()
-    const colours = new Float32Array(at.count * 3), a = new THREE.Color(dark), b = new THREE.Color(light), m = new THREE.Color(green), c = new THREE.Color()
-    for(let i = 0; i < at.count; i += 3)
+    g.deleteAttribute('normal')
+    g = toCreasedNormals(g, 0.62)
+    const { position: place, normal } = g.attributes
+    const colours = new Float32Array(place.count * 3), a = new THREE.Color(dark), b = new THREE.Color(light), m = new THREE.Color(green), c = new THREE.Color()
+    for(let i = 0; i < place.count; i++)
     {
-        const up = g.attributes.normal.getY(i), y = (at.getY(i) - position[1]) / radius / scale[1]
-        c.copy(a).lerp(b, THREE.MathUtils.clamp(0.42 + up * 0.25 + y * 0.22 + (r() - 0.5) * 0.3, 0, 1))
-        c.lerp(m, THREE.MathUtils.smoothstep(up + (r() - 0.5) * 0.3, 0.55, 0.95) * moss)
-        for(let k = 0; k < 3; k++)
-            c.toArray(colours, (i + k) * 3)
+        const up = normal.getY(i), x = place.getX(i), z = place.getZ(i), y = (place.getY(i) - position[1]) / radius / scale[1]
+        const spot = Math.sin(x * 3.1 + seed) * Math.sin(z * 2.7 + seed * 2) * Math.sin(y * 4 + seed)
+        c.copy(a).lerp(b, THREE.MathUtils.clamp(0.42 + up * 0.22 + y * 0.24 + spot * 0.3, 0, 1))
+        c.lerp(m, THREE.MathUtils.smoothstep(up + spot * 0.4, 0.6, 1) * moss * 0.75)
+        c.toArray(colours, i * 3)
     }
     g.setAttribute('color', new THREE.BufferAttribute(colours, 3))
     return g
+}
+
+let rockMaterial = null
+
+// One material for all stones: cracks, grain, lichen and snow from the pictures, wherever a stone lies. "tint" is of each one
+export const getRockMaterial = () =>
+{
+    if(rockMaterial)
+        return rockMaterial
+    const game = Game.getInstance(), map = pictures.detail, { isMobile } = game.quality
+    rockMaterial = new MeshDefaultMaterial({
+        colorNode: Fn(() =>
+        {
+            const p = positionWorld, n = varying(normalWorldGeometry).normalize().toVar()
+            // Seen from the side it lies on
+            const size = n.abs().toVar(), isTop = size.y.greaterThan(max(size.x, size.z)), isWide = size.x.greaterThan(size.z)
+            const place = isTop.select(p.xz, isWide.select(p.zy, p.xy)).toVar()
+            const near = texture(map, place.mul(0.42)).rgb.toVar(), far = texture(map, place.mul(0.11).add(0.3)).rgb.toVar()
+            // Edges catch the light, cracks don't
+            const relief = isMobile ? near.b.sub(0.55).mul(0.5) : near.b.sub(texture(map, place.mul(0.42).add(vec2(0.007, 0.009))).b).mul(1.7)
+            const result = vertexColor().rgb.mul(attribute('tint', 'vec3')).mul(near.b.mul(0.8).add(far.b.mul(0.45)).add(0.32)).mul(relief.add(1)).toVar()
+            result.mulAssign(smoothstep(0.03, 0.26, near.b).mul(0.45).add(0.55))
+            // Lichen: pale and rusty spots
+            const spot = far.g.mul(0.6).add(near.g.mul(0.4))
+            result.assign(mix(result, vec3(0.42, 0.43, 0.33).mul(near.g.add(0.55)), smoothstep(0.62, 0.72, spot).mul(0.5)))
+            result.assign(mix(result, vec3(0.44, 0.25, 0.1).mul(near.g.add(0.5)), smoothstep(0.66, 0.78, far.r.mul(0.7).add(near.g.mul(0.3))).mul(0.35)))
+            // Snow lies on what looks up, high on NEXX Peak
+            const high = smoothstep(25, 30, p.y).mul(smoothstep(- 36, - 44, p.z)).mul(smoothstep(330, 322, p.x)).mul(smoothstep(104, 112, p.x))
+            result.assign(mix(result, vec3(0.84, 0.89, 0.97).mul(near.g.mul(0.1).add(0.92)), smoothstep(0.5, 0.72, n.y.add(near.g.sub(0.5).mul(0.35))).mul(high)))
+            return result
+        })(),
+        normalNode: varying(normalWorldGeometry).normalize(), hasWater: false, hasLightBounce: false
+    })
+    return rockMaterial
 }

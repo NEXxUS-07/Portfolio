@@ -66,21 +66,29 @@ export const props = {
     // NEXX Peak
     fir: { leaves: () => branches([ [ 0.85, 1.9, 9 ], [ 1.55, 1.75, 8 ], [ 2.3, 1.55, 8 ], [ 3.05, 1.3, 7 ], [ 3.75, 1.05, 6 ], [ 4.4, 0.78, 6 ], [ 5, 0.5, 5 ] ], [ '#3f5c33', '#4d6b3a', '#36523a' ]), build: () => [ tube(0.05, 0.26, 5.6, 6, '#5e4738', [ 0, 2.5, 0 ]) ], colliders: [ post(0.34, 1.6) ] },
     gum: { leaves: () => crown([ [ 1.2, 4, 0.1, 1 ], [ - 0.9, 4.1, - 0.6, 0.95 ], [ 0.1, 4.7, 0.2, 1.15 ], [ - 0.2, 4, 0.9, 0.75 ] ], { cards: 16, size: 0.7, colours: [ '#667f38', '#7e9440', '#56743a' ], seed: 61 }), build: () => [ tube(0.17, 0.3, 3.6, 6, '#7d6450', [ 0.05, 1.5, 0 ], [ 0, 0, - 0.05 ]), tube(0.09, 0.13, 1.6, 5, '#8c7159', [ 0.6, 3.1, 0.1 ], [ 0, 0, - 0.8 ]), tube(0.09, 0.13, 1.5, 5, '#6f5846', [ - 0.4, 3.2, - 0.3 ], [ - 0.5, 0, 0.6 ]) ], colliders: [ post(0.32, 1.7) ] },
-    crag: { build: () => [ wildRock(1.75, [ 0, 0.7, 0 ], [ 1.1, 1.35, 1 ], { seed: 12, moss: 0.35 }), wildRock(1.05, [ 1.4, 0.3, 0.5 ], [ 1, 1, 1 ], { seed: 15, moss: 0.4 }), wildRock(0.8, [ - 1.1, 0.3, - 0.9 ], [ 1, 1, 1 ], { seed: 17, moss: 0.4 }) ], colliders: [ sphere(1.6, 0.8) ] },
-    stone: { build: () => [ wildRock(0.9, [ 0, 0.02, 0 ], [ 1.05, 0.62, 0.95 ], { seed: 6, moss: 0.2 }) ], follows: true, colliders: [ hull([ - 0.95, - 0.3, - 0.5 ], [ - 0.95, - 0.3, 0.5 ], [ 0.95, - 0.3, - 0.5 ], [ 0.95, - 0.3, 0.5 ], [ - 0.4, - 0.3, 0.9 ], [ 0.4, - 0.3, - 0.9 ], [ - 0.32, 0.44, - 0.3 ], [ 0.32, 0.44, 0.3 ], [ 0.32, 0.44, - 0.3 ], [ - 0.32, 0.44, 0.3 ]) ] },
+    crag: { isStone: true, build: () => [ wildRock(1.75, [ 0, 0.7, 0 ], [ 1.1, 1.35, 1 ], { seed: 12, moss: 0.35, detail: 4, layers: 1 }), wildRock(1.05, [ 1.4, 0.3, 0.5 ], [ 1, 1, 1 ], { seed: 15, moss: 0.4, detail: 3, layers: 0.8 }), wildRock(0.8, [ - 1.1, 0.3, - 0.9 ], [ 1, 1, 1 ], { seed: 17, moss: 0.4 }), wildRock(0.34, [ 1.1, 0.08, - 1.3 ], [ 1.2, 0.8, 1 ], { seed: 18 }), wildRock(0.24, [ - 1.5, 0.06, 0.8 ], [ 1, 0.8, 1.2 ], { seed: 21 }) ], colliders: [ sphere(1.6, 0.8) ] },
+    stone: { isStone: true, build: () => [ wildRock(0.9, [ 0, 0.02, 0 ], [ 1.05, 0.62, 0.95 ], { seed: 6, moss: 0.2, detail: 3 }), wildRock(0.2, [ 0.95, 0, 0.5 ], [ 1.2, 0.7, 1 ], { seed: 8, moss: 0, detail: 1 }), wildRock(0.15, [ - 0.8, 0, - 0.75 ], [ 1, 0.8, 1.2 ], { seed: 9, moss: 0, detail: 1 }) ], follows: true, colliders: [ hull([ - 0.95, - 0.3, - 0.5 ], [ - 0.95, - 0.3, 0.5 ], [ 0.95, - 0.3, - 0.5 ], [ 0.95, - 0.3, 0.5 ], [ - 0.4, - 0.3, 0.9 ], [ 0.4, - 0.3, - 0.9 ], [ - 0.32, 0.44, - 0.3 ], [ 0.32, 0.44, 0.3 ], [ 0.32, 0.44, - 0.3 ], [ - 0.32, 0.44, 0.3 ]) ] },
+    // A wall of the mountain that stands out of the slope, with blocks that came down from it
+    outcrop: { isStone: true, build: () => [ wildRock(2.5, [ 0, 0.9, 0 ], [ 1.25, 1.2, 0.85 ], { seed: 51, moss: 0.3, detail: 5, layers: 1.3 }), wildRock(1.6, [ 2.1, 0.5, 0.4 ], [ 1.1, 1.15, 1 ], { seed: 53, moss: 0.3, detail: 4, layers: 1.2 }), wildRock(1.3, [ - 2.2, 0.4, 0.3 ], [ 1.2, 0.9, 1 ], { seed: 55, moss: 0.4, detail: 3, layers: 1 }), ...[ [ 1.2, 2.1, 0.5 ], [ - 0.6, 2.2, 0.36 ], [ - 1.7, 1.7, 0.28 ], [ 2.9, 1.5, 0.3 ] ].map(([ x, z, r ], i) => wildRock(r, [ x, r * 0.25, z ], [ 1.15, 0.8, 1 ], { seed: 57 + i, moss: 0.15, turn: i })) ], colliders: [ sphere(2.1, 0.8) ] },
+    // Loose stones of all sizes that slid down
+    scree: { isStone: true, build: () => Array.from({ length: 17 }, (_, i) => { const a = i * 2.39996, far = Math.sqrt(i / 17) * 1.75, r = 0.07 + (i * 0.618 % 1) ** 2 * 0.27; return wildRock(r, [ Math.cos(a) * far, r * 0.2, Math.sin(a) * far ], [ 1.25, 0.7, 1 ], { seed: 70 + i, moss: 0.1, detail: r > 0.2 ? 2 : 1, turn: i }) }), follows: true },
+    // Grey and dead since the last fire
+    snag: { build: () => [ tube(0.06, 0.24, 4.6, 7, '#8b8177', [ 0, 2.2, 0 ], [ 0, 0, 0.04 ]), ...[ [ 1.4, 0.9, 0.9 ], [ 2.1, 1.1, 2.9 ], [ 2.7, 0.8, 4.6 ], [ 3.3, 0.6, 1.8 ], [ 3.7, 0.5, 5.6 ] ].map(([ y, l, a ]) => tube(0.012, 0.06, l, 5, '#968c80', [ Math.cos(a) * l * 0.42, y + l * 0.2, Math.sin(a) * l * 0.42 ], [ Math.sin(a) * 1.05, 0, - Math.cos(a) * 1.05 ])) ], colliders: [ post(0.2, 1.4) ] },
+    // Tufts of the high meadow, and heather
+    alpine: { leaves: () => fronds(Array.from({ length: 11 }, (_, i) => ({ x: Math.cos(i * 2.4) * 0.12 * (i % 4), z: Math.sin(i * 2.4) * 0.12 * (i % 4), y: 0, angle: i * 2.1, length: 0.42 + i % 4 * 0.09, width: 0.13, rise: 1.35 - i % 3 * 0.25, hang: 1, colour: [ '#8f8a4a', '#a59a58', '#6f7a3c' ][i % 3] })), 'fern', { steps: 2 }), build: () => [ [ 0.24, 0.3 ], [ - 0.2, 0.16 ], [ 0.04, - 0.28 ] ].map(([ x, z ], i) => rock(0.045, [ '#c9a8dc', '#e8d9a0', '#b98ac4' ][i], [ x, 0.34 + i * 0.05, z ])) },
     bank: { build: () => [ part(new THREE.SphereGeometry(1, 14, 7, 0, Math.PI * 2, 0, Math.PI / 2), '#84664a', [ 0, - 0.06, 0 ], [ 0, 0, 0 ], DOME.bank) ], follows: true, colliders: [ dome(DOME.bank) ] },
     bankSnow: { build: () => [ part(new THREE.SphereGeometry(1, 14, 7, 0, Math.PI * 2, 0, Math.PI / 2), '#e8eef6', [ 0, - 0.06, 0 ], [ 0, 0, 0 ], DOME.bank) ], follows: true, colliders: [ dome(DOME.bank) ] },
     crest: { build: () => [ part(new THREE.SphereGeometry(1, 16, 7, 0, Math.PI * 2, 0, Math.PI / 2), '#8a6b4d', [ 0, - 0.06, 0 ], [ 0, 0, 0 ], DOME.crest) ], follows: true, colliders: [ dome(DOME.crest) ] },
-    slab: { build: () => [ tube(1.12, 1.5, 0.5, 7, '#8d8a92', [ 0, 0.13, 0 ], [ 0, 0.3, 0 ]), tube(1, 1.12, 0.05, 7, '#a3a0a8', [ 0, 0.4, 0 ], [ 0, 0.3, 0 ]) ], follows: true, colliders: [ hull(...ringOf(1.5, - 0.12), ...ringOf(1.12, 0.38), ...ringOf(1, 0.425)) ] },
+    slab: { isStone: true, build: () => [ wildRock(1.42, [ 0, 0.02, 0 ], [ 1.02, 0.42, 1 ], { seed: 24, moss: 0.1, detail: 3, layers: 1, dark: '#57544f', light: '#aaa59b' }), wildRock(0.3, [ 1.2, 0, 0.9 ], [ 1.1, 0.7, 1 ], { seed: 25, moss: 0, detail: 1 }) ], follows: true, colliders: [ hull(...ringOf(1.5, - 0.12), ...ringOf(1.12, 0.38), ...ringOf(1, 0.425)) ] },
     log: { build: () => [ tube(0.3, 0.33, 5.8, 8, '#8f5c3c', [ 0, 0.12, 0 ], [ Math.PI / 2, 0, 0 ]), ...[ - 1, 1 ].map(s => tube(0.25, 0.25, 0.04, 8, '#e0b27c', [ 0, 0.12, s * 2.91 ], [ Math.PI / 2, 0, 0 ])), tube(0.05, 0.08, 0.6, 5, '#7a4a32', [ 0.1, 0.45, 1.1 ], [ 0.5, 0, 0.3 ]) ], follows: true, colliders: [ hull(...[ - 2.9, 2.9 ].map(z => [ - 0.9, - 0.12, z, 0.9, - 0.12, z, - 0.2, 0.3, z, 0.2, 0.3, z ])) ] },
     fallen: { build: () => [ tube(0.26, 0.38, 6, 7, '#7d5038', [ 0, 0.36, 0 ], [ Math.PI / 2, 0, 0 ]), tube(0.07, 0.1, 1.3, 5, '#8f5c3c', [ 0.4, 0.9, - 1.5 ], [ 0.3, 0, - 0.7 ]), tube(0.06, 0.09, 1.1, 5, '#8f5c3c', [ - 0.3, 0.9, - 2.2 ], [ - 0.3, 0, 0.6 ]), ...leaves([ [ 0.1, 0.62, 1.4, 0.24 ], [ - 0.12, 0.64, 0.2, 0.2 ] ], [ '#8fb544' ]) ], follows: true, colliders: [ cuboid(0.36, 0.36, 3) ] },
     stump: { build: () => [ tube(0.42, 0.6, 0.6, 8, '#7d5038', [ 0, 0.24, 0 ]), tube(0.36, 0.36, 0.05, 8, '#e0b27c', [ 0, 0.55, 0 ]), rock(0.2, '#ff8a4a', [ 0.5, 0.2, 0.3 ]) ], colliders: [ post(0.5, 0.28) ] },
     fern: { leaves: () => fronds(Array.from({ length: 9 }, (_, i) => ({ y: 0.04, angle: i * 0.7 + i % 2 * 0.25, length: 1.05 + i % 3 * 0.18, width: 0.44, rise: 1.15 - i % 3 * 0.25, hang: 1.65, colour: i % 2 ? '#5b8236' : '#47702e' })), 'fern', { steps: 3 }), build: () => [ rock(0.09, '#5e4738', [ 0, 0.02, 0 ]) ] },
     marker: { build: () => [ 0, 1, 2, 3, 4 ].map(i => tube(0.09, 0.09, 0.36, 6, i % 2 ? '#ffd84a' : '#e23b2c', [ 0, - 0.1 + i * 0.36, 0 ])).concat(rock(0.13, '#fff1d8', [ 0, 1.6, 0 ])) },
-    cairn: { build: () => [ [ 0.5, 0.1 ], [ 0.4, 0.45 ], [ 0.3, 0.78 ], [ 0.2, 1.05 ], [ 0.12, 1.25 ] ].map(([ r, y ], i) => rock(r, i % 2 ? '#a59d90' : '#857f76', [ i % 2 * 0.06, y, 0 ], [ i, i * 1.7, 0 ], [ 1.1, 0.6, 1 ])) },
+    cairn: { isStone: true, build: () => [ [ 0.52, 0.1 ], [ 0.42, 0.42 ], [ 0.32, 0.72 ], [ 0.22, 0.97 ], [ 0.13, 1.15 ] ].map(([ r, y ], i) => wildRock(r, [ i % 2 * 0.06, y, 0 ], [ 1.15, 0.5, 1 ], { seed: 40 + i, moss: 0.1, turn: i * 1.7 })) },
     fuelCache: { build: () => [ box(1.5, 0.14, 2.2, '#b87a4a', [ 0, 0.1, 4.4 ]), ...[ [ - 0.35, 3.8 ], [ 0.3, 3.8 ], [ - 0.35, 4.5 ], [ 0.3, 4.5 ] ].flatMap(([ x, z ], i) => [ box(0.42, 0.62, 0.5, i % 2 ? '#e23b2c' : '#ff7a2c', [ x, 0.48, z ]), box(0.12, 0.1, 0.3, '#241c2c', [ x, 0.84, z ]) ]), tube(0.32, 0.32, 0.9, 9, '#ffd84a', [ 0, 0.6, 5.15 ]), box(0.1, 2.6, 0.1, '#8f5c3c', [ 0, 1.3, 5.6 ]), box(0.08, 0.8, 1.2, '#241c2c', [ 0, 2.5, 5.2 ]), box(0.12, 0.42, 0.34, '#ffd84a', [ 0, 2.5, 5.2 ]), ...Array.from({ length: 20 }, (_, i) => box(0.09, 0.05, 0.6, i % 2 ? '#ff7a2c' : '#ffd84a', [ Math.cos(i * 0.314) * 2.6, 0.07, Math.sin(i * 0.314) * 2.6 ], [ 0, - i * 0.314, 0 ])) ], follows: true, colliders: [ cuboid(0.7, 0.5, 1, [ 0, 0.6, 4.5 ]) ] },
     trailGate: { build: () => [ - 1, 1 ].flatMap(s => [ tube(0.16, 0.22, 6.6, 7, '#8f5c3c', [ 0, 1.7, s * 4.1 ]), box(0.05, 0.75, 1.1, s > 0 ? '#ffd84a' : '#5fd0c0', [ 0, 5.3, s * 4.1 + 0.6 ]) ]).concat(box(0.16, 0.8, 8.2, '#ff5a26', [ 0, 4.4, 0 ]), ...Array.from({ length: 12 }, (_, i) => box(0.18, 0.2, 0.68, i % 2 ? '#fff1d8' : '#241c2c', [ 0, 3.9, - 3.75 + i * 0.68 ]))), colliders: [ - 1, 1 ].map(s => ({ shape: 'cylinder', size: [ 1.8, 0.2 ], position: [ 0, 1.2, s * 4.1 ] })) },
-    pebbles: { build: () => [ [ 0, 0, 0.17 ], [ 0.42, 0.2, 0.11 ], [ - 0.3, 0.38, 0.13 ], [ 0.2, - 0.45, 0.09 ], [ - 0.5, - 0.2, 0.08 ] ].map(([ x, z, r ], i) => rock(r, [ '#97907f', '#6e5a48', '#8a7a66' ][i % 3], [ x, r * 0.3, z ], [ i, i * 2, 0 ], [ 1.1, 0.7, 1 ])), follows: true },
+    pebbles: { isStone: true, build: () => [ [ 0, 0, 0.17 ], [ 0.42, 0.2, 0.11 ], [ - 0.3, 0.38, 0.13 ], [ 0.2, - 0.45, 0.09 ], [ - 0.5, - 0.2, 0.08 ], [ 0.62, - 0.2, 0.07 ], [ - 0.1, 0.7, 0.06 ] ].map(([ x, z, r ], i) => wildRock(r, [ x, r * 0.3, z ], [ 1.2, 0.75, 1 ], { seed: 30 + i, moss: 0, detail: 1, turn: i })), follows: true },
     roots: { build: () => [ [ 0, - 0.12, 2.6 ], [ 0.55, 0.22, 1.7 ], [ - 0.6, - 0.3, 1.5 ] ].map(([ x, a, l ], i) => tube(0.05, 0.11, l, 5, i % 2 ? '#7a4a32' : '#8f5c3c', [ x, 0.02, i * 0.3 ], [ Math.PI / 2, 0, a ])), follows: true },
     tyre: { build: () => [ 0, 1 ].flatMap(i => [ tube(0.46, 0.46, 0.3, 9, i ? '#e8e0f0' : '#2b2233', [ 0, 0.1 + i * 0.32, 0 ]), tube(0.24, 0.24, 0.31, 7, '#15101a', [ 0, 0.11 + i * 0.32, 0 ]) ]), colliders: [ post(0.45, 0.35) ] },
     puddle: { build: () => [ tube(2.1, 2.2, 0.05, 16, '#4e2a1c', [ 0, 0.015, 0 ], [ 0, 0, 0 ], [ 1, 1, 0.9 ]), tube(1.3, 1.35, 0.05, 9, '#6b4236', [ 0.2, 0.03, 0.1 ], [ 0, 0.4, 0 ], [ 1.2, 1, 0.55 ]) ], flat: true },
@@ -89,7 +97,7 @@ export const props = {
     cabin: { build: () => [ box(3, 2.1, 3.8, '#a86a44', [ 0, 1, 0 ]), ...[ 0, 1, 2, 3 ].map(i => box(3.1, 0.08, 3.9, '#7d4a32', [ 0, 0.4 + i * 0.5, 0 ])), ...[ - 1, 1 ].map(s => box(2.5, 0.2, 4.6, '#d8432f', [ s * 1, 2.65, 0 ], [ 0, 0, - s * 0.62 ])), box(0.1, 1.4, 0.9, '#4a2a2a', [ 1.53, 0.75, 0.7 ]), box(0.1, 0.7, 0.8, '#ffd98a', [ 1.53, 1.2, - 0.9 ]), box(0.5, 1.3, 0.5, '#8a7a90', [ - 0.8, 3.1, - 1 ]) ], colliders: [ cuboid(1.5, 1.4, 1.9) ] },
     flags: { build: () => [ - 1, 1 ].map(s => tube(0.07, 0.1, 4, 6, '#8f5c3c', [ 0, 1.5, s * 2.4 ])).concat(Array.from({ length: 9 }, (_, i) => { const t = (i + 0.5) / 9 * 2 - 1; return box(0.04, 0.46, 0.4, PENNANTS[i % 5], [ 0, 2.95 + t * t * 0.35, t * 2.4 ], [ t * 0.25, 0, 0.12 ]) })) },
     telescope: { build: () => [ ...[ 0, 2.1, 4.2 ].map(a => tube(0.04, 0.05, 1.3, 5, '#3a3046', [ Math.cos(a) * 0.25, 0.5, Math.sin(a) * 0.25 ], [ - Math.sin(a) * 0.4, 0, Math.cos(a) * 0.4 ])), tube(0.13, 0.17, 1.1, 8, '#ffb02e', [ 0.1, 1.2, 0 ], [ 0, 0, - 1.2 ]) ] },
-    summit: { build: () => [ rock(1.1, '#c3aef2', [ 0, 0.2, 0 ], [ 0.4, 0.3, 0 ], [ 1.5, 0.7, 1.5 ]), tube(0.09, 0.12, 6.4, 6, '#f4faff', [ 0, 3.2, 0 ]), box(0.05, 1.3, 2.2, '#ff5a26', [ 0, 5.6, 1.15 ], [ 0.05, 0, 0 ]), box(0.07, 0.42, 1.4, '#fff1d8', [ 0, 5.6, 1.1 ], [ 0.05, 0, 0 ]), rock(0.16, '#ffd84a', [ 0, 6.5, 0 ]) ], colliders: [ post(0.9, 0.5) ] },
+    summit: { build: () => [ ...[ [ 0, 0.15, 0, 1.15 ], [ 0.9, 0.05, 0.7, 0.55 ], [ - 0.8, 0.05, 0.6, 0.45 ] ].map(([ x, y, z, r ], i) => wildRock(r, [ x, y, z ], [ 1.35, 0.7, 1.3 ], { seed: 96 + i, moss: 0, detail: 3, light: '#c4c2be' })), tube(0.09, 0.12, 6.4, 6, '#f4faff', [ 0, 3.2, 0 ]), box(0.05, 1.3, 2.2, '#ff5a26', [ 0, 5.6, 1.15 ], [ 0.05, 0, 0 ]), box(0.07, 0.42, 1.4, '#fff1d8', [ 0, 5.6, 1.1 ], [ 0.05, 0, 0 ]), rock(0.16, '#ffd84a', [ 0, 6.5, 0 ]) ], colliders: [ post(0.9, 0.5) ] },
     trailBoard: { build: () => [ - 1, 1 ].map(s => box(0.24, 3.5, 0.24, '#7a4a2a', [ s * 2, 1.75, - 0.14 ])).concat(box(4.4, 2.5, 0.2, '#5a3320', [ 0, 2.05, 0 ]), box(5, 0.16, 1.1, '#2fa89c', [ 0, 3.72, 0.42 ], [ 0.45, 0, 0 ]), box(5, 0.16, 1.1, '#238a82', [ 0, 3.72, - 0.45 ], [ - 0.45, 0, 0 ])), colliders: [ cuboid(2.1, 1.7, 0.2) ], board: [ 4.1, 2.2, 2.05, 0.12 ] },
 
     // Desert
@@ -106,7 +114,7 @@ export const props = {
     bones: { build: () => [ 0, 1, 2, 3, 4 ].flatMap(i => [ - 1, 1 ].map(s => part(new THREE.TorusGeometry(1.5 - Math.abs(i - 2) * 0.18, 0.13, 5, 7, Math.PI * 0.46), '#f3e6cc', [ i * 1.3 - 2.6, 0, 0 ], [ 0, s * Math.PI / 2, 0 ]))).concat(tube(0.16, 0.16, 6.4, 6, '#e8d8b8', [ 0, 1.4, 0 ], [ 0, 0, Math.PI / 2 ])), colliders: [] },
     torch: { build: () => [ tube(0.1, 0.14, 2.2, 6, '#7a4a2a', [ 0, 1.1, 0 ]), tube(0.26, 0.14, 0.35, 6, '#4a2a22', [ 0, 2.3, 0 ]) ], glow: [ [ 0.2, 2.65, '#ff9a3c' ] ], colliders: [ post(0.15, 1.2) ] },
     arch: { build: () => [ - 1, 1 ].flatMap(s => [ rock(1.5, '#a88ade', [ 0, 0.8, s * 6 ], [ 0.3, s, 0 ]), tube(0.9, 1.3, 3, 7, '#c3aef2', [ 0, 2.6, s * 6 ]), rock(1.15, '#a88ade', [ 0, 4.4, s * 5.3 ], [ s, 0.4, 0 ]) ]).concat([ - 3, - 1.1, 1.1, 3 ].map((z, i) => rock(1.35, i % 2 ? '#c3aef2' : '#e08a55', [ 0, 5.1 + (i % 3 ? 0.3 : 0), z ], [ i, i * 2, 0 ]))), colliders: [ cuboid(1, 2.4, 1, [ 0, 2.4, 6 ]), cuboid(1, 2.4, 1, [ 0, 2.4, - 6 ]) ] },
-    campfire: { build: () => [ 0, 1, 2, 3, 4, 5 ].map(i => rock(0.25, '#8a7a70', [ Math.cos(i * 1.05) * 0.8, 0.12, Math.sin(i * 1.05) * 0.8 ])).concat([ 0, 1, 2 ].map(i => tube(0.1, 0.1, 1.1, 5, '#7a4a2a', [ 0, 0.25, 0 ], [ 0.9, i * 2.1, 0 ]))), glow: [ [ 0.38, 0.55, '#ff7a2c' ], [ 0.22, 1, '#ffd04a' ] ], colliders: [ post(0.5, 0.25) ] },
+    campfire: { build: () => [ 0, 1, 2, 3, 4, 5, 6 ].map(i => wildRock(0.25, [ Math.cos(i * 0.9) * 0.8, 0.1, Math.sin(i * 0.9) * 0.8 ], [ 1.2, 0.85, 1 ], { seed: 90 + i, moss: 0, detail: 1, turn: i })).concat([ 0, 1, 2 ].map(i => tube(0.1, 0.1, 1.1, 5, '#7a4a2a', [ 0, 0.25, 0 ], [ 0.9, i * 2.1, 0 ]))), glow: [ [ 0.38, 0.55, '#ff7a2c' ], [ 0.22, 1, '#ffd04a' ] ], colliders: [ post(0.5, 0.25) ] },
     domino: { build: () => [ box(0.3, 2.2, 1.2, '#f0ba6c', [ 0, 1.1, 0 ]), ball(0.17, '#7a3a24', [ - 0.15, 1.65, 0 ]), ball(0.17, '#7a3a24', [ - 0.15, 0.6, 0.25 ]), ball(0.17, '#7a3a24', [ - 0.15, 0.6, - 0.25 ]) ], colliders: [ cuboid(0.15, 1.1, 0.6) ], mass: 0.12, sound: 'hitBrick' },
     barrel: { build: () => [ tube(0.5, 0.5, 1.3, 10, '#d8432f', [ 0, 0.65, 0 ]), tube(0.53, 0.53, 0.1, 10, '#ffffff', [ 0, 0.4, 0 ]), tube(0.53, 0.53, 0.1, 10, '#ffffff', [ 0, 0.9, 0 ]) ], colliders: [ post(0.5, 0.65) ], mass: 0.12, sound: 'hitMetal' },
 
@@ -208,14 +216,27 @@ export const buildRival = (model, main, second) =>
     return geometry
 }
 
+// Of the mountain: no violet shade there
+const WILD = new Set([ 'fir', 'gum', 'pine', 'snag', 'stump', 'fallen', 'log', 'roots', 'fern', 'alpine', 'cabin', 'bridge', 'campfire', 'summit' ])
+
 // Lighter at the top, more purple at the bottom, like the models of the first island
-export const buildProp = (name) =>
+export const buildProp = (name, prop = props[name]) =>
 {
-    const geometry = mergeGeometries(props[name].build())
+    const geometry = mergeGeometries(prop.build())
     const { position, color } = geometry.attributes
     geometry.computeBoundingBox()
     const { min, max } = geometry.boundingBox
-    if(props[name].flat || max.y - min.y < 0.7 || props[name].trigger)
+    // Darker where it stands in the ground
+    if(prop.isStone || prop.isWild || WILD.has(name))
+    {
+        for(let i = 0; i < position.count; i++)
+        {
+            const k = 0.62 + 0.42 * THREE.MathUtils.smoothstep(position.getY(i), - 0.1, 0.75)
+            color.setXYZ(i, color.getX(i) * k, color.getY(i) * k, color.getZ(i) * k)
+        }
+        return geometry
+    }
+    if(prop.flat || max.y - min.y < 0.7 || prop.trigger)
         return geometry
     for(let i = 0; i < position.count; i++)
     {

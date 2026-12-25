@@ -158,6 +158,20 @@ glass()
                 left 50%
                 font-size 10px
 
+        .aim
+            position absolute
+            top 3px
+            left 50%
+            width 8px
+            height 8px
+            border-radius 2px
+            background #ff8a2c
+            box-shadow 0 0 0 1.5px #1d1721
+            rotate 45deg
+
+            &[hidden]
+                display none
+
         .heading
             display none
 
@@ -223,6 +237,110 @@ glass()
 
         &[data-kind="fire"]
             background #ff6a26
+
+    // What has to be done next in the Safari
+    .quest
+        display flex
+        align-items center
+        gap 8px
+        width max-content
+        max-width 270px
+        box-sizing border-box
+        margin 4px auto 0
+        padding 4px 11px 5px 8px
+        glass()
+        border-radius 13px
+
+        &[hidden]
+            display none
+
+        svg
+            width 18px
+            flex none
+            color #ff8a2c
+
+        p
+            margin 0
+            min-width 0
+
+        small
+            font-size 8px
+            color #ffb066
+
+        b
+            display block
+            overflow hidden
+            font-size 11.5px
+            text-overflow ellipsis
+            white-space nowrap
+
+        span
+            flex none
+            margin-left 3px
+            padding-left 9px
+            border-left 1px solid #ff9a3c6b
+
+        time
+            flex none
+            color #ffc48a
+
+            &:empty
+                display none
+
+        .is-low
+            color #ff5a3c
+            animation quest-low .8s ease-in-out infinite alternate
+
+    .quest-act
+        position absolute
+        bottom calc(26px + env(safe-area-inset-bottom))
+        left 50%
+        display none
+        align-items center
+        gap 9px
+        min-width 150px
+        justify-content center
+        padding 9px 17px 11px
+        border 0
+        overflow hidden
+        glass()
+        color #ffffff
+        font inherit
+        font-size 14px
+        font-weight 900
+        cursor pointer
+        pointer-events auto
+        transform translateX(-50%)
+
+        &.is-visible
+            display flex
+
+        kbd
+            padding 2px 7px 3px
+            border-radius 6px
+            background #ff8a2c
+            color #1d1410
+            font inherit
+            font-size 12px
+
+        i
+            position absolute
+            left 0
+            bottom 0
+            width 100%
+            height 4px
+            background #ff8a2c
+            transform scaleX(0)
+            transform-origin 0 50%
+
+        &.is-busy kbd
+            display none
+
+        html.is-mode-touch &
+            bottom calc(110px + env(safe-area-inset-bottom))
+
+            kbd
+                display none
 
     // Roll, pitch, wheels and tyres
     .panel
@@ -1732,3 +1850,50 @@ html.input-filter-menu, html.input-filter-modal, html.is-on-trail
 
 .trail .close
     color #ffae5e
+
+@keyframes quest-low
+    to
+        opacity .45
+
+.quest-flash
+    position absolute
+    inset 0
+    z-index 5
+    background #ffffff
+    pointer-events none
+    animation quest-flash .7s ease-out both
+
+@keyframes quest-flash
+    from
+        opacity .9
+    to
+        opacity 0
+
+// Below the line of the mission
+.trail:has(.quest:not([hidden])) .warn
+    top calc(134px + env(safe-area-inset-top))
+
+html:not(.is-mode-touch) .trail.is-car:has(.quest:not([hidden])) .warn
+    top unquote('max(calc(134px + env(safe-area-inset-top)), calc(12px + env(safe-area-inset-top) + var(--u) * 170))')
+
+// Nothing in front of the scene in the caves
+html.is-filming .trail, html.is-filming .cockpit
+    opacity 0
+    pointer-events none
+    transition opacity .4s
+
+// Upright: beside the tyres, and the button above the car
+@media (orientation: portrait)
+    html.is-mode-touch .trail .quest
+        position fixed
+        top calc(108px + env(safe-area-inset-top))
+        right 12px
+        max-width 210px
+        margin 0
+
+    html.is-mode-touch .trail:has(.quest:not([hidden])) .warn
+        top calc(212px + env(safe-area-inset-top))
+
+    html.is-mode-touch .trail .quest-act
+        top calc(262px + env(safe-area-inset-top))
+        bottom auto

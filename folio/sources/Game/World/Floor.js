@@ -53,7 +53,7 @@ export class Floor
             const height = heightNode(positionWorld.xz)
             const flat = normalNode(positionWorld.xz).y
             const isPeak = smoothstep(104, 112, positionWorld.x).mul(smoothstep(- 36, - 44, positionWorld.z))
-            return vec3(isPeak, smoothstep(0.93, 0.8, flat), smoothstep(27, 33, height).mul(smoothstep(0.5, 0.75, flat)).mul(isPeak))
+            return vec3(isPeak, smoothstep(0.93, 0.8, flat), smoothstep(23.6, 29.6, height).mul(smoothstep(0.5, 0.75, flat)).mul(isPeak))
         })())
 
         // Terrain data
@@ -227,7 +227,7 @@ export class Floor
         if(
             (Math.abs(this.game.player.position.x - this.game.terrain.center.x) > this.game.terrain.size / 2 - this.bedRock.halfWidth ||
             Math.abs(this.game.player.position.z - this.game.terrain.center.z) > this.game.terrain.size / 2 - this.bedRock.halfWidth) &&
-            !(this.game.worlds?.land && this.game.terrain.getRadius(this.game.player.position.x, this.game.player.position.z) < this.game.terrain.whole.size / 2 - this.bedRock.halfWidth)
+            !(this.game.worlds?.getLand(this.game.worlds.getRing(this.game.player.position.x, this.game.player.position.z)) && this.game.terrain.getRadius(this.game.player.position.x, this.game.player.position.z) < this.game.terrain.whole.size / 2 - this.bedRock.halfWidth)
         )
         {
             if(!this.bedRock.enabled)

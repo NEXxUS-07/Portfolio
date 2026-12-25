@@ -10,7 +10,8 @@ import { Voice } from './Voice.js'
 import { MOTO_PLACES } from '../Worlds/places.js'
 import { WORLD_NAMES } from '../../data/championship.js'
 import { buildRival } from '../World/Props.js'
-import { buildTruck, getCarMaterial, loadCars } from '../World/Cars.js'
+import { getCar, loadCars } from '../World/Cars.js'
+import { OtherCar } from '../World/OtherCar.js'
 import { CARS, MAPS } from '../../data/offroad.js'
 import { clamp } from '../utilities/maths.js'
 import { Link } from './Link.js'
@@ -26,9 +27,10 @@ const BYTES = 24
 const GUESS = 0.22                      // Seconds a rider goes on when the next position is missing
 const HEIGHT = 0.87                     // From the middle of the bike to the ground
 const COUNTDOWN = 5
+const QUIET = 8                         // Seconds without a word: the rider has left, or is back under a new number
 const FLYING = 1
 const TRUCK = 2, NAMES = Object.keys(CARS)          // Which of the four cars is in the two bits after it
-const WAIT = { peak: 40, amazon: 45 }      // Seconds until the start at most: everybody chooses a car first. Sooner when all are there
+const WAIT = { peak: 40, amazon: 45, safari: 50 }      // Seconds until the start at most: everybody chooses a car first. Sooner when all are there
 const PLACES = { scanner: 720, camera: 940, vault: 1160, rooftop: 1400, crown: 1640, drag: 1900, sea: 1770, canyon: 3300, ...Object.fromEntries(WORLD_NAMES.map((name, i) => [ name, MOTO_PLACES[i][2] ])) }      // Small worlds, from their origin
 
 const escape = (text) => String(text).replace(/[&<>"']/g, character => `&#${character.charCodeAt(0)};`)
@@ -133,7 +135,7 @@ export class Party
                     <p class="error" role="alert"></p>
                     <ul class="list"></ul>
                     <div class="games">
-                        <div class="play"><div><strong>Off-road</strong><span>NEXX Peak or the Amazon, four cars</span></div><button data-game="trail">Drive</button></div>
+                        <div class="play"><div><strong>Off-road</strong><span>NEXX Peak, Amazon or Safari, four cars</span></div><button data-game="trail">Drive</button></div>
                         <div class="play"><div><strong>Endless Canyon</strong><span>Beat the list of your friends</span></div><button data-world-game="canyon">Ride</button></div>
                         <div class="play"><div><strong>Motocross Championship</strong><span>Six tracks, five rivals, one cup</span></div><button data-game="moto">Race</button></div>
                         <div class="play"><div><strong>Crown Chase</strong><span>Try it now against computer riders</span></div><button data-game="crown">Play</button></div>
@@ -146,7 +148,7 @@ export class Party
                     <p class="hint">Friends scan the code, or type the number.</p>
                     <ul class="list"></ul>
                     <div class="games">
-                        <div class="play"><div><strong>Off-road</strong><span>NEXX Peak or the Amazon, up to 8 drivers</span></div><button data-game="trail" class="is-main">Race</button></div>
+                        <div class="play"><div><strong>Off-road</strong><span>NEXX Peak, Amazon or Safari, up to 8</span></div><button data-game="trail" class="is-main">Race</button></div>
                         <div class="play"><div><strong>Motocross Championship</strong><span>Six tracks against each other and the rivals</span></div><button data-game="moto" class="is-main">Race</button></div>
                         <div class="play"><div><strong>Crown Chase</strong><span>Keep the crown for 40 seconds while all hunt you</span></div><button data-game="crown" class="is-main">Play</button></div>
                         <div class="play"><div><strong>Midnight drag race</strong><span>Start at green, change gear at the right moment</span></div><button data-game="drag" class="is-main">Race</button></div>
@@ -404,7 +406,7 @@ export class Party
         {
             const rider = this.riders.get(peer.id)
             const metres = rider?.isKnown ? Math.round(Math.hypot(rider.position.x - position.x, rider.position.z - position.z)) : null
-            const place = !peer.isOpen && !rider?.isKnown ? link.isSlow(peer.id) ? 'Slow line' : 'Connecting' : rider?.isFlying ? 'In the plane' : this.getWorld(rider)?.title ?? (rider?.isKnown && this.game.terrain.getRadius(rider.position.x, rider.position.z) > 252 ? 'Amazon' : null) ?? (metres === null ? '' : `${metres} m away`)
+            const place = !peer.isOpen && !rider?.isKnown ? link.isSlow(peer.id) ? 'Slow line' : 'Connecting' : rider?.isFlying ? 'In the plane' : this.getWorld(rider)?.title ?? (rider?.isKnown && this.game.terrain.getRadius(rider.position.x, rider.position.z) > 252 ? MAPS[this.game.worlds.getRing(rider.position.x, rider.position.z)].title : null) ?? (metres === null ? '' : `${metres} m away`)
             return [ peer, place, this.friendsList.getState(peer.id), this.voice.isMuted(peer.id), !!rider?.status?.drive, this.watch.canWatch(rider) ]
         })
         const key = JSON.stringify(items.map(([ peer, ...rest ]) => [ peer.id, ...rest ]))
@@ -505,8 +507,8 @@ export class Party
         this.riders.delete(id)
         this.game.map?.removeFriend?.(id)
         rider.group.removeFromParent()
-        for(const shape of rider.shapes ? Object.values(rider.shapes) : [ rider.mesh.geometry ])
-            shape.dispose()
+        rider.mesh.geometry.dispose()
+        rider.car?.dispose()
         this.voice.remove(id)
         for(const item of [ rider, rider.emoji ])
         {
@@ -601,6 +603,10 @@ export class Party
             return
         const last = rider.samples.at(- 1)
         rider.heard = performance.now()
+        // Somebody who came back has a new number: the old one still stands where they were
+        for(const other of this.riders.values())
+            if(other !== rider && other.isKnown && other.name === rider.name && rider.heard - other.heard > 2500)
+                this.lose(other)
         if(isSlow && last?.position.distanceTo(position) < 0.05 && rider.isKnown)
             return
         this.addSample(rider, position, quaternion.normalize(), isSlow ? LATE_SLOW : null, isSlow ? null : data.getUint16(22))
@@ -609,26 +615,25 @@ export class Party
         rider.progress = values[8] <= 251 ? Math.min(1, values[8] / 250) : null
     }
 
+    // Gone from the world, the maps and the ghost view, until it is heard again
+    lose(rider)
+    {
+        rider.isKnown = false
+        rider.samples.length = 0
+        rider.mesh.visible = rider.label.visible = rider.emoji.label.visible = false
+        rider.car?.setVisible(false)
+    }
+
     // Drives one of the cars, in the same colour as the bike. Null is the bike
     setTruck(rider, name)
     {
         if(name === (rider.isTruck ?? null))
             return
         rider.isTruck = name
-        const { mesh } = rider
-        rider.shapes ??= { bike: [ mesh.geometry, mesh.material ] }
-        const show = () =>
-        {
-            const shape = rider.shapes[rider.isTruck ?? 'bike']
-            if(!shape)
-                return
-            [ mesh.geometry, mesh.material ] = shape
-            mesh.geometry.computeBoundingSphere()
-        }
-        if(name && !rider.shapes[name])
-            loadCars(name).catch(() => {}).then(() => { rider.shapes[name] ??= [ buildTruck(rider.tint, name), getCarMaterial() ]; show() })
-        else
-            show()
+        rider.car?.dispose()
+        rider.car = null
+        if(name)
+            loadCars(name).catch(() => {}).then(() => { if(rider.isTruck === name && !rider.car && getCar(name, '-far') && this.riders.get(rider.id) === rider) rider.car = new OtherCar(name, rider.tint) })
     }
 
     // By the clock of the sender: the network delivers unevenly, but the drive was even. In seconds of this device, null when it
@@ -649,7 +654,7 @@ export class Party
             clock.offset += (offset - clock.offset) * 0.004
         clock.spread = Math.max(offset - clock.offset, clock.spread * 0.985)
         clock.gap += (clamp(step, 16, 200) - clock.gap) * 0.05
-        const late = clamp((clock.gap * 1.3 + clock.spread) / 1000 + 0.02, 0.1, 0.4)
+        const late = clamp((clock.gap * 1.6 + clock.spread) / 1000 + 0.015, 0.07, 0.4)
         rider.late = rider.late > 0.6 || !rider.late ? late : rider.late + (late - rider.late) * 0.06
         return (clock.sent + clock.offset) / 1000
     }
@@ -675,6 +680,8 @@ export class Party
         const { samples, mesh, group, label, emoji } = rider
         if(!rider.isKnown)
             return
+        if(!rider.direct && performance.now() - rider.heard > QUIET * 1000)
+            return this.lose(rider)
         // Was moved here a moment ago, its first message is still on the way
         if(!rider.direct && !samples.length)
             return
@@ -726,8 +733,14 @@ export class Party
         const away = position.distanceTo(this.game.view.place)
         const isNear = away < 170
         mesh.castShadow = away < 55
-        mesh.visible = isNear && !rider.isFlying
+        mesh.visible = isNear && !rider.isFlying && !rider.isTruck
         const isNamed = isNear && away > 1.5
+        if(rider.car)
+        {
+            rider.car.update(delta, position, quaternion, away)
+            rider.car.setVisible(isNear && !rider.isFlying, away < 55)
+        }
+        const top = rider.car ? rider.car.position.y + 0.5 : position.y
         label.visible = isNamed
         group.position.copy(position)
         group.quaternion.copy(quaternion)
@@ -741,15 +754,15 @@ export class Party
         if(!rider.isTruck)
             group.rotateX(rider.lean)
 
-        label.position.set(position.x, position.y + (rider.hasCrown ? 3.1 : 2.3), position.z)
-        const size = 5 * clamp(away / 14, 0.9, 3)
+        label.position.set(position.x, top + (rider.hasCrown ? 3.1 : 2.1), position.z)
+        const size = 3.8 * clamp(away / 14, 0.9, 3)
         label.scale.set(size, size * 96 / 512, 1)
         rider.emojiTime -= delta
         emoji.label.visible = isNamed && rider.emojiTime > 0
         if(emoji.label.visible)
         {
             const age = 3 - rider.emojiTime, pop = Math.min(1, age * 6) * Math.min(1, rider.emojiTime * 4)
-            emoji.label.position.set(position.x, position.y + 2.7 + size * 0.3 + Math.sin(age * 5) * 0.1, position.z)
+            emoji.label.position.set(position.x, top + 2.5 + size * 0.3 + Math.sin(age * 5) * 0.1, position.z)
             emoji.label.scale.setScalar(size * 0.42 * pop + 0.001)
         }
     }
@@ -768,8 +781,7 @@ export class Party
         overlay.show(async () =>
         {
             const { x, z } = rider.position
-            if(terrain.getRadius(x, z) > 236 && !there)
-                await Promise.race([ worlds.load('amazon').then(world => world && worlds.warm(world)), new Promise(resolve => setTimeout(resolve, 20000)) ])
+            !there && await worlds.ready(x, z)
             if(worlds.isAway && !there)
                 worlds.close()
             // On the ground below, if it flies
@@ -1152,11 +1164,11 @@ export class Party
         if(!this.isOn)
             return
 
-        // 15 times per second
-        const now = ticker.elapsed
-        if(now - this.lastSent > 0.062)
+        // 30 times per second in a small room, 20 in a full one. An even beat, whatever the screen does
+        const now = ticker.elapsed, gap = this.link.peers.size > 4 ? 0.05 : 0.0333
+        if(now - this.lastSent > gap - 0.004)
         {
-            this.lastSent = now
+            this.lastSent = now - this.lastSent > gap * 2 ? now : this.lastSent + gap
             const { position, quaternion, flags, progress } = this.getState()
             const { buffer } = this
             position.toArray().forEach((value, i) => { buffer.setFloat32(i * 4, value) })

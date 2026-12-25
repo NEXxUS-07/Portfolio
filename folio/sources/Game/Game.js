@@ -98,7 +98,7 @@ export class Game
     {
         try
         {
-            const response = await fetch(`terrain/heights.bin?cb=10${tries ? `&again=${Date.now()}` : ''}`, { signal: AbortSignal.timeout(12000 * (tries + 1)) })
+            const response = await fetch(`terrain/heights.bin?cb=11${tries ? `&again=${Date.now()}` : ''}`, { signal: AbortSignal.timeout(12000 * (tries + 1)) })
             if(!response.ok)
                 throw new Error('No heights')
             return await response.arrayBuffer()

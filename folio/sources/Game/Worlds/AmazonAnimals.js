@@ -1,17 +1,6 @@
-import * as THREE from 'three/webgpu'
-import { cloud, coat, loft, orb, plain, sheet } from './skins.js'
-import { clamp } from '../utilities/maths.js'
+import { cloud, coat, plain, sheet } from './skins.js'
+import { bands, DARK, eye, feathers, LandAnimals, legs, lump, NONE, pair, skin, wing } from './LandAnimals.js'
 import data from '../../data/amazon.json'
-
-const FAR = 85
-const DARK = '#17130f', NONE = [ 0, 0, 0, 0 ]
-const pair = (make) => [ - 1, 1 ].flatMap(make)
-const eye = (x, y, z, r, colour = DARK, joint = NONE) => pair(s => [ orb(r, plain(colour), [ x, y, s * z ], [ 1, 1, 0.7 ], { joint }), orb(r * 0.55, plain(DARK), [ x + r * 0.55, y + r * 0.1, s * (z + r * 0.35) ], [ 1, 1, 1 ], { detail: 0, joint }) ])
-const skin = (rings, paint, options) => loft(rings, paint, { joint: NONE, ...options })
-const lump = (r, paint, at, scale, options) => orb(r, paint, at, scale, { joint: NONE, ...options })
-
-// Hip or shoulder, knee and paw. Two are up while the others are down
-const legs = (front, back, z, height, r, paint, foot) => [ [ front, z, 1, 0.05 ], [ front, - z, - 1, 0.05 ], [ back, z, - 1, - 0.1 ], [ back, - z, 1, - 0.1 ] ].map(([ x, side, way, knee ]) => skin([ [ x, height, side * 0.8, r * 1.7, r * 1.25 ], [ x + knee * 0.8, height * 0.55, side, r * 1.05 ], [ x + knee * 0.2, height * 0.22, side, r * 0.72 ], [ x + 0.02, 0.05, side, r * 0.8 ], [ x + foot, 0.04, side, r * 0.5, r * 0.9 ] ], paint, { sides: 7, steps: 2, joint: [ 0, 0, 0, way * 0.35 ] }))
 
 // Dark spots in rows, each one a corner of the skin, bigger along the back
 const SIDES = 26
@@ -20,17 +9,7 @@ const rosettes = (p, n, along, corner) =>
     const ring = Math.floor(corner / SIDES), k = corner % SIDES, row = Math.floor(ring / 2)
     return n.y < - 0.6 || ring % 2 || (k + row % 2 * 2) % 4 > (n.y > 0.75 ? 1 : 0) ? 0 : 0.96
 }
-const bands = (count, share) => (p, n, along) => (along * count % 1) < share ? 1 : 0
 const RED = '#b3221c', BLUE = '#1f4fa8', GOLD = '#d79a24'
-
-// Arm of the wing, middle and tip: the tip moves the most
-const wing = (s, root, middle, tip, paint) => sheet([ [ root[0], root[1], s * 0.05 ], [ root[0] - root[2], root[1], s * 0.05 ], [ middle[0], root[1] + 0.02, s * middle[1] ], [ middle[0] - middle[2], root[1], s * middle[1] ], [ tip[0], root[1], s * tip[1] ] ], [ [ 0, 1, 2 ], [ 1, 3, 2 ], [ 2, 3, 4 ] ], paint, [ NONE, NONE, [ 0, 0, 0, 0.45 ], [ 0, 0, 0, 0.45 ], [ 0, 0, 0, 1.05 ] ])
-// Colours across the wing: from the body to the tip
-const feathers = (...colours) =>
-{
-    const list = colours.map(colour => new THREE.Color(colour))
-    return (colour, p) => { const k = clamp(Math.abs(p.z) / 0.72, 0, 0.999) * (list.length - 1), i = Math.floor(k); colour.copy(list[i]).lerp(list[i + 1], k - i) }
-}
 
 // Forward is +x, the feet at 0
 const MODELS = {
@@ -73,36 +52,18 @@ const MODELS = {
 const MOST = { macaw: 15, butterfly: 7, toucan: 4, jaguar: 2, capybara: 10, monkey: 6, sloth: 3, caiman: 5, frog: 6, snake: 5, viper: 5, dolphin: 3 }
 
 /**
- * Everything that lives in the Amazon. Each kind is one draw, only while one of them is near, and moves in the shader of the
- * birds of the island. The anaconda on the trail is one of World/Hazards.js
+ * Everything that lives in the Amazon. The anaconda on the trail is one of World/Hazards.js
  */
-export class AmazonAnimals
+export class AmazonAnimals extends LandAnimals
 {
     constructor(world)
     {
-        this.world = world
-        this.game = world.game
-        this.time = 0
-        this.kinds = Object.fromEntries(Object.keys(MODELS).map(name => [ name, { ...this.game.world.animals.makeFlying(MODELS[name](), MOST[name]), spots: [], near: [] } ]))
-        this.meshes = Object.values(this.kinds).map(kind => kind.mesh)
-        for(const name of [ 'butterfly', 'frog' ])
-            this.kinds[name].mesh.castShadow = false
-        this.setSpots()
-        this.hide()
+        super(world, MODELS, MOST, { free: [ 'macaw', 'butterfly' ], plain: [ 'butterfly', 'frog' ] })
     }
 
-    // The same animals live at the same places. "side" is away from the trail
     setSpots()
     {
-        const { points } = this.world
-        let seed = 5
-        const random = () => (seed = (seed * 9301 + 49297) % 233280) / 233280
-        const add = (name, x, z, more = {}) => { const spot = { x, z, yaw: random() * 6.28, phase: random() * 20, size: 0.9 + random() * 0.25, fled: 0, ...more }; this.kinds[name].spots.push(spot); return spot }
-        const beside = (metres, side) =>
-        {
-            const i = Math.min(points.length - 2, Math.floor(metres / 3)), a = points[i], b = points[i + 1], length = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1
-            return [ a[0] - (b[1] - a[1]) / length * side, a[1] + (b[0] - a[0]) / length * side, Math.atan2(a[1] - b[1], b[0] - a[0]) ]
-        }
+        const { random } = this, add = this.add.bind(this), beside = this.beside.bind(this)
         const order = [ 'monkey', 'viper', 'toucan', 'frog', 'snake', 'capybara', 'sloth', 'monkey', 'jaguar', 'viper', 'frog', 'toucan', 'snake' ]
         for(let metres = 34, n = 0; metres < data.length - 30; metres += 17, n++)
         {
@@ -145,78 +106,6 @@ export class AmazonAnimals
         for(let i = 0; i < MOST.butterfly; i++)
             add('butterfly', 0, 0, { size: 1.2 })
         this.flocks = [ 0, 1, 2 ].map(i => ({ x: 0, z: 0, y: 0, turn: i % 2 ? 1 : - 1, radius: 9 + i * 4 }))
-    }
-
-    reset()
-    {
-        this.isMoved = true
-        for(const flock of this.flocks)
-            flock.x = Infinity
-        for(const { spots } of Object.values(this.kinds))
-            for(const spot of spots)
-                spot.fled = 0
-    }
-
-    hide()
-    {
-        for(const mesh of this.meshes)
-            mesh.visible = false
-    }
-
-    update(delta)
-    {
-        this.time += delta
-        const { terrain, view } = this.game
-        // Around whoever is looked at, also in the ghost view
-        const { x: px, z: pz } = view.place
-        this.look = (this.look ?? 0) - delta
-        if(this.look < 0 || this.isMoved)
-        {
-            this.look = 0.5
-            this.isMoved = false
-            for(const name in this.kinds)
-            {
-                const kind = this.kinds[name]
-                const isFree = name === 'macaw' || name === 'butterfly'
-                kind.near = isFree ? kind.spots : kind.spots.map(spot => ({ spot, away: (spot.x - px) ** 2 + (spot.z - pz) ** 2 })).filter(({ away }) => away < FAR * FAR).sort((a, b) => a.away - b.away).slice(0, MOST[name]).map(({ spot }) => spot)
-            }
-        }
-        for(const name in this.kinds)
-        {
-            const { mesh, place, pose, near } = this.kinds[name]
-            mesh.visible = near.length > 0
-            if(!near.length)
-                continue
-            mesh.geometry.instanceCount = near.length
-            near.forEach((spot, i) =>
-            {
-                spot.near = Math.hypot(spot.x - px, spot.z - pz)
-                const state = this[name](spot, this.time + spot.phase, delta, terrain, i)
-                place.array.set([ state.x, state.y, state.z, state.size ?? spot.size ], i * 4)
-                pose.array.set([ state.yaw ?? spot.yaw, state.pitch ?? 0, state.beat ?? 0, state.open ?? 1 ], i * 4)
-            })
-            place.needsUpdate = pose.needsUpdate = true
-        }
-    }
-
-    // Walks a few steps and back, and runs into the forest when somebody comes too close
-    walk(spot, time, delta, terrain, { pace, path, shy, run })
-    {
-        if(spot.near < shy)
-            spot.isScared = true
-        else if(spot.near > 60)
-            spot.isScared = false
-        spot.fled = clamp(spot.fled + (spot.isScared ? run : - run) * delta, 0, 26)
-        const round = (time * pace / path) % 2, at = (round < 1 ? round : 2 - round) - 0.5
-        const isRunning = spot.isScared && spot.fled < 26
-        const away = spot.away ?? Math.atan2(this.game.view.place.z - spot.z, spot.x - this.game.view.place.x)
-        if(spot.isScared && spot.way === undefined)
-            spot.way = away
-        if(!spot.isScared && spot.fled === 0)
-            spot.way = undefined
-        const way = spot.way ?? 0
-        const x = spot.x + Math.cos(spot.yaw) * at * path + Math.cos(way) * spot.fled, z = spot.z - Math.sin(spot.yaw) * at * path - Math.sin(way) * spot.fled
-        return { x, y: terrain.getHeight(x, z), z, yaw: isRunning ? way : spot.yaw + (round < 1 ? 0 : Math.PI), beat: time * (isRunning ? 17 : pace * 7), size: spot.fled >= 26 ? 0 : spot.size }
     }
 
     jaguar(spot, time, delta, terrain) { return this.walk(spot, time, delta, terrain, { pace: 1.3, path: 11, shy: 9, run: 9 }) }
@@ -270,20 +159,7 @@ export class AmazonAnimals
         return isUp ? { x: spot.x, y: spot.level - 0.5 + Math.sin(t * Math.PI) * 1.9, z: spot.z + (t - 0.5) * 4.6 * way, yaw: - way * Math.PI / 2, pitch: (0.5 - t) * 2.1 } : { x: spot.x, y: spot.level - 3, z: spot.z, size: 0 }
     }
 
-    macaw(spot, time, delta, terrain, index)
-    {
-        const flock = this.flocks[spot.flock], position = this.game.view.place
-        if(index % 5 === 0 && !(Math.hypot(flock.x - position.x, flock.z - position.z) < 62))
-        {
-            // Further ahead, on one side or the other
-            const { forward } = this.game.view.chase.vehicle, side = (Math.random() - 0.5) * 44
-            flock.x = position.x + forward.x * 40 - forward.z * side
-            flock.z = position.z + forward.z * 40 + forward.x * side
-            flock.y = terrain.getHeight(flock.x, flock.z) + 10 + spot.flock * 2.4
-        }
-        const a = this.time * (5.4 / flock.radius) * flock.turn - (index % 5) * 0.16 * flock.turn, r = flock.radius + (index % 2) * 1.5
-        return { x: flock.x + Math.cos(a) * r, y: flock.y + Math.sin(time * 0.9) * 0.8, z: flock.z + Math.sin(a) * r, yaw: - a - Math.PI / 2 * flock.turn, beat: time * 10, pitch: Math.sin(time * 0.9) * 0.1 }
-    }
+    macaw(...parameters) { return this.fly(...parameters) }
 
     butterfly(spot, time, delta, terrain)
     {

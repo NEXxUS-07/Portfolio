@@ -59,18 +59,32 @@ export const getEmpty = () =>
     return geometry
 }
 
-// In one piece and with its own paint, for the others on the trail. "height" is that of the ground
+const painted = (geometry, paint) =>
+{
+    const { ink } = geometry.attributes, c = new THREE.Color(paint).getHex()
+    for(let i = 0; i < ink.count; i++)
+        if(ink.array[i * 4 + 3] > 127)
+            ink.array.set([ c >> 16 & 255, c >> 8 & 255, c & 255, 0 ], i * 4)
+    return geometry
+}
+
+// For the others: the body and two kinds of wheels, see OtherCar.js
+export const buildParts = (paint = PAINTS[0], name = 'ridge') =>
+{
+    const car = getCar(name, '-far')
+    if(!car)
+        return { body: getEmpty(), wheel: getEmpty(), mirrored: getEmpty() }
+    return { body: painted(mergeGeometries([ car.body, ...LOOSE.map(part => car[part]) ]), paint), wheel: painted(car.wheel.clone(), paint), mirrored: painted(car.mirrored.clone(), paint) }
+}
+
+// In one piece and with its own paint, standing. "height" is that of the ground
 export const buildTruck = (paint = PAINTS[0], name = 'ridge', height = 0) =>
 {
     const car = getCar(name, '-far')
     if(!car)
         return getEmpty()
     const geometry = mergeGeometries([ car.body, ...LOOSE.map(part => car[part]), ...getWheels(name).map(([ x, z ]) => (z > 0 ? car.wheel : car.mirrored).clone().translate(x, RADIUS, z)) ])
-    const { ink } = geometry.attributes, c = new THREE.Color(paint).getHex()
-    for(let i = 0; i < ink.count; i++)
-        if(ink.array[i * 4 + 3] > 127)
-            ink.array.set([ c >> 16 & 255, c >> 8 & 255, c & 255, 0 ], i * 4)
-    return geometry.scale(SIZE, SIZE, SIZE).translate(0, height, 0)
+    return painted(geometry, paint).scale(SIZE, SIZE, SIZE).translate(0, height, 0)
 }
 
 export const dirt = uniform(0.08)

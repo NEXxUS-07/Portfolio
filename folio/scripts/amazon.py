@@ -10,7 +10,7 @@ import numpy as np
 from PIL import Image, ImageDraw, ImageFilter
 from scipy.ndimage import distance_transform_edt, label, gaussian_filter, gaussian_filter1d, map_coordinates, zoom
 from scipy.interpolate import RBFInterpolator
-from offroad import Shape, smooth
+from offroad import Shape, smooth, width
 
 HERE = os.path.dirname(os.path.abspath(__file__)); WORLD = f'{HERE}/../../world'
 LONG, SIZE, R = 3290, 840, 561
@@ -86,7 +86,7 @@ for c in cross: calm *= 1 - np.exp(-((m - c / 2) / 42) ** 4)
 calm *= smooth(0, 60, m) * (1 - smooth(LONG - 70, LONG - 30, m)); level += hills * calm
 low = SEA + 1.3; level = np.where(level > low + 1, level, low + np.exp(np.minimum(0, level - low - 1)))        # Never below the sea
 level += 10 * smooth(LONG - 112, LONG - 32, m)            # Up to the temple
-shape = Shape([[n, a / LONG, b / LONG] for n, a, b in parts], [c / LONG for c in camps], LONG, M, [.33, .38, .42, .45, .47, .5])
+shape = Shape([[n, a / LONG, b / LONG] for n, a, b in parts], [c / LONG for c in camps], LONG, M, [.29, .35, .4, .62, .56])
 level, cut = shape.lift(level); within = shape.within
 for a, b in shape.part('Swamp'): level -= 1.1 * smooth(a, a + 12, m) * (1 - smooth(b - 12, b, m))
 level += within('Roots') * (np.sin(m * 1.7) * .1 + np.sin(m * .83 + 1) * .16)
@@ -119,7 +119,7 @@ under = level[near] + tilt - gorge[near]
 h = h * (1 - on) + under * on
 # A low wall of earth on the right, but not where it leans that way
 wall = (1 - within('Side slope', 6)) * (1 - camp) * (1 - np.minimum(1, cut * 1.5)) * (1 - within('River', 8)) * smooth(20, 40, m) * (1 - smooth(LONG - 50, LONG - 30, m))
-h += .55 * np.exp(-((trail - 4.1) / 1.1) ** 2) * wall[near]
+narrow = width(m, [caches[i] for i in (1, 3, 5)])[near]; h += .55 * np.exp(-((trail - 4.1 * narrow) / 1.1) ** 2) * wall[near]
 END = flat[-1]; plaza = 1 - smooth(12, 17, np.hypot(X - END[0], Z - END[1])); top = level[-30]; h = h * (1 - plaza) + top * plaza
 START = flat[14]; yard = 1 - smooth(9, 14, np.hypot(X - START[0], Z - START[1])); h = h * (1 - yard * .9) + level[14] * yard * .9
 # The island, as scripts/terrain.py and coast.py left it. Only its open sea is filled: around it, up to its beaches
@@ -223,7 +223,7 @@ json.dump(data, open(f'{HERE}/../sources/data/amazon.json', 'w'), separators=(',
 
 # Metres to the middle of the trail (0 to 8), for the ruts
 import io
-Image.fromarray(np.clip(gaussian_filter(trail, .8)[::1, ::1] / 8 * 255, 0, 255).astype('u1')).save(f'{WORLD}/amazon/trail.png', optimize=True); print('trail', os.path.getsize(f'{WORLD}/amazon/trail.png') // 1024, 'KB', N)
+Image.fromarray(np.clip(gaussian_filter(trail / narrow, .8) / 8 * 255, 0, 255).astype('u1')).save(f'{WORLD}/amazon/trail.png', optimize=True); print('trail', os.path.getsize(f'{WORLD}/amazon/trail.png') // 1024, 'KB', N)
 # The big map: the island in the middle, the jungle around it. By day and by night, and a small one of the jungle alone
 col = lambda *c: np.array(c, float); wide = lambda a: a[..., None]
 patch = wide(noise(20, 8)); out = col(70, 128, 58) * (1 - patch) + col(116, 156, 58) * patch

@@ -1,6 +1,6 @@
 import * as THREE from 'three/webgpu'
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'
-import { attribute, cos, Fn, modelNormalMatrix, positionGeometry, normalGeometry, sin, vec3, vec4 } from 'three/tsl'
+import { attribute, cos, Fn, mix, modelNormalMatrix, mx_worley_noise_float, mx_worley_noise_vec2, positionGeometry, normalGeometry, sin, texture, vec2, vec3, vec4 } from 'three/tsl'
 import { uniform } from '../utilities/uniform.js'
 import { Game } from '../Game.js'
 import { MeshDefaultMaterial } from '../Materials/MeshDefaultMaterial.js'
@@ -59,16 +59,55 @@ export class Animals
             const x = value.x.mul(cp).sub(value.y.mul(sp)), y = value.x.mul(sp).add(value.y.mul(cp))
             return vec3(x.mul(cy).add(value.z.mul(sy)), y, value.z.mul(cy).sub(x.mul(sy)))
         })
-        this.flying = new MeshDefaultMaterial({ colorNode: attribute('color', 'vec3'), normalNode: turn(normalGeometry).normalize(), hasWater: false, hasLightBounce: false })
-        this.flying.positionNode = Fn(() =>
+        const move = Fn(() =>
         {
             const p = positionGeometry.add(joint.xyz.mul(pose.w)).toVar()
-            p.y.addAssign(joint.w.mul(sin(pose.z)).mul(pose.w).mul(0.3))
+            // From two on it is a leg: it swings around the hip, and is lifted on the way to the front
+            const isLeg = joint.w.abs().step(1.5), way = joint.w.sign(), long = joint.w.abs().sub(2).max(0)
+            p.x.addAssign(sin(pose.z).mul(way).mul(long).mul(isLeg))
+            p.y.addAssign(mix(joint.w.mul(sin(pose.z)).mul(pose.w).mul(0.3), cos(pose.z).mul(way).max(0).mul(long).mul(0.32), isLeg))
             return turn(p).mul(place.w).add(place.xyz)
+        })
+        this.flying = new MeshDefaultMaterial({ colorNode: attribute('color', 'vec3'), normalNode: turn(normalGeometry).normalize(), hasWater: false, hasLightBounce: false })
+        this.flying.positionNode = move()
+        // Those of the lands around have hair: lines of light and dark along the body, and down the legs
+        const { perlin } = this.game.noises
+        const hair = (pattern) => Fn(() =>
+        {
+            const p = positionGeometry, down = normalGeometry.y.abs(), isLeg = joint.w.abs().step(1.5)
+            const side = texture(perlin, vec2(p.x.mul(0.9).add(p.y.mul(0.35)), p.y.mul(3.4))).r, top = texture(perlin, vec2(p.x.mul(0.9), p.z.mul(3.4))).r, leg = texture(perlin, vec2(p.x.add(p.z).mul(4), p.y.mul(0.8))).r, fine = texture(perlin, vec2(p.x.add(p.z).mul(4.5), p.y.mul(6))).r
+            // The hide of an elephant has folds and dust, no hair
+            const lines = pattern === 'hide'
+                ? texture(perlin, vec2(p.x.mul(0.7).add(p.z.mul(0.3)), p.y.mul(0.8))).r.sub(0.5).mul(0.7).add(texture(perlin, vec2(p.x.add(p.z).mul(2.6), p.y.mul(3.4))).r.sub(0.5).abs().mul(- 0.9).add(0.12))
+                : mix(mix(side, top, down.smoothstep(0.5, 0.85)), leg, isLeg).sub(0.5).mul(0.34).add(fine.sub(0.5).mul(0.42))
+            const colour = attribute('color', 'vec3').toVar()
+            // Not on the eyes, the nose and the hoofs
+            const isFur = colour.g.smoothstep(0.1, 0.18)
+            if(pattern === 'spots')
+                colour.assign(mix(colour, vec3(0.022, 0.014, 0.01), mx_worley_noise_float(p.mul(vec3(9, 11, 11)), 0.8).smoothstep(0.3, 0.42).oneMinus().mul(isFur).mul(0.95)))
+            else if(pattern === 'patches')
+            {
+                const cells = mx_worley_noise_vec2(p.mul(vec3(3.4, 2.7, 3.4)), 0.9)
+                colour.assign(mix(colour, vec3(0.27, 0.085, 0.025), cells.y.sub(cells.x).smoothstep(0.09, 0.15).mul(isFur).mul(p.y.smoothstep(0.7, 1.3)).mul(normalGeometry.y.smoothstep(- 0.95, - 0.6))))
+            }
+            else if(pattern === 'stripes')
+                colour.assign(mix(colour, vec3(0.015, 0.012, 0.01), sin(p.y.mul(52).add(p.x.mul(7)).add(fine.mul(2.5))).smoothstep(- 0.1, 0.25).mul(isLeg).mul(isFur).mul(p.y.smoothstep(0.12, 0.2)).mul(0.95)))
+            // Darker below the belly and between the legs
+            return colour.mul(lines.add(1)).mul(normalGeometry.y.smoothstep(- 1, 0.2).mul(0.3).add(0.72))
         })()
+        this.hairs = {}
+        this.getHair = (pattern) =>
+        {
+            if(!this.hairs[pattern])
+            {
+                this.hairs[pattern] = new MeshDefaultMaterial({ colorNode: hair(pattern), normalNode: turn(normalGeometry).normalize(), hasWater: false, hasLightBounce: false })
+                this.hairs[pattern].positionNode = move()
+            }
+            return this.hairs[pattern]
+        }
     }
 
-    makeFlying(parts, count)
+    makeFlying(parts, count, hair = null)
     {
         const geometry = new THREE.InstancedBufferGeometry().copy(mergeGeometries(parts))
         const place = new THREE.InstancedBufferAttribute(new Float32Array(count * 4), 4).setUsage(THREE.DynamicDrawUsage)
@@ -76,7 +115,7 @@ export class Animals
         geometry.setAttribute('place', place)
         geometry.setAttribute('pose', pose)
         geometry.instanceCount = count
-        const mesh = new THREE.Mesh(geometry, this.flying)
+        const mesh = new THREE.Mesh(geometry, hair ? this.getHair(hair) : this.flying)
         mesh.frustumCulled = false
         mesh.castShadow = true
         this.game.scene.add(mesh)

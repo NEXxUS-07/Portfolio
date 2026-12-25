@@ -12,7 +12,7 @@ export class Objects
         this.tempPosition = { x: 0, y: 0, z: 0 }
         this.tempRotation = { x: 0, y: 0, z: 0, w: 1 }
 
-        this.game.ticker.events.on('tick', () =>
+        this.game.ticker.steps.on(() =>
         {
             this.update()
         }, 4)

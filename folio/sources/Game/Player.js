@@ -42,7 +42,7 @@ export class Player
         this.game.physicalVehicle.chassis.physical.initialState.position.z = respawn.position.z
         this.game.physicalVehicle.moveTo(respawn.position, respawn.rotation)
 
-        this.game.ticker.events.on('tick', () =>
+        this.game.ticker.steps.on(() =>
         {
             this.updatePrePhysics()
         }, 1)

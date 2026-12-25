@@ -1,6 +1,7 @@
 import { uniform } from './utilities/uniform.js'
 import { Events } from './Events.js'
 import { Game } from './Game.js'
+import { Steps } from './Steps.js'
 import gsap from 'gsap'
 
 export class Ticker
@@ -27,6 +28,7 @@ export class Ticker
         this.deltaScaledUniform = uniform(this.deltaScaled)
 
         this.events = new Events()
+        this.steps = new Steps(this)
     }
 
     update(elapsed)
@@ -60,7 +62,19 @@ export class Ticker
         this.deltaScaledUniform.value = this.deltaScaled
 
         this.updateWaits()
-        this.events.trigger('tick')
+        // The physics has its own pace, between the callbacks before 3 and the others
+        const { tick } = this.events.callbacks
+        let isStepped = false
+        for(const order in tick)
+        {
+            if(!isStepped && order >= 3)
+            {
+                isStepped = true
+                this.steps.run()
+            }
+            for(const callback of tick[order])
+                callback()
+        }
     }
 
     // The clock trembles a little from image to image, which shows as small jerks. Even steps hide it, without losing time

@@ -54,7 +54,7 @@ export class Culling
         for(const item of this.items)
         {
             // Of the island, or of a world the rider is not in
-            if(item.zone !== undefined && item.zone !== place && !(item.zone === 'amazon' && this.game.worlds.land?.isShown))
+            if(item.zone !== undefined && item.zone !== place && !this.game.worlds?.getLand(item.zone)?.isShown)
             {
                 if(!item.isAway)
                     for(const { mesh } of item.meshes)

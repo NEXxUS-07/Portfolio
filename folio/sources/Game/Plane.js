@@ -31,10 +31,11 @@ const PLACES = [
     [ 'Fire canyon', 'desert', 'Races, traps and a volcano', [ 190, 52 ] ],
     [ 'Oasis', 'oasis', 'The quiet side of the canyon' ],
     [ 'Amazon', 'amazon', '3.29 kilometres of jungle around the island', [ 330, 190 ] ],
+    [ 'Safari', 'safari', 'Seven kilometres of Africa around everything', [ 540, - 165 ] ],
     [ 'Lighthouse', 'lighthouse', 'The NEXXUS light in the middle of the island', [ LIGHTHOUSE.x, LIGHTHOUSE.z ] ]
 ]
 // Names on the whole map, with some room between them
-const WHOLE = { landing: [ 46, 74 ], projects: [ 44, 14 ], circuit: [ - 60, 4 ], timeMachine: [ - 34, - 84 ], peak: [ 212, - 124 ], desert: [ 176, 88 ], oasis: [ 166, 138 ], airfield: [ 226, - 10 ], lighthouse: [ 160, 35 ], amazon: [ 330, 200 ] }
+const WHOLE = { landing: [ 46, 74 ], projects: [ 44, 14 ], circuit: [ - 60, 4 ], timeMachine: [ - 34, - 84 ], peak: [ 212, - 124 ], desert: [ 176, 88 ], oasis: [ 166, 138 ], airfield: [ 226, - 10 ], lighthouse: [ 160, 35 ], amazon: [ 330, 200 ], safari: [ 500, - 230 ] }
 const WHEELS = 1.3           // From the ground to the middle of the plane
 
 /**
@@ -690,7 +691,7 @@ export class Plane
 
         // Never too low, too high or too far
         // Mountains ahead count too
-        const floor = Math.max(0, ...[ 0, 14, 28, 42, 60 ].map(ahead => terrain.getHeight(position.x + Math.cos(this.yaw) * ahead, position.z - Math.sin(this.yaw) * ahead) - ahead * 0.12)) + (this.game.worlds.land && terrain.getRadius(position.x, position.z) > 250 ? 17 : 9)       // Trees
+        const floor = Math.max(0, ...[ 0, 14, 28, 42, 60 ].map(ahead => terrain.getHeight(position.x + Math.cos(this.yaw) * ahead, position.z - Math.sin(this.yaw) * ahead) - ahead * 0.12)) + (terrain.getRadius(position.x, position.z) > 250 ? 17 : 9)       // Trees
         // Over the lamp of the lighthouse
         const tower = Math.hypot(position.x - LIGHTHOUSE.x, position.z - LIGHTHOUSE.z)
         if(tower < 30 && position.y < 28 && this.isActive)
@@ -700,10 +701,11 @@ export class Plane
         if(position.y > 95)
             wanted.y = Math.min(wanted.y, (95 - position.y) / 8)
         const away = Math.hypot(position.x - terrain.center.x, position.z - terrain.center.z)
-        if(away > 385 && this.phase === 'air')
+        const edge = this.edge
+        if(away > edge - 15 && this.phase === 'air')
         {
             const home = - wrap(Math.atan2(position.z - terrain.center.z, terrain.center.x - position.x) - this.yaw)
-            wanted.x = lerp(wanted.x, clamp(home * 1.5, - 1, 1), clamp((away - 385) / 20, 0, 1))
+            wanted.x = lerp(wanted.x, clamp(home * 1.5, - 1, 1), clamp((away - edge + 15) / 20, 0, 1))
         }
 
         // The plane leans, then turns
@@ -875,7 +877,7 @@ export class Plane
         if(this.whole > 0)
         {
             const half = Math.tan(camera.fov * Math.PI / 360)
-            const distance = Math.max((this.game.worlds.land ? 372 : 222) / half, (this.game.worlds.land ? 405 : 236) / (half * camera.aspect))
+            const distance = Math.max(this.edge * 1.03 / half, this.edge * 1.012 / (half * camera.aspect))
             const tilt = 0.95
             this.distance = distance
             dummy.position.set(terrain.center.x, Math.sin(tilt) * distance, terrain.center.z + 22 + Math.cos(tilt) * distance)
@@ -890,6 +892,13 @@ export class Plane
             view.camera.updateMatrixWorld()
             this.placeLabels()
         }
+    }
+
+    // Metres to where the last land ends that is there
+    get edge()
+    {
+        const { worlds } = this.game
+        return worlds.getLand('safari') ? 540 : 400
     }
 
     // What is drawn around the camera goes below the plane

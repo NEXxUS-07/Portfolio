@@ -13,7 +13,7 @@ const ROAD = { x: 354.5, z: - 57, angle: 0.36 }     // Where the road to the jun
 const FAR = 90
 
 /**
- * The mountain and the jungle are closed: a red and white boom at each entrance opens for those who chose a map, or came along
+ * The mountain, the jungle and the savanna are closed: a red and white boom at each entrance opens for those who chose a map, or came along
  * with friends. On the way up, gates with the names of the stages, and a tent with a fire at every cache.
  */
 export class TrailGates
@@ -147,7 +147,7 @@ export class TrailGates
     {
         if(Math.hypot(x - PEAK.x, z - PEAK.z) < PEAK.radius)
             return 'peak'
-        return this.game.terrain.getRadius(x, z) > JUNGLE && this.game.worlds?.land ? 'amazon' : null
+        return this.game.terrain.getRadius(x, z) > JUNGLE ? this.game.worlds?.getRing(x, z) ?? 'amazon' : null
     }
 
     // Before the physics. Who drives in without a race is held at the edge and asked for the map

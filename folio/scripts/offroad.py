@@ -5,6 +5,10 @@
 import numpy as np
 smooth = lambda a, b, v: (lambda t: t * t * (3 - 2 * t))(np.clip((v - a) / (b - a), 0, 1))
 
+def width(metres, borders):
+    """How wide the track is, stage by stage: 1.06 in the first one down to 0.72 in the last. "borders" are the metres where a stage ends"""
+    w = np.linspace(1.06, .72, len(borders) + 1); return w[0] + sum((w[i + 1] - w[i]) * smooth(b - 20, b + 20, metres) for i, b in enumerate(borders))
+
 class Shape:
     def __init__(self, parts, camps, long, count, climbs):
         self.parts, self.camps, self.long, self.climbs = parts, camps, long, climbs

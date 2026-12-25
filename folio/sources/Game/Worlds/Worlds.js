@@ -21,15 +21,19 @@ export const WORLDS = [
     { name: 'sea', title: 'Ride below the sea', project: 'The Deep', colour: '#2fc8ff', x: 81, z: 52, load: () => import('./DeepSea.js') },
     { name: 'canyon', title: 'Ride as far as you can', project: 'Endless Canyon', colour: '#ff5a26', x: 92.5, z: 60.5, load: () => import('./Canyon.js') },
     { name: 'amazon', title: 'Amazon', project: null, x: 401, z: - 57, load: () => import('./Amazon.js') },
+    { name: 'safari', title: 'Safari', project: null, x: 529, z: - 158, load: () => import('./Safari.js') },
     // Which of the six tracks is known by Party/Moto.js
     { name: 'moto', title: 'Motocross', project: 'Championship', colour: '#ff5a26', x: 86.5, z: 57.5, load: null },
     ...TRACKS.map(({ name, title }) => ({ name: `moto-${name}`, title, project: null, load: () => import('./Motocross.js') }))
 ]
 
+// Lands around the island, on the same map: metres from its middle. A river lies between them
+export const RINGS = [ { name: 'amazon', inner: 246, outer: 400 }, { name: 'safari', inner: 404, outer: 540 } ]
+
 /**
  * Small worlds with one game each, far away from the island. Each is a file of its own that only loads close to its door.
  * While the rider is inside, the ground, the grass and the sea of the island are not drawn.
- * The Amazon is not one of them: it lies around the island, on the same map. See updateLand().
+ * The Amazon and the Safari are not among them: they lie around the island, on the same map. See updateLands().
  */
 export class Worlds
 {
@@ -39,7 +43,6 @@ export class Worlds
         this.items = Object.fromEntries(WORLDS.map(item => [ item.name, { ...item, world: null, loading: null } ]))
         this.current = null
         this.isMoving = false
-        this.mood = 0           // How much of the light and the mist of the jungle
         this.rest = 0
         this.done = new Set()
         try { this.done = new Set(JSON.parse(localStorage.getItem(STORAGE_KEY)) ?? []) } catch(error) {}
@@ -269,10 +272,26 @@ export class Worlds
         world.isWarm = 2
     }
 
-    // The Amazon, once it is there
-    get land()
+    // One of the lands around the island, once it is there
+    getLand(name)
     {
-        return this.items.amazon.world?.isWarm === 2 ? this.items.amazon.world : null
+        const world = this.items[name]?.world
+        return world?.isWarm === 2 ? world : null
+    }
+
+    // The name of the land at a place, there or not
+    getRing(x, z)
+    {
+        const radius = this.game.terrain.getRadius(x, z)
+        return radius > 402 ? 'safari' : radius > 246 ? 'amazon' : null
+    }
+
+    // Called for a place that is about to be shown
+    async ready(x, z)
+    {
+        const name = this.getRing(x, z)
+        if(name && !this.getLand(name))
+            await Promise.race([ this.load(name).then(world => world && this.warm(world)), new Promise(resolve => setTimeout(resolve, 20000)) ])
     }
 
     // In a world of its own, far from the map
@@ -281,61 +300,88 @@ export class Worlds
         return !!this.current && !this.current.settings.isLand
     }
 
-    // It is loaded near the coast, shown as far as one can see, and entered without anybody noticing
-    updateLand(delta)
+    // Loaded when the rider comes near, shown as far as one can see, and entered without anybody noticing
+    updateLands(delta)
     {
-        const { player, plane, view, terrain, fog, world: { floor, grass, waterSurface }, reveal, overlay } = this.game
-        const item = this.items.amazon, { land, isAway } = this
-        if(reveal.step < 2 || isAway)
+        const { player, plane, view, terrain, fog, party, world: { floor, grass, waterSurface, trail }, reveal } = this.game
+        if(reveal.step < 2 || this.isAway)
         {
-            land?.isShown && land.show(false)
-            this.mood = 0
-            return
-        }
-        const { x, z } = player.position, eye = view.place
-        const from = Math.max(terrain.getRadius(eye.x, eye.z), terrain.getRadius(x, z))
-        if(!land)
-        {
-            if(from > 150 && !item.loading && performance.now() > (item.pause ?? 0))
-                this.load('amazon').then(world => { world ? this.warm(world, true) : item.pause = performance.now() + 8000 })
-            // Faster than the network
-            if(from > 246 && !plane.isActive && !this.isMoving && item.loading)
+            for(const { name } of RINGS)
             {
-                this.isMoving = true
-                const { x, z } = player.position
-                overlay.show(async () =>
-                {
-                    await Promise.race([ item.loading.then(world => world && this.warm(world)), new Promise(resolve => setTimeout(resolve, 30000)) ])
-                    this.game.physicalVehicle.moveTo(this.land ? new THREE.Vector3(x, terrain.getHeight(x, z) + 1.6, z) : new THREE.Vector3(318, 2, - 40), this.land ? this.game.physicalVehicle.yRotation : Math.PI)
-                    this.isMoving = false
-                    overlay.hide()
-                })
+                const { world } = this.items[name]
+                if(!world)
+                    continue
+                world.isShown && world.show(false)
+                world.mood = 0
             }
             return
         }
-        const isShown = from + fog.far.value > 232
-        if(isShown !== !!land.isShown)
-            land.show(isShown)
-        const radius = terrain.getRadius(x, z), isIn = this.current === land
-        // Whoever drives its trail is in it, whatever the ground says
-        const isInside = !plane.isActive && (this.game.world.trail.run?.map === 'amazon' && isIn || radius > 252 || radius > 215 && land.getHeight(x, z) > terrain.getIslandHeight(x, z) + (isIn ? - 0.1 : 0.25))
-        if(isInside && !isIn && !this.isMoving)
-            this.open(land)
-        else if(!isInside && isIn && !this.isMoving)
-            this.close()
+        const { x, z } = player.position, eye = view.place
+        const middle = terrain.getRadius(eye.x, eye.z), radius = terrain.getRadius(x, z), run = trail?.run
+        const inside = plane.isActive ? null : this.getInside(x, z, radius)
+        if(inside !== (this.current ?? null) && !this.isMoving)
+        {
+            this.current && this.close()
+            inside && this.open(inside)
+        }
         // The light belongs to the place that is seen, also in the ghost view of a friend
-        const isWatching = !!this.game.party?.watch.isOn, isSeen = isWatching ? terrain.getRadius(eye.x, eye.z) > 246 : this.current === land
-        if(isWatching && this.current !== land && land.isShown)
-            land.update(delta)
-        this.mood += clamp((isSeen ? 1 : 0) - this.mood, - delta * 0.7, delta * 0.7)
+        const isWatching = !!party?.watch.isOn, seen = isWatching ? this.getRing(eye.x, eye.z) : this.current?.item.name
+        const reach = floor.size * 0.72
+        for(const { name, inner, outer } of RINGS)
+        {
+            const land = this.getLand(name)
+            if(!land)
+            {
+                // Not in the middle of a drive somewhere else: that one stays smooth
+                if(!run || run.map === name)
+                    this.fetchLand(name, Math.max(middle, radius) > inner - 96 && Math.min(middle, radius) < outer + 96, radius > inner && (radius < outer || name === 'safari'))
+                continue
+            }
+            const isShown = Math.max(middle, radius) + fog.far.value > inner - 14 && Math.min(middle, radius) - fog.far.value < outer
+            if(isShown !== !!land.isShown)
+                land.show(isShown)
+            land.mood = clamp((land.mood ?? 0) + clamp((seen === name ? 1 : 0) - (land.mood ?? 0), - delta * 0.7, delta * 0.7), 0, 1)
+            land.grass.show(isShown && middle + reach > inner - 2 && middle - reach < outer && !plane.isShown)
+            if(isShown && land !== this.current)
+                land.update(delta)
+        }
 
-        // The ground of the island goes with the rider: not needed deep in the jungle
-        const reach = floor.size * 0.72, middle = terrain.getRadius(eye.x, eye.z)
+        // The ground of the island goes with the rider: not needed deep in the jungle, nor the sea far from a shore
         floor.mesh.visible = grass.mesh.visible = middle - reach < 246 && !plane.isShown
-        waterSurface.mesh.visible = middle - reach < 262 || middle + reach > 384 || plane.isShown
-        land.grass.show(isShown && middle + reach > 244 && !plane.isShown)
-        if(isShown && !isIn)
-            land.update(delta)
+        waterSurface.mesh.visible = middle - reach < 262 || middle + reach > 384 && middle - reach < 412 || middle + reach > 534 || plane.isShown
+    }
+
+    // Whoever drives a trail is in its land, whatever the ground says
+    getInside(x, z, radius)
+    {
+        const { terrain, world } = this.game, { current } = this, run = world.trail?.run
+        if(run && current && run.map === current.item.name)
+            return current
+        const amazon = this.getLand('amazon'), safari = this.getLand('safari')
+        if(safari && radius > (current === safari ? 402 : 406))
+            return safari
+        const isIn = current === amazon
+        return amazon && (radius > 252 || radius > 215 && amazon.getHeight(x, z) > terrain.getIslandHeight(x, z) + (isIn ? - 0.1 : 0.25)) ? amazon : null
+    }
+
+    fetchLand(name, isNear, isThere)
+    {
+        const { player, plane, terrain, overlay, physicalVehicle } = this.game, item = this.items[name]
+        if(isNear && !item.loading && performance.now() > (item.pause ?? 0))
+            this.load(name).then(world => { world ? this.warm(world, true) : item.pause = performance.now() + 8000 })
+        // Faster than the network
+        if(!isThere || plane.isActive || this.isMoving || !item.loading)
+            return
+        this.isMoving = true
+        const { x, z } = player.position
+        overlay.show(async () =>
+        {
+            await Promise.race([ item.loading.then(world => world && this.warm(world)), new Promise(resolve => setTimeout(resolve, 30000)) ])
+            const isIn = !!this.getLand(name)
+            physicalVehicle.moveTo(isIn ? new THREE.Vector3(x, terrain.getHeight(x, z) + 1.6, z) : new THREE.Vector3(318, 2, - 40), isIn ? physicalVehicle.yRotation : Math.PI)
+            this.isMoving = false
+            overlay.hide()
+        })
     }
 
     get canMove()
@@ -558,22 +604,59 @@ export class Worlds
      */
     applyFog({ colorA, colorB, near, far })
     {
-        const world = this.current ?? (this.mood > 0 ? this.land : null)
-        if(!world)
-            return
-        const { fog, isLand } = world.settings, k = isLand ? this.mood : 1
+        if(this.isAway)
+            this.mixFog(this.current, 1, colorA, colorB, near, far)
+        else
+            for(const { name } of RINGS)
+            {
+                const land = this.items[name].world
+                // Except at night
+                land?.mood > 0 && this.mixFog(land, land.mood, colorA, colorB, near, far, 1 - (this.game.world.trail?.dark ?? 0))
+            }
+    }
+
+    mixFog({ settings: { fog } }, amount, colorA, colorB, near, far, light = 1)
+    {
         this.colour ??= new THREE.Color()
         const { chase, optimalArea } = this.game.view
         const base = lerp(optimalArea.nearDistance, 0, chase.amount)
-        // Except at night
-        const light = isLand ? k * (1 - (this.game.world.trail?.dark ?? 0)) : k
         if(fog.a)
         {
-            colorA.value.lerp(this.colour.set(fog.a), light)
-            colorB.value.lerp(this.colour.set(fog.b), light)
+            colorA.value.lerp(this.colour.set(fog.a), amount * light)
+            colorB.value.lerp(this.colour.set(fog.b), amount * light)
         }
-        near.value = lerp(near.value, base + fog.near, k)
-        far.value = lerp(far.value, base + fog.far, k)
+        // Sand in the air
+        const sand = this.game.world.trail?.hazards.sand ?? 0
+        near.value = lerp(near.value, base + fog.near * (1 - sand * 0.88), amount)
+        far.value = lerp(far.value, base + fog.far * (1 - sand * 0.77), amount)
+        // In the mine and among the crystals
+        const { cover, air } = this.items.safari?.world?.tunnels ?? {}
+        if(cover > 0)
+        {
+            colorA.value.lerp(this.colour.set(air.fog), cover)
+            colorB.value.lerp(this.colour, cover)
+            near.value = lerp(near.value, base + air.near, cover)
+            far.value = lerp(far.value, base + air.far, cover)
+        }
+    }
+
+    // The light of the lands, for Cycles/DayCycles.js
+    forLights(callback)
+    {
+        const own = this.isAway && this.current.settings.light      // Floodlights of a small world
+        own && callback(own, own.strength)
+        for(const { name } of RINGS)
+        {
+            const land = this.items[name].world, light = land?.settings.light
+            light && land.mood > 0 && callback(light, light.strength * land.mood)
+        }
+    }
+
+    // Below a roof, also at night
+    forCover(callback)
+    {
+        const { cover, air } = this.items.safari?.world?.tunnels ?? {}
+        cover > 0 && callback(air.light, cover)
     }
 
     // Moved by the map, or back on the wheels
@@ -597,7 +680,7 @@ export class Worlds
         const delta = Math.min(0.1, ticker.deltaScaled / 2)
         const { position } = player
         this.rest -= delta
-        this.updateLand(delta)
+        this.updateLands(delta)
 
         if(this.current)
         {

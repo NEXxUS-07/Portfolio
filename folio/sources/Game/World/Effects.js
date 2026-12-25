@@ -10,6 +10,7 @@ const KINDS = {
     flame: { from: [ 1.9, 0.78, 0.07 ], to: [ 1.2, 0.07, 0.02 ], life: [ 0.35, 0.75 ], size: [ 0.18, 0.42 ], gravity: 5, drag: 2 },
     smoke: { from: [ 0.2, 0.15, 0.19 ], to: [ 0.07, 0.06, 0.09 ], life: [ 0.5, 1.1 ], size: [ 0.25, 0.5 ], gravity: 2, drag: 1.6, grows: true },
     boost: { from: [ 1.9, 0.78, 0.07 ], to: [ 1.2, 0.07, 0.02 ], life: [ 0.35, 0.75 ], size: [ 0.18, 0.42 ], gravity: 5, drag: 2 },     // Colour of the garage
+    flare: { from: [ 3.4, 0.3, 0.22 ], to: [ 0.5, 0.07, 0.09 ], life: [ 1.8, 3 ], size: [ 0.35, 0.7 ], gravity: 0.6, drag: 0.35, grows: true },
     spark: { from: [ 4, 2.6, 0.8 ], to: [ 3, 0.6, 0.1 ], life: [ 0.5, 1 ], size: [ 0.07, 0.14 ], gravity: - 14, drag: 0.4 },
     volt: { from: [ 3.2, 4.2, 6 ], to: [ 0.5, 1.4, 5 ], life: [ 0.25, 0.6 ], size: [ 0.06, 0.15 ], gravity: - 6, drag: 1.5 },
     snow: { from: [ 0.95, 1, 1.05 ], to: [ 0.75, 0.88, 1.05 ], life: [ 0.35, 0.7 ], size: [ 0.1, 0.24 ], gravity: - 9, drag: 1 },

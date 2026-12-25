@@ -5,7 +5,7 @@ import { InteractivePoints } from '../InteractivePoints.js'
 import { MeshDefaultMaterial } from '../Materials/MeshDefaultMaterial.js'
 import { layout, ramps, signs } from '../../data/biomes.js'
 import { props, buildProp } from './Props.js'
-import { getLeafMaterial, loadPictures } from './Wild.js'
+import { getLeafMaterial, loadPictures, getRockMaterial } from './Wild.js'
 import { loadCars } from './Cars.js'
 import { remapClamp } from '../utilities/maths.js'
 
@@ -100,7 +100,11 @@ export class Biomes
             if(!byGroup.has(key))
                 byGroup.set(key, { type, prop, items: [] })
             const scale = source.scale || 1
-            const y = Math.max(this.game.terrain.getHeight(source.x, source.z), this.game.water.surfaceElevation) + (prop.lift ?? 0) + level * (prop.step ?? 1.2)
+            const { terrain, water } = this.game
+            // Stones stand on the lowest of the ground below them, so nothing hangs in the air
+            const wide = prop.isStone && !prop.follows ? 1.3 * scale : 0
+            const ground = wide ? Math.min(...[ [ 0, 0 ], [ wide, 0 ], [ - wide, 0 ], [ 0, wide ], [ 0, - wide ] ].map(([ x, z ]) => terrain.getHeight(source.x + x, source.z + z) + (x || z ? 0.35 * scale : 0))) : terrain.getHeight(source.x, source.z)
+            const y = Math.max(ground, water.surfaceElevation) + (prop.lift ?? 0) + level * (prop.step ?? 1.2)
             byGroup.get(key).items.push({ ...source, scale, y, rotation: source.rotation ?? (prop.board ? Math.PI * 0.25 : 0) })
         }
 
@@ -113,8 +117,14 @@ export class Biomes
         const count = items.length
         const geometry = buildProp(type)
         const tint = new THREE.InstancedBufferAttribute(new Float32Array(count * 3).fill(prop.shine ?? 1), 3)
+        if(prop.isStone)
+            for(let i = 0; i < count; i++)
+            {
+                const light = 0.86 + (i * 0.618 % 1) * 0.3
+                tint.array.set([ light * (0.97 + (i * 0.37 % 1) * 0.08), light, light * (0.94 + (i * 0.23 % 1) * 0.08) ], i * 3)
+            }
         geometry.setAttribute('tint', tint)
-        const meshes = [ new THREE.InstancedMesh(geometry, this.material, count) ]
+        const meshes = [ new THREE.InstancedMesh(geometry, prop.isStone ? getRockMaterial() : this.material, count) ]
         meshes[0].castShadow = !prop.flat
         meshes[0].receiveShadow = true
 
