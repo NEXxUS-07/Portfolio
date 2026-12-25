@@ -6,7 +6,9 @@ import { MeshDefaultMaterial } from '../Materials/MeshDefaultMaterial.js'
 const COUNT = 1500                              // Pieces of track, the oldest are used again
 const LENGTH = 0.45                             // Metres of a piece
 const ACROSS = [ - 0.42, - 0.24, 0, 0.24, 0.42 ]    // Bank, edge, floor, edge, bank
-const SOILS = { mud: [ '#54371f', '#7d5635', '#2c1b10' ], snow: [ '#e3ebf4', '#ffffff', '#a9b9cc' ] }
+const SOILS = { mud: [ '#3b2515', '#4a301c', '#170e08' ], snow: [ '#e3ebf4', '#ffffff', '#a9b9cc' ] }
+// Lumps: the same place is always the same
+const lump = (x, z) => { const n = Math.sin(x * 12.9898 + z * 78.233) * 43758.5453; return n - Math.floor(n) }
 const VERTS = ACROSS.length * 2, INDEX = (ACROSS.length - 1) * 6
 
 /**
@@ -69,12 +71,12 @@ export class RutMarks
         const away = Math.hypot(point.x - line.x, point.y - line.y, point.z - line.z)
         if(line.row && away < LENGTH)
             return
-        const bank = 0.05 + Math.min(0.17, sink * 0.45), row = []
+        const bank = 0.03 + Math.min(0.12, sink * 0.32), row = []
         for(const [ i, out ] of ACROSS.entries())
         {
             // The wheel stands in the rut, the picture lies on the ground beside it
-            const high = sink + (i % 4 === 0 ? 0 : i === 2 ? 0.025 : bank)
-            row.push(point.x + side.x * out + up.x * high, point.y + side.y * out + up.y * high, point.z + side.z * out + up.z * high)
+            const rough = lump(point.x + i, point.z), high = sink + (i % 4 === 0 ? - 0.02 : i === 2 ? 0.02 : bank * (0.35 + rough * 0.9)), wide = i === 2 ? out : out * (0.86 + rough * 0.34)
+            row.push(point.x + side.x * wide + up.x * high, point.y + side.y * wide + up.y * high, point.z + side.z * wide + up.z * high)
         }
         if(line.row && away < 1.6)
         {
@@ -84,7 +86,10 @@ export class RutMarks
             for(let i = 0; i < VERTS; i++)
             {
                 const at = i % ACROSS.length, colour = colours[at === 2 ? 2 : at % 4 ? 1 : 0]
-                colour.toArray(this.colour.array, start + i * 3)
+                const at3 = start + i * 3, shade = 0.72 + lump(this.position.array[at3], this.position.array[at3 + 2]) * 0.5
+                this.colour.array[at3] = colour.r * shade
+                this.colour.array[at3 + 1] = colour.g * shade
+                this.colour.array[at3 + 2] = colour.b * shade
             }
             for(const item of [ this.position, this.colour ])
             {
