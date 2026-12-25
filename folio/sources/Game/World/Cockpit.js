@@ -413,7 +413,7 @@ export class Cockpit
             this.end = end
             this.ticks.forEach((tick, i) => { tick.classList.toggle('is-red', end > 0 && i / (TICKS - 1) * TOP >= end - 1) })
         }
-        const lit = Math.round(Math.min(1, speed / TOP) * (TICKS - 1)), slip = vehicle.ground.slip > 0.14
+        const lit = Math.round(Math.min(1, speed / TOP) * (TICKS - 1)), slip = vehicle.ground.slip > 0.2
         if(lit !== this.lit || slip !== this.slip)
         {
             this.lit = lit
@@ -423,8 +423,7 @@ export class Cockpit
         }
         ui.fuel.style.transform = `scaleY(${trail.fuel.toFixed(2)})`
         ui.fuel.classList.toggle('is-low', trail.fuel < 0.25)
-        const gas = Math.abs(trail.run ? trail.gas : player.accelerating)
-        this.set('flow', isOff ? '0.0' : (0.9 + gas * (trail.isLow ? 17 : 14)).toFixed(1))
+        this.set('flow', box.flow.toFixed(1))
         const whole = 1 - trail.damage
         ui.hurt.style.transform = `scaleY(${whole.toFixed(2)})`
         ui.hurt.classList.toggle('is-low', whole < 0.4)

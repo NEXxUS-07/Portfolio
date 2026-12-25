@@ -22,7 +22,7 @@ import { clamp, lerp } from '../utilities/maths.js'
 
 const STORAGE_KEY = 'ride-trail-2'      // The first trail was much easier, its times don't count here
 const STEP = 3                          // Metres from one point of the trail to the next
-const FUEL = 0.0098                     // Of the tank, every second at full throttle
+const TANK = 2400                       // Litres an hour that empty it in a second: a stage takes about a quarter of it
 const TOWS = { stage: 1, whole: 3 }
 const LOW_FUEL = 0.25, CANS = 2, CAN = 0.45   // Spare fuel on the roof: offered only when the tank is nearly empty
 const REST = 1.8                        // Seconds to stand still at a cache
@@ -58,7 +58,7 @@ export class Trail
         this.damage = 0
         this.isDark = false       // Chosen: with the lamps on
         this.dark = 0
-        this.gas = this.dig = 0
+        this.gas = 0
         this.winch = { target: new THREE.Vector3(), isOn: false, charge: 1, length: 0, load: 0, reel: 0, distance: 0 }
         this.velocity = new THREE.Vector3()
         this.bots = null
@@ -415,78 +415,85 @@ export class Trail
         ground.isOffroad = !!run
         this.choice.update(isRace)
         this.gates.hold()
-        vehicle.isTruck && this.shift()
-        if(!run && vehicle.isTruck)
-        {
-            // Around the map: like any car
-            ground.grip = isOn ? 1.05 : 1.15
-            ground.turn = 0.95
-            ground.drag = ground.dig = ground.slip = 0
-            const resist = isOn ? surface.hold * 0.4 : 0.012, step = this.game.ticker.deltaScaled / 2
-            this.gas += clamp(player.accelerating - this.gas, - 5 * step, 5 * step)
-            this.pullCar(step, CARS[this.truck.name] ? { ...VEHICLES.truck, ...CARS[this.truck.name] } : VEHICLES.truck, resist, 1, true)
-            ground.resist = resist + this.box.braking
-            return
-        }
-        if(!run)
-        {
-            // Riding around without a race: a hint of it
-            ground.grip = isOn ? lerp(1, Math.min(1, surface.grip * 1.9), 0.5) : 1
-            ground.drag = 0
-            ground.power = isOn ? 1.2 : 1
-            ground.top = ground.turn = 1
-            ground.isGeared = false
-            ground.hold = ground.dig = ground.slip = 0
-            ground.resist = isOn ? surface.hold * 0.5 : 0
-            return
-        }
-        const delta = this.game.ticker.deltaScaled / 2
-        const { rain } = this.hazards
-        const { settings } = run, { pump = 1, drive: locked = 1.12, thirst = 1 } = settings
-        const isOff = this.aside >= 4.6
+        if(vehicle.isTruck)
+            return this.drive(surface, isOn)
+        // Riding around on the bike: a hint of the ground
+        ground.grip = isOn ? lerp(1, Math.min(1, surface.grip * 1.9), 0.5) : 1
+        ground.drag = 0
+        ground.power = isOn ? 1.2 : 1
+        ground.top = ground.turn = 1
+        ground.isGeared = false
+        ground.hold = ground.dig = ground.slip = 0
+        ground.resist = isOn ? surface.hold * 0.5 : 0
+    }
 
-        // The foot is never faster than an engine
-        const wanted = this.fuel > 0 ? player.accelerating : 0
-        this.gas += clamp(wanted - this.gas, - 5 * delta, 5 * delta)
+    // What one tyre stands on. The front ones are in the mud before the rear ones
+    getGround(wheel, ahead)
+    {
+        const { run, way } = this.now, { settings, rain, isOn } = this.now
+        const metres = this.metres + ahead * way
+        const part = isOn ? this.data.parts.find(([ , from, to ]) => metres >= from && metres <= to) : null
+        const kind = part ? KINDS[part[0]] : isOn && this.map.isRound && metres > this.length * 0.94 ? 'snow' : 'dirt'
+        const surface = GROUNDS[kind], match = 1 - Math.min(1, Math.abs(this.psi - surface.psi) / 13)
+        const wet = 1 - rain * (surface.deep ? 0.12 : 0.06), { deep } = surface
+        const ground = wheel.ground ?? {}, ease = wheel.ground ? Math.min(1, this.now.delta * 9) : 1
+        const to = (name, value) => { ground[name] = (ground[name] ?? value) + (value - (ground[name] ?? value)) * ease }
+        // Coulomb: a tyre holds a part of the weight on it. Wrong pressure is less rubber on the ground
+        to('grip', surface.grip * settings.grip * (run ? lerp(0.55, 1, match) : isOn ? 1.1 : 1.35) * wet)
+        // Soft ground is pushed away in front of the tyre, more the deeper it stands in it
+        to('resist', (isOn ? surface.hold : 0.014) * (run ? lerp(1.6, 1, match) : 0.6) * (1 + rain * 0.25) * (0.8 + (wheel.sink ?? 0) * 2.2))
+        to('deep', run ? deep : 0)
+        to('drag', Math.max(0, deep - 0.1) * 0.35 + (kind === 'water' ? 0.45 : 0))
+        to('fade', kind === 'ice' ? 0.3 : 0.2 + deep * 0.2)
+        to('bite', kind === 'ice' ? 0.1 : deep > 0.5 ? 0.35 : 0.9)
+        return ground
+    }
+
+    // Driver, engine and gearbox for the wheels in CarPhysics.js
+    drive(surface, isOn)
+    {
+        const { physicalVehicle: vehicle, player, ticker, terrain } = this.game
+        const { ground, car, forward } = vehicle, { run, box } = this
+        const delta = ticker.deltaScaled / 2, settings = run?.settings ?? { ...VEHICLES.truck, ...CARS[this.truck.name] }
+        const { pump = 1, drive: locker = 1.12, thirst = 1 } = settings
+        this.shift()
+
+        // Down in a quarter of a second, up a bit faster
+        const wanted = run && this.fuel <= 0 ? 0 : player.accelerating
+        const rate = Math.abs(wanted) < Math.abs(this.gas) || wanted * this.gas < 0 ? 7 : 4
+        this.gas += clamp(wanted - this.gas, - rate * delta, rate * delta)
         this.psi += clamp(this.goal - this.psi, - 3.6 * delta * pump, 2.6 * delta * pump)
 
-        // Coulomb: tyres hold a part of the weight on them. Wrong pressure is less rubber on the ground
-        const match = 1 - Math.min(1, Math.abs(this.psi - surface.psi) / 13)
-        const wet = 1 - rain * (surface.deep ? 0.12 : 0.06)
-        const friction = surface.grip * settings.grip * lerp(0.55, 1, match) * wet * (isOff ? 0.75 : 1) * (1 - this.dig * surface.deep * 0.2)
-        // Without the lock, the engine turns the wheel that hangs in the air
-        const down = vehicle.wheels.items.filter(({ inContact }) => inContact).length
-        const drive = vehicle.isTruck ? this.isLocked ? down ? locked : 0 : [ 0, 0.25, 0.5, 0.75, 1 ][down] : down ? 1 : 0
-        const share = this.share = (this.share ?? 1) + (drive - (this.share ?? 1)) * Math.min(1, delta * 9)
-        const hold = friction * share * Math.max(0.2, vehicle.upward.y)
-        const weak = 1 - Math.max(0, this.damage - 0.5) * 0.5
-        const resist = surface.hold * lerp(1.7, 1, match) * (1 + rain * 0.25) + this.dig * surface.deep * 0.2 + (isOff ? 0.05 : 0)
-        const wants = this.pullCar(delta, settings, resist, weak)
-        // More than the tyres hold: they spin, and a spinning tyre holds less
-        const slip = hold > 0 && wants > hold ? clamp((wants / hold - 1) / 0.7, 0, 1) * clamp(1.5 - vehicle.xzSpeed / 3.5, 0.15, 1) : 0
-        this.slip = (this.slip ?? 0) + (slip - (this.slip ?? 0)) * Math.min(1, delta * 7)
-        ground.slip = this.slip
-        const pull = Math.min(wants, hold * (1 - this.slip * 0.34))
+        const { points, index } = this, a = points[Math.max(0, index - 1)], b = points[Math.min(points.length - 1, index + 1)]
+        const way = Math.sign((b[0] - a[0]) * forward.x + (b[1] - a[1]) * forward.z) || 1
+        this.now = { run, way, settings, delta, rain: this.hazards.rain, isOn: isOn || !!run }
+        const weak = 1 - Math.max(0, this.damage - 0.5) * 0.5, resist = isOn ? surface.hold : 0.014
+        box.update(delta, { gas: this.gas, wheel: car.mean, load: resist + forward.y * (Math.sign(this.gas) || 1), settings, weak, isFree: !run, isRunning: this.kit.isRunning && !(run && this.fuel <= 0), share: car.share })
 
-        // Spinning wheels dig their own hole. Each one ahead has made the ruts deeper
-        const deep = surface.deep * (1 + Math.min(4, run.ahead ?? 0) * 0.08)
-        this.dig = clamp(this.dig + (this.slip > 0.1 && vehicle.xzSpeed < 1.6 ? this.slip * deep * 0.16 : - 0.1 - vehicle.xzSpeed * 0.14) * delta, 0, 1)
-        ground.dig = this.dig * surface.deep
-
-        // The engine of the physics gives 0.78 of the weight at 1
-        ground.power = pull / 0.78
-        // The wheels of the physics hold 2.6 times what they are told: sideways it's the same friction
-        ground.grip = Math.max(0.06, friction * (1 - this.slip * 0.4) / 1.6)
-        ground.resist = resist + Math.min(this.box.braking, friction)
-        ground.drag = surface.deep * 0.1
-        ground.loose = Math.min(1, this.loose * lerp(1.25, 0.9, match))
-        ground.turn = Math.max(1, settings.turn * 1.18) * (this.isLocked ? 0.82 : 1)
-        this.climb(delta, surface)
+        // In a gear and without gas the car stands, also on a slope. Not on a rope, and not on the face of a rock
+        const isPulled = this.winch.isOn && this.winch.load > 0.02 || !!this.kit.rope.partner
+        const isIdle = Math.abs(this.gas) < 0.03
+        car.update({
+            getGround: (wheel, ahead) => this.getGround(wheel, ahead), psi: run ? this.psi : 24,
+            // A bent track rod pulls to one side
+            turn: settings.turn * 1.15, pull: run ? Math.max(0, this.damage - 0.55) * 0.14 : 0,
+            isLocked: this.isLocked, lsd: 0.03 * locker,
+            brake: player.braking, handbrake: !!vehicle.handbrake,
+            isHeld: isIdle && this.gear !== 'N' && !isPulled && Math.abs(forward.y) < 0.6,
+            isDriven: box.most > 0 && !(isIdle && isPulled) && !vehicle.handbrake,
+            most: box.most, goal: box.goal, gain: box.gain, engineBrake: box.back, band: this.isLow ? 0.9 : 1.3, ease: this.isLow ? 9 : run ? 6 : 3
+        })
+        ground.isGeared = true
+        ground.isOffroad = !!run
+        ground.slip = car.slip
+        ground.dig = ground.drag = ground.resist = 0
+        ground.loose = this.loose
+        if(!run)
+            return
         this.keep()
         this.wear(delta, surface, settings)
-
         if(run.state === 'running')
-            this.fuel = Math.max(0, this.fuel - FUEL * thirst * delta * Math.abs(this.gas) * (this.isLow ? 1.2 : 1) * (1 + this.slip * 1.2))
+            this.fuel = Math.max(0, this.fuel - box.flow / TANK * thirst * delta)
     }
 
     // The car stays on the track. No wall: the closer to the edge, the slower it gets there, and the nose turns along the way
@@ -509,43 +516,6 @@ export class Trail
             const spin = body.angvel(), turn = (forward.z * x - forward.x * z) * along
             body.setAngvel({ x: spin.x, y: spin.y + (turn * 2.4 - spin.y) * near * Math.min(1, ticker.deltaScaled * 5), z: spin.z }, true)
         }
-    }
-
-    // What the gearbox makes of the foot. Standing in a gear the car stays where it is, also on a slope
-    pullCar(delta, settings, resist, weak, isFree = false)
-    {
-        const { physicalVehicle: vehicle } = this.game, { ground, forward } = vehicle
-        const way = Math.sign(this.gas) || 1
-        const isStill = Math.abs(vehicle.forwardSpeed) < 0.5 && Math.abs(this.gas) > 0.5
-        let pull = this.box.update(delta, { gas: this.gas, load: resist + forward.y * way, settings, weak, isFree, isRunning: this.kit.isRunning, spin: this.slip ?? 0, isStuck: isStill })
-        // Nose up against a wall it doesn't climb on: the car comes down again
-        pull *= clamp((0.68 - forward.y * way) / 0.16, 0, 1)
-        ground.power = pull / 0.78
-        ground.isGeared = true
-        ground.gas = Math.sign(this.gas)
-        ground.top = 5
-        const isPulled = this.winch.isOn && this.winch.load > 0.02
-        ground.hold = this.gear === 'N' || isPulled || Math.abs(forward.y) > 0.55 || Math.abs(vehicle.forwardSpeed) > 0.14 ? 0.0001 : 0.3
-        return pull
-    }
-
-    // A turning tyre pulls itself up a stone or a log: it bites into the edge. Wheels made of rays can't, so the nose is helped
-    climb(delta, surface)
-    {
-        const { physicalVehicle: vehicle, player, ticker } = this.game
-        const way = Math.sign(this.gas), isHeld = vehicle.handbrake || player.braking
-        const isStill = Math.abs(this.gas) > 0.45 && !isHeld && Math.abs(vehicle.forwardSpeed) < 0.9 && this.slip < 0.45 && vehicle.wheels.inContactCount > 0 && vehicle.upward.y > 0.6
-        this.bite = clamp((this.bite ?? 0) + (isStill ? delta * 2.2 : - delta * 2.5), 0, 1)
-        if(this.bite < 0.25)
-            return
-        const { body } = vehicle.chassis.physical, { forward, position } = vehicle
-        const steep = forward.y * way
-        // Up with the nose, then forward with the rest. Not up a wall
-        const lift = steep < 0.42 ? 9.81 * (this.isLow ? 0.62 : 0.5) * (surface.deep > 0.5 ? 0.4 : 1) : 0
-        const push = 9.81 * (this.isLow ? 0.5 : 0.36) * clamp((0.6 - steep) / 0.25, 0, 1) * (surface.deep > 0.5 ? 0.5 : 1)
-        const amount = body.mass() * ticker.deltaScaled * this.bite
-        body.applyImpulseAtPoint({ x: 0, y: lift * amount, z: 0 }, { x: position.x + forward.x * 1.3 * way, y: position.y, z: position.z + forward.z * 1.3 * way }, true)
-        body.applyImpulse({ x: forward.x * push * amount * way, y: Math.max(0, steep) * push * amount, z: forward.z * push * amount * way }, true)
     }
 
     // Twice the speed over stones is four times the blow. A smooth track forgives a full throttle for some seconds. Soft tyres take some of it
@@ -918,7 +888,7 @@ export class Trail
         this.metres = run.keep
         this.fuel = Math.max(this.fuel, 0.7)
         this.damage = Math.min(this.damage, 0.35)
-        this.gas = this.dig = 0
+        this.gas = 0
         this.isLocked = false
         const place = this.getPlace(run.keep + 1)
         return { position: new THREE.Vector3(place.x, place.y + 1.4, place.z), rotation: place.angle }
@@ -1011,7 +981,8 @@ export class Trail
         const run = this.run = { state: 'waiting', map, stage, vehicle, settings: vehicle === 'truck' ? { ...VEHICLES.truck, ...CARS[car] } : VEHICLES[vehicle], isTogether, left: isTogether ? Math.max(4.5, wait) : 4.5, lane, from, to, keep: Math.max(9, from), tows: stage === 4 ? TOWS.whole : TOWS.stage, cans: CANS, pour: 0, towed: 0, hurt: 0, winches: 0, saved: [], rest: 0, calm: 2, over: 0, dry: 0, time: 0, lost: 0, place: 1, bots: [] }
         const end = performance.now() + run.left * 1000
         this.fuel = this.winch.charge = 1
-        this.damage = this.gas = this.dig = 0
+        this.damage = this.gas = 0
+        this.game.physicalVehicle.car.ruts.clear()
         this.psi = this.goal = 21
         this.gear = 'A'
         this.isLocked = this.isTowing = false
@@ -1144,7 +1115,7 @@ export class Trail
         this.hazards.clear()
         this.release()
         this.hook.visible = this.ring.visible = this.isTowing = false
-        this.gas = this.dig = this.damage = 0
+        this.gas = this.damage = 0
         this.truck.isOn ? this.choice.free() : this.truck.set(false)
         this.element.classList.remove('is-visible')
         document.documentElement.classList.remove('is-on-trail')
@@ -1523,7 +1494,7 @@ export class Trail
         hud.hurt.classList.toggle('is-low', this.damage > 0.6)
         // How much of the grip is in use. Red is a spinning wheel
         hud.foot.style.width = `${(Math.abs(this.gas) * 100).toFixed(0)}%`
-        hud.foot.classList.toggle('is-low', ground.slip > 0.14)
+        hud.foot.classList.toggle('is-low', ground.slip > 0.2)
         this.set('tows', '●'.repeat(run.tows) + '○'.repeat((run.stage === 4 ? TOWS.whole : TOWS.stage) - run.tows))
         hud.cache.classList.toggle('is-visible', !!run.cache && run.rest > 0)
         hud.cache.style.setProperty('--done', `${Math.min(100, run.rest / REST * 100).toFixed(0)}%`)

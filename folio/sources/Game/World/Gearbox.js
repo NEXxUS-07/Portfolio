@@ -10,7 +10,9 @@ const PLACES = { A: 3, 'L+': 3, L: 2, 'L-': 1, R: 1, N: 0 }
 // The most it gains, in parts of the weight, in each gear
 const GAINS = [ 0.15, 0.1, 0.065, 0.045 ]
 const KMH = 7.2                     // A second of the physics is two of them
-const BRAKING = 0.2                 // Of the engine at full revs in the first gear, in parts of the weight
+const ENGINE = 0.24                 // What a turning engine without gas holds back in the first gear, in parts of the weight
+// The transfer case has more than any tyre holds: too much foot spins the wheels
+const PULL = { A: 1.3, R: 1.3, 'L+': 1, L: 1.25, 'L-': 1.5 }
 
 /**
  * Engine, torque converter, automatic gearbox and transfer case of a car. The foot asks, the box gives what this gear can: a low
@@ -29,7 +31,8 @@ export class Gearbox
         this.gear = 0
         this.rpm = IDLE
         this.kmh = 0            // For the dial
-        this.effort = this.gain = this.last = this.pull = this.shifting = 0
+        this.last = this.gained = this.shifting = 0
+        this.most = this.goal = this.gain = this.back = this.flow = 0
         this.rest = 0
         this.pedal = 0
     }
@@ -69,10 +72,11 @@ export class Gearbox
     }
 
     /**
-     * "gas" is the foot, - 1 to 1. "load" is what slope and ground take, "strength" the pull of the first gear in high and low range:
-     * all in parts of the weight. Gives the pull at the wheels
+     * "gas" is the foot, - 1 to 1, "wheel" the speed at the tyres: a wheel that spins turns the engine too. Leaves what CarPhysics.js
+     * needs: the speed the foot asks for ("goal"), how fast it gets there ("gain"), and the most the engine pushes or holds back, both
+     * in parts of the weight
      */
-    update(delta, { gas, load, settings, isFree = false, isRunning = true, spin = 0, weak = 1, isStuck = false })
+    update(delta, { gas, wheel, load, settings, isFree = false, isRunning = true, weak = 1, share = 0 })
     {
         const { physicalVehicle: vehicle, player } = this.trail.game
         this.settings = settings
@@ -80,62 +84,42 @@ export class Gearbox
         const speed = vehicle.forwardSpeed, way = Math.sign(gas) || (Math.abs(speed) > 0.2 ? Math.sign(speed) : 1)
         const isBack = way < 0, foot = Math.abs(gas), kmh = Math.abs(speed) * KMH
         this.kmh += (kmh - this.kmh) * Math.min(1, delta * 14)
-
-        // What it gains now. The jolts of stones are not in it
         if(delta > 0)
-            this.gain += (clamp((speed - this.last) * way / (delta * 2) / 9.81, - 1, 1) - this.gain) * Math.min(1, delta * 10)
+            this.gained += (clamp((speed - this.last) * way / (delta * 2) / 9.81, - 1, 1) - this.gained) * Math.min(1, delta * 6)
         this.last = speed
 
         const isLow = this.place[0] === 'L', count = isBack ? 1 : PLACES[this.place] || 1
         this.gear = Math.min(this.gear, count - 1)
         this.rest -= delta
         this.shifting = Math.max(0, this.shifting - delta)
-        const at = (gear) => kmh * 1000 / 60 / TYRE * this.getRatio(gear, isBack)
-        const isDown = vehicle.wheels.inContactCount > 1
-        if(this.rest <= 0 && isDown && this.shifting === 0)
+        const turnsAt = (gear, at) => at * 1000 / 60 / TYRE * this.getRatio(gear, isBack)
+        const strength = (isLow ? settings.low : settings.high) * (PULL[this.place] ?? 1)
+        if(this.rest <= 0 && vehicle.wheels.inContactCount > 1 && this.shifting === 0)
         {
             const { gear } = this
-            // Later with the foot down. Not when the next gear would be too weak for this hill
-            const first = isLow ? settings.low : settings.high
-            const next = first * RATIOS[gear + 1] / RATIOS[0]
-            if(gear < count - 1 && at(gear) > lerp(2000, 3700, foot) && (foot < 0.1 || next > load + 0.03))
+            // Later with the foot down. Not when the next gear would be too weak for this hill, and not because a wheel spins
+            const next = strength * RATIOS[gear + 1] / RATIOS[0]
+            if(gear < count - 1 && turnsAt(gear, kmh) > lerp(2000, 3600, foot) && (foot < 0.1 || next > load + 0.04))
                 this.change(1)
-            else if(gear > 0 && (at(gear) < lerp(950, 1500, foot) || foot > 0.7 && this.gain < - 0.01 && at(gear - 1) < 3500))
+            else if(gear > 0 && (turnsAt(gear, kmh) < lerp(950, 1500, foot) || foot > 0.7 && this.gained < - 0.01 && turnsAt(gear - 1, kmh) < 3400))
                 this.change(- 1)
         }
-        const ratio = this.getRatio(this.gear, isBack), locked = at(this.gear)
-        const first = (isLow ? settings.low : settings.high) * weak
-        const most = first * (isBack ? REVERSE : RATIOS[this.gear]) / RATIOS[0] * this.getTorque(locked)
 
-        // It gains evenly: only as much as it needs, and quickly more when a stone holds it
-        const gain = GAINS[this.gear] * (isLow ? 0.9 : isBack ? 0.75 : 1) * (isFree ? 1.25 : 1)
-        const limit = Math.max(3, this.top * lerp(0.25, 1, foot))
-        const wish = gain * foot * clamp((limit - kmh) / 5, 0, 1)
-        if(foot > 0.02 && isRunning && this.place !== 'N')
-        {
-            this.effort = clamp(this.effort + (wish - this.gain) * delta * (isStuck ? 5 : 2.4), - 0.08, Math.min(most, 0.45))
-            const push = clamp(load + wish + this.effort, 0, most * lerp(0.5, 1, foot)) * (this.shifting > 0 ? 0.5 : 1)
-            this.pull += (push - this.pull) * Math.min(1, delta * 16)
-        }
-        else
-            this.effort = this.pull = 0
+        const ratio = this.getRatio(this.gear, isBack), locked = turnsAt(this.gear, Math.abs(wheel) * KMH)
+        const isGeared = this.place !== 'N' && isRunning, cut = this.shifting > 0 ? 0.45 : 1
+        this.most = isGeared ? strength * weak * (isBack ? REVERSE : RATIOS[this.gear]) / RATIOS[0] * this.getTorque(locked) * cut : 0
+        this.goal = isGeared && foot > 0.02 ? way * Math.max(foot * 0.9, this.top * foot) / KMH : 0
+        this.gain = GAINS[this.gear] * (isLow ? 0.9 : isBack ? 0.75 : 1) * (isFree ? 1.25 : 1) * lerp(0.5, 1, foot) * lerp(2.2, 1, clamp(kmh / 14, 0, 1))
+        // The other way round: the wheels turn the engine, and a low gear makes that heavy
+        this.back = isGeared ? ENGINE * ratio / RATIOS[0] / AXLE * lerp(0.55, 1, clamp(locked / FULL, 0, 1)) + (isLow ? 0 : isFree ? 0.03 : 0.18) : 0
 
-        // The other way round: the wheels turn the engine
-        const isGeared = this.place !== 'N' && isRunning
-        const over = Math.max(0, locked - IDLE * 1.15) / (FULL - IDLE)
-        this.braking = isGeared && isDown && (foot < 0.05 || locked > FULL) ? BRAKING * ratio / RATIOS[0] / AXLE * Math.min(1.35, Math.sqrt(over)) * (this.place === 'L-' ? 1.5 : 1) : 0
-        // On a trail the car stops soon after the foot is off, as one drives there
-        if(isGeared && isDown && !isFree && !isLow && foot < 0.05)
-            this.braking += 0.2
-
-        // The converter slips below its own speed, and in the air or in mud nothing holds the engine
+        // The converter slips below its own speed. In the air or in mud the wheels run away, and the engine with them
         const pedal = this.pedal = isGeared ? foot : isRunning ? Math.abs(this.raw ?? 0) : 0
-        const free = IDLE + pedal * 3300
-        let turns = isRunning ? isGeared ? Math.max(IDLE, locked, IDLE + pedal * (player.braking ? 400 : 1300)) : free : 0
-        if(isGeared && isRunning)
-            turns = lerp(turns, Math.max(turns, free), isDown ? clamp(spin, 0, 1) * 0.8 : 1)
+        const turns = !isRunning ? 0 : isGeared ? Math.max(IDLE, locked, IDLE + pedal * (player.braking ? 400 : 700 + share * 900)) : IDLE + pedal * 3300
         this.rpm += (Math.min(turns, LIMIT) - this.rpm) * Math.min(1, delta * (this.shifting > 0 ? 14 : 8))
-        return this.pull
+
+        // Diesel, in litres an hour: an idling engine sips, a working one drinks by its turns and by how hard it pushes
+        this.flow = isRunning ? 0.9 + this.rpm / FULL * (1 + (isGeared ? foot > 0.02 ? share * 17 : 0 : pedal * 3)) : 0
     }
 
     change(way)
@@ -143,6 +127,5 @@ export class Gearbox
         this.gear += way
         this.shifting = 0.2
         this.rest = 0.75
-        this.effort = Math.max(0, this.effort * 0.5)
     }
 }
