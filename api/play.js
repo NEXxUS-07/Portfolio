@@ -22,11 +22,13 @@ local function members(room) local list={} for _,p in ipairs(all) do if p.r==roo
 `
 const JOIN=EVERYBODY+MEMBERS+`
 local room=ARGV[5] local private=ARGV[6]
+-- The same tab was here before, and is not any more
+for i=#all,1,-1 do if all[i].id==ARGV[8] and all[i].h==ARGV[9] then redis.call('HDEL',KEYS[1],ARGV[8]) redis.call('HDEL',KEYS[2],ARGV[8]) table.remove(all,i) end end
 local sizes={} local open={}
 for _,p in ipairs(all) do sizes[p.r]=(sizes[p.r] or 0)+1 open[p.r]=p.p end
 if room=='' then
  if private=='0' then local best=0 for r,n in pairs(sizes) do if open[r]=='0' and n<${ROOM} and n>best then best=n room=r end end end
- if room=='' then for i=8,#ARGV do if not sizes[ARGV[i]] then room=ARGV[i] break end end end
+ if room=='' then for i=10,#ARGV do if not sizes[ARGV[i]] then room=ARGV[i] break end end end
 else
  if (sizes[room] or 0)>=${ROOM} then return 'full' end
  private=open[room] or '1'
@@ -81,8 +83,9 @@ module.exports=async(req,res)=>{
  const friend=body.friend&&ID.test(body.friend.id)?await db('HGET',prefix+'friends:users',body.friend.id):null
  const known=friend&&JSON.parse(friend).h===secret(body.friend.key)?body.friend.id:''
  const id=randomUUID(),key=randomBytes(16).toString('hex')
+ const old=body.old&&ID.test(body.old.id)?[body.old.id,secret(body.old.key)]:['','']
  const codes=Array.from({length:6},()=>String(randomInt(10000,100000)))
- const result=await db('EVAL',JOIN,3,PLAYERS,MAIL,COUNT,Date.now(),id,secret(key),name,room,body.isPrivate?'1':'0',known,...codes)
+ const result=await db('EVAL',JOIN,3,PLAYERS,MAIL,COUNT,Date.now(),id,secret(key),name,room,body.isPrivate?'1':'0',known,...old,...codes)
  if(result==='full')return send(409,{error:'This room is full. Eight riders is the most.'})
  const state=JSON.parse(result)
  return send(200,{id,key,name,...state,relay,members:list(state.members)})

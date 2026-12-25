@@ -550,7 +550,8 @@ export class Player
         this.braking = 0
         this.isBacking = false
 
-        if(this.state !== Player.STATE_DEFAULT)
+        // In the ghost view the own ride waits
+        if(this.state !== Player.STATE_DEFAULT || this.game.party?.watch.isOn)
             return
 
         /**

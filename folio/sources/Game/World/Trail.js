@@ -28,7 +28,9 @@ const STEP = 3                          // Metres from one point of the trail to
 const TANK = 2400                       // Litres an hour that empty it in a second: a stage takes about a quarter of it
 const TOWS = { stage: 1, whole: 3 }
 const LOW_FUEL = 0.25, CANS = 2, CAN = 0.45   // Spare fuel on the roof: offered only when the tank is nearly empty
-const REST = 1.8                        // Seconds to stand still at a cache
+const SOFT = 0.38                       // What a hit costs, in parts of the numbers of data/offroad.js
+const REPAIR = 0.2                      // At a checkpoint
+const getTows = ({ mode, stage }) => mode === 'explore' ? 99 : mode === 'skill' ? 2 : stage === 4 ? TOWS.whole : TOWS.stage
 const EDGE = 3.7                        // Metres from the middle where the car stays on the track
 const REACH = 22                        // Metres of rope
 const LOW = 7, HIGH = 36                // Tyre pressure
@@ -43,7 +45,7 @@ export const getTime = (seconds) => `${Math.floor(seconds / 60)}:${(seconds % 60
 /**
  * The off-road game: slow and difficult. NEXX Peak is on the island, the Amazon a world of its own, both with the same rules.
  * The right tyre pressure, a low gear, a diff lock and a soft foot get the truck up. Hits cost damage, mud wants a winch, and
- * only the fuel caches keep the way behind. After the last tow the mountain has won. See data/offroad.js and Party.js
+ * only the checkpoints keep the way behind. After the last tow it goes on from the last one, in a whole car. See data/offroad.js and Party.js
  */
 export class Trail
 {
@@ -400,6 +402,8 @@ export class Trail
 
     updateFuel(delta)
     {
+        if(this.game.party?.watch.isOn)
+            return
         const { run, hud } = this
         if(run.pour > 0)
         {
@@ -583,7 +587,7 @@ export class Trail
         if(this.psi < 12 && surface.rough > 0.55 && items[i].inContact && !items[i].isFlat && Math.random() < 0.3)
         {
             items[i].isFlat = true
-            this.warn(`Puncture, ${WHEELS[i]}. New tyre at the next camp`, 'hit')
+            this.warn(`Puncture, ${WHEELS[i]}. New tyre at the next checkpoint`, 'hit')
         }
         haptics?.play('crash', 0.4)
         world.effects.burst('spark', { x: player.position.x + vehicle.forward.x * 0.6, y: player.position.y - 0.8, z: player.position.z + vehicle.forward.z * 0.6 }, 6, 4, 2)
@@ -727,7 +731,7 @@ export class Trail
         this.rope.visible = false
     }
 
-    // A white ring on the ground where the next hard part begins, then at the next cache
+    // A white ring on the ground where the next hard part begins, then at the next checkpoint
     updateRing()
     {
         const { run } = this, { terrain, worlds, ticker } = this.game
@@ -958,29 +962,29 @@ export class Trail
         return true
     }
 
-    // Back to the last cache. Not for ever
+    // Back to the last checkpoint
     tow(reason = null, damage = 0)
     {
         const { run } = this
         if(this.isTowing || run?.state !== 'running')
             return
         this.release()
-        // Nobody is dragged along to the last cache
+        // Nobody is dragged along
         for(const line of this.kit.rope.own)
             this.kit.rope.end(line)
         if(run.tows === 0)
-            return this.lose(reason)
+            return this.restart(reason)
         if(run.mode !== 'explore')
             run.tows--
         run.towed++
         run.reason = reason
         this.hurt(damage)
         this.isTowing = true
-        this.game.world.arena.hud.say(`${reason ? `${reason} ` : ''}${run.mode === 'explore' ? 'Back to the last camp' : run.tows ? `${run.tows} ${run.tows === 1 ? 'tow' : 'tows'} left` : 'That was the last tow'}`, 2.4)
+        this.game.world.arena.hud.say(`${reason ? `${reason} ` : ''}${run.mode === 'explore' ? 'Back to the last checkpoint' : run.tows ? `${run.tows} ${run.tows === 1 ? 'tow' : 'tows'} left` : 'That was the last tow'}`, 2.4)
         this.game.player.respawn()
     }
 
-    // The last cache
+    // The last checkpoint
     getRespawn()
     {
         const { run } = this
@@ -992,7 +996,10 @@ export class Trail
         this.index = Math.floor(run.keep / STEP)
         this.metres = run.keep
         this.fuel = Math.max(this.fuel, 0.7)
-        this.damage = Math.min(this.damage, 0.35)
+        this.damage = run.isAgain ? 0 : Math.min(this.damage, 0.35)
+        if(run.isAgain)
+            this.fuel = this.winch.charge = 1
+        run.isAgain = false
         this.gas = 0
         this.setTyres()
         this.isLocked = false
@@ -1000,29 +1007,18 @@ export class Trail
         return { position: new THREE.Vector3(place.x, place.y + 1.4, place.z), rotation: place.angle }
     }
 
-    lose(reason)
+    // No tow left: from the last checkpoint again, in a whole car. The clock goes on
+    restart(reason)
     {
         const { run } = this
-        const { worlds, player, audio, haptics } = this.game
-        run.state = 'lost'
-        player.state = Player.STATE_LOCKED
-        audio.groups.get('alarm')?.play(player.position.clone())
-        haptics?.play('crash', 1)
-        const { map, stage, vehicle, time, keep, isTogether } = run
-        const left = Math.round(run.to - this.metres)
-        this.game.world.arena.hud.say(reason ?? 'No tows left', 2)
-        setTimeout(() =>
-        {
-            if(this.run !== run)
-                return
-            this.stop()
-            worlds.showCard({
-                title: map === 'peak' ? 'The mountain won' : 'The jungle won',
-                text: `${reason ? `${reason} ` : ''}No tows left. ${left} metres were missing. Slower is often faster: soft tyres, low gear, less throttle.`,
-                facts: [ [ getTime(time), 'On the way' ], [ `${Math.round(this.metres)} m`, 'Reached' ], [ `${Math.round(keep)} m`, 'Last cache' ], [ String(run.winches), 'Winches' ] ],
-                buttons: [ { label: 'Try again', isMain: true, action: () => { isTogether ? this.choose() : this.start({ map, stage, vehicle, mode: run.mode }) } }, { label: 'Other trail', action: () => { this.choose() } } ]
-            })
-        }, 1500)
+        run.tows = getTows(run)
+        run.towed++
+        run.reason = reason
+        run.isAgain = this.isTowing = true
+        this.game.audio.groups.get('alarm')?.play(this.game.player.position.clone())
+        this.game.haptics?.play('crash', 1)
+        this.game.world.arena.hud.say(`${reason ? `${reason} ` : ''}Again from the last checkpoint`, 2.6)
+        this.game.player.respawn()
     }
 
     choose()
@@ -1071,7 +1067,7 @@ export class Trail
     }
 
     // "wait" is in seconds, the same for everybody in the room. "stage" 4 is the whole trail
-    start({ map = 'peak', stage = 4, vehicle = 'truck', car = this.records.choice.car, paint = this.records.choice.paint, lane = 0, isNight = this.records.choice.isNight, mode = this.records.choice.mode, isTogether = false, wait = 9, seed = undefined } = {})
+    start({ map = 'peak', stage = 4, vehicle = 'truck', car = this.records.choice.car, paint = this.records.choice.paint, lane = 0, isNight = this.records.choice.isNight, mode = this.records.choice.mode, isTogether = false, wait = 9, seed = Math.floor(Math.random() * 1e9), at = null } = {})
     {
         const { worlds, story, party, player } = this.game
         this.run && this.stop()
@@ -1084,7 +1080,8 @@ export class Trail
         Object.assign(this.records.choice, { map, stage, car, paint, isNight, mode })
         this.save()
         const end_ = MAPS[map].stages.at(- 1).to, { from, to } = { ...MAPS[map].stages[stage] ?? { from: 0, to: end_ }, ...mode === 'explore' && { to: end_ } }
-        const run = this.run = { state: 'waiting', map, stage, mode, tests: [], hasRivals: mode === 'race' && !isTogether, whole: end_, vehicle, settings: vehicle === 'truck' ? { ...VEHICLES.truck, ...CARS[car] } : VEHICLES[vehicle], isTogether, left: isTogether ? Math.max(4.5, wait) : 4.5, end: 0, lane, from, to, keep: Math.max(9, from), tows: mode === 'explore' ? 99 : mode === 'skill' ? 2 : stage === 4 ? TOWS.whole : TOWS.stage, cans: CANS, kits: 1, pour: 0, towed: 0, hurt: 0, winches: 0, saved: [], rest: 0, calm: 2, over: 0, dry: 0, time: 0, lost: 0, place: 1, bots: [] }
+        const run = this.run = { state: 'waiting', map, stage, mode, tests: [], hasRivals: mode === 'race' && !isTogether, whole: end_, vehicle, settings: { ...VEHICLES[vehicle], ...vehicle === 'truck' && CARS[car] }, isTogether, left: isTogether ? Math.max(4.5, wait) : 4.5, end: 0, lane, from, to, at, isNight, seed, keep: Math.max(9, from, at ?? 0), tows: getTows({ mode, stage }), cans: CANS, kits: 1, pour: 0, towed: 0, hurt: 0, winches: 0, saved: [], calm: 2, over: 0, dry: 0, time: 0, lost: 0, place: 1, bots: [] }
+        run.settings.hurt *= SOFT
         run.end = performance.now() + run.left * 1000
         this.fuel = this.winch.charge = 1
         this.damage = this.gas = 0
@@ -1107,7 +1104,7 @@ export class Trail
             this.rutted = map
             this.setMap(map)
             this.hazards.reset(seed)
-            this.hazards.skipTo(run.from)
+            this.hazards.skipTo(at === null ? run.from : at + 14)
             run.left = isTogether ? Math.max(3.2, (run.end - performance.now()) / 1000) : 3.6
             vehicle === 'truck' && this.truck.setLook(this.records.choice.car, this.records.choice.paint)
             this.choice.end()
@@ -1185,7 +1182,8 @@ export class Trail
     line()
     {
         const { run } = this
-        const metres = Math.max(1, Math.max(11, run.from + 2) - Math.floor(run.lane / 2) * 6.5)
+        // Whoever comes later starts behind the friend
+        const metres = run.at === null ? Math.max(1, Math.max(11, run.from + 2) - Math.floor(run.lane / 2) * 6.5) : run.keep
         const place = this.getPlace(metres, run.lane % 2 ? 1.6 : - 1.6)
         this.metres = metres
         this.index = Math.floor(metres / STEP)
@@ -1225,7 +1223,7 @@ export class Trail
         this.leave.close()
         if(!run)
             return
-        if(this.game.player.state === Player.STATE_LOCKED && run.state !== 'running' || run.state === 'lost')
+        if(this.game.player.state === Player.STATE_LOCKED && run.state !== 'running')
             this.game.player.state = Player.STATE_DEFAULT
         for(const { rider } of run.bots)
             rider.mesh.visible = false
@@ -1271,7 +1269,8 @@ export class Trail
         const { map, stage, vehicle } = run
         run.state = 'done'
         this.release()
-        if(run.mode !== 'race')
+        // Not the whole way: no time and no stars for it
+        if(run.mode !== 'race' || run.at !== null)
             return this.arriveFree()
         const time = Math.round(run.time * 10) / 10
         run.place = 1 + this.getOthers().filter(other => other.time && other.time < run.time).length
@@ -1368,7 +1367,7 @@ export class Trail
         const isBest = isSkill && share > saved.skill[stage]
         if(isBest)
             saved.skill[stage] = share
-        if(isTogether)
+        if(isTogether && run.at === null)
             this.game.party?.link.say({ e: 'trail-done', t: Math.round(run.time * 10) / 10 })
         const coins = isSkill ? 20 * stars : 20 + run.saved.length * 10
         upgrades.earn(coins)
@@ -1442,14 +1441,20 @@ export class Trail
         if(run.state === 'running')
         {
             run.time += delta
-            if(plane.isActive || !this.isHere || run.time > 3500)
+            if(plane.isActive || !this.isHere)
                 return this.stop()
 
+            // With a friend in the ghost view: nothing happens to the parked car
+            if(this.game.party?.watch.isOn)
+            {
+                run.lost = run.over = run.dry = 0
+                return this.updateBots(delta)
+            }
             this.checkHits(delta)
             if(this.run !== run || run.state !== 'running')
                 return
             run.mode === 'skill' && this.updateTest(delta)
-            this.updateCache(delta)
+            this.updateCache()
             if(this.part !== run.part)
             {
                 run.part = this.part
@@ -1476,6 +1481,22 @@ export class Trail
         run.isTogether && this.pressOthers(delta)
     }
 
+    // A friend comes into a drive that began alone: the rivals make room
+    openRun(seed)
+    {
+        const { run } = this
+        if(run?.state !== 'running' || run.seed !== seed)
+            return false
+        if(run.isTogether)
+            return true
+        run.isTogether = true
+        run.hasRivals = false
+        for(const { rider } of run.bots)
+            rider.mesh.visible = false
+        run.bots = []
+        return true
+    }
+
     // Friends plough the same mud
     pressOthers(delta)
     {
@@ -1489,8 +1510,10 @@ export class Trail
             const { x, z } = rider.position
             if(Math.hypot(x - position.x, z - position.z) > 70)
                 continue
+            // Only around where it was a moment ago
             let best = 6, index = - 1
-            for(let i = 0; i < points.length; i++)
+            const last = rider.trailIndex ?? - 1, isNew = last < 0
+            for(let i = isNew ? 0 : Math.max(0, last - 12), end = isNew ? points.length : Math.min(points.length, last + 13); i < end; i++)
             {
                 const away = Math.hypot(points[i][0] - x, points[i][1] - z)
                 if(away < best)
@@ -1499,42 +1522,31 @@ export class Trail
                     index = i
                 }
             }
+            rider.trailIndex = index
             index >= 0 && this.press({ name: rider.id, metres: index * STEP }, x, z, rider.quaternion)
         }
     }
 
-    // Fuel, repair and a place to come back to, for whoever stops in the ring
-    updateCache(delta)
+    // Fuel, some repair and a place to come back to, for whoever drives through the ring
+    updateCache()
     {
         const { run } = this
-        const { audio, haptics, world, physicalVehicle: vehicle } = this.game
-        const at = this.map.checks.findIndex(metres => Math.abs(this.metres - metres - 4) < 3.4)
-        const isAt = at >= 0 && this.aside < 3.4 && !run.saved.includes(at) && this.map.checks[at] < run.to - 8 && this.map.checks[at] > run.from + 8
-        run.cache = isAt
-        if(!isAt || vehicle.xzSpeed > 0.45)
-        {
-            if(isAt && !run.isTold)
-            {
-                run.isTold = true
-                world.arena.hud.say('Fuel cache: stop in the ring', 1.8)
-            }
-            run.isTold = isAt && run.isTold
-            run.rest = 0
-            return
-        }
-        run.rest += delta
-        if(run.rest < REST)
+        const { audio, haptics, world, player } = this.game
+        const at = this.map.checks.findIndex(metres => Math.abs(this.metres - metres - 4) < 4)
+        if(at < 0 || this.aside > 5 || run.saved.includes(at) || this.map.checks[at] >= run.to - 8 || this.map.checks[at] <= run.from + 8)
             return
         run.saved.push(at)
         run.keep = this.map.checks[at] + 4
-        run.rest = 0
         this.fuel = this.winch.charge = 1
-        this.damage = Math.max(0, this.damage - 0.6)
+        const repair = Math.min(REPAIR, this.damage)
+        this.damage -= repair
         this.setTyres()
         audio.groups.get(`note${run.saved.length % 8}`)?.play()
         haptics?.play('land', 0.6)
-        world.effects.burst('spark', this.game.player.position, 10, 4, 4)
-        world.arena.hud.say('Saved! Fuel and repair', 1.8)
+        world.effects.burst('spark', player.position, 10, 4, 4)
+        world.arena.hud.say('Checkpoint! Continue the off-road', 2.6)
+        this.warn(repair > 0.01 ? `Repair +${Math.round(repair * 100)}, tank full` : 'Tank full', 'good')
+        this.told = 3
         this.save()
     }
 
@@ -1550,7 +1562,7 @@ export class Trail
                 bot.rest = 2.4
             bot.rest -= delta
             const pull = run.state === 'done' ? 0 : clamp((this.metres - bot.metres) * 0.008, - 0.7, 0.5)
-            const wanted = bot.metres >= run.to - 4 || bot.rest > 0 || run.state === 'lost' ? 0 : (bot.skill + pull) * slow
+            const wanted = bot.metres >= run.to - 4 || bot.rest > 0 ? 0 : (bot.skill + pull) * slow
             bot.speed += (wanted - bot.speed) * Math.min(1, delta * 1.6)
             const before = bot.metres
             bot.metres = Math.min(run.to - 3, bot.metres + bot.speed * delta)
@@ -1737,9 +1749,7 @@ export class Trail
         // How much of the grip is in use. Red is a spinning wheel
         hud.foot.style.width = `${(Math.abs(this.gas) * 100).toFixed(0)}%`
         hud.foot.classList.toggle('is-low', ground.slip > 0.2)
-        this.set('tows', run.mode === 'explore' ? '∞' : '●'.repeat(run.tows) + '○'.repeat(Math.max(0, (run.mode === 'skill' ? 2 : run.stage === 4 ? TOWS.whole : TOWS.stage) - run.tows)))
-        hud.cache.classList.toggle('is-visible', !!run.cache && run.rest > 0)
-        hud.cache.style.setProperty('--done', `${Math.min(100, run.rest / REST * 100).toFixed(0)}%`)
+        this.set('tows', run.mode === 'explore' ? '∞' : '●'.repeat(run.tows) + '○'.repeat(Math.max(0, getTows(run) - run.tows)))
         this.set('speed', String(Math.round(vehicle.isTruck ? this.box.kmh : vehicle.xzSpeed * 7.2)))
         this.set('gear', this.gear === 'A' ? player.accelerating < 0 && vehicle.forwardSpeed < 0.3 ? 'R' : 'A' : this.gear.replace('-', '−'))
         this.set('drive', this.isLow ? '4L' : '4H')

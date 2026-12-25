@@ -87,7 +87,7 @@ export class Quality
         this.isHeavy = this.isMobile && isRecent && saved.isHeavy === true
         this.isLimited = false
         this.canRise = true
-        this.rests = [ 45, 240 ]                    // Seconds before trying all the images again
+        this.rest = 20                              // Seconds before trying all the images again, longer each time
 
         // Smooth edges are chosen once: changing them rebuilds every shader
         this.samples = this.tier === 1 && !this.isMobile && window.devicePixelRatio < 1.5 ? 4 : 0
@@ -393,11 +393,11 @@ export class Quality
         }
         if(this.isSteady)
         {
-            // It may have been a hot phone or a heavy place: try all the images again, but only twice
+            // It may have been a hot phone, a heavy place or a friend who came: try all the images again
             this.steadyTime += Math.min(delta, 0.1)
-            if(!this.rests.length || this.steadyTime < this.rests[0])
+            if(this.steadyTime < this.rest)
                 return
-            this.rests.shift()
+            this.rest = Math.min(240, this.rest * 2)
             this.isSteady = false
             this.state.deltas.length = 0
             this.state.wait = 0.5

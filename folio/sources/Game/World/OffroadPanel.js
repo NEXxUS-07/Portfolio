@@ -325,7 +325,7 @@ export class OffroadPanel
             button.setAttribute('aria-pressed', button.dataset.map === map)
         const list = [ ...stages, { name: 'Whole trail', from: 0, to: stages.at(- 1).to } ]
         ui.stages.innerHTML = list.map(({ name, from, to }, i) => `<button data-stage="${i}" aria-pressed="${i === stage}" ${trail.isOpen(map, i, mode) ? '' : 'disabled'}><b>${i === 4 ? '★' : i + 1}</b><span>${name}<small>${i === 4 ? '' : `${Math.round((to - from) / 10) * 10} m`}${isRace && times[i] ? `${i === 4 ? '' : ' · '}${getTime(times[i])}` : i === 4 ? `${(to / 1000).toFixed(2)} km` : ''}</small></span>${!trail.isOpen(map, i, mode) ? '<em>Locked</em>' : isRace ? STAR(stars[i]) : mode === 'skill' ? `<em>${skill[i] ? `${skill[i]}%` : 'New'}</em>` : '<em>Start</em>'}</button>`).join('')
-        ui.note.textContent = this.isLate ? 'Finish the other race first.' : mode === 'explore' ? 'From here to the end of the trail. Recover to the last camp as often as you like.' : mode === 'skill' ? 'Each hard part: no damage, no wheelspin, one go. 2 tows.' : `${stage === 4 ? '3 tows' : '1 tow'}, third star below ${getTime(trail.getPar(map, stage)).replace(/\.\d$/, '')}.`
+        ui.note.textContent = this.isLate ? 'Finish the other race first.' : mode === 'explore' ? 'From here to the end of the trail. Recover to the last checkpoint as often as you like.' : mode === 'skill' ? 'Each hard part: no damage, no wheelspin, one go. After 2 tows from the last checkpoint.' : `${stage === 4 ? '3 tows' : '1 tow'}, then again from the last checkpoint. Third star below ${getTime(trail.getPar(map, stage)).replace(/\.\d$/, '')}.`
         this.isLate = false
     }
 

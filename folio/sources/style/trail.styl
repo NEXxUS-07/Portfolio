@@ -457,27 +457,6 @@ glass()
         font-size 11px
         letter-spacing 1px
 
-    // Fills while the truck rests at a cache
-    .cache
-        display none
-        position absolute
-        left 50%
-        top 34%
-        width 64px
-        height 64px
-        margin-left -32px
-        align-items center
-        justify-content center
-        border-radius 50%
-        background radial-gradient(#1d1721 0 25px, transparent 26px), conic-gradient(#8fe35a var(--done, 0%), #ffffff40 0)
-
-        svg
-            width 28px
-            height 28px
-
-        &.is-visible
-            display flex
-
     .tools
         display flex
         gap 8px
@@ -722,6 +701,8 @@ html.is-on-trail
     .world
         display none
 
+html.is-on-trail,
+html.is-in-car
     &:not(.has-ride-pads) .ride-buttons
         .pedal
             display flex

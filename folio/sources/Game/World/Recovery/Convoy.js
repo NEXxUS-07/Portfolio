@@ -2,7 +2,7 @@ import { CARS, MAPS } from '../../../data/offroad.js'
 import { clamp } from '../../utilities/maths.js'
 
 const STORAGE_KEY = 'ride-convoy'
-const MAP_NAMES = Object.keys(MAPS)
+const MAP_NAMES = Object.keys(MAPS), MODE_NAMES = [ 'race', 'explore', 'skill' ]
 const CHUNK = 230                           // Ruts in one message of 5 bytes each
 const QUIET = 1.4                           // Seconds between two phrases
 const HELP = 60, HELP_TIME = 45             // Metres and seconds in which somebody could come
@@ -81,7 +81,8 @@ export class Convoy
         if(a === 'car')
         {
             const share = (value) => clamp(Number(value) || 0, 0, 100) / 100, flags = Number(message.s) || 0
-            rider.status = { damage: share(message.d), fuel: share(message.f), charge: share(message.w), isStuck: !!(flags & 1), isOver: !!(flags & 2), map: MAP_NAMES[message.m] ?? null }
+            rider.status = { damage: share(message.d), fuel: share(message.f), charge: share(message.w), isStuck: !!(flags & 1), isOver: !!(flags & 2), map: MAP_NAMES[message.m] ?? null, drive: this.readDrive(message.g) }
+            this.party.hearDrive(rider)
         }
         else if(a === 'say' && PHRASES[message.i] && now - (rider.lastSaid ?? 0) > QUIET * 700)
         {
@@ -211,6 +212,20 @@ export class Convoy
         return run?.isTogether && run.state !== 'waiting' ? MAP_NAMES.indexOf(run.map) : - 1
     }
 
+    // What is driven just now, so that a friend can come along later: map, stage, mode, night, seed
+    getDrive()
+    {
+        const { run } = this.trail
+        return run?.state === 'running' ? [ MAP_NAMES.indexOf(run.map), run.stage, MODE_NAMES.indexOf(run.mode), run.isNight ? 1 : 0, run.seed ?? 0 ] : []
+    }
+
+    readDrive(list)
+    {
+        if(!Array.isArray(list) || list.length !== 5 || !list.every(Number.isInteger) || !MAP_NAMES[list[0]] || !(list[1] >= 0 && list[1] <= 4) || !MODE_NAMES[list[2]])
+            return null
+        return { map: MAP_NAMES[list[0]], stage: list[1], mode: MODE_NAMES[list[2]] === 'explore' ? 'explore' : 'race', isNight: list[3] === 1, seed: list[4] }
+    }
+
     // One is enough to answer: who was in the room first, of those on this map
     isTeller(asking)
     {
@@ -280,13 +295,13 @@ export class Convoy
         {
             this.sent = 1.5
             const { mapIndex } = this, isOver = vehicle.upward.y < 0.35
-            const state = [ Math.round(trail.damage * 20) * 5, Math.round(trail.fuel * 20) * 5, Math.round(trail.winch.charge * 10) * 10, (this.stuck > 2.5 ? 1 : 0) | (isOver ? 2 : 0), mapIndex, party.link.peers.size ].join()
+            const state = [ Math.round(trail.damage * 20) * 5, Math.round(trail.fuel * 20) * 5, Math.round(trail.winch.charge * 10) * 10, (this.stuck > 2.5 ? 1 : 0) | (isOver ? 2 : 0), mapIndex, party.link.peers.size, ...this.getDrive() ].join()
             if(state !== this.state || this.time > 12)
             {
                 this.state = state
                 this.time = 0
-                const [ d, f, w, s, m ] = state.split(',').map(Number)
-                this.say({ a: 'car', d, f, w, s, m })
+                const [ d, f, w, s, m, , ...g ] = state.split(',').map(Number)
+                this.say({ a: 'car', d, f, w, s, m, g })
             }
             if(mapIndex !== this.lastMap)
             {

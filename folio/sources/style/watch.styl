@@ -1,0 +1,217 @@
+@import './panels.styl'
+
+// Ghost view: along with a friend, and back
+.watch-bar
+    position absolute
+    left 50%
+    top calc(12px + env(safe-area-inset-top))
+    z-index 13
+    display flex
+    align-items center
+    gap 6px
+    max-width calc(100% - 24px)
+    padding 6px 8px
+    box-sizing border-box
+    border-radius 14px
+    background radial-gradient(130% 160% at 0 0, #ff9a3c40, transparent 60%), #0d0a08c7
+    box-shadow inset 0 0 0 1px #ff9a3c6b
+    color #ffffff
+    font-family "Nunito", sans-serif
+    font-size 12px
+    line-height 1.2
+    opacity 0
+    visibility hidden
+    pointer-events none
+    transform translate(-50%, -14px)
+    transition opacity 0.2s, transform 0.2s, visibility 0.2s
+
+    &.is-visible
+        opacity 1
+        visibility visible
+        pointer-events auto
+        transform translate(-50%, 0)
+
+    p
+        display grid
+        grid-template-columns 18px auto
+        column-gap 7px
+        align-items center
+        min-width 0
+        margin 0 4px
+
+    p svg
+        grid-row 1 / 3
+        width 18px
+        height 18px
+        color #ffb066
+
+    strong, span
+        overflow hidden
+        text-overflow ellipsis
+        white-space nowrap
+
+    strong
+        font-size 13px
+        font-weight 800
+
+    span
+        font-size 11px
+        color #ffffffb8
+
+    button
+        flex none
+        min-height 40px
+        padding 4px 12px
+        border-radius 9px
+        background #ffffff14
+        box-shadow inset 0 0 0 1px #ffffff2e
+        color #ffffff
+        font inherit
+        font-weight 700
+        cursor pointer
+        touch-action manipulation
+
+        &:hover
+            background #ff9a3c40
+
+        &:focus-visible
+            outline 2px solid #ffb066
+
+        &.is-main
+            background #ff8a2c
+            color #1d1108
+
+    [data-step]
+        display flex
+        align-items center
+        justify-content center
+        width 40px
+        padding 0
+
+        svg
+            width 16px
+            height 16px
+
+    [data-step="1"] svg
+        transform rotate(180deg)
+
+    [hidden]
+        display none
+
+    @media (max-width: 520px)
+        flex-wrap wrap
+        justify-content center
+        width calc(100% - 24px)
+
+        p
+            flex 1 1 100%
+            order -1
+
+// The own controls wait too
+html.is-watching
+    .trail,
+    .cockpit,
+    .crew,
+    .car-kit,
+    .mission,
+    .ride-buttons,
+    .ride-choice,
+    .ride-bike
+        opacity 0 !important
+        visibility hidden !important
+        pointer-events none !important
+
+// Friends on the big map
+.map .friend
+    position absolute
+    z-index 1500
+    width 40px
+    height 40px
+    margin -20px 0 0 -20px
+    padding 0
+    background none
+    cursor pointer
+    touch-action manipulation
+
+    i
+        position absolute
+        inset 11px
+        background var(--tint)
+        clip-path polygon(100% 50%, 8% 96%, 30% 50%, 8% 4%)
+        transform rotate(var(--turn, 0rad)) scale(1.25)
+
+    &::before
+        content ''
+        position absolute
+        inset 5px
+        border-radius 50%
+        background #251f2be6
+        box-shadow 0 0 0 2px var(--tint)
+
+    span
+        position absolute
+        left 50%
+        top calc(100% - 3px)
+        padding 1px 6px
+        border-radius 5px
+        background #251f2be6
+        color #ffffff
+        font-family "Nunito", sans-serif
+        font-size 11px
+        font-weight 800
+        white-space nowrap
+        transform translateX(-50%)
+
+    &:focus-visible
+        outline 2px solid #ffffff
+
+// One look for all names on the map: small, rounded, the writing of the panels
+.map
+    .location .name-container .name
+        border-radius 5px
+        background #251f2be0
+        box-shadow none
+        font-family "Nunito", sans-serif
+        font-size 11px
+        font-weight 800
+        line-height 1.25
+        letter-spacing 0
+        text-transform none
+
+    .location.is-new .name-container .name,
+    .location.is-writing .name-container .name
+        padding 1px 6px
+        font-size 11px
+        letter-spacing 0
+
+        @media (max-width: 1100px), (max-height: 600px)
+            padding 0 5px
+            font-size 9.5px
+
+    .location .pin
+        border-radius 5px
+
+    .location.is-game .pin
+        --size 28px
+        border-width 2px
+
+        @media (max-width: 1100px), (max-height: 600px)
+            --size 21px
+            padding 2px
+
+    .games
+        border-radius 14px
+        padding 10px
+
+        h2
+            margin-bottom 4px
+            font-size 26px
+
+        button
+            min-height 36px
+            border-radius 8px
+            font-size 13px
+
+        svg
+            width 17px
+            height 17px

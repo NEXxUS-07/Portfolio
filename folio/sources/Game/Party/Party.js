@@ -16,11 +16,14 @@ import { clamp } from '../utilities/maths.js'
 import { Link } from './Link.js'
 import { FriendsList } from './FriendsList.js'
 import { getName, SCAN } from './names.js'
+import { Watch } from './Watch.js'
 
 const COLOURS = [ '#ff5a3c', '#3aa0ff', '#ffc52e', '#b46bff', '#29c7a0', '#ff6fb1', '#f5f0e6', '#7bd13b' ]
 const EMOJIS = [ '👋', '😂', '🔥', '❤️', '👍', '😎', '🏁', '😮' ]
 const STORAGE_KEY = 'ride-party'
-const LATE = 0.14, LATE_SLOW = 1.5      // Seconds behind, so that there is always a next position
+const LATE = 0.14, LATE_SLOW = 1.5      // Seconds behind, so that there is always a next position. LATE follows the network
+const BYTES = 24
+const GUESS = 0.22                      // Seconds a rider goes on when the next position is missing
 const HEIGHT = 0.87                     // From the middle of the bike to the ground
 const COUNTDOWN = 5
 const FLYING = 1
@@ -65,7 +68,7 @@ export class Party
         this.riders = new Map()
         this.race = null
         this.lastSent = 0
-        this.buffer = new DataView(new ArrayBuffer(20))
+        this.buffer = new DataView(new ArrayBuffer(BYTES))
         this.name = ''
         try
         {
@@ -87,7 +90,9 @@ export class Party
         this.drag = new Drag(this)
         this.moto = new Moto(this)
         this.voice = new Voice(this)
+        this.drives = new Set()         // Those a friend was asked about, or came along with
         this.setPanel()
+        this.watch = new Watch(this)
         this.game.inputs.events.on('honk', (action) => { if(action.active && this.isOn) this.link.say({ e: 'honk' }) })
         this.game.ticker.events.on('tick', () => { this.update() }, 12)
     }
@@ -400,15 +405,24 @@ export class Party
             const rider = this.riders.get(peer.id)
             const metres = rider?.isKnown ? Math.round(Math.hypot(rider.position.x - position.x, rider.position.z - position.z)) : null
             const place = !peer.isOpen && !rider?.isKnown ? link.isSlow(peer.id) ? 'Slow line' : 'Connecting' : rider?.isFlying ? 'In the plane' : this.getWorld(rider)?.title ?? (rider?.isKnown && this.game.terrain.getRadius(rider.position.x, rider.position.z) > 252 ? 'Amazon' : null) ?? (metres === null ? '' : `${metres} m away`)
-            return [ peer, place, this.friendsList.getState(peer.id), this.voice.isMuted(peer.id) ]
+            return [ peer, place, this.friendsList.getState(peer.id), this.voice.isMuted(peer.id), !!rider?.status?.drive, this.watch.canWatch(rider) ]
         })
         const key = JSON.stringify(items.map(([ peer, ...rest ]) => [ peer.id, ...rest ]))
         if(key === this.listKey)
             return
         this.listKey = key
-        ui.members.replaceChildren(this.getRow(`${link.me.name} (you)`, link.me.colour, ''), ...items.map(([ peer, place, state, isMuted ]) =>
+        ui.members.replaceChildren(this.getRow(`${link.me.name} (you)`, link.me.colour, ''), ...items.map(([ peer, place, state, isMuted, drive, canWatch ]) =>
         {
-            const row = this.getRow(peer.name, peer.colour, place, 'Ride to', () => { this.rideTo(peer.id) })
+            const row = this.getRow(peer.name, peer.colour, place, drive ? 'Join' : 'Ride to', () => { this.joinRider(peer.id) })
+            if(canWatch)
+            {
+                const watch = document.createElement('button')
+                watch.className = 'watch'
+                watch.textContent = 'Watch'
+                watch.setAttribute('aria-label', `Watch ${peer.name}`)
+                watch.addEventListener('click', () => { this.watch.start(peer.id) })
+                row.lastChild.before(watch)
+            }
             const mute = document.createElement('button')
             mute.className = 'mute'
             mute.textContent = isMuted ? 'Unmute' : 'Mute'
@@ -489,6 +503,7 @@ export class Party
         if(!rider)
             return
         this.riders.delete(id)
+        this.game.map?.removeFriend?.(id)
         rider.group.removeFromParent()
         for(const shape of rider.shapes ? Object.values(rider.shapes) : [ rider.mesh.geometry ])
             shape.dispose()
@@ -499,6 +514,43 @@ export class Party
             item.label.material.dispose()
             item.texture.dispose()
         }
+    }
+
+    // The off-road map a friend drives just now
+    getMap(rider)
+    {
+        const { drive } = rider?.status ?? {}
+        return drive ? MAPS[drive.map] : null
+    }
+
+    // Somebody of the room is on the way in an off-road map: along with them, or only watch
+    hearDrive(rider)
+    {
+        const { drive } = rider.status, { trail } = this.game.world, key = drive && `${rider.id} ${drive.seed}`
+        if(!drive || this.drives.has(key) || trail.run || this.watch.isOn || this.race || !this.game.worlds.canMove || this.game.worlds.isAway || this.game.isPanelOpen || this.game.studio.mode || this.element.querySelector('.invite'))
+            return
+        this.drives.add(key)
+        this.invite(`${rider.name} drives in ${MAPS[drive.map].title}`, 'Join', () => { this.joinRider(rider.id) }, 14, null, { label: 'Watch', action: () => { this.watch.start(rider.id) } })
+    }
+
+    // Into the drive of a friend, right behind them. Otherwise only to the place
+    async joinRider(id)
+    {
+        const rider = this.riders.get(id), drive = rider?.status?.drive, { trail } = this.game.world
+        if(!drive)
+            return this.rideTo(id)
+        if(trail.run?.isTogether && trail.run.seed === drive.seed)
+            return this.tell('You drive together already', 'Watch shows you where your friend is')
+        this.hide()
+        const { stages } = MAPS[drive.map], last = stages.at(- 1).to, { from, to } = { ...stages[drive.stage] ?? { from: 0, to: last }, ...drive.mode === 'explore' && { to: last } }
+        const { OffroadPanel } = await import('../World/OffroadPanel.js')
+        OffroadPanel.join(() =>
+        {
+            this.drives.add(`${id} ${drive.seed}`)
+            // Where the friend is now, not where it was before the garage
+            const share = this.riders.get(id)?.progress ?? 0, at = clamp(from + share * (to - from) - 9, Math.max(9, from), to - 30)
+            trail.start({ map: drive.map, stage: drive.stage, isNight: drive.isNight, mode: drive.mode, isTogether: true, wait: 4.5, seed: drive.seed, at }) && this.link.say({ e: 'trail-join', r: drive.seed })
+        }, performance.now() + 60000, () => {})
     }
 
     // World a rider is in, from the place
@@ -539,18 +591,19 @@ export class Party
         if(!isSlow && data.byteLength === 38)
             return this.game.world.trail?.kit.rope.receive(id, data)
         // Computer riders of Crown Chase have another size
-        if(!isSlow && data.byteLength !== 20)
+        if(!isSlow && data.byteLength !== BYTES)
             return data.byteLength > 4 && (data.byteLength - 4) % 12 === 0 && this.crown.hearBots(this.link.peers.get(id)?.number, data)
-        const values = isSlow ? data.split(',').map(Number) : [ data.getFloat32(0), data.getFloat32(4), data.getFloat32(8), ...[ 12, 13, 14, 15 ].map(at => data.getInt8(at) / 127), data.getUint8(16), data.getUint8(17) ]
+        const values = isSlow ? data.split(',').map(Number) : [ data.getFloat32(0), data.getFloat32(4), data.getFloat32(8), ...[ 12, 14, 16, 18 ].map(at => data.getInt16(at) / 32767), data.getUint8(20), data.getUint8(21) ]
         if(values.length !== 9 || !values.every(Number.isFinite) || Math.abs(values[0]) > 3000 || Math.abs(values[1]) > 500 || Math.abs(values[2]) > 3000)
             return
         const position = new THREE.Vector3(...values.slice(0, 3)), quaternion = new THREE.Quaternion(...values.slice(3, 7))
         if(quaternion.lengthSq() < 0.1)
             return
         const last = rider.samples.at(- 1)
+        rider.heard = performance.now()
         if(isSlow && last?.position.distanceTo(position) < 0.05 && rider.isKnown)
             return
-        this.addSample(rider, position, quaternion.normalize(), isSlow ? LATE_SLOW : LATE)
+        this.addSample(rider, position, quaternion.normalize(), isSlow ? LATE_SLOW : null, isSlow ? null : data.getUint16(22))
         rider.isFlying = !!(values[7] & FLYING)
         this.setTruck(rider, values[7] & TRUCK ? NAMES[values[7] >> 2 & 3] : null)
         rider.progress = values[8] <= 251 ? Math.min(1, values[8] / 250) : null
@@ -578,12 +631,42 @@ export class Party
             show()
     }
 
-    addSample(rider, position, quaternion, late = LATE)
+    // By the clock of the sender: the network delivers unevenly, but the drive was even. In seconds of this device, null when it
+    // comes after a newer one
+    getSent(rider, stamp)
     {
-        rider.samples.push({ time: performance.now() / 1000, position, quaternion })
-        if(rider.samples.length > 40)
-            rider.samples.shift()
-        rider.late = late
+        const now = performance.now(), clock = rider.clock ??= { stamp, sent: 0, offset: Infinity, spread: 0, gap: 66 }
+        const step = (stamp - clock.stamp) & 65535
+        if(step > 32768)
+            return null
+        clock.stamp = stamp
+        clock.sent += step
+        const offset = now - clock.sent
+        // The fastest way counts. A bit of patience, as two clocks never run the same
+        if(offset < clock.offset || offset - clock.offset > 1500)
+            clock.offset = offset
+        else
+            clock.offset += (offset - clock.offset) * 0.004
+        clock.spread = Math.max(offset - clock.offset, clock.spread * 0.985)
+        clock.gap += (clamp(step, 16, 200) - clock.gap) * 0.05
+        const late = clamp((clock.gap * 1.3 + clock.spread) / 1000 + 0.02, 0.1, 0.4)
+        rider.late = rider.late > 0.6 || !rider.late ? late : rider.late + (late - rider.late) * 0.06
+        return (clock.sent + clock.offset) / 1000
+    }
+
+    addSample(rider, position, quaternion, late = LATE, stamp = null)
+    {
+        const time = stamp === null ? performance.now() / 1000 : this.getSent(rider, stamp), { samples } = rider
+        if(time === null)
+            return
+        // The first one after the other way
+        while(samples.length && samples.at(- 1).time >= time)
+            samples.pop()
+        samples.push({ time, position, quaternion })
+        if(samples.length > 40)
+            samples.shift()
+        if(stamp === null)
+            rider.late = late
         rider.isKnown = true
     }
 
@@ -592,13 +675,8 @@ export class Party
         const { samples, mesh, group, label, emoji } = rider
         if(!rider.isKnown)
             return
-        const time = performance.now() / 1000 - rider.late
-        let index = samples.length - 1
-        while(index > 0 && samples[index].time > time)
-            index--
-        const a = samples[index], b = samples[index + 1]
         // Was moved here a moment ago, its first message is still on the way
-        if(!rider.direct && !rider.samples.length)
+        if(!rider.direct && !samples.length)
             return
         const { position, quaternion } = rider
         if(rider.direct)
@@ -606,25 +684,48 @@ export class Party
             position.copy(rider.direct.position)
             quaternion.copy(rider.direct.quaternion)
         }
-        else if(!b)
-        {
-            position.lerp(a.position, Math.min(1, delta * 10))
-            quaternion.slerp(a.quaternion, Math.min(1, delta * 10))
-        }
-        else if(a.position.distanceTo(b.position) > 25)
-        {
-            position.copy(b.position)
-            quaternion.copy(b.quaternion)
-        }
         else
         {
-            const k = clamp((time - a.time) / (b.time - a.time), 0, 1)
-            position.lerpVectors(a.position, b.position, k)
-            quaternion.slerpQuaternions(a.quaternion, b.quaternion, k)
+            const time = performance.now() / 1000 - rider.late
+            let index = samples.length - 1
+            while(index > 0 && samples[index].time > time)
+                index--
+            const a = samples[index], b = samples[index + 1], before = samples[index - 1], goal = this.goal ??= new THREE.Vector3(), turn = this.turned ??= new THREE.Quaternion()
+            if(!b)
+            {
+                // The next one is missing: a moment further the same way
+                goal.copy(a.position)
+                turn.copy(a.quaternion)
+                const way = before ? a.time - before.time : 0
+                if(way > 0.01 && way < 2 && before.position.distanceTo(a.position) < 25)
+                    goal.addScaledVector((this.way ??= new THREE.Vector3()).subVectors(a.position, before.position), clamp(time - a.time, 0, GUESS) / way)
+            }
+            else if(a.position.distanceTo(b.position) > 25)
+            {
+                goal.copy(b.position)
+                turn.copy(b.quaternion)
+            }
+            else
+            {
+                // A curve through the positions: straight pieces would shake at every corner
+                const span = b.time - a.time, k = clamp((time - a.time) / span, 0, 1), k2 = k * k, k3 = k2 * k, after = samples[index + 2]
+                const from = before && a.time - before.time < span * 3 && before.position.distanceTo(a.position) < 25 ? before : a, to = after && after.time - b.time < span * 3 && after.position.distanceTo(b.position) < 25 ? after : b
+                const start = span / (b.time - from.time), end = span / (to.time - a.time)
+                for(const axis of [ 'x', 'y', 'z' ])
+                {
+                    const p = a.position[axis], q = b.position[axis]
+                    goal[axis] = p * (2 * k3 - 3 * k2 + 1) + q * (3 * k2 - 2 * k3) + (q - from.position[axis]) * start * (k3 - 2 * k2 + k) + (to.position[axis] - p) * end * (k3 - k2)
+                }
+                turn.slerpQuaternions(a.quaternion, b.quaternion, k)
+            }
+            const ease = position.distanceTo(goal) > 6 ? 1 : 1 - Math.exp(- delta * 28)
+            position.lerp(goal, ease)
+            quaternion.slerp(turn, ease)
         }
 
-        const away = position.distanceTo(this.game.player.position)
+        const away = position.distanceTo(this.game.view.place)
         const isNear = away < 170
+        mesh.castShadow = away < 55
         mesh.visible = isNear && !rider.isFlying
         const isNamed = isNear && away > 1.5
         label.visible = isNamed
@@ -744,9 +845,15 @@ export class Party
         }
         else if(message.e === 'trail-invite' && this.game.world.trail.run)
             this.link.say({ e: 'trail-no', r: message.r })
+        else if(message.e === 'trail-join')
+        {
+            // Only the drive that was meant: others in the room go on alone
+            this.game.world.trail.openRun(message.r) && this.tell(`${peer.name} drives along`, 'Right behind you', 2.5)
+        }
         else if(message.e === 'trail-invite')
         {
             const since = performance.now() - late * 1000, seed = Number.isInteger(message.r) ? message.r : 1
+            this.drives.add(`${peer.id} ${seed}`)
             const map = Object.hasOwn(MAPS, message.m) ? message.m : 'peak', stage = [ 0, 1, 2, 3, 4 ].includes(message.s) ? message.s : 4
             const { trail } = this.game.world
             this.start = { seed, here: new Set([ peer.id ]) }
@@ -758,7 +865,7 @@ export class Party
             const choose = () => import('../World/OffroadPanel.js').then(({ OffroadPanel }) => { OffroadPanel.join(join, end, refuse) })
             this.invite(`${peer.name}: ${MAPS[map].title}, ${MAPS[map].stages[stage]?.name ?? 'whole trail'}`, 'Choose car', choose, 15, refuse)
         }
-        else if(message.e === 'trail-done' && Number.isFinite(message.t) && message.t > 5 && message.t < 3600)
+        else if(message.e === 'trail-done' && Number.isFinite(message.t) && message.t > 5 && message.t < 36000)
         {
             rider.trailTime = message.t
             this.tell(`${peer.name} is at the finish`, `${Math.floor(message.t / 60)}:${(message.t % 60).toFixed(1).padStart(4, '0')}`, 3)
@@ -866,7 +973,7 @@ export class Party
         return worlds.enter(name === 'moto' ? this.moto.getWorldName(hasRoom) : name)
     }
 
-    invite(title, label, action, seconds = 15, refuse = null)
+    invite(title, label, action, seconds = 15, refuse = null, extra = null)
     {
         const end = performance.now() + seconds * 1000
         clearTimeout(this.inviteTimer)
@@ -874,7 +981,7 @@ export class Party
         if(!this.game.worlds.canMove)
         {
             if(seconds > 1)
-                this.inviteTimer = setTimeout(() => { this.invite(title, label, action, seconds - 0.5, refuse) }, 500)
+                this.inviteTimer = setTimeout(() => { this.invite(title, label, action, seconds - 0.5, refuse, extra) }, 500)
             return
         }
         const card = document.createElement('div')
@@ -884,7 +991,15 @@ export class Party
         yes.textContent = label
         yes.className = 'is-main'
         no.textContent = 'Not now'
-        card.append(text, yes, no)
+        card.append(text, yes)
+        if(extra)
+        {
+            const more = document.createElement('button')
+            more.textContent = extra.label
+            more.addEventListener('click', () => { close(); extra.action() })
+            card.append(more)
+        }
+        card.append(no)
         const close = () => { clearTimeout(timer); card.remove() }
         const timer = setTimeout(() => { close(); refuse?.() }, seconds * 1000)
         yes.addEventListener('click', () => { close(); if(performance.now() < end) action() })
@@ -1037,17 +1152,18 @@ export class Party
         if(!this.isOn)
             return
 
-        // 15 times per second on computers, 10 on phones
+        // 15 times per second
         const now = ticker.elapsed
-        if(now - this.lastSent > (this.game.quality.level === 0 ? 0.066 : 0.1))
+        if(now - this.lastSent > 0.062)
         {
             this.lastSent = now
             const { position, quaternion, flags, progress } = this.getState()
             const { buffer } = this
             position.toArray().forEach((value, i) => { buffer.setFloat32(i * 4, value) })
-            quaternion.toArray().forEach((value, i) => { buffer.setInt8(12 + i, Math.round(value * 127)) })
-            buffer.setUint8(16, flags)
-            buffer.setUint8(17, progress)
+            quaternion.toArray().forEach((value, i) => { buffer.setInt16(12 + i * 2, Math.round(clamp(value, - 1, 1) * 32767)) })
+            buffer.setUint8(20, flags)
+            buffer.setUint8(21, progress)
+            buffer.setUint16(22, Math.round(performance.now()) & 65535)
             this.link.sendState(buffer.buffer)
         }
         if(this.element.classList.contains('is-open') && now - (this.lastList ?? 0) > 1)

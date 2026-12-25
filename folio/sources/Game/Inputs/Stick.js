@@ -50,10 +50,10 @@ export class Stick
         return inputs.mode === Inputs.MODE_TOUCH && !!view?.chase?.active && (inputs.filters.has('wandering') || inputs.filters.has('racing'))
     }
 
-    // On the mountain the accelerator is a button, and the slider only turns and goes back
+    // On the mountain and in a car the accelerator is a button, and the slider only turns and goes back
     get hasPedal()
     {
-        return !!this.game.world?.trail?.run && !this.game.controls.isButtons
+        return !!(this.game.world?.trail?.run || this.game.physicalVehicle?.isTruck) && !this.game.controls.isButtons
     }
 
     setTouches()

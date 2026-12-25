@@ -119,7 +119,7 @@ export class FriendsList
             row.classList.toggle('is-away', !isOnline)
             if(!isHere)
             {
-                const canJoin = room && !party.isOn
+                const canJoin = room && room !== party.link.me?.room
                 const main = button(canJoin ? 'Join' : wasCalled ? 'Asked' : 'Invite', () => this.run(() => canJoin ? party.join({ room }) : this.call(friend)), 'is-main')
                 main.disabled = !canJoin && wasCalled
                 row.append(main)

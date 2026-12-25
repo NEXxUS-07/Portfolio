@@ -298,7 +298,7 @@ export class CarKit
         // Gas lets it go, as a driver does
         if(this.isParked && (player.accelerating > 0.2 || this.isRunning && player.accelerating < - 0.2) && (!run || run.state === 'running'))
             this.park(false)
-        vehicle.handbrake = this.isHeld || this.isParked ? 1 : 0
+        vehicle.handbrake = this.isHeld || this.isParked || this.game.party?.watch.isOn ? 1 : 0
 
         if(!this.isChosen)
             this.lights = this.getWanted()

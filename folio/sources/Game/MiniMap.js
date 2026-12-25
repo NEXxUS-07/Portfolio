@@ -1,6 +1,6 @@
 import { Game } from './Game.js'
 
-const TEXTURE = 'ui/map/world-day.webp?cb=1'
+const TEXTURE = 'ui/map/world-day.webp?cb=2'
 const THEMES = {
     home: { title: 'Home', accent: '#ffb98f' },
     desert: { title: 'Fire canyon', accent: '#ff7a3c' },
@@ -258,6 +258,17 @@ export class MiniMap
                 dot(rider.mesh.position.x, rider.mesh.position.z, 4.5, rider.color, true)
         }
 
+        // Friends, in the colour of their bike and with the way they look
+        const { party } = this.game, watched = party?.watch.isOn ? party.watch.id : null
+        for(const rider of party?.riders.values() ?? [])
+        {
+            if(!rider.isKnown || party.getWorld(rider) || rider.id === watched)
+                continue
+            dot(rider.position.x, rider.position.z, 5.5, rider.tint, true)
+        }
+        if(watched)
+            dot(this.game.player.position.x, this.game.player.position.z, 5, '#ffffff', true)
+
         // Mission
         const goal = this.game.party?.race?.target ? this.game.party.race.target : this.game.story?.isActive ? this.game.story.target : this.game.missions?.target
         if(goal && !chase.isRacing)
@@ -269,7 +280,7 @@ export class MiniMap
             dot(target.position.x, target.position.z, 5, '#ffe14a', true)
 
         // Rider
-        const forward = plane ? plane.velocity : this.game.physicalVehicle.forward
+        const forward = plane ? plane.velocity : chase.vehicle.forward
         context.save()
         context.translate(half, half)
         context.rotate(Math.atan2(forward.z, forward.x) + theta + Math.PI / 2)
@@ -280,7 +291,7 @@ export class MiniMap
         context.lineTo(0, 3.5)
         context.lineTo(- 7, 7)
         context.closePath()
-        context.fillStyle = '#ffffff'
+        context.fillStyle = watched ? party.watch.rider?.tint ?? '#ffffff' : '#ffffff'
         context.strokeStyle = '#1d1721'
         context.lineWidth = 2.5
         context.lineJoin = 'round'

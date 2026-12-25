@@ -572,8 +572,8 @@ export class View
     // Where the visitor is: on the bike, or in the plane
     get place()
     {
-        const { plane, player } = this.game
-        return plane?.isActive ? plane.position : player.position
+        const { plane, player, party } = this.game
+        return party?.watch.isOn ? party.watch.subject.position : plane?.isActive ? plane.position : player.position
     }
 
     resize()
@@ -646,7 +646,9 @@ export class View
             this.focusPoint.position.z += mapMovement.y
         }
         
-        // Focus point
+        // Focus point. With a friend, in the ghost view
+        if(this.game.party?.watch.isOn)
+            this.focusPoint.trackedPosition.copy(this.game.party.watch.subject.position)
         if(this.focusPoint.isTracking)
         {
             this.focusPoint.position.x = this.focusPoint.trackedPosition.x

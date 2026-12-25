@@ -317,12 +317,17 @@ export class Worlds
         if(isShown !== !!land.isShown)
             land.show(isShown)
         const radius = terrain.getRadius(x, z), isIn = this.current === land
-        const isInside = !plane.isActive && (radius > 252 || radius > 215 && land.getHeight(x, z) > terrain.getIslandHeight(x, z) + (isIn ? - 0.1 : 0.25))
+        // Whoever drives its trail is in it, whatever the ground says
+        const isInside = !plane.isActive && (this.game.world.trail.run?.map === 'amazon' && isIn || radius > 252 || radius > 215 && land.getHeight(x, z) > terrain.getIslandHeight(x, z) + (isIn ? - 0.1 : 0.25))
         if(isInside && !isIn && !this.isMoving)
             this.open(land)
         else if(!isInside && isIn && !this.isMoving)
             this.close()
-        this.mood += clamp((this.current === land ? 1 : 0) - this.mood, - delta * 0.7, delta * 0.7)
+        // The light belongs to the place that is seen, also in the ghost view of a friend
+        const isWatching = !!this.game.party?.watch.isOn, isSeen = isWatching ? terrain.getRadius(eye.x, eye.z) > 246 : this.current === land
+        if(isWatching && this.current !== land && land.isShown)
+            land.update(delta)
+        this.mood += clamp((isSeen ? 1 : 0) - this.mood, - delta * 0.7, delta * 0.7)
 
         // The ground of the island goes with the rider: not needed deep in the jungle
         const reach = floor.size * 0.72, middle = terrain.getRadius(eye.x, eye.z)

@@ -1,7 +1,10 @@
 const SERVERS = [ { urls: [ 'stun:stun.l.google.com:19302', 'stun:stun.cloudflare.com:3478' ] } ]
-const PATIENCE = 12             // Seconds to connect directly, then the slow way
-const SLOW = 6, FAST = 1.2      // Seconds between two messages to the server
-const FRESH = 60, NEW = 2       // Alone in a new room: somebody will come any moment
+const PATIENCE = 8              // Seconds to connect directly, then the slow way
+const AWAY = 6, SLOW = 3        // Seconds between two messages to the server: in the background, all connected
+const FAST = 1.2, FIRST = 0.7   // Over the server, and while two get to know each other
+const FRESH = 180, NEW = 1.5    // Alone in a new room: somebody will come any moment
+const GAP = 2.5                 // Seconds without a line until a new one is made
+const SESSION = 'ride-session'  // Of this tab: after a reload the old one leaves at once
 
 const post = async (op, body, options = {}) =>
 {
@@ -41,14 +44,23 @@ export class Link
 
     async join(options)
     {
-        const me = await post('join', options)
+        const me = await post('join', { ...options, old: this.getOld() })
+        // The same room again: nobody has left, the microphone stays on
+        this.isRenewing = this.me?.room === me.room
         this.close()
         this.me = me
+        this.isRenewing = false
+        try { sessionStorage.setItem(SESSION, JSON.stringify({ id: me.id, key: me.key })) } catch(error) {}
         this.joined = performance.now()
         this.options = { ...options, room: me.room }
         this.update(me.members, me.online)
         this.plan(0.3)
         return me
+    }
+
+    getOld()
+    {
+        try { return JSON.parse(sessionStorage.getItem(SESSION)) ?? undefined } catch(error) { return undefined }
     }
 
     sayGoodbye()
@@ -86,8 +98,9 @@ export class Link
     plan(seconds = null)
     {
         clearTimeout(this.timer)
-        const isBusy = [ ...this.peers.values() ].some(peer => !peer.isOpen)
-        this.timer = setTimeout(() => { this.beat() }, (seconds ?? (document.hidden ? SLOW : isBusy ? FAST : performance.now() - this.joined < FRESH * 1000 ? NEW : SLOW)) * 1000)
+        const now = performance.now(), waiting = [ ...this.peers.values() ].filter(peer => !peer.isOpen)
+        const usual = document.hidden ? AWAY : waiting.some(({ since }) => now - since < PATIENCE * 1000) ? FIRST : waiting.length ? FAST : !this.peers.size && now - this.joined < FRESH * 1000 ? NEW : SLOW
+        this.timer = setTimeout(() => { this.beat() }, (seconds ?? usual) * 1000)
     }
 
     async beat()
@@ -146,7 +159,7 @@ export class Link
             let peer = this.peers.get(id)
             if(!peer)
             {
-                peer = { id, name: String(n).slice(0, 14), colour: c | 0, number: j, since: now, first: now, isOpen: false, tries: 0, letters: [] }
+                peer = { id, name: String(n).slice(0, 14), colour: c | 0, number: j, since: now, first: now, next: Infinity, isOpen: false, tries: 0, letters: [] }
                 this.peers.set(id, peer)
                 this.on.change()
                 // The last to come calls the others
@@ -156,8 +169,8 @@ export class Link
             peer.seen = now
             if(!peer.isOpen && s)
                 this.on.state(id, s)
-            // Tries once more, then stays on the slow way
-            if(!peer.isOpen && me.number > j && now - peer.since > PATIENCE * 1000 && peer.tries < 2)
+            // Again from time to time: a phone changes from one network to the other
+            if(!peer.isOpen && me.number > j && now > peer.next && peer.tries < 9)
                 this.call(peer).catch(() => {})
         }
         for(const [ id, peer ] of this.peers)
@@ -193,6 +206,7 @@ export class Link
         peer.safe.onopen = () =>
         {
             peer.isOpen = true
+            peer.tries = 0
             this.on.change()
         }
         const end = () =>
@@ -200,13 +214,27 @@ export class Link
             if(peer.connection !== connection || !peer.isOpen && connection.connectionState !== 'failed')
                 return
             peer.isOpen = false
+            peer.since = performance.now()
+            peer.next = peer.since + 300 + peer.tries * 4000
             this.on.change()
             if(this.me)
                 this.plan(0.4)
         }
         // Left, or lost
         peer.safe.onclose = end
-        connection.onconnectionstatechange = () => { if(connection.connectionState === 'failed') end() }
+        let timer = null
+        connection.onconnectionstatechange = () =>
+        {
+            clearTimeout(timer)
+            const { connectionState: state } = connection
+            if(state === 'failed')
+                end()
+            else if(state === 'disconnected')
+                timer = setTimeout(end, GAP * 1000)
+            // It came back by itself
+            else if(state === 'connected' && peer.connection === connection && !peer.isOpen && peer.safe.readyState === 'open')
+                peer.safe.onopen()
+        }
         return connection
     }
 
@@ -278,6 +306,7 @@ export class Link
     async call(peer)
     {
         peer.tries++
+        peer.next = performance.now() + (peer.tries < 3 ? PATIENCE : Math.min(60, peer.tries * 12)) * 1000
         const connection = this.open(peer)
         this.setVoice(peer, connection.addTransceiver('audio', { direction: 'sendrecv' }))
         const data = await this.describe(connection)

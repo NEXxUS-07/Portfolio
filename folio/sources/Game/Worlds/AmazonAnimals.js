@@ -1,54 +1,74 @@
 import * as THREE from 'three/webgpu'
-import { shape } from '../World/Animals.js'
+import { cloud, coat, loft, orb, plain, sheet } from './skins.js'
 import { clamp } from '../utilities/maths.js'
 import data from '../../data/amazon.json'
 
 const FAR = 85
-const box = (w, h, d, colour, position, options = {}) => shape(new THREE.BoxGeometry(w, h, d), colour, { position, ...options })
-const lump = (r, colour, position, scale = [ 1, 1, 1 ], options = {}) => shape(new THREE.IcosahedronGeometry(r, 1), colour, { position, scale, ...options })
-const cone = (r, h, sides, colour, position, rotation, options = {}) => shape(new THREE.ConeGeometry(r, h, sides), colour, { position, rotation, ...options })
-const tube = (a, b, h, sides, colour, position, rotation, options = {}) => shape(new THREE.CylinderGeometry(a, b, h, sides), colour, { position, rotation, ...options })
-const DARK = '#1d1721'
-const eyes = (x, y, z, r = 0.04) => [ - 1, 1 ].map(s => lump(r, DARK, [ x, y, s * z ]))
-// Two legs up while the others are down
-const legs = (x, z, h, r, colour) => [ [ x, z, 1 ], [ x, - z, - 1 ], [ - x, z, - 1 ], [ - x, - z, 1 ] ].map(([ a, b, way ]) => tube(r, r * 0.85, h, 6, colour, [ a, h / 2, b ], [ 0, 0, 0 ], { joint: [ 0, 0, 0, way * 0.35 ] }))
+const DARK = '#17130f', NONE = [ 0, 0, 0, 0 ]
+const pair = (make) => [ - 1, 1 ].flatMap(make)
+const eye = (x, y, z, r, colour = DARK, joint = NONE) => pair(s => [ orb(r, plain(colour), [ x, y, s * z ], [ 1, 1, 0.7 ], { joint }), orb(r * 0.55, plain(DARK), [ x + r * 0.55, y + r * 0.1, s * (z + r * 0.35) ], [ 1, 1, 1 ], { detail: 0, joint }) ])
+const skin = (rings, paint, options) => loft(rings, paint, { joint: NONE, ...options })
+const lump = (r, paint, at, scale, options) => orb(r, paint, at, scale, { joint: NONE, ...options })
 
-// A flat wing on both faces: the root at the body, the tip moves
-const wing = (points, colour, tip, open = [ 0, 0, 0 ]) =>
+// Hip or shoulder, knee and paw. Two are up while the others are down
+const legs = (front, back, z, height, r, paint, foot) => [ [ front, z, 1, 0.05 ], [ front, - z, - 1, 0.05 ], [ back, z, - 1, - 0.1 ], [ back, - z, 1, - 0.1 ] ].map(([ x, side, way, knee ]) => skin([ [ x, height, side * 0.8, r * 1.7, r * 1.25 ], [ x + knee * 0.8, height * 0.55, side, r * 1.05 ], [ x + knee * 0.2, height * 0.22, side, r * 0.72 ], [ x + 0.02, 0.05, side, r * 0.8 ], [ x + foot, 0.04, side, r * 0.5, r * 0.9 ] ], paint, { sides: 7, steps: 2, joint: [ 0, 0, 0, way * 0.35 ] }))
+
+// Dark spots in rows, each one a corner of the skin, bigger along the back
+const SIDES = 26
+const rosettes = (p, n, along, corner) =>
 {
-    const geometry = new THREE.BufferGeometry()
-    const order = [ 0, 1, 2, 0, 2, 1 ]
-    geometry.setAttribute('position', new THREE.BufferAttribute(new Float32Array(order.flatMap(i => points[i])), 3))
-    const made = shape(geometry, colour)
-    order.forEach((i, at) =>
-    {
-        made.attributes.normal.setXYZ(at, 0, 1, 0)
-        if(i === tip)
-            made.attributes.joint.setXYZW(at, ...open, 1)
-    })
-    return made
+    const ring = Math.floor(corner / SIDES), k = corner % SIDES, row = Math.floor(ring / 2)
+    return n.y < - 0.6 || ring % 2 || (k + row % 2 * 2) % 4 > (n.y > 0.75 ? 1 : 0) ? 0 : 0.96
+}
+const bands = (count, share) => (p, n, along) => (along * count % 1) < share ? 1 : 0
+const RED = '#b3221c', BLUE = '#1f4fa8', GOLD = '#d79a24'
+
+// Arm of the wing, middle and tip: the tip moves the most
+const wing = (s, root, middle, tip, paint) => sheet([ [ root[0], root[1], s * 0.05 ], [ root[0] - root[2], root[1], s * 0.05 ], [ middle[0], root[1] + 0.02, s * middle[1] ], [ middle[0] - middle[2], root[1], s * middle[1] ], [ tip[0], root[1], s * tip[1] ] ], [ [ 0, 1, 2 ], [ 1, 3, 2 ], [ 2, 3, 4 ] ], paint, [ NONE, NONE, [ 0, 0, 0, 0.45 ], [ 0, 0, 0, 0.45 ], [ 0, 0, 0, 1.05 ] ])
+// Colours across the wing: from the body to the tip
+const feathers = (...colours) =>
+{
+    const list = colours.map(colour => new THREE.Color(colour))
+    return (colour, p) => { const k = clamp(Math.abs(p.z) / 0.72, 0, 0.999) * (list.length - 1), i = Math.floor(k); colour.copy(list[i]).lerp(list[i + 1], k - i) }
 }
 
 // Forward is +x, the feet at 0
 const MODELS = {
-    macaw: () => [ lump(0.13, '#e8322c', [ 0, 0.05, 0 ], [ 1.8, 0.9, 0.9 ]), lump(0.09, '#e8322c', [ 0.24, 0.12, 0 ]), lump(0.05, '#fff1d8', [ 0.29, 0.13, 0 ], [ 0.9, 0.9, 1.7 ]), cone(0.045, 0.12, 5, DARK, [ 0.35, 0.09, 0 ], [ 0, 0, - 2 ]), box(0.6, 0.03, 0.08, '#e8322c', [ - 0.45, 0.04, 0 ]), box(0.42, 0.03, 0.12, '#2b6cff', [ - 0.4, 0.02, 0 ]),
-        ...[ - 1, 1 ].flatMap(s => [ wing([ [ 0.13, 0.09, s * 0.08 ], [ - 0.02, 0.09, s * 0.08 ], [ 0, 0.09, s * 0.72 ] ], '#ffc52e', 2), wing([ [ - 0.02, 0.09, s * 0.08 ], [ - 0.2, 0.09, s * 0.08 ], [ - 0.1, 0.09, s * 0.7 ] ], '#2b6cff', 2) ]) ],
-    butterfly: () => [ box(0.16, 0.03, 0.03, DARK, [ 0, 0, 0 ]), ...[ - 1, 1 ].flatMap(s => [ wing([ [ 0.05, 0, 0 ], [ - 0.02, 0, 0 ], [ 0.1, 0, s * 0.24 ] ], '#2fb4ff', 2), wing([ [ 0.03, 0, 0 ], [ - 0.07, 0, 0 ], [ - 0.1, 0, s * 0.2 ] ], '#5a6bff', 2) ]) ],
-    toucan: () => [ lump(0.17, DARK, [ 0, 0.2, 0 ], [ 1, 1.25, 0.95 ]), lump(0.12, '#fff1d8', [ 0.1, 0.28, 0 ]), lump(0.11, DARK, [ 0.04, 0.42, 0 ]), cone(0.075, 0.36, 6, '#ff8a2c', [ 0.28, 0.39, 0 ], [ 0, 0, - 1.7 ]), lump(0.04, DARK, [ 0.44, 0.36, 0 ]), box(0.3, 0.04, 0.12, DARK, [ - 0.22, 0.06, 0 ], { rotation: [ 0, 0, 0.6 ] }), lump(0.035, '#2fb4ff', [ 0.09, 0.45, 0.08 ]), lump(0.035, '#2fb4ff', [ 0.09, 0.45, - 0.08 ]) ],
-    jaguar: () => [ lump(0.34, '#f0a83c', [ 0, 0.72, 0 ], [ 1.9, 0.85, 0.8 ]), lump(0.27, '#f0a83c', [ 0.5, 0.78, 0 ], [ 1, 0.95, 0.9 ]), lump(0.24, '#f5b850', [ 0.84, 0.92, 0 ], [ 1, 0.9, 0.95 ]), lump(0.12, '#fff1d8', [ 1.02, 0.85, 0 ], [ 1, 0.8, 1.1 ]), lump(0.04, DARK, [ 1.13, 0.88, 0 ]), ...eyes(1.02, 0.98, 0.11), ...[ - 1, 1 ].map(s => lump(0.075, '#8a5a24', [ 0.76, 1.13, s * 0.16 ])),
-        ...legs(0.42, 0.19, 0.6, 0.095, '#f0a83c'), tube(0.05, 0.05, 0.8, 6, '#f0a83c', [ - 0.92, 0.92, 0 ], [ 0, 0, 0.9 ]), lump(0.07, DARK, [ - 1.24, 1.17, 0 ]),
-        ...Array.from({ length: 16 }, (_, i) => lump(0.062, '#5a3320', [ - 0.52 + i % 8 * 0.15, 0.82 + (i * 5 % 3) * 0.06, (i < 8 ? 1 : - 1) * (0.2 + (i % 2) * 0.03) ], [ 1.1, 0.8, 0.7 ])) ],
-    capybara: () => [ lump(0.36, '#a5683e', [ 0, 0.56, 0 ], [ 1.55, 0.95, 0.95 ]), box(0.44, 0.32, 0.3, '#b87a4a', [ 0.62, 0.76, 0 ]), box(0.08, 0.22, 0.26, '#7a4a32', [ 0.87, 0.73, 0 ]), ...eyes(0.68, 0.87, 0.15), ...[ - 1, 1 ].map(s => lump(0.06, '#7a4a32', [ 0.46, 0.96, s * 0.12 ])), ...legs(0.32, 0.18, 0.34, 0.08, '#7a4a32') ],
-    monkey: () => [ lump(0.2, '#8f5c3c', [ 0, - 0.75, 0 ], [ 0.9, 1.2, 0.9 ]), lump(0.16, '#8f5c3c', [ 0.03, - 0.42, 0 ]), lump(0.12, '#f0c79a', [ 0.1, - 0.43, 0 ], [ 0.7, 0.9, 0.95 ]), ...eyes(0.18, - 0.4, 0.05, 0.026), ...[ - 1, 1 ].map(s => lump(0.055, '#f0c79a', [ 0, - 0.4, s * 0.17 ])),
-        tube(0.04, 0.045, 0.72, 5, '#7a4a32', [ 0, - 0.3, 0.13 ], [ 0.12, 0, 0 ]), tube(0.04, 0.045, 0.5, 5, '#7a4a32', [ 0.1, - 0.62, - 0.22 ], [ 0.7, 0, 0.4 ], { joint: [ 0, 0, 0, 0.5 ] }), ...[ - 1, 1 ].map(s => tube(0.045, 0.045, 0.36, 5, '#7a4a32', [ 0.12, - 1.02, s * 0.1 ], [ 0, 0, 0.7 ])), ...[ 0, 1, 2, 3 ].map(i => tube(0.03, 0.03, 0.2, 4, '#7a4a32', [ - 0.2 - Math.sin(i * 0.8) * 0.12, - 0.95 + i * 0.15, 0 ], [ 0, 0, 0.5 - i * 0.5 ])) ],
-    sloth: () => [ lump(0.27, '#a89478', [ 0, 0, 0 ], [ 0.9, 1.25, 1 ]), lump(0.17, '#cbb898', [ - 0.05, 0.4, 0 ]), lump(0.12, '#f5e6c8', [ - 0.15, 0.4, 0 ], [ 0.7, 0.9, 1.1 ]), ...[ - 1, 1 ].map(s => box(0.04, 0.04, 0.09, '#5a4030', [ - 0.235, 0.42, s * 0.07 ])), lump(0.025, DARK, [ - 0.25, 0.37, 0 ]), ...[ - 1, 1 ].flatMap(s => [ tube(0.06, 0.06, 0.55, 6, '#8f7d62', [ 0.22, 0.25, s * 0.2 ], [ 0, 0, - 1.1 ]), tube(0.06, 0.06, 0.45, 6, '#8f7d62', [ 0.2, - 0.25, s * 0.2 ], [ 0, 0, - 1.4 ]) ]) ],
-    caiman: () => [ lump(0.32, '#4f6b3a', [ 0, 0.08, 0 ], [ 2.3, 0.55, 0.9 ]), cone(0.22, 1.7, 5, '#4f6b3a', [ - 1.35, 0.08, 0 ], [ 0, 0, Math.PI / 2 ], { scale: [ 0.7, 1, 1 ] }), box(0.85, 0.09, 0.3, '#c9b878', [ 1.05, 0.02, 0 ]), box(0.88, 0.12, 0.32, '#5a7a42', [ 1.05, 0.14, 0 ], { joint: [ 0, 0.26, 0, 0 ] }), ...[ - 1, 1 ].flatMap(s => [ lump(0.08, '#ffd84a', [ 0.7, 0.27, s * 0.12 ]), lump(0.04, DARK, [ 0.75, 0.3, s * 0.14 ]), ...[ 0.8, 1, 1.2, 1.38 ].map(x => cone(0.03, 0.1, 4, '#fff1d8', [ x, 0.09, s * 0.13 ], [ 0, 0, 0 ])) ]), ...Array.from({ length: 8 }, (_, i) => cone(0.07, 0.16, 4, '#3a5230', [ 0.5 - i * 0.28, 0.28 - i * 0.018, 0 ], [ 0, 0, 0 ])) ],
-    frog: () => [ lump(0.13, '#2fd06a', [ 0, 0.1, 0 ], [ 1.25, 0.8, 1 ]), ...[ - 1, 1 ].flatMap(s => [ lump(0.045, '#e8322c', [ 0.1, 0.2, s * 0.07 ]), lump(0.022, DARK, [ 0.135, 0.21, s * 0.08 ]), box(0.18, 0.04, 0.05, '#2b6cff', [ - 0.06, 0.04, s * 0.14 ]), box(0.05, 0.04, 0.05, '#ff8a2c', [ 0.1, 0.02, s * 0.13 ]) ]) ],
-    // Coiled up, with the head above
-    snake: () => [ ...Array.from({ length: 22 }, (_, i) => { const a = i * 0.62, r = 0.42 - i * 0.011; return lump(0.11, i % 3 ? '#2fa84a' : '#ffd84a', [ Math.cos(a) * r, 0.08 + i * 0.013, Math.sin(a) * r ], [ 1.25, 0.9, 1.25 ]) }), ...[ 0, 1, 2 ].map(i => lump(0.085, i % 2 ? '#ffd84a' : '#2fa84a', [ 0.1 + i * 0.07, 0.42 + i * 0.13, 0 ], [ 1, 1.2, 1 ], { joint: [ 0, 0, 0, 0.1 + i * 0.08 ] })), lump(0.12, '#2fa84a', [ 0.36, 0.78, 0 ], [ 1.4, 0.7, 1 ], { joint: [ 0, 0, 0, 0.3 ] }), ...[ - 1, 1 ].map(s => lump(0.028, '#e8322c', [ 0.44, 0.84, s * 0.08 ], [ 1, 1, 1 ], { joint: [ 0, 0, 0, 0.3 ] })), box(0.18, 0.012, 0.03, '#e8322c', [ 0.58, 0.76, 0 ], { joint: [ 0, 0, 0, 0.3 ] }) ],
+    macaw: () => [ skin([ [ - 0.24, 0.02, 0, 0.05 ], [ - 0.08, 0.04, 0, 0.1 ], [ 0.1, 0.07, 0, 0.105 ], [ 0.21, 0.12, 0, 0.075 ], [ 0.29, 0.13, 0, 0.06 ] ], coat(RED, '#c23a2a', { rough: 0.2 })), lump(0.05, plain('#e9ddc8'), [ 0.29, 0.125, 0 ], [ 0.7, 0.8, 1.15 ]), skin([ [ 0.32, 0.15, 0, 0.035 ], [ 0.38, 0.13, 0, 0.026 ], [ 0.39, 0.08, 0, 0.008 ] ], plain('#d9ceb4'), { sides: 5 }), ...eye(0.3, 0.15, 0.052, 0.012, '#e8d9a0'),
+        skin([ [ - 0.2, 0.03, 0, 0.03, 0.055 ], [ - 0.5, 0, 0, 0.012, 0.045 ], [ - 0.82, - 0.03, 0, 0.004, 0.012 ] ], coat(RED, BLUE), { sides: 6, steps: 2 }), ...pair(s => wing(s, [ 0.14, 0.09, 0.24 ], [ 0.12, 0.34, 0.22 ], [ - 0.16, 0.72 ], feathers(RED, GOLD, BLUE, '#163a80'))) ],
+    // Blue morpho: the light on the wing, a dark edge
+    butterfly: () => [ skin([ [ - 0.09, 0, 0, 0.008 ], [ 0, 0, 0, 0.014 ], [ 0.07, 0, 0, 0.01 ] ], plain('#2a211b'), { sides: 5, steps: 1 }), ...pair(s => [ sheet([ [ 0.03, 0, 0 ], [ - 0.02, 0, 0 ], [ 0.13, 0, s * 0.2 ], [ 0.02, 0, s * 0.22 ] ], [ [ 0, 1, 2 ], [ 1, 3, 2 ] ], feathers('#2f8fd6', '#1f78c8', '#14171f'), [ NONE, NONE, [ 0, 0, 0, 0.9 ], [ 0, 0, 0, 0.9 ] ]), sheet([ [ 0.01, 0, 0 ], [ - 0.05, 0, 0 ], [ 0.01, 0, s * 0.2 ], [ - 0.11, 0, s * 0.14 ] ], [ [ 0, 1, 2 ], [ 1, 3, 2 ] ], feathers('#3aa0dd', '#2a6fc0', '#1a2434'), [ NONE, NONE, [ 0, 0, 0, 0.8 ], [ 0, 0, 0, 0.6 ] ]) ]) ],
+    toucan: () => [ skin([ [ - 0.1, 0.02, 0, 0.07 ], [ - 0.03, 0.14, 0, 0.13 ], [ 0.02, 0.28, 0, 0.125 ], [ 0.05, 0.4, 0, 0.09 ], [ 0.09, 0.45, 0, 0.07 ] ], plain('#17161a', 0.25), { sides: 9 }), lump(0.095, coat('#efe6cf', '#e8c86a'), [ 0.095, 0.34, 0 ], [ 0.75, 1.15, 0.95 ]), lump(0.03, plain('#2f7fb8'), [ 0.105, 0.455, 0.05 ], [ 1, 1, 0.6 ]), lump(0.03, plain('#2f7fb8'), [ 0.105, 0.455, - 0.05 ], [ 1, 1, 0.6 ]), ...eye(0.112, 0.458, 0.062, 0.012),
+        skin([ [ 0.12, 0.45, 0, 0.062, 0.04 ], [ 0.27, 0.455, 0, 0.058, 0.034 ], [ 0.4, 0.42, 0, 0.038, 0.024 ], [ 0.46, 0.37, 0, 0.012 ] ], coat('#e07a1c', '#d8551c', { spot: '#1a120e', mark: (p, n, along) => along > 0.86 || along < 0.05 ? 1 : 0 }), { sides: 8 }), skin([ [ - 0.09, 0.06, 0, 0.03, 0.05 ], [ - 0.2, - 0.1, 0, 0.012, 0.055 ], [ - 0.27, - 0.24, 0, 0.006, 0.045 ] ], plain('#121114'), { sides: 6 }), ...pair(s => [ skin([ [ 0.02, 0.33, s * 0.1, 0.06, 0.025 ], [ - 0.06, 0.18, s * 0.125, 0.07, 0.022 ], [ - 0.14, 0.02, s * 0.08, 0.02, 0.01 ] ], plain('#1c1b22', 0.3), { sides: 6 }), skin([ [ 0, 0.05, s * 0.05, 0.014 ], [ 0.03, 0, s * 0.05, 0.012 ], [ 0.09, 0, s * 0.055, 0.007 ] ], plain('#4a6a80'), { sides: 4, steps: 1 }) ]) ],
+    jaguar: () => { const fur = coat('#b9803a', '#e9dcc0', { spot: '#21160f', mark: rosettes, fine: 14 }), limb = coat('#b9803a', '#d9bd8c', { spot: '#21160f', mark: (p) => cloud(p.x * 16, p.y * 16, p.z * 16) > 0.66 ? 0.9 : 0 }); return [
+        skin([ [ - 0.66, 0.74, 0, 0.13, 0.11 ], [ - 0.5, 0.74, 0, 0.23, 0.19 ], [ - 0.2, 0.7, 0, 0.23, 0.2 ], [ 0.12, 0.69, 0, 0.245, 0.21 ], [ 0.42, 0.74, 0, 0.25, 0.2 ], [ 0.64, 0.84, 0, 0.18, 0.15 ], [ 0.8, 0.92, 0, 0.155, 0.145 ] ], fur, { sides: SIDES, steps: 8 }),
+        lump(0.175, limb, [ 0.86, 0.94, 0 ], [ 1.05, 0.92, 0.95 ], { detail: 3 }), skin([ [ 0.93, 0.91, 0, 0.1, 0.09 ], [ 1.05, 0.88, 0, 0.075, 0.075 ], [ 1.1, 0.87, 0, 0.05, 0.05 ] ], coat('#c99a58', '#f1e8d4'), { sides: 9 }), lump(0.028, plain('#3a221c'), [ 1.125, 0.9, 0 ], [ 0.8, 0.8, 1.3 ]), ...eye(0.985, 0.985, 0.078, 0.022, '#c9b23a'),
+        ...pair(s => [ lump(0.055, plain('#2a1c13'), [ 0.79, 1.085, s * 0.105 ], [ 0.6, 1, 1 ]), lump(0.036, plain('#c9a987'), [ 0.812, 1.085, s * 0.105 ], [ 0.6, 1, 1 ]) ]), ...legs(0.44, - 0.5, 0.15, 0.68, 0.078, limb, 0.1),
+        skin([ [ - 0.7, 0.76, 0, 0.055 ], [ - 0.95, 0.56, 0, 0.042 ], [ - 1.2, 0.36, 0, 0.038 ], [ - 1.42, 0.42, 0, 0.036 ], [ - 1.52, 0.55, 0, 0.026 ] ], coat('#b9803a', '#d9bd8c', { spot: '#21160f', mark: bands(9, 0.42) }), { sides: 7, steps: 6 }) ] },
+    capybara: () => { const fur = coat('#7a5230', '#a07a4e', { rough: 0.3, fine: 22 }); return [
+        skin([ [ - 0.56, 0.5, 0, 0.12 ], [ - 0.44, 0.52, 0, 0.27, 0.24 ], [ - 0.1, 0.53, 0, 0.32, 0.29 ], [ 0.24, 0.55, 0, 0.29, 0.25 ], [ 0.46, 0.66, 0, 0.21, 0.18 ], [ 0.62, 0.75, 0, 0.175, 0.145 ], [ 0.8, 0.73, 0, 0.15, 0.125 ], [ 0.9, 0.71, 0, 0.125, 0.11 ] ], fur, { sides: 13, steps: 4 }),
+        lump(0.09, plain('#4a3222'), [ 0.9, 0.74, 0 ], [ 0.45, 0.75, 1.05 ]), ...eye(0.63, 0.86, 0.125, 0.022), ...pair(s => [ lump(0.045, plain('#4f3826'), [ 0.47, 0.88, s * 0.12 ], [ 0.6, 1, 0.8 ]), lump(0.012, plain(DARK), [ 0.945, 0.79, s * 0.04 ], undefined, { detail: 0 }) ]), ...legs(0.32, - 0.34, 0.16, 0.42, 0.07, coat('#5f4228', '#6b4c30', { rough: 0.25 }), 0.08) ] },
+    // Hangs from its hands, the tail curls
+    monkey: () => { const fur = coat('#5a3f2a', '#8a6a48', { rough: 0.3, fine: 24 }), dark = plain('#3f2c1f', 0.25); return [
+        skin([ [ 0, - 0.98, 0, 0.09 ], [ - 0.02, - 0.84, 0, 0.15, 0.14 ], [ 0, - 0.66, 0, 0.15, 0.15 ], [ 0.01, - 0.52, 0, 0.09 ] ], fur, { sides: 11, steps: 4 }), lump(0.145, fur, [ 0.02, - 0.41, 0 ], [ 0.95, 1, 0.95 ], { detail: 2 }), lump(0.1, plain('#c79c78', 0.06), [ 0.105, - 0.42, 0 ], [ 0.7, 0.9, 0.9 ], { detail: 2 }), lump(0.055, plain('#b98a68', 0.05), [ 0.145, - 0.47, 0 ], [ 0.8, 0.65, 1 ]), ...eye(0.148, - 0.405, 0.042, 0.018), ...pair(s => lump(0.045, plain('#c79c78'), [ 0, - 0.4, s * 0.14 ], [ 0.5, 1, 0.7 ])),
+        skin([ [ 0, - 0.58, 0.13, 0.05 ], [ 0.02, - 0.36, 0.19, 0.036 ], [ 0.01, - 0.12, 0.15, 0.03 ], [ 0, 0.02, 0.12, 0.034 ] ], dark, { sides: 7 }), skin([ [ 0, - 0.6, - 0.13, 0.05 ], [ 0.1, - 0.74, - 0.24, 0.036 ], [ 0.24, - 0.72, - 0.26, 0.028 ], [ 0.3, - 0.68, - 0.26, 0.03 ] ], dark, { sides: 7, joint: [ 0, 0, 0, 0.5 ] }),
+        ...pair(s => skin([ [ 0, - 0.94, s * 0.08, 0.06 ], [ 0.16, - 0.96, s * 0.14, 0.045 ], [ 0.12, - 1.14, s * 0.13, 0.032 ], [ 0.22, - 1.18, s * 0.13, 0.026 ] ], dark, { sides: 7 })), skin([ [ - 0.05, - 0.94, 0, 0.034 ], [ - 0.22, - 1.02, 0, 0.028 ], [ - 0.34, - 0.86, 0, 0.026 ], [ - 0.3, - 0.66, 0, 0.022 ], [ - 0.2, - 0.68, 0, 0.018 ], [ - 0.22, - 0.77, 0, 0.012 ] ], dark, { sides: 6 }) ] },
+    sloth: () => { const fur = coat('#8a7a5e', '#a5977a', { spot: '#6d7a4a', mark: (p) => cloud(p.x * 5 + 3, p.y * 5, p.z * 5) * 0.7 - 0.2, rough: 0.35, fine: 26 }); return [
+        skin([ [ 0.04, - 0.38, 0, 0.14 ], [ 0, - 0.2, 0, 0.24, 0.24 ], [ - 0.01, 0.08, 0, 0.22, 0.24 ], [ - 0.02, 0.26, 0, 0.14, 0.16 ] ], fur, { sides: 12, steps: 5 }), lump(0.155, fur, [ - 0.06, 0.4, 0 ], [ 1, 0.95, 1.02 ], { detail: 2 }), lump(0.115, plain('#d9c9a4', 0.08), [ - 0.152, 0.395, 0 ], [ 0.65, 0.9, 1.05 ], { detail: 2 }), lump(0.03, plain('#2b1f19'), [ - 0.228, 0.375, 0 ], [ 0.7, 0.75, 1.1 ]), ...pair(s => [ skin([ [ - 0.216, 0.425, s * 0.045, 0.018 ], [ - 0.178, 0.4, s * 0.105, 0.015 ] ], plain('#4b3828'), { sides: 5 }), lump(0.014, plain(DARK), [ - 0.234, 0.425, s * 0.048 ], undefined, { detail: 0 }) ]),
+        ...pair(s => [ skin([ [ - 0.02, 0.18, s * 0.18, 0.075 ], [ 0.1, 0.3, s * 0.27, 0.058 ], [ 0.34, 0.42, s * 0.2, 0.05 ], [ 0.46, 0.45, s * 0.1, 0.03 ] ], fur, { sides: 8 }), skin([ [ 0.02, - 0.3, s * 0.15, 0.085 ], [ 0.14, - 0.36, s * 0.26, 0.062 ], [ 0.36, - 0.28, s * 0.19, 0.05 ], [ 0.46, - 0.25, s * 0.1, 0.03 ] ], fur, { sides: 8 }), ...[ 0.44, - 0.26 ].map(y => skin([ [ 0.44, y, s * 0.11, 0.014 ], [ 0.5, y + 0.02, s * 0.04, 0.01 ], [ 0.5, y, - s * 0.02, 0.003 ] ], plain('#d8cba8'), { sides: 4 })) ]) ] },
+    caiman: () => { const hide = coat('#3d4229', '#b3a673', { spot: '#22251a', mark: (p) => (Math.sin(p.x * 13) > 0.55 && p.y > 0 ? 0.55 : 0) + (cloud(p.x * 18, p.y * 18, p.z * 18) > 0.68 ? 0.4 : 0), rough: 0.3, fine: 18 }); return [
+        skin([ [ - 2.15, 0.1, 0, 0.02 ], [ - 1.7, 0.08, 0, 0.08, 0.05 ], [ - 1.1, 0.06, 0, 0.13, 0.12 ], [ - 0.65, 0.07, 0, 0.17, 0.24 ], [ - 0.1, 0.08, 0, 0.19, 0.3 ], [ 0.38, 0.09, 0, 0.16, 0.22 ], [ 0.66, 0.1, 0, 0.13, 0.18 ] ], hide, { sides: 14, steps: 6 }),
+        skin([ [ 0.56, 0.02, 0, 0.055, 0.17 ], [ 0.9, 0, 0, 0.04, 0.14 ], [ 1.3, 0, 0, 0.03, 0.09 ], [ 1.46, 0.01, 0, 0.015, 0.05 ] ], coat('#5a5a3a', '#c2b684'), { sides: 9 }), skin([ [ 0.52, 0.15, 0, 0.11, 0.18 ], [ 0.78, 0.16, 0, 0.085, 0.15 ], [ 1.1, 0.12, 0, 0.05, 0.11 ], [ 1.38, 0.11, 0, 0.048, 0.09 ], [ 1.48, 0.1, 0, 0.02, 0.05 ] ], hide, { sides: 10, joint: [ 0, 0.2, 0, 0 ] }),
+        ...pair(s => [ lump(0.05, hide, [ 0.7, 0.25, s * 0.1 ], [ 1.3, 0.9, 1 ], { joint: [ 0, 0.2, 0, 0 ] }), lump(0.026, plain('#b99a2c'), [ 0.725, 0.262, s * 0.128 ], [ 1, 1, 0.7 ], { joint: [ 0, 0.2, 0, 0 ] }), lump(0.013, plain(DARK), [ 0.735, 0.264, s * 0.145 ], [ 0.5, 1.4, 1 ], { detail: 0, joint: [ 0, 0.2, 0, 0 ] }), ...[ 0.85, 0.98, 1.11, 1.23, 1.34 ].map((x, i) => skin([ [ x, 0.02, s * (0.135 - i * 0.012), 0.014 ], [ x, 0.075, s * (0.135 - i * 0.012), 0.003 ] ], plain('#e4dcc0'), { sides: 4, steps: 1 })), ...[ 0.3, - 0.62 ].map(x => skin([ [ x, 0.04, s * 0.2, 0.075 ], [ x - 0.06, 0, s * 0.38, 0.05 ], [ x + 0.05, - 0.08, s * 0.46, 0.03 ] ], hide, { sides: 6 })), ...Array.from({ length: 13 }, (_, i) => skin([ [ 0.42 - i * 0.16, 0.22 - i * 0.004 - (i > 7 ? (i - 7) * 0.012 : 0), s * Math.max(0.015, 0.085 - i * 0.006), 0.03, 0.014 ], [ 0.39 - i * 0.16, 0.29 - i * 0.004 - (i > 7 ? (i - 7) * 0.012 : 0), s * Math.max(0.015, 0.085 - i * 0.006), 0.004 ] ], plain('#2c301f'), { sides: 4, steps: 1 })) ]) ] },
+    // Red-eyed tree frog
+    frog: () => { const wet = coat('#4f9a34', '#e6e2c4', { rough: 0.08 }); return [ skin([ [ - 0.16, 0.07, 0, 0.03 ], [ - 0.08, 0.1, 0, 0.075, 0.08 ], [ 0.05, 0.12, 0, 0.075, 0.09 ], [ 0.14, 0.13, 0, 0.045, 0.07 ], [ 0.17, 0.125, 0, 0.02, 0.04 ] ], wet, { sides: 10 }), ...eye(0.09, 0.185, 0.062, 0.03, '#b0281c'), ...pair(s => [ skin([ [ - 0.1, 0.08, s * 0.06, 0.036 ], [ 0.02, 0.09, s * 0.16, 0.028 ], [ - 0.12, 0.03, s * 0.15, 0.018 ], [ 0, 0.012, s * 0.19, 0.012 ] ], coat('#4f9a34', '#3f62a8'), { sides: 6 }), skin([ [ 0.08, 0.09, s * 0.07, 0.022 ], [ 0.1, 0.05, s * 0.13, 0.015 ], [ 0.14, 0.012, s * 0.13, 0.014 ] ], coat('#4f9a34', '#c9702c'), { sides: 6 }), ...[ [ 0.03, 0.2 ], [ 0.17, 0.14 ] ].map(([ x, z ]) => lump(0.018, plain('#c9702c'), [ x, 0.01, s * z ], [ 1.3, 0.5, 1.3 ], { detail: 0 })) ]) ] },
+    // Emerald boa, coiled up with the head above
+    snake: () => { const scales = coat('#2f6b34', '#c9b95a', { spot: '#d9dcae', mark: (p, n, along) => n.y > 0.35 && (along * 34 % 1) < 0.24 ? 0.8 : 0, rough: 0.2, fine: 30 }); return [ skin(Array.from({ length: 19 }, (_, i) => { const a = i * 0.72, r = 0.42 - i * 0.012; return [ Math.cos(a) * r, 0.08 + i * 0.018, Math.sin(a) * r, i < 2 ? 0.03 + i * 0.03 : 0.085 ] }), scales, { sides: 9, steps: 4 }),
+        skin([ [ 0.1, 0.4, 0, 0.075 ], [ 0.16, 0.54, 0, 0.066 ], [ 0.2, 0.68, 0, 0.056 ], [ 0.28, 0.76, 0, 0.05 ] ], scales, { sides: 9, joint: [ 0, 0, 0, 0.15 ] }), skin([ [ 0.24, 0.74, 0, 0.05 ], [ 0.33, 0.775, 0, 0.062, 0.078 ], [ 0.45, 0.77, 0, 0.046, 0.058 ], [ 0.52, 0.755, 0, 0.02, 0.03 ] ], coat('#2f6b34', '#d3c878'), { sides: 9, joint: [ 0, 0, 0, 0.2 ] }), ...eye(0.42, 0.8, 0.05, 0.014, '#c9a93a', [ 0, 0, 0, 0.2 ]), ...pair(s => skin([ [ 0.52, 0.75, 0, 0.005 ], [ 0.6, 0.745, 0, 0.004 ], [ 0.64, 0.745, s * 0.02, 0.002 ] ], plain('#7a1f1c'), { sides: 4, steps: 1, joint: [ 0, 0, 0, 0.2 ] })) ] },
     // Goes its way through the leaves
-    viper: () => [ ...Array.from({ length: 15 }, (_, i) => lump(0.075 - i * 0.0036, i % 3 ? '#c9502c' : '#2b2233', [ - i * 0.12, 0.07, Math.sin(i * 0.75) * 0.14 ], [ 1.2, 0.85, 1 ])), lump(0.09, '#c9502c', [ 0.12, 0.1, 0 ], [ 1.4, 0.75, 1 ]), ...eyes(0.2, 0.14, 0.06, 0.02) ],
-    dolphin: () => [ lump(0.32, '#ff9fb8', [ 0, 0, 0 ], [ 2, 0.85, 0.8 ]), cone(0.09, 0.5, 6, '#ffb8c9', [ 0.8, - 0.04, 0 ], [ 0, 0, - 1.6 ]), cone(0.14, 0.24, 4, '#f07f9f', [ - 0.12, 0.3, 0 ], [ 0, 0, 0.4 ], { scale: [ 1.2, 1, 0.4 ] }), box(0.3, 0.05, 0.62, '#f07f9f', [ - 0.76, 0, 0 ]), ...[ - 1, 1 ].map(s => box(0.18, 0.04, 0.3, '#f07f9f', [ 0.22, - 0.14, s * 0.32 ])), ...eyes(0.5, 0.06, 0.18, 0.03) ]
+    viper: () => { const scales = coat('#6b4a2c', '#b59a6a', { spot: '#241810', mark: (p, n, along) => n.y > - 0.2 && Math.abs((along * 15 % 1) - 0.5) < 0.12 + Math.max(0, n.y) * 0.16 ? 0.9 : 0, rough: 0.22, fine: 30 }); return [ skin(Array.from({ length: 13 }, (_, i) => [ - 1.75 + i * 0.15, 0.055, Math.sin(i * 0.95) * 0.14 * Math.min(1, (13 - i) / 3), i < 4 ? 0.012 + i * 0.013 : i > 10 ? 0.04 : 0.056 ]), scales, { sides: 8, steps: 5 }), skin([ [ 0.02, 0.06, 0.02, 0.036 ], [ 0.12, 0.075, 0, 0.045, 0.066 ], [ 0.22, 0.07, 0, 0.034, 0.042 ], [ 0.27, 0.06, 0, 0.014, 0.022 ] ], coat('#5a3d25', '#b59a6a'), { sides: 8 }), ...eye(0.18, 0.1, 0.038, 0.011, '#b98a2c') ] },
+    dolphin: () => { const pink = coat('#b98290', '#dfb3b4', { rough: 0.08, fine: 3 }); return [ skin([ [ - 0.86, 0.02, 0, 0.045, 0.03 ], [ - 0.6, 0, 0, 0.12, 0.08 ], [ - 0.2, 0, 0, 0.24, 0.2 ], [ 0.2, 0, 0, 0.26, 0.23 ], [ 0.48, 0.03, 0, 0.2, 0.17 ], [ 0.62, 0, 0, 0.11, 0.09 ], [ 0.72, - 0.05, 0, 0.045, 0.04 ], [ 1.02, - 0.06, 0, 0.02, 0.022 ] ], pink, { sides: 14, steps: 5 }), skin([ [ - 0.02, 0.2, 0, 0.18, 0.03 ], [ - 0.16, 0.3, 0, 0.09, 0.02 ], [ - 0.26, 0.33, 0, 0.02, 0.008 ] ], pink, { sides: 6 }),
+        ...pair(s => [ skin([ [ - 0.84, 0.02, 0, 0.012, 0.06 ], [ - 0.96, 0.02, s * 0.16, 0.012, 0.08 ], [ - 1.06, 0.02, s * 0.3, 0.005, 0.02 ] ], pink, { sides: 6 }), skin([ [ 0.3, - 0.13, s * 0.16, 0.025, 0.09 ], [ 0.2, - 0.24, s * 0.32, 0.016, 0.08 ], [ 0.08, - 0.3, s * 0.42, 0.006, 0.03 ] ], pink, { sides: 6 }) ]), ...eye(0.56, 0.02, 0.105, 0.014) ] }
 }
 const MOST = { macaw: 15, butterfly: 7, toucan: 4, jaguar: 2, capybara: 10, monkey: 6, sloth: 3, caiman: 5, frog: 6, snake: 5, viper: 5, dolphin: 3 }
 
@@ -146,8 +166,9 @@ export class AmazonAnimals
     update(delta)
     {
         this.time += delta
-        const { player, terrain } = this.game
-        const { x: px, z: pz } = player.position
+        const { terrain, view } = this.game
+        // Around whoever is looked at, also in the ghost view
+        const { x: px, z: pz } = view.place
         this.look = (this.look ?? 0) - delta
         if(this.look < 0 || this.isMoved)
         {
@@ -188,7 +209,7 @@ export class AmazonAnimals
         spot.fled = clamp(spot.fled + (spot.isScared ? run : - run) * delta, 0, 26)
         const round = (time * pace / path) % 2, at = (round < 1 ? round : 2 - round) - 0.5
         const isRunning = spot.isScared && spot.fled < 26
-        const away = spot.away ?? Math.atan2(this.game.player.position.z - spot.z, spot.x - this.game.player.position.x)
+        const away = spot.away ?? Math.atan2(this.game.view.place.z - spot.z, spot.x - this.game.view.place.x)
         if(spot.isScared && spot.way === undefined)
             spot.way = away
         if(!spot.isScared && spot.fled === 0)
@@ -226,7 +247,7 @@ export class AmazonAnimals
     snake(spot, time, delta, terrain)
     {
         // Looks at whoever comes
-        const { position } = this.game.player
+        const position = this.game.view.place
         const yaw = Math.atan2(spot.z - position.z, position.x - spot.x)
         return { x: spot.x, y: terrain.getHeight(spot.x, spot.z), z: spot.z, yaw: spot.near < 16 ? yaw : spot.yaw, beat: time * (spot.near < 8 ? 7 : 1.6), size: spot.size * 1.35 }
     }
@@ -251,11 +272,11 @@ export class AmazonAnimals
 
     macaw(spot, time, delta, terrain, index)
     {
-        const flock = this.flocks[spot.flock], { position } = this.game.player
+        const flock = this.flocks[spot.flock], position = this.game.view.place
         if(index % 5 === 0 && !(Math.hypot(flock.x - position.x, flock.z - position.z) < 62))
         {
             // Further ahead, on one side or the other
-            const { forward } = this.game.physicalVehicle, side = (Math.random() - 0.5) * 44
+            const { forward } = this.game.view.chase.vehicle, side = (Math.random() - 0.5) * 44
             flock.x = position.x + forward.x * 40 - forward.z * side
             flock.z = position.z + forward.z * 40 + forward.x * side
             flock.y = terrain.getHeight(flock.x, flock.z) + 10 + spot.flock * 2.4
@@ -266,10 +287,10 @@ export class AmazonAnimals
 
     butterfly(spot, time, delta, terrain)
     {
-        const { position } = this.game.player
+        const position = this.game.view.place
         if(!spot.x || spot.near > 24)
         {
-            const { forward } = this.game.physicalVehicle, side = (Math.random() < 0.5 ? - 1 : 1) * (3 + Math.random() * 6), ahead = 8 + Math.random() * 14
+            const { forward } = this.game.view.chase.vehicle, side = (Math.random() < 0.5 ? - 1 : 1) * (3 + Math.random() * 6), ahead = 8 + Math.random() * 14
             spot.x = position.x + forward.x * ahead - forward.z * side
             spot.z = position.z + forward.z * ahead + forward.x * side
         }

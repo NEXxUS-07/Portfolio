@@ -1,3 +1,4 @@
+import { Vector3 } from 'three/webgpu'
 import { clamp } from 'three/src/math/MathUtils.js'
 import { Game } from './Game.js'
 import { Inputs } from './Inputs/Inputs.js'
@@ -198,7 +199,7 @@ export class Map
         
         this.texture.update = () =>
         {
-            const url = this.game.dayCycles.intervalEvents.get('night').inInterval ? 'ui/map/world-night.webp?cb=1' : 'ui/map/world-day.webp?cb=1'
+            const url = this.game.dayCycles.intervalEvents.get('night').inInterval ? 'ui/map/world-night.webp?cb=2' : 'ui/map/world-day.webp?cb=2'
 
             if(url !== this.texture.previousUrl)
             {
@@ -258,10 +259,53 @@ export class Map
         return { x, y }
     }
 
+    // Everybody of the room, with the name. A tap on one goes along in the ghost view
+    updateFriends()
+    {
+        const { party } = this.game, friends = this.friends ??= new window.Map()
+        for(const rider of party?.riders.values() ?? [])
+        {
+            const isShown = rider.isKnown && !party.getWorld(rider)
+            let friend = friends.get(rider.id)
+            if(!friend)
+            {
+                if(!isShown)
+                    continue
+                const element = document.createElement('button')
+                element.className = 'friend'
+                element.setAttribute('aria-label', `Watch ${rider.name}`)
+                element.innerHTML = '<i></i><span></span>'
+                element.style.setProperty('--tint', rider.tint)
+                element.lastChild.textContent = rider.name
+                element.addEventListener('click', () => { this.game.modals.close(); party.watch.start(rider.id) })
+                this.element.append(element)
+                friends.set(rider.id, friend = { element, key: '' })
+            }
+            friend.element.hidden = !isShown
+            if(!isShown)
+                continue
+            const { x, y } = this.worldToMap(rider.position), { x: fx, z: fz } = (this.forward ??= new Vector3()).set(1, 0, 0).applyQuaternion(rider.quaternion), turn = Math.round(Math.atan2(fz, fx) * 20) / 20
+            const key = `${(x * 100).toFixed(1)} ${(y * 100).toFixed(1)} ${turn}`
+            if(key === friend.key)
+                continue
+            friend.key = key
+            friend.element.style.left = `${x * 100}%`
+            friend.element.style.top = `${y * 100}%`
+            friend.element.style.setProperty('--turn', `${turn}rad`)
+        }
+    }
+
+    removeFriend(id)
+    {
+        this.friends?.get(id)?.element.remove()
+        this.friends?.delete(id)
+    }
+
     update()
     {
         if(!this.modal.isOpen)
             return
+        this.updateFriends()
 
         const playerRoundedX = Math.round(this.game.player.position.x)
         const playerRoundedY = Math.round(this.game.player.position.z)

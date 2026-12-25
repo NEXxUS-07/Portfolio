@@ -5,6 +5,7 @@ const FAR = 14          // Metres from where the trail was left
 /**
  * After a trail the car stays: a message asks once whether to go on with the bike. Who says no drives around the whole map in it,
  * like in any car. A small button switches later on. Races and small worlds always bring the bike back.
+ * On the mountain and in the jungle there is no bike: nothing is asked there.
  */
 export class RideChoice
 {
@@ -70,6 +71,13 @@ export class RideChoice
         if(isRace)
             return this.toBike()
         const { player, worlds, modals } = this.game
+        const isOffroad = !!this.trail.gates.getZone(player.position)
+        this.button.classList.toggle('is-visible', this.isAsked && !isOffroad && !this.element.classList.contains('is-visible'))
+        if(isOffroad)
+        {
+            this.element.classList.remove('is-visible')
+            return
+        }
         const isBusy = modals.current || worlds.hud.card.classList.contains('is-visible') || worlds.isMoving
         if(!this.isAsked && !isBusy && Math.hypot(player.position.x - this.from.x, player.position.z - this.from.z) > FAR)
             this.ask(true)

@@ -52,7 +52,7 @@ export const CARS = {
     }
 }
 
-// Three ways to drive a trail. "explore": nobody else, no clock, always a way back to the last camp. "skill": every hard part is judged
+// Three ways to drive a trail. "explore": nobody else, no clock, always a way back to the last checkpoint. "skill": every hard part is judged
 export const MODES = {
     race: { title: 'Race', text: 'Rivals, clock and stars' },
     explore: { title: 'Expedition', text: 'No rivals, no clock' },
@@ -77,7 +77,7 @@ export const MAPS = {
         hazards: { snowball: { from: 1440, to: 1880, count: 2 }, gust: { from: 1390, to: 1900, count: 2 }, rocks: { from: 330, to: 1420, count: 5 }, fire: { from: 150, to: 1300, count: 3 } }
     },
     amazon: {
-        title: 'Amazon', text: '3.29 km around the island', image: '/world/ui/map/amazon.webp', top: 'Lost temple', pace: 4.1,
+        title: 'Amazon', text: '3.29 km around the island', image: '/world/ui/map/amazon.webp?cb=2', top: 'Lost temple', pace: 4.1,
         stages: [ { name: 'River bank', from: 0, to: 885 }, { name: 'Deep jungle', from: 885, to: 1838 }, { name: 'Waterfall', from: 1838, to: 2787 }, { name: 'Lost temple', from: 2787, to: 3289 } ],
         clear: [ 'Plank bridge', 'Logs', 'Rock garden', 'Rock steps', 'River', 'Cross axle', 'Rock slabs', 'Crest' ],
         rain: null,

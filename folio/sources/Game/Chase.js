@@ -121,7 +121,7 @@ export class Chase
         if(this.isDragging())
             return
         look.rest = Math.max(0, look.rest - delta)
-        if(look.rest === 0 && (this.game.physicalVehicle?.xzSpeed ?? 0) > 1.2 && (look.yaw || look.pitch))
+        if(look.rest === 0 && (this.vehicle?.xzSpeed ?? 0) > 1.2 && (look.yaw || look.pitch))
         {
             const keep = Math.exp(- delta * 2.6)
             look.yaw *= keep
@@ -129,6 +129,13 @@ export class Chase
             if(Math.abs(look.yaw) + Math.abs(look.pitch) < 0.002)
                 look.yaw = look.pitch = 0
         }
+    }
+
+    // One's own, or the one of a friend in the ghost view
+    get vehicle()
+    {
+        const { party, physicalVehicle } = this.game
+        return party?.watch.isOn ? party.watch.subject : physicalVehicle
     }
 
     get isRacing()
@@ -277,7 +284,7 @@ export class Chase
         if(isWanted !== this.active)
             this.setActive(isWanted)
 
-        const vehicle = this.game.physicalVehicle
+        const vehicle = this.vehicle
         const isMoving = this.progress > 0
         if(vehicle)
         {

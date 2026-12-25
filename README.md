@@ -21,7 +21,7 @@
   - **Garage:** swipe between Ridge Crawler (crawler gear, long springs), S70 Expedition (tank, air pump, winch), Trail Runner (light and quick) and S79 Overland (strong lockers). Each one is tuned differently and wears differently.
   - **NEXX Peak (2 km):** mud, rock steps and ice, with snowballs, rockfalls and burning trees, up to a bike station with a summit book.
   - **Amazon (3.29 km):** a jungle all around the island, on the same map: swamps, rivers and ruins between falling trunks, an anaconda, jaguars, monkeys, macaws and river dolphins.
-- **Play together:** up to 8 riders in a room, with live voice chat, invites, a friends list and a scanner for the room code of a friend. Off-road, motocross, drag race, Crown Chase, canyon race or free ride.
+- **Play together:** up to 8 riders in a room, with live voice chat, invites, a friends list and a scanner for the room code of a friend. Friends show on the map: join their drive, or go along in the ghost view. Off-road, motocross, drag race, Crown Chase, canyon race or free ride.
 - **More games:** Motocross Championship, Endless Canyon, train heist, story mode with a boss, daily challenge and missions.
 - **Portfolio:** career road, projects as small playable worlds, skills, certificates, a 60-second tour and a Visitor Wall to sign.
 - **The ride:** bike upgrades, stunts, a garage, a plane, a drone, photo mode, a city below the sea, and weather.

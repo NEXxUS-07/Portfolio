@@ -473,10 +473,10 @@ export default class Amazon extends World
             return
         this.tick = 0
         for(const place of [ ...this.torches, ...this.fires ])
-            if(place.distanceToSquared(player.position) < 2500)
+            if(place.distanceToSquared(eye) < 2500)
                 world.effects.emit('flame', place.x + (Math.random() - 0.5) * 0.4, place.y, place.z + (Math.random() - 0.5) * 0.4, 0, 1.8 + Math.random(), 0, 1.5)
         const fall = this.fall ??= this.at(data.fall[0], this.sample(...data.fall) + 1, data.fall[1] + 3)
-        if(fall.distanceToSquared(player.position) < 6400)
+        if(fall.distanceToSquared(eye) < 6400)
             world.effects.emit('splash', fall.x + (Math.random() - 0.5) * 7, fall.y, fall.z + (Math.random() - 0.5) * 2, (Math.random() - 0.5) * 2, 2 + Math.random() * 4, - Math.random() * 3, 2.6)
     }
 }
