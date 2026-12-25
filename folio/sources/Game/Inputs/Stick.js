@@ -65,11 +65,12 @@ export class Stick
             const { left, width, bottom } = this.slider.getBoundingClientRect()
             this.scale = width / this.slider.offsetWidth
             // Everything below the slider goes back, not only the button
-            const isBack = touch.clientY > bottom
+            const edge = bottom + 9 * this.scale
+            const isBack = touch.clientY > edge
             this.identifier = touch.identifier
             this.active = this.isOn = true
             this.startTime = - Infinity
-            this.backTop = bottom
+            this.backTop = edge
             this.throttle = isBack ? - 1 : 1
             // Straight back, wherever the button is touched
             this.origin.x = isBack ? touch.clientX : left + width / 2
@@ -141,7 +142,7 @@ export class Stick
         const side = clamp((Math.abs(x) - DEAD) / (radius - DEAD), 0, 1)
         this.steering = this.isOn ? - Math.sign(x) * this.game.controls.shape(side) : 0
         if(this.backTop !== null)       // A thumb on the edge doesn't change its mind all the time
-            this.throttle = clientY > this.backTop + (this.throttle < 0 ? - 12 : 0) ? - 1 : 1
+            this.throttle = clientY > this.backTop + (this.throttle < 0 ? - 16 : 0) ? - 1 : 1
         else
             this.throttle = !this.isOn ? 0 : y > RADIUS * 0.6 ? - 1 : 1
         this.offset = { x, y: clamp(clientY - this.origin.y, - RADIUS, RADIUS) }
@@ -246,7 +247,10 @@ export class Stick
         }
         const isBack = this.active && this.throttle < 0
         if(isBack !== this.wasBack)
+        {
             this.back.classList.toggle('is-held', this.wasBack = isBack)
+            this.slider.classList.toggle('is-back', isBack)
+        }
         if(this.active && this.game.controls.isSlider)
         {
             this.sliderKnob.style.transform = `translate3d(${this.offset.x / this.scale}px, 0, 0)`

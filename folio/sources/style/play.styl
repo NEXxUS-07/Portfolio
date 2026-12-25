@@ -719,41 +719,52 @@ html.is-mode-touch
     &::before
         content ''
         position absolute
-        inset -34px -24px -72px
+        inset -34px -24px -84px
 
-    // To go back, right below: the thumb slides down to it
+    // To go back, right below: the thumb slides down to it. The red of the nitro
     .back
         display flex
         align-items center
         justify-content center
-        gap 6px
         position absolute
         left 50%
-        top calc(100% + 13px)
-        width 100px
-        height 38px
-        margin-left -50px
+        top calc(100% + 16px)
+        width 104px
+        height 46px
+        margin-left -52px
         box-sizing border-box
-        border 2px solid #ffc48acc
-        border-radius 19px
-        background #ffa65c8c
-        text-shadow 0 1px 3px #1d1721b3
+        border-radius 23px
+        background radial-gradient(ellipse at top right, #ff5a26, #8f1530)
         color #ffffff
-        font-family "Nunito", sans-serif
-        font-size 13.5px
-        font-weight 800
-        line-height 1
+        opacity 0.92
         pointer-events none
-        transition transform 0.12s
+        transition transform 0.12s, opacity 0.12s
+
+        &::after
+            content ''
+            position absolute
+            inset 4px
+            border 1px solid alpha(#ffceca, 0.45)
+            border-radius 19px
 
         svg
-            width 17px
-            height 17px
+            width 28px
+            height 28px
 
         &.is-held
-            transform scale(0.94)
-            border-color #fff6e6
-            background #ff9a3ccc
+            transform scale(0.92)
+            background #ffceca
+            color #1d1721
+            opacity 1
+
+            &::after
+                border 3px solid #ff5a26
+                inset -7px
+                border-radius 30px
+
+    // The knob waits while the bike goes back
+    &.is-back i
+        opacity 0.45
 
     svg
         width 24px

@@ -195,6 +195,12 @@ export class Lighting
 
     update()
     {
+        // Phones draw the shadows for every second image. They stay where they were made, so only the one of the bike is late
+        const { shadow } = this.light
+        shadow.autoUpdate = !this.game.quality.isMobile
+        if(!shadow.autoUpdate && (this.isTurn = !this.isTurn))
+            shadow.needsUpdate = true
+
         // Spherical coordinates
         if(this.useDayCycles)
         {

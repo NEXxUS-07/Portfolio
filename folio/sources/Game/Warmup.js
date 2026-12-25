@@ -211,11 +211,13 @@ export class Warmup
         {
             const tick = () =>
             {
-                const start = performance.now()
+                // Somebody waits for it, or only the circle is shown: more at once
+                const isFull = this.isHurry || this.isLoading
+                const start = performance.now(), end = start + (isFull ? 90 : time)
                 this.isQuiet = isQuiet
                 do
-                    this.draw(meshes.splice(0, count))
-                while(meshes.length && performance.now() - start < time)
+                    this.draw(meshes.splice(0, isFull ? count * 3 : count))
+                while(meshes.length && performance.now() < end)
                 this.isQuiet = false
                 onProgress(1 - meshes.length / Math.max(1, total))
                 if(!meshes.length)
@@ -266,6 +268,7 @@ export class Warmup
         {
             // A new frame, or the scene and its shadows are not drawn a second time
             rendering.renderer._nodes.nodeFrame.update()
+            this.game.lighting.light.shadow.needsUpdate = true
             rendering.postProcessing.render()
             rendering.renderer._nodes.nodeFrame.update()
         }

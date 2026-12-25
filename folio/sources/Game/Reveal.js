@@ -54,7 +54,7 @@ export class Reveal
         {
             if(this.isWaiting)
                 return
-            this.isWaiting = true
+            this.isWaiting = warmup.isHurry = true
             const element = this.game.domElement.querySelector('.js-getting-ready')
             const show = () =>
             {
