@@ -24,10 +24,19 @@
     <meta property="og:description" content="Ride a dirt bike through a 3D world to explore Kaushik DB's projects, internships, education and skills in software, AI and cybersecurity.">
     <meta property="og:image" content="https://kaushiknexx.vercel.app/world/social/share-image.jpg">
 
-    <link rel="preconnect" href="https://fonts.googleapis.com">
-    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-    <link href="https://fonts.googleapis.com/css2?family=Amatic+SC:wght@700&family=Nunito:wght@400;700;900&display=block" rel="stylesheet">
-    
+    <script>
+        // Without storage (blocked by the browser) the game still works, it only forgets
+        [ 'localStorage', 'sessionStorage' ].forEach(function(name)
+        {
+            try { window[name].getItem('ride-test') }
+            catch(error)
+            {
+                var data = {}
+                Object.defineProperty(window, name, { value: { getItem: function(key) { return key in data ? data[key] : null }, setItem: function(key, value) { data[key] = String(value) }, removeItem: function(key) { delete data[key] } } })
+            }
+        })
+    </script>
+
 
     <link rel="icon" type="image/png" href="/world/favicons/favicon-96x96.png" sizes="96x96" />
     <link rel="icon" type="image/svg+xml" href="/world/favicons/favicon.svg" loading="lazy" />
@@ -46,11 +55,11 @@
     <link rel="preload" href="/world/palette.ktx" as="fetch" crossorigin>
     
     <link rel="canonical" href="https://kaushiknexx.vercel.app/">
-  <script type="module" crossorigin src="./assets/index-BeO_o3e9.js"></script>
+  <script type="module" crossorigin src="./assets/index-BRXhvFfz.js"></script>
   <link rel="modulepreload" crossorigin href="./assets/rolldown-runtime-BWaJ3C7D.js">
   <link rel="modulepreload" crossorigin href="./assets/dist-_V75V5mz.js">
-  <link rel="modulepreload" crossorigin href="./assets/Game-ZZFo3oWg.js">
-  <link rel="stylesheet" crossorigin href="./assets/index-Cj0aOd40.css">
+  <link rel="modulepreload" crossorigin href="./assets/Game-CaPyhKsr.js">
+  <link rel="stylesheet" crossorigin href="./assets/index-9mNJhpfF.css">
 </head>
 <body>
 
@@ -1315,22 +1324,50 @@
 
     </div>
 
-    <!-- Works without the game: when nothing comes, or the graphics fail. See Game/Rescue.js -->
-    <div class="stuck" role="alert" hidden><p>Still loading. If nothing appears, open the simple version.</p><button>Simple version</button></div>
+    <!-- Works without the game: when nothing comes, or the start fails. See Game/Rescue.js -->
+    <div class="stuck" role="alert" hidden><p>Still loading. If nothing appears, repair it: your progress stays.<small></small></p><button>Repair</button></div>
     <script>
-        window.showStuck = function() { document.querySelector('.stuck').hidden = false }
-        document.querySelector('.stuck button').addEventListener('click', function()
+        (function()
         {
-            try { localStorage.setItem('ride-safe', String(Date.now())); sessionStorage.removeItem('ride-rescued') } catch(error) {}
-            location.reload()
-        })
-        setTimeout(function()
-        {
-            var root = document.documentElement
-            if(root.classList.contains('is-ready')) return
-            showStuck()
-            var timer = setInterval(function() { if(root.classList.contains('is-ready')) { document.querySelector('.stuck').hidden = true; clearInterval(timer) } }, 500)
-        }, 20000)
+            var root = document.documentElement, box = document.querySelector('.stuck'), quiet = 0
+            window.showStuck = function(text) { box.hidden = false; if(text) box.querySelector('small').textContent = String(text).slice(0, 160) }
+            // Settings that could be damaged are set aside. Records, coins, friends and names stay
+            window.repairRide = function(isAll)
+            {
+                try
+                {
+                    var aside = {}, all = Object.keys(localStorage).filter(function(key) { return !/^ride-(id|friends|party|safe|aside.*)$/.test(key) })
+                    ;(isAll ? all : [ 'ride-graphics', 'ride-layout', 'ride-controls', 'ride-controls-2', 'ride-sensitivity', 'ride-camera', 'ride-garage', 'ride-place', 'ride-weather', 'ride-radio', 'ride-haptics', 'ride-rescue' ]).forEach(function(key) { var value = localStorage.getItem(key); if(value !== null) { aside[key] = value; localStorage.removeItem(key) } })
+                    if(Object.keys(aside).length) localStorage.setItem(isAll ? 'ride-aside-all' : 'ride-aside', JSON.stringify(aside))
+                    localStorage.setItem('ride-safe', String(Date.now()))
+                }
+                catch(error) {}
+                // Every file new from the server, whatever the browser has kept
+                var files = [].map.call(document.querySelectorAll('script[src], link[rel=modulepreload], link[rel=preload], link[rel=stylesheet]'), function(item) { return item.src || item.href })
+                files = files.concat([ 'basis/basis_transcoder.js', 'basis/basis_transcoder.wasm', 'draco/draco_wasm_wrapper.js', 'draco/draco_decoder.wasm' ].map(function(name) { return new URL(name, document.baseURI).href }), performance.getEntriesByType('resource').map(function(entry) { return entry.name }))
+                files = files.filter(function(url, i) { return url.indexOf(location.origin) === 0 && url.indexOf('/api/') < 0 && !/\.mp3/.test(url) && files.indexOf(url) === i })
+                var end = function() { location.reload() }
+                setTimeout(end, 15000)
+                Promise.all(files.map(function(url) { return fetch(url, { cache: 'reload' }).then(function(answer) { return answer.arrayBuffer() }).catch(function() {}) })).then(end)
+            }
+            box.querySelector('button').addEventListener('click', function() { this.disabled = true; this.textContent = 'Repairing'; try { sessionStorage.removeItem('ride-rescued') } catch(error) {} repairRide() })
+            addEventListener('error', function(event) { if(event.message && !root.classList.contains('is-ready')) window.rideError = event.message })
+            // Counted, not measured: a busy device doesn't count
+            window.rideProgress = function() { quiet = 0 }
+            var timer = setInterval(function()
+            {
+                if(root.classList.contains('is-ready')) { box.hidden = true; return clearInterval(timer) }
+                if(document.hidden) return
+                quiet++
+                if(quiet === 18) showStuck(window.rideError)
+                // Once by itself, when the game is there but its files never come
+                if(quiet === 25 && root.classList.contains('is-started'))
+                {
+                    try { if(sessionStorage.getItem('ride-repaired')) return; sessionStorage.setItem('ride-repaired', '1') } catch(error) { return }
+                    repairRide()
+                }
+            }, 1000)
+        })()
     </script>
 </body>
 </html>

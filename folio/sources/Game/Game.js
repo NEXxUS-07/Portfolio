@@ -94,6 +94,23 @@ export class Game
         this.init().catch((error) => { console.error(error); Rescue.start(error?.message) })
     }
 
+    async getHeights(tries = 0)
+    {
+        try
+        {
+            const response = await fetch(`terrain/heights.bin?cb=10${tries ? `&again=${Date.now()}` : ''}`, { signal: AbortSignal.timeout(12000 * (tries + 1)) })
+            if(!response.ok)
+                throw new Error('No heights')
+            return await response.arrayBuffer()
+        }
+        catch(error)
+        {
+            if(tries >= 2)
+                throw error
+            return this.getHeights(tries + 1)
+        }
+    }
+
     async init()
     {
         // Setup
@@ -216,7 +233,7 @@ export class Game
             }
         )
 
-        const heightsPromise = fetch('terrain/heights.bin?cb=10').then(response => response.arrayBuffer())
+        const heightsPromise = this.getHeights()
         const [ newResources, RAPIER, terrainHeights ] = await Promise.all([ resourcesPromise, rapierPromise, heightsPromise ])
         this.RAPIER = RAPIER
         this.resources = { ...newResources, ...this.resources, terrainHeights }
@@ -299,7 +316,7 @@ export class Game
         this.isBuilding = false
 
         // The place around the start is ready to draw before the visitor can go
-        await this.warmup.run((progress) => { this.world.intro.updateProgress(0.75 + progress * 0.25) })
+        await this.warmup.run((progress) => { window.rideProgress?.(); this.world.intro.updateProgress(0.75 + progress * 0.25) })
         this.warmup.end()
         this.warmup.continue()
         this.audio.load()

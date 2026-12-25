@@ -39,11 +39,14 @@ export class Rescue
             if(!isReady || tries > 0)
                 localStorage.setItem(SAFE, String(Date.now()))
             if(tries >= 3)
-                return window.showStuck?.()
+                return window.showStuck?.(text)
             sessionStorage.setItem(TRIES, String(tries + 1))
         }
         // Nothing can be remembered here: no endless loop
-        catch(error) { return window.showStuck?.() }
+        catch(error) { return window.showStuck?.(text) }
+        // Not only the graphics: settings or files that were kept
+        if(!isReady && Number(sessionStorage.getItem(TRIES)) > 1 && window.repairRide)
+            return window.repairRide(Number(sessionStorage.getItem(TRIES)) > 2)
         // A hidden page gets no device
         const reload = () => { document.hidden || location.reload() }
         document.hidden ? document.addEventListener('visibilitychange', reload) : setTimeout(reload, 300)

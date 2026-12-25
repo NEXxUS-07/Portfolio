@@ -330,7 +330,9 @@ export class Biomes
     {
         const list = this.triggers.filter(record => record.type === 'coin')
         let saved = []
-        try { saved = JSON.parse(localStorage.getItem(Biomes.COINS_KEY)) || [] } catch(error) {}
+        try { saved = JSON.parse(localStorage.getItem(Biomes.COINS_KEY)) } catch(error) {}
+        if(!Array.isArray(saved))
+            saved = []
         this.coins = { list, found: new Set(), streak: 0, lastTime: 0, flying: new Set() }
         this.coins.element = this.game.domElement.querySelector('.js-coins')
         this.coins.text = this.coins.element.querySelector('span')

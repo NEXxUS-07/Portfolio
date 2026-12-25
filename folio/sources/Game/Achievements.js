@@ -68,10 +68,13 @@ export class Achievements
         {
             const localAchievements = localStorage.getItem('achievements')
 
-            if(localAchievements)
-                return JSON.parse(localAchievements)
-
-            return {}
+            // Damaged ones must not stop the start
+            try
+            {
+                const saved = JSON.parse(localAchievements)
+                return saved && typeof saved === 'object' ? saved : {}
+            }
+            catch(error) { return {} }
         }
     }
 

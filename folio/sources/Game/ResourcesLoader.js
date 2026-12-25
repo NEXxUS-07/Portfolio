@@ -63,6 +63,7 @@ export class ResourcesLoader
             const progress = () =>
             {
                 toLoad--
+                window.rideProgress?.()
 
                 if(typeof _progressCallback === 'function')
                     _progressCallback(toLoad, _files.length)
@@ -107,16 +108,31 @@ export class ResourcesLoader
                 // Not in cache
                 else
                 {
+                    // A kept file of the browser can be broken or never come: then the same one under a new address
                     const loader = this.getLoader(_file[2])
-                    loader.load(
-                        _file[1],
-                        resource => {
+                    let isDone = false, tries = 0
+                    const load = () =>
+                    {
+                        const url = tries ? `${_file[1]}${_file[1].includes('?') ? '&' : '?'}again=${Date.now()}` : _file[1]
+                        tries++
+                        const timer = setTimeout(again, 10000 * tries)
+                        const failed = () =>
+                        {
+                            clearTimeout(timer)
+                            tries < 3 ? again() : isDone || error(_file)
+                        }
+                        loader.load(url, resource =>
+                        {
+                            clearTimeout(timer)
+                            if(isDone)
+                                return
+                            isDone = true
                             save(_file, resource)
                             progress()
-                        },
-                        undefined,
-                        error
-                    )
+                        }, undefined, failed)
+                    }
+                    const again = () => { isDone || tries >= 3 || load() }
+                    load()
                 }
             }
         })
