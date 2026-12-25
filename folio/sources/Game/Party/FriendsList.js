@@ -29,7 +29,7 @@ export class FriendsList
         this.called = new Map()
         this.element = document.createElement('div')
         this.element.className = 'friends'
-        this.element.innerHTML = '<h3>Friends</h3><p class="empty">Save a rider of your room as a friend, then invite them any time.</p><ul class="list"></ul><div class="notify"><span></span></div><p class="error" role="alert"></p>'
+        this.element.innerHTML = '<p class="empty">No friends yet. Join a room, tap Save next to a rider, and invite them any time.</p><ul class="list"></ul><div class="notify"><span></span></div><p class="error" role="alert"></p>'
         const get = (selector) => this.element.querySelector(selector)
         this.ui = { empty: get('.empty'), list: get('.list'), notify: get('.notify'), text: get('.notify span'), error: get('.error') }
         this.ui.notify.append(this.toggle = button('', () => this.run(() => this.friends.setNotified(!this.friends.me?.isNotified))))
@@ -99,13 +99,16 @@ export class FriendsList
         if(key === this.key)
             return
         this.key = key
-        this.element.hidden = !friends.list.length && !friends.asks.length && !party.isOn
+        // On the tab: requests, or who is here
+        const online = friends.list.filter(({ isOnline }) => isOnline).length, badge = party.element.querySelector('[data-tab=friends] b')
+        badge.textContent = friends.asks.length || online || ''
+        badge.classList.toggle('is-new', friends.asks.length > 0)
         ui.empty.hidden = friends.list.length + friends.asks.length > 0
 
         const rows = []
         for(const { id, n } of friends.asks)
         {
-            const row = party.getRow(n, 2, 'Wants to be your friend')
+            const row = party.getRow(n, 2, 'New request')
             row.append(button('Accept', () => this.run(() => friends.answer(id, true)), 'is-main'), button('No', () => this.run(() => friends.answer(id, false))))
             rows.push(row)
         }
@@ -129,12 +132,13 @@ export class FriendsList
                 choices.append(button('Go to them', () => this.run(async () => { this.open = null; await party.join({ room }) })))
             for(const [ game, title ] of Object.entries(GAMES))
                 choices.append(button(title, () => this.run(() => this.call(friend, game)), 'is-main'))
-            const remove = button('Remove', () =>
+            const remove = button('Delete', () =>
             {
                 if(remove.isSure)
                     return this.run(() => friends.remove(id))
                 remove.isSure = true
                 remove.textContent = 'Sure?'
+                remove.classList.add('is-sure')
             })
             choices.append(remove)
             rows.push(choices)

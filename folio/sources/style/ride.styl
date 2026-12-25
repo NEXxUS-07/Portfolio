@@ -525,3 +525,236 @@
             flex 1 0 100%
             margin 0
             text-align center
+
+// Settings: as many columns as there is room for. The picture makes way for them on phones
+.menu .contents .options-content
+    tbody
+        grid-template-columns repeat(auto-fit, minmax(196px, 1fr))
+        gap 7px 18px
+
+    .button
+        height 34px
+
+    .friends-list
+        display none
+        grid-column 1 / -1
+
+        &.is-open
+            display block
+            animation menu-in 0.22s ease-out
+
+        td:first-child
+            display grid
+            grid-template-columns repeat(auto-fit, minmax(196px, 1fr))
+            gap 0 18px
+            padding 2px 10px
+            border 1px solid alpha(#ffceca, 0.25)
+            background alpha(#000000, 0.2)
+
+        .friend
+            display flex
+            align-items center
+            justify-content space-between
+            gap 8px
+            min-height 44px
+            transition opacity 0.24s, transform 0.24s
+
+            &.is-leaving
+                opacity 0
+                transform translateX(24px)
+
+        strong
+            overflow hidden
+            text-overflow ellipsis
+
+        .button
+            flex none
+            width 84px
+
+            &.is-sure
+                border-color #ff5a26
+                background linear-gradient(#ff7a3c, #e8431a)
+                color #ffffff
+
+@media only screen and (max-height 500px), only screen and (max-width 520px)
+    .menu .container:has(.options-content.is-visible)
+        .previews
+            display none
+
+        .contents
+            width 100%
+            height 100%
+
+@media only screen and (orientation portrait) and (max-width 520px)
+    .menu .inner
+        height @css{ min(500px, calc(100% - 120px)) }
+
+// Riders panel: one fixed window. Tabs and cross stay, only the page below them moves
+.party
+    .sheet
+        display flex
+        flex-direction column
+        width calc(100% - 32px)
+        max-width 440px
+        height @css{ min(440px, calc(100% - 20px)) }
+        max-height none
+        padding 14px 6px 6px 18px
+        overflow hidden
+
+        @media (max-height: 500px)
+            height @css{ min(312px, calc(100% - 16px)) }
+            padding 10px 6px 6px 14px
+
+        @media (max-width: 520px)
+            width calc(100% - 20px)
+            right 10px
+            height @css{ min(460px, calc(100% - 100px)) }
+
+    .out,
+    .in
+        flex 1
+        min-height 0
+        padding 12px 12px 22px 0
+        overflow-y auto
+        overscroll-behavior contain
+        scrollbar-width thin
+        scrollbar-color #ff5a26 transparent
+        mask-image linear-gradient(transparent, #000 10px, #000 calc(100% - 22px), transparent)
+
+    .tabs
+        display flex
+        flex none
+        gap 6px
+        padding-right 56px
+
+        button
+            position relative
+            flex 1
+            min-width 0
+            height 38px
+            border-bottom 2px solid alpha(#ffceca, 0.25)
+            color alpha(#ffffff, 0.7)
+            font 700 26px / 38px "Amatic SC", sans-serif
+            text-align center
+            cursor pointer
+            transition color 0.15s
+
+            &::after
+                content ''
+                position absolute
+                left 0
+                right 0
+                bottom -2px
+                height 2px
+                background #ff5a26
+                transform scaleX(0)
+                transition transform 0.2s ease-out
+
+            &[aria-selected=true]
+                color #ffffff
+
+                &::after
+                    transform none
+
+            &:focus-visible
+                outline 2px solid #ffceca
+
+        b
+            display inline-block
+            min-width 18px
+            margin-left 6px
+            padding 0 4px
+            box-sizing border-box
+            border-radius 9px
+            background #d5ff95
+            color #1d1721
+            font 800 12px / 18px "Nunito", sans-serif
+            vertical-align 5px
+
+            &:empty
+                display none
+
+            &.is-new
+                background #ff5a26
+                color #ffffff
+
+    .count,
+    .friends,
+    .games
+        margin-top 0
+
+    .games .play:first-child
+        margin-top 0
+
+    .out > *,
+    .in > *
+        animation menu-in 0.2s ease-out
+
+    &[data-page=ride]
+        .friends,
+        .games
+            display none
+
+    &[data-page=friends]
+        .out > :not(.friends),
+        .in > :not(.friends)
+            display none
+
+    &[data-page=games]
+        .out > :not(.games),
+        .in > :not(.games)
+            display none
+
+    .friends .list button.is-sure
+        border-color #ff5a26
+        background linear-gradient(#ff7a3c, #e8431a)
+
+    .choices
+        animation menu-in 0.2s ease-out
+
+    .invite
+        animation invite-in 0.32s cubic-bezier(0.2, 1.4, 0.4, 1)
+
+    .invite .is-main
+        animation invite-call 1.1s ease-in-out 0.5s 4
+
+// Movement of the menus: position and opacity only, nothing the ride pays for
+@keyframes menu-in
+    from
+        opacity 0
+        transform translateY(8px)
+
+@keyframes menu-pop
+    from
+        transform translateY(14px) scale(0.97)
+
+@keyframes invite-in
+    from
+        opacity 0
+        transform translate(-50%, -24px)
+
+@keyframes invite-call
+    50%
+        transform scale(1.07)
+
+.menu
+    &.is-visible .inner
+        animation menu-pop 0.24s ease-out
+
+    .content.is-visible .content-inner
+        animation menu-in 0.24s ease-out
+
+.menu .options-content .button,
+.party .sheet button,
+.party .invite button
+    touch-action manipulation
+
+    &:active
+        transform scale(0.95)
+
+@media (prefers-reduced-motion: reduce)
+    .menu,
+    .party
+        *
+            animation none !important
+            transition none !important

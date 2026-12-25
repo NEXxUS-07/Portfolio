@@ -108,8 +108,8 @@ export class Party
         element.innerHTML = /* html */`
             <div class="sheet" role="dialog" aria-label="Riders online">
                 <button class="close" aria-label="Close"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" aria-hidden="true"><path d="M5 5l14 14M19 5L5 19"/></svg></button>
+                <div class="tabs" role="tablist"><button data-tab="ride" role="tab">Ride</button><button data-tab="friends" role="tab">Friends<b></b></button><button data-tab="games" role="tab">Games</button></div>
                 <div class="out">
-                    <h2>Ride together</h2>
                     <p class="count"></p>
                     <form>
                         <label>Your name<input name="name" maxlength="14" autocomplete="nickname" autocapitalize="words" enterkeyhint="go" required></label>
@@ -148,6 +148,9 @@ export class Party
         element.addEventListener('keydown', (event) => { if(event.code === 'Escape') this.hide(); if(!event.target.matches('input') && event.code === 'Space') event.stopPropagation() })
 
         get('.close').addEventListener('click', () => { this.hide() })
+        this.tabs = [ ...element.querySelectorAll('[data-tab]') ]
+        for(const button of this.tabs)
+            button.addEventListener('click', () => { button.blur(); this.setTab(button.dataset.tab) })
         get('.out > form').addEventListener('submit', (event) => { event.preventDefault(); this.join({ room: this.wanted ?? '' }) })
         get('.by-number').addEventListener('submit', (event) => { event.preventDefault(); if(this.ui.room.value) this.join({ room: this.ui.room.value }) })
         get('.private').addEventListener('click', () => { this.join({ isPrivate: true }) })
@@ -166,6 +169,7 @@ export class Party
             this.toggleEmojis(false)
         })
         this.friendsList = new FriendsList(this)
+        this.setTab('ride')
         this.trigger = this.game.domElement.querySelector('.js-party-trigger')
         this.badge = this.trigger.querySelector('.count')
         this.smile = this.game.domElement.querySelector('.js-emoji-trigger')
@@ -178,6 +182,8 @@ export class Party
     show(room = null)
     {
         this.wanted = room
+        if(room)
+            this.setTab('ride')
         this.ui.error.textContent = ''
         if(room)
             this.ui.room.value = room
@@ -195,6 +201,14 @@ export class Party
         }
         else if(room && room !== this.link.me.room)
             this.join({ room })
+    }
+
+    setTab(name)
+    {
+        this.element.dataset.page = name
+        for(const button of this.tabs)
+            button.setAttribute('aria-selected', String(button.dataset.tab === name))
+        this.ui.out.scrollTop = this.ui.in.scrollTop = 0
     }
 
     hide()
@@ -250,6 +264,7 @@ export class Party
         this.ui.error.textContent = ''
         if(!name)
         {
+            this.setTab('ride')
             this.ui.error.textContent = 'Write a name first.'
             return this.ui.name.focus()
         }

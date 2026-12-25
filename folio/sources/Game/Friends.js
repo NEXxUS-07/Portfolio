@@ -178,6 +178,11 @@ export class Friends
     async remove(friend)
     {
         await this.ask('remove', { friend })
+        this.forget(friend)
+    }
+
+    forget(friend)
+    {
         this.list = this.list.filter(({ id }) => id !== friend)
         this.events.trigger('change')
     }
