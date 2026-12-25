@@ -16,6 +16,8 @@ export class Terrain
         this.center = { x: 120, z: 0 }
         this.rows = 321
         this.maxHeight = 6
+        // All of the map, with the Amazon around the island
+        this.whole = { size: 840, radius: 400 }
 
         if(this.game.debug.active)
         {
@@ -58,22 +60,35 @@ export class Terrain
     getHeight(x, z)
     {
         // Small worlds have their own flat ground
-        const world = this.game?.worlds?.current
-        if(world)
-            return world.getHeight(x, z)
+        const worlds = this.game?.worlds
+        if(worlds?.current && !worlds.current.settings.isLand)
+            return worlds.current.getHeight(x, z)
+        const land = worlds?.land
+        return land && this.getRadius(x, z) > 215 ? Math.max(land.getHeight(x, z), this.getIslandHeight(x, z)) : this.getIslandHeight(x, z)
+    }
 
+    // Metres from the middle of the map
+    getRadius(x, z)
+    {
+        return Math.hypot(x - this.center.x, z - this.center.z)
+    }
+
+    getIslandHeight(x, z)
+    {
         const cell = this.size / (this.rows - 1)
         const u = clamp((x - this.center.x + this.size / 2) / cell, 0, this.rows - 1.001)
         const v = clamp((z - this.center.z + this.size / 2) / cell, 0, this.rows - 1.001)
         const i = Math.floor(u), j = Math.floor(v)
         const at = (a, b) => this.heights[b * this.rows + a]
-        return lerp(lerp(at(i, j), at(i + 1, j), u - i), lerp(at(i, j + 1), at(i + 1, j + 1), u - i), v - j)
+        const height = lerp(lerp(at(i, j), at(i + 1, j), u - i), lerp(at(i, j + 1), at(i + 1, j + 1), u - i), v - j)
+        const outside = Math.max(Math.abs(x - this.center.x), Math.abs(z - this.center.z)) - this.size / 2
+        return outside > 0 ? lerp(height, - 1.5, smoothstep(outside, 0, 4)) : height
     }
 
     // 0 to 1. Same edges as biomeNode
     getBiome(x, z)
     {
-        const east = smoothstep(x, 92, 106), north = smoothstep(- z, 14, 28)
+        const east = smoothstep(x, 92, 106) * smoothstep(this.getRadius(x, z), 262, 246), north = smoothstep(- z, 14, 28)
         return { desert: east * (1 - north), peak: east * north }
     }
 
@@ -138,10 +153,17 @@ export class Terrain
             return position.sub(vec2(this.center.x, this.center.z)).div(this.size).add(0.5)
         })
 
+        const outsideNode = (position) => { const away = position.sub(vec2(this.center.x, this.center.z)).abs(); return away.x.max(away.y).sub(this.size / 2).smoothstep(0, 4) }
+
         this.terrainNode = Fn(([position]) =>
         {
             const textureUv = worldPositionToUvNode(position)
             const data = texture(this.game.resources.terrainTexture, textureUv)
+
+            // Beyond the square there is only sea
+            const out = outsideNode(position)
+            data.b.assign(data.b.max(out))
+            data.g.mulAssign(out.oneMinus())
 
             // Wheel tracks
             const groundDataColor = texture(
@@ -157,7 +179,7 @@ export class Terrain
         this.heightNode = Fn(([position]) =>
         {
             const cells = position.sub(vec2(this.center.x, this.center.z)).div(this.size).add(0.5).mul(this.rows - 1)
-            return texture(this.heightTexture, cells.add(0.5).div(this.rows)).level(0).r
+            return mix(texture(this.heightTexture, cells.add(0.5).div(this.rows)).level(0).r, - 1.5, outsideNode(position))
         })
 
         this.normalNode = Fn(([position]) =>

@@ -6,7 +6,7 @@ import { Game } from '../Game.js'
 import { Warmup } from '../Warmup.js'
 import { box, tube, part } from '../World/Props.js'
 import { TRACKS } from '../../data/championship.js'
-import { lerp } from '../utilities/maths.js'
+import { clamp, lerp } from '../utilities/maths.js'
 
 const STORAGE_KEY = 'ride-worlds'
 
@@ -20,6 +20,7 @@ export const WORLDS = [
     { name: 'drag', title: 'Midnight drag race', project: null, load: () => import('./DragStrip.js') },
     { name: 'sea', title: 'Ride below the sea', project: 'The Deep', colour: '#2fc8ff', x: 81, z: 52, load: () => import('./DeepSea.js') },
     { name: 'canyon', title: 'Ride as far as you can', project: 'Endless Canyon', colour: '#ff5a26', x: 92.5, z: 60.5, load: () => import('./Canyon.js') },
+    { name: 'amazon', title: 'Amazon', project: null, x: 401, z: - 57, load: () => import('./Amazon.js') },
     // Which of the six tracks is known by Party/Moto.js
     { name: 'moto', title: 'Motocross', project: 'Championship', colour: '#ff5a26', x: 86.5, z: 57.5, load: null },
     ...TRACKS.map(({ name, title }) => ({ name: `moto-${name}`, title, project: null, load: () => import('./Motocross.js') }))
@@ -28,6 +29,7 @@ export const WORLDS = [
 /**
  * Small worlds with one game each, far away from the island. Each is a file of its own that only loads close to its door.
  * While the rider is inside, the ground, the grass and the sea of the island are not drawn.
+ * The Amazon is not one of them: it lies around the island, on the same map. See updateLand().
  */
 export class Worlds
 {
@@ -37,6 +39,7 @@ export class Worlds
         this.items = Object.fromEntries(WORLDS.map(item => [ item.name, { ...item, world: null, loading: null } ]))
         this.current = null
         this.isMoving = false
+        this.mood = 0           // How much of the light and the mist of the jungle
         this.rest = 0
         this.done = new Set()
         try { this.done = new Set(JSON.parse(localStorage.getItem(STORAGE_KEY)) ?? []) } catch(error) {}
@@ -218,31 +221,116 @@ export class Worlds
     }
 
     // Shaders and geometries, a few at a time, while nothing can be seen
-    async warm(world)
+    warm(world, isQuiet = false)
     {
-        if(world.isWarm)
-            return
-        world.isWarm = true
+        return world.warming ??= this.prepare(world, isQuiet)
+    }
+
+    async prepare(world, isQuiet)
+    {
         world.group.updateMatrixWorld(true)
         const meshes = []
         world.group.traverse(child => { if(child.isMesh || child.isSprite) meshes.push(child) })
         meshes.push(...world.extras)
         const warmup = new Warmup()
         const { shaders } = this.game.rendering
+        const { ticker } = this.game
+        let next = null
+        const before = () => { next?.(); next = null }
+        const frame = (batch) => new Promise(resolve => { next = () => { warmup.draw(batch); resolve() } })
+        ticker.events.on('tick', before, 996)
         const draw = async (list) =>
         {
             while(list.length)
             {
-                warmup.draw(list.splice(0, 5))
-                await new Promise(resolve => setTimeout(resolve, 0))
+                // During the ride a new material comes alone, then a few more that share it
+                const isRiding = isQuiet && !this.isMoving
+                const same = list.findIndex(mesh => mesh.material !== list[0].material)
+                const isKnown = known.has(list[0].material)
+                known.add(list[0].material)
+                const batch = list.splice(0, !isRiding ? 5 : isKnown ? Math.min(4, same < 0 ? 4 : same) : 1)
+                // Right before the real picture, or a screen could show this one
+                if(isRiding)
+                    await frame(batch)
+                else
+                    warmup.draw(batch)
+                !isRiding && await new Promise(resolve => setTimeout(resolve, 0))
             }
         }
+        const known = new Set()
+        isQuiet && meshes.sort((a, b) => (a.material.id ?? 0) - (b.material.id ?? 0))
         const all = [ ...meshes ]
         shaders.late.clear()
         await draw(meshes)
         // Their shaders were built on the side
         await shaders.settle()
         await draw(all.filter(mesh => shaders.late.has(mesh)))
+        ticker.events.off('tick', before)
+        world.isWarm = 2
+    }
+
+    // The Amazon, once it is there
+    get land()
+    {
+        return this.items.amazon.world?.isWarm === 2 ? this.items.amazon.world : null
+    }
+
+    // In a world of its own, far from the map
+    get isAway()
+    {
+        return !!this.current && !this.current.settings.isLand
+    }
+
+    // It is loaded near the coast, shown as far as one can see, and entered without anybody noticing
+    updateLand(delta)
+    {
+        const { player, plane, view, terrain, fog, world: { floor, grass, waterSurface }, reveal, overlay } = this.game
+        const item = this.items.amazon, { land, isAway } = this
+        if(reveal.step < 2 || isAway)
+        {
+            land?.isShown && land.show(false)
+            this.mood = 0
+            return
+        }
+        const { x, z } = player.position, eye = view.place
+        const from = Math.max(terrain.getRadius(eye.x, eye.z), terrain.getRadius(x, z))
+        if(!land)
+        {
+            if(from > 150 && !item.loading && performance.now() > (item.pause ?? 0))
+                this.load('amazon').then(world => { world ? this.warm(world, true) : item.pause = performance.now() + 8000 })
+            // Faster than the network
+            if(from > 246 && !plane.isActive && !this.isMoving && item.loading)
+            {
+                this.isMoving = true
+                const { x, z } = player.position
+                overlay.show(async () =>
+                {
+                    await Promise.race([ item.loading.then(world => world && this.warm(world)), new Promise(resolve => setTimeout(resolve, 30000)) ])
+                    this.game.physicalVehicle.moveTo(this.land ? new THREE.Vector3(x, terrain.getHeight(x, z) + 1.6, z) : new THREE.Vector3(318, 2, - 40), this.land ? this.game.physicalVehicle.yRotation : Math.PI)
+                    this.isMoving = false
+                    overlay.hide()
+                })
+            }
+            return
+        }
+        const isShown = from + fog.far.value > 232
+        if(isShown !== !!land.isShown)
+            land.show(isShown)
+        const radius = terrain.getRadius(x, z), isIn = this.current === land
+        const isInside = !plane.isActive && (radius > 252 || radius > 215 && land.getHeight(x, z) > terrain.getIslandHeight(x, z) + (isIn ? - 0.1 : 0.25))
+        if(isInside && !isIn && !this.isMoving)
+            this.open(land)
+        else if(!isInside && isIn && !this.isMoving)
+            this.close()
+        this.mood += clamp((this.current === land ? 1 : 0) - this.mood, - delta * 0.7, delta * 0.7)
+
+        // The ground of the island goes with the rider: not needed deep in the jungle
+        const reach = floor.size * 0.72, middle = terrain.getRadius(eye.x, eye.z)
+        floor.mesh.visible = grass.mesh.visible = middle - reach < 246 && !plane.isShown
+        waterSurface.mesh.visible = middle - reach < 262 || middle + reach > 384 || plane.isShown
+        land.grass.show(isShown && middle + reach > 244 && !plane.isShown)
+        if(isShown && !isIn)
+            land.update(delta)
     }
 
     get canMove()
@@ -261,7 +349,7 @@ export class Worlds
         this.load(name)
         overlay.show(async () =>
         {
-            const world = await Promise.race([ this.load(name), new Promise(resolve => setTimeout(resolve, 12000, null)) ])
+            const world = await Promise.race([ this.load(name), new Promise(resolve => setTimeout(resolve, 45000, null)) ])
             if(!world)
             {
                 this.isMoving = false
@@ -275,9 +363,10 @@ export class Worlds
                 const { forward } = this.game.physicalVehicle
                 this.back = { x: player.position.x - forward.x * 5, z: player.position.z - forward.z * 5, rotation: Math.atan2(forward.z, - forward.x) }
             }
-            this.open(world)
             await this.warm(world)
-            callback?.()
+            this.open(world)
+            world.settings.isLand && this.place()
+            await callback?.()
             this.isMoving = false
             overlay.hide()
         })
@@ -295,6 +384,12 @@ export class Worlds
     {
         const { game, hud } = this
         this.current = world
+        if(world.settings.isLand)
+        {
+            game.dayCycles.override.start({ progress: world.settings.progress }, 3.5)
+            game.weather.override.start({ temperature: 20, humidity: 0.2, clouds: - 0.6, wind: 0.05, rain: 0, snow: - 1, electricField: 0 }, 3)
+            return world.reset()
+        }
         this.show(false)
         world.group.visible = true
         hud.card.classList.remove('is-visible')
@@ -329,8 +424,14 @@ export class Worlds
         if(!world)
             return
         world.stop?.()
-        world.group.visible = false
         this.current = null
+        if(world.settings.isLand)
+        {
+            this.game.dayCycles.override.end(3.5)
+            this.game.weather.override.end(3)
+            return
+        }
+        world.group.visible = false
         this.show(true)
         this.hud.element.classList.remove('is-visible')
         this.hud.card.classList.remove('is-visible')
@@ -447,31 +548,35 @@ export class Worlds
      */
     applyFog({ colorA, colorB, near, far })
     {
-        if(!this.current)
+        const world = this.current ?? (this.mood > 0 ? this.land : null)
+        if(!world)
             return
-        const { fog } = this.current.settings
+        const { fog, isLand } = world.settings, k = isLand ? this.mood : 1
+        this.colour ??= new THREE.Color()
         const { chase, optimalArea } = this.game.view
         const base = lerp(optimalArea.nearDistance, 0, chase.amount)
         if(fog.a)
         {
-            colorA.value.set(fog.a)
-            colorB.value.set(fog.b)
+            colorA.value.lerp(this.colour.set(fog.a), k)
+            colorB.value.lerp(this.colour.set(fog.b), k)
         }
-        near.value = base + fog.near
-        far.value = base + fog.far
+        near.value = lerp(near.value, base + fog.near, k)
+        far.value = lerp(far.value, base + fog.far, k)
     }
 
     // Moved by the map, or back on the wheels
     onRespawn(respawn)
     {
-        if(this.current && !respawn.isWorld)
+        if(this.isAway && !respawn.isWorld)
             this.close()
     }
 
     getRespawn()
     {
+        if(this.current.getRespawn)
+            return this.current.getRespawn()
         const [ x, z, rotation ] = this.current.settings.spawn
-        return { name: 'world', isWorld: true, position: this.current.at(x, 1.6, z), rotation: rotation + Math.PI }
+        return { name: 'world', isWorld: true, position: this.current.at(x, 1.6 + (this.current.settings.height ?? 0), z), rotation: rotation + Math.PI }
     }
 
     update()
@@ -480,6 +585,7 @@ export class Worlds
         const delta = Math.min(0.1, ticker.deltaScaled / 2)
         const { position } = player
         this.rest -= delta
+        this.updateLand(delta)
 
         if(this.current)
         {
@@ -489,7 +595,7 @@ export class Worlds
             const local = this.local ??= new THREE.Vector3()
             local.set(this.current.origin.x - position.x, position.y - this.current.origin.y, this.current.origin.z - position.z)
             this.current.update(delta, local)
-            if(position.y < this.current.origin.y - 3 && !this.isMoving)
+            if(position.y < this.current.origin.y - (this.current.settings.depth ?? 3) && !this.isMoving)
                 this.place()
             const { exit } = this.current.settings
             if(exit && this.rest < 0 && Math.abs(local.x - exit[0]) < 1.1 && Math.abs(local.z - exit[1]) < 1.8 && local.y < 4)

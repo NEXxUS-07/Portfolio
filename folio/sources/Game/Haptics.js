@@ -151,7 +151,7 @@ export class Haptics
             return GROUNDS.water
         const { trail } = world
         if(trail?.aside < 4.6)
-            return { mud: GROUNDS.water, water: GROUNDS.water, ice: GROUNDS.street, wood: GROUNDS.train }[trail.kind] ?? GROUNDS.path
+            return { mud: GROUNDS.water, swamp: GROUNDS.water, water: GROUNDS.water, ice: GROUNDS.street, wood: GROUNDS.train }[trail.kind] ?? GROUNDS.path
         const { desert } = terrain.getBiome(position.x, position.z)
         return desert > 0.5 ? GROUNDS.sand : GROUNDS.path
     }

@@ -15,8 +15,20 @@
     &.is-emoji
         top 170px
 
-    html.is-started &.is-emoji:not(.is-on)
+    html.is-started &.is-emoji:not(.is-on),
+    html.is-started &.is-voice:not(.is-on)
         display none
+
+    // Microphone: green while the others hear it
+    &.is-voice
+        top 220px
+
+        &.is-live
+            background #4f9a2c
+            animation voice-live 1.6s ease-in-out infinite
+
+            .off
+                display none
 
     // Next to the column on phones: the riding buttons are below
     html.is-mode-touch &
@@ -25,6 +37,9 @@
 
     html.is-mode-touch &.is-emoji
         top 120px
+
+    html.is-mode-touch &.is-voice
+        top 170px
 
     .count
         position absolute
@@ -557,6 +572,10 @@ html:has(.party.is-open)
     @media (prefers-reduced-motion: reduce)
         animation none
         box-shadow 0 0 0 3px #d5ff95
+
+@keyframes voice-live
+    50%
+        box-shadow 0 0 0 4px alpha(#8fe35a, 0.5)
 
 @keyframes party-calling
     0%, 100%

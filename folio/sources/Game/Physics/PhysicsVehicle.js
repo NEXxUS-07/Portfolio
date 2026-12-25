@@ -17,7 +17,8 @@ export class PhysicsVehicle
         this.balance = 10
         this.thrust = 0                 // Of the nitro, see Upgrades.js
         this.angular = new THREE.Vector3()
-        this.ground = { grip: 1, power: 1, top: 1, drag: 0, loose: 0, deep: 0 }        // Mud, ice, tyre pressure and gear, see World/Trail.js
+        this.loads = [ 0, 0, 0, 0 ]
+        this.ground = { grip: 1, power: 1, top: 1, drag: 0, loose: 0, deep: 0, dig: 0, hold: 0, resist: 0, turn: 1, isOffroad: false }        // Mud, ice, tyre pressure and gear, see World/Trail.js
         this.slide = 0                  // Angle between the nose and the way it really goes, positive when it goes to the left
         this.spin = 0                   // Rear wheel turning faster than the ground, 0 to 1
         this.shake = 0
@@ -469,9 +470,9 @@ export class PhysicsVehicle
     {
         // Engine force
         const { ground } = this
-        const topSpeed = lerp(this.topSpeed, this.topSpeedBoost, this.game.player.boosting) * ground.top
+        const topSpeed = lerp(this.topSpeed, this.topSpeedBoost, ground.isOffroad ? 0 : this.game.player.boosting) * ground.top
         const overflowSpeed = Math.max(0, this.speed - topSpeed)
-        let engineForce = (this.game.player.accelerating * (1 + this.game.player.boosting * this.boostMultiplier)) * this.engineForceAmplitude * ground.power / (1 + overflowSpeed) * this.game.ticker.deltaScaled
+        let engineForce = ((ground.isOffroad ? ground.gas : this.game.player.accelerating * (1 + this.game.player.boosting * this.boostMultiplier))) * this.engineForceAmplitude * ground.power / (1 + overflowSpeed) * this.game.ticker.deltaScaled
 
         // Under a thumb it pulls back harder
         if(this.game.player.isBacking)
@@ -481,7 +482,7 @@ export class PhysicsVehicle
         let brake = this.game.player.braking
 
         if(!this.game.player.braking && Math.abs(this.game.player.accelerating) < 0.1)
-            brake = this.idleBrake
+            brake = ground.hold || this.idleBrake
     
         if(
             this.speed > 0.5 &&
@@ -499,11 +500,12 @@ export class PhysicsVehicle
 
         // Steer
         this.steer = this.game.player.steering * Math.min(this.steeringAmplitude, Math.atan(this.grip * (1.2 + this.game.controls.sensitivity * 0.6) / Math.max(1, this.xzSpeed * this.xzSpeed)))
-        const steer = this.steer
+        const steer = this.steer *= ground.turn
 
         // A rider keeps the balance in the turns, and leans forward when the front wheel goes up
         const { items } = this.wheels
-        if(this.upward.y > 0 && this.wheels.inContactCount < 4)
+        const isBalanced = !this.isTruck || !ground.isOffroad       // A car on the road doesn't roll over either
+        if(isBalanced && this.upward.y > 0 && this.wheels.inContactCount < 4)
         {
             const { body } = this.chassis.physical
             const delta = this.game.ticker.deltaScaled
@@ -511,7 +513,7 @@ export class PhysicsVehicle
             angular.addScaledVector(this.forward, this.sideward.y * delta * this.balance * 2.5 - angular.dot(this.forward) * Math.min(1, delta * 4))
             body.setAngvel(angular, true)
         }
-        if(this.wheels.inContactCount > 1 && this.upward.y > 0.3)
+        if(isBalanced && this.wheels.inContactCount > 1 && this.upward.y > 0.3)
         {
             const { body } = this.chassis.physical
             const delta = this.game.ticker.deltaScaled
@@ -531,6 +533,18 @@ export class PhysicsVehicle
             body.setAngvel(angular, true)
         }
 
+        // Rolling resistance: always the same part of the weight, whatever the speed
+        if(ground.resist && this.wheels.inContactCount > 1)
+        {
+            const { body } = this.chassis.physical
+            const velocity = body.linvel(), speed = Math.hypot(velocity.x, velocity.z)
+            if(speed > 0.01)
+            {
+                const keep = Math.max(0, 1 - ground.resist * 9.81 * this.game.ticker.deltaScaled / speed)
+                body.setLinvel({ x: velocity.x * keep, y: velocity.y, z: velocity.z * keep }, true)
+            }
+        }
+
         // Deep mud and snow hold the wheels back
         if(ground.drag && this.wheels.inContactCount > 1)
         {
@@ -542,7 +556,7 @@ export class PhysicsVehicle
         this.updateLoose(items)
 
         // Better nitro pushes the whole bike, not only the wheels, so they can't spin it away
-        if(this.thrust && this.game.player.boosting && this.game.player.accelerating > 0 && this.wheels.inContactCount > 1 && this.speed < topSpeed && this.upward.y > 0.5)
+        if(this.thrust && !ground.isOffroad && this.game.player.boosting && this.game.player.accelerating > 0 && this.wheels.inContactCount > 1 && this.speed < topSpeed && this.upward.y > 0.5)
         {
             const { body } = this.chassis.physical
             const push = this.thrust * this.game.ticker.deltaScaled
@@ -554,13 +568,22 @@ export class PhysicsVehicle
         this.controller.setWheelSteering(0, steer)
         this.controller.setWheelSteering(1, steer)
 
+        // Off the road the wheels pull with the weight that is on them. One in the air has none, see Trail.js for the diff lock
+        let weight = 0
+        if(ground.isOffroad)
+            for(let i = 0; i < 4; i++)
+            {
+                const load = this.loads[i] += ((items[i].inContact ? this.controller.wheelSuspensionForce(i) ?? 0 : 0) - this.loads[i]) * 0.3
+                weight += items[i].inContact ? load : 0
+            }
+
         for(let i = 0; i < 4; i++)
         {
             // The front brake lets go while the rear wheel is up
             this.controller.setWheelBrake(i, i < 2 && this.game.player.braking && !items[2].inContact && !items[3].inContact ? brake * 0.1 : brake)
-            this.controller.setWheelEngineForce(i, engineForce)
-            this.controller.setWheelSuspensionRestLength(i, this.suspensionsHeights[this.game.player.suspensions[i]])
-            this.controller.setWheelSuspensionStiffness(i, this.suspensionsStiffness[this.game.player.suspensions[i]])
+            this.controller.setWheelEngineForce(i, weight > 0.01 ? items[i].inContact ? engineForce * Math.min(3, this.loads[i] / weight * 4) : 0 : engineForce)
+            this.controller.setWheelSuspensionRestLength(i, this.suspensionsHeights[this.game.player.suspensions[i]] + (this.rise ?? 0))
+            this.controller.setWheelSuspensionStiffness(i, this.suspensionsStiffness[this.game.player.suspensions[i]] * (this.spring ?? 1))
 
             // Ice slip
             const groundObject = this.controller.wheelGroundObject(i)
@@ -591,7 +614,7 @@ export class PhysicsVehicle
         const isDriven = this.upward.y > 0.3 && (items[2].inContact || items[3].inContact)
         const throttle = isDriven ? Math.abs(player.accelerating) : 0
         const wanted = ground.loose * throttle * clamp(1.05 - this.xzSpeed / 12 + Math.max(0, this.forward.y) * 1.2 + player.boosting * 0.5, 0, 1)
-        this.spin += (wanted - this.spin) * Math.min(1, delta * 7)
+        this.spin += ((ground.isOffroad ? ground.slip * throttle : wanted) - this.spin) * Math.min(1, delta * 7)
         this.rearGrip = 1 - ground.loose * (0.12 + 0.4 * throttle * Math.abs(player.steering) + 0.22 * Math.min(1, player.braking))
 
         let slide = 0
@@ -603,7 +626,7 @@ export class PhysicsVehicle
                 slide = 0                   // Backwards
         }
         this.slide += (slide - this.slide) * Math.min(1, delta * 12)
-        if(!ground.loose || !isDriven || this.xzSpeed < 1.5)
+        if(!ground.loose || !isDriven || this.xzSpeed < 1.5 || this.isTruck)
             return
 
         const { body } = this.chassis.physical

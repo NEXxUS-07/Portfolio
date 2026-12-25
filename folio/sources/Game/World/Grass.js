@@ -2,6 +2,7 @@ import * as THREE from 'three/webgpu'
 import { Game } from '../Game.js'
 import { mul, max, step, output, color, sin, smoothstep, mix, matcapUV, float, mod, texture, transformNormalToView, uniformArray, varying, vertexIndex, rotateUV, cameraPosition, vec4, atan, vec3, vec2, modelWorldMatrix, Fn, attribute, normalWorld } from 'three/tsl'
 import { uniform } from '../utilities/uniform.js'
+import { GRASS } from './Wild.js'
 import { MeshDefaultMaterial } from '../Materials/MeshDefaultMaterial.js'
 
 export class Grass
@@ -114,6 +115,7 @@ export class Grass
     setMaterial()
     {
         this.center = uniform(new THREE.Vector2())
+        this.wild = uniform(0)      // Natural greens on the off-road mountain
         // this.tracksDelta = uniform(new THREE.Vector2())
 
         const vertexLoopIndex = varying(vertexIndex.toFloat().mod(3))
@@ -152,7 +154,7 @@ export class Grass
         const tipnessShadowMix = tipness.oneMinus().mul(terrainDataGrass)
 
         this.material = new MeshDefaultMaterial({
-            colorNode: this.game.terrain.colorNode(terrainData, bladePosition),
+            colorNode: mix(this.game.terrain.colorNode(terrainData, bladePosition), mix(color(GRASS[0]), color(GRASS[1]), smoothstep(0.35, 0.65, texture(this.game.noises.perlin, bladePosition.mul(0.032)).r)).mul(tipness.mul(1.05).add(0.36)), this.wild),
             normalNode: vec3(0, 1, 0),
             hasWater: false,
             hasLightBounce: false,

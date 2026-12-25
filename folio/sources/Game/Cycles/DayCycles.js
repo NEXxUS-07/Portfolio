@@ -1,3 +1,4 @@
+import { mountainLight } from '../World/Wild.js'
 import * as THREE from 'three/webgpu'
 import { Cycles } from './Cycles.js'
 
@@ -31,7 +32,11 @@ export class DayCycles extends Cycles
         // Floodlights of a small world
         const light = this.game.worlds?.current?.settings.light
         if(light)
-            this.mix(light, light.strength)
+            this.mix(light, light.strength * this.game.worlds.mood)
+        // Off-road on the mountain
+        const { trail } = this.game.world ?? {}
+        if(trail?.isWild)
+            this.mix(mountainLight, 0.92)
     }
 
     mix(land, amount)

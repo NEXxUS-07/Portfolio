@@ -50,8 +50,19 @@ export class Culling
         const far = this.game.fog.far.value
         this.time = (this.time ?? 0) + this.game.ticker.delta
 
+        const place = this.game.worlds?.current?.item.name ?? null
         for(const item of this.items)
         {
+            // Of the island, or of a world the rider is not in
+            if(item.zone !== undefined && item.zone !== place && !(item.zone === 'amazon' && this.game.worlds.land?.isShown))
+            {
+                if(!item.isAway)
+                    for(const { mesh } of item.meshes)
+                        mesh.visible = false
+                item.isAway = true
+                continue
+            }
+            item.isAway = false
             const { visible, count } = item
             let isChanged = item.isDirty, isLess = false, isAny = false
             for(let i = 0; i < count; i++)

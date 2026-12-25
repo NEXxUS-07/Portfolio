@@ -455,7 +455,8 @@ export class Lightnings
     {
         this.game.climate?.strike()
         this.sounds.near[Math.floor(Math.random() * this.sounds.near.length)].play(coordinates)
-        const vehicleHit = this.game.explosions.explode(coordinates, 7, strength, true)
+        // Only to look at in the off-road game: nobody can steer away from it
+        const vehicleHit = !this.game.world.trail?.run && this.game.explosions.explode(coordinates, 7, strength, true)
         if(this.game.reveal.step === 2 && vehicleHit)
             this.game.achievements.setProgress('lightning', 1)
         this.show('arc', coordinates)

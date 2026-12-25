@@ -1,11 +1,16 @@
 import * as THREE from 'three/webgpu'
-import { cameraPosition, cameraViewMatrix, color, dot, float, Fn, max, mix, normalMap, normalWorld, positionLocal, positionWorld, reflect, texture, uniform, uv, vec2, vec3, vec4 } from 'three/tsl'
+import { attribute, cameraPosition, cameraViewMatrix, color, dot, float, Fn, max, mix, normalMap, normalWorld, positionLocal, positionWorld, reflect, texture, uniform, uv, vec2, vec3, vec4 } from 'three/tsl'
 import { Game } from './Game.js'
+import { lerp } from './utilities/maths.js'
+import { getCar, getEmpty, getInk, getWheels, loadStudioCar, LOOSE, paint as paintColor, PAINTS, RADIUS } from './World/Cars.js'
+import { CARS } from '../data/offroad.js'
 import { createBike, FORK_ANGLE, FRONT_X, RIDE_Y, WHEEL_RADIUS } from './World/BikeModel.js'
 
 const LAYER = 5                                     // Only this is drawn in here, nothing of the island
 const FLOOR = RIDE_Y - WHEEL_RADIUS                 // Below the centre of the bike
 const REAR = [ - 0.347 * 2.75, - 0.173 * 2.75 ]     // As in scripts/bike.py
+
+const studioCar = name => name && loadStudioCar(name)
 
 /**
  * Room of the garage: the bike with all its details on a round stand, in the light of a studio.
@@ -23,6 +28,11 @@ export class Showroom
         this.group.visible = false
         this.position = this.group.position
         this.extras = []
+        this.wantedCar = [ null ]
+        this.carShadow = uniform(0)
+        this.stay = uniform(1)          // No shadow on the stand while it slides away
+        this.slide = { x: 0, goal: 0 }
+        this.side = new THREE.Vector3()
         this.curtain = this.game.domElement.querySelector('.js-studio-curtain')
         this.game.ticker.events.on('tick', () => { this.update() }, 2)
     }
@@ -37,7 +47,7 @@ export class Showroom
         // Phones ride with a lighter rider
         if(this.game.quality.level === 1)
             files.push([ 'rider', 'bike/rider.glb?cb=2', 'gltf' ])
-        const { model, normal, rider } = await resourcesLoader.load(files)
+        const [ { model, normal, rider } ] = await Promise.all([ resourcesLoader.load(files), this.wantedCar[0] && loadStudioCar(this.wantedCar[0]) ])
 
         this.bike = createBike()
         const lean = this.bike.getObjectByName('lean')
@@ -67,13 +77,16 @@ export class Showroom
             child.renderOrder = child.name.startsWith('decal') ? 5 : 0
         })
         this.rider = this.bike.userData.rider
+        this.setCar(materials)
         this.group.add(this.bike)
         this.setRoom(materials)
         scene.add(this.group)
 
         // Everything is prepared behind the curtain
         await this.cover()
+        this.bike.visible = this.car.visible = true
         await this.game.worlds.warm(this)
+        this.showCar(...this.wantedCar)
         this.group.traverse((child) => { child.layers.set(LAYER) })
         this.group.visible = false
         this.isReady = true
@@ -171,6 +184,67 @@ export class Showroom
         }
     }
 
+    // Cars of the off-road game, smaller so that they fit on the stand
+    setCar({ make, shade })
+    {
+        const look = attribute('look', 'vec4'), ink = getInk().mul(1.15).add(0.008)
+        const material = make(() =>
+        {
+            const open = look.z.mul(0.85).add(0.15)
+            return vec4(shade(ink, normalWorld.normalize(), look.x.mul(0.92).oneMinus(), look.y, open).add(ink.mul(look.w).mul(1.6)), 1)
+        })
+        this.car = new THREE.Group()
+        this.car.position.y = FLOOR
+        const empty = getEmpty()
+        const add = () => { const mesh = new THREE.Mesh(empty, material); mesh.frustumCulled = false; this.car.add(mesh); return mesh }
+        this.carParts = { body: add(), loose: LOOSE.map(add), wheels: [ 0, 1, 2, 3 ].map(add) }
+        this.wheelPlace = uniform(new THREE.Vector2(0.9, 0.67))
+        this.group.add(this.car)
+        this.showCar(...this.wantedCar)
+    }
+
+    // null is the bike
+    showCar(name, paint)
+    {
+        this.wantedCar = [ name, paint ]
+        if(!this.car)
+            return
+        this.car.visible = !!name
+        this.bike.visible = !name
+        this.carShadow.value = name ? 1 : 0
+        const car = name && getCar(name, '-studio')
+        if(!car)
+            return
+        paintColor.value.set(PAINTS[paint])
+        this.carParts.body.geometry = car.body
+        this.carParts.loose.forEach((mesh, i) => { mesh.geometry = car[LOOSE[i]] })
+        const { size } = CARS[name], places = getWheels(name)
+        this.car.scale.setScalar(size)
+        this.carParts.wheels.forEach((mesh, i) =>
+        {
+            mesh.geometry = i % 2 ? car.mirrored : car.wheel
+            mesh.position.set(places[i][0], RADIUS, places[i][1])
+        })
+        this.wheelPlace.value.set(...places[0]).multiplyScalar(size)
+    }
+
+    // The next one comes from the side, the other one leaves on the opposite side
+    async change(direction, name, paint)
+    {
+        this.wantedCar = [ name, paint ]
+        if(!this.isOn)
+            return
+        const turn = this.turning = {}
+        const ready = name ? loadStudioCar(name).catch(() => {}) : null
+        this.slide.goal = - direction * 9
+        await Promise.all([ ready, new Promise(resolve => setTimeout(resolve, 170)) ])
+        if(turn !== this.turning)
+            return
+        this.showCar(...this.wantedCar)
+        this.slide.x = direction * 9
+        this.slide.goal = 0
+    }
+
     setRoom({ make, shade })
     {
         const { ring } = this
@@ -219,7 +293,11 @@ export class Showroom
             const p = positionLocal.xz
             // Soft shadows of the bike and its wheels
             const blob = (x, z, w, d) => p.sub(vec2(x, z)).div(vec2(w, d)).length().oneMinus().max(0).pow(1.4)
-            const dark = max(blob(0, 0, 1.75, 0.75).mul(0.62), blob(FRONT_X, 0, 0.5, 0.22), blob(REAR[0], 0, 0.5, 0.24))
+            const bike = max(blob(0, 0, 1.75, 0.75).mul(0.62), blob(FRONT_X, 0, 0.5, 0.22), blob(REAR[0], 0, 0.5, 0.24))
+            const wheel = p.abs().sub(this.wheelPlace).div(vec2(0.55, 0.36)).length().oneMinus().max(0).pow(1.2)
+            const under = p.abs().div(vec2(1.75, 1.05))
+            const car = max(max(under.x, under.y).smoothstep(1, 0.45).mul(0.8), wheel)
+            const dark = mix(bike, car, this.carShadow).mul(this.stay)
             const radius = p.length()
             const line = radius.sub(1.55).abs().smoothstep(0.03, 0.018)
             const lit = p.sub(vec2(0.3, 0.4)).length().smoothstep(2.6, 0)
@@ -255,7 +333,7 @@ export class Showroom
             if(!this.isReady)
                 await (this.loading ??= this.load())
             else
-                await this.cover()
+                await Promise.all([ this.cover(), studioCar(this.wantedCar[0]) ])
         }
         catch(error)
         {
@@ -263,14 +341,18 @@ export class Showroom
             this.loading = null
             console.warn('Showroom:', error)
         }
-        if(this.isReady && this.isWanted && studio.mode === 'garage' && !this.isOn)
+        if(this.isReady && this.isWanted && studio.isRoom && !this.isOn)
         {
             this.position.copy(vehicle.position)
             this.turn.value = Math.atan2(- vehicle.forward.z, vehicle.forward.x)
             this.group.rotation.y = this.turn.value
             this.group.visible = true
+            this.showCar(...studio.mode === 'offroad' ? this.wantedCar : [ null ])
             this.game.view.camera.layers.set(LAYER)
             this.isOn = true
+            this.last = undefined
+            this.wait = 0
+            Object.assign(this.slide, { x: 0, goal: 0 })
             this.game.garage.showFire()
             this.game.quality.isShowroom = true
             this.game.viewport.refresh()
@@ -300,6 +382,32 @@ export class Showroom
         const time = this.game.ticker.elapsed
         const steering = Math.sin(time * 0.4) * 0.22
         this.steering.rotation.y = steering
+        for(const i of [ 0, 1 ])
+            this.carParts.wheels[i].rotation.y = steering
+
+        // Follows the finger, then its goal
+        const { slide, side } = this, { delta } = this.game.ticker, { studio } = this.game
+        slide.x += ((slide.goal ?? 0) + (studio.drag ?? 0) - slide.x) * (1 - Math.exp(- delta * (slide.goal ? 13 : 10)))
+        this.stay.value = Math.max(0, 1 - Math.abs(slide.x) / 1.6)
+        side.set(Math.cos(studio.eased.theta - this.turn.value), 0, - Math.sin(studio.eased.theta - this.turn.value)).multiplyScalar(slide.x)
+        for(const item of [ this.car, this.bike ])
+        {
+            item.position.x = side.x
+            item.position.z = side.z
+        }
+
+        // As sharp as the device draws it without waiting
+        const now = performance.now(), time_ = now - (this.last ?? now)
+        this.last = now
+        this.wait = time_ > 200 ? 0 : (this.wait ?? 0) + 1
+        this.mean = lerp(this.mean ?? 16, time_ > 200 ? 16 : time_, 0.06)
+        if(this.wait > 50 && this.mean > 27 && this.game.quality.showroomScale > 0.45)
+        {
+            this.game.quality.showroomScale *= 0.8
+            this.game.viewport.refresh()
+            this.wait = 0
+            this.mean = 16
+        }
         this.rider.update(this.game.ticker.delta, { steering, lean: 0, speed: 0, accelerating: 0, boosting: false, braking: false, inAir: false, verticalSpeed: 0 })
     }
 }

@@ -59,12 +59,12 @@ export class Options
                 tooltip.textContent = `This device reaches about ${Math.round(1 / frame)} here`
             else if(wanted > hertz * 1.05)
                 tooltip.textContent = `Your screen shows ${hertz} at most`
-            else if(target === 60)
-                tooltip.textContent = 'Cooler, and easy on the battery'
+            else if(target === 70)
+                tooltip.textContent = 'A bit faster: 70 images per second'
             else if(target)
-                tooltip.textContent = 'Smoothest. Needs a strong device'
+                tooltip.textContent = 'Smoothest: 90. Needs a strong device'
             else
-                tooltip.textContent = real < wanted - 2 ? 'Follows your device: as even as it can' : 'Follows your device'
+                tooltip.textContent = real < wanted - 2 ? 'As even as your device can' : 'A steady 60, easy on the battery'
         }
         const move = (step) =>
         {

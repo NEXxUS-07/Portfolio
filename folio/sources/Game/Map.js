@@ -5,12 +5,13 @@ import { Inputs } from './Inputs/Inputs.js'
 // Drawn on the pins and in the list of the games
 const ICONS = {
     flag: '<path d="M6 21V4h12l-3 4 3 4H6"/>', pin: '<circle cx="12" cy="12" r="9"/><path d="M9 8v.1M14 7v.1M12.500 11.500v.1"/>',
-    flame: '<path d="M12 3c1 4 5 5.500 5 10.500a5 5 0 0 1-10 0c0-2 1-3.500 2-4.500 0 2 1 3 2 3 1-3-1-5 1-9z"/>', bolt: '<path fill="currentColor" d="M13 2 5 13.500h6L10 22l9-12h-6z"/>',
+    flame: '<path d="M12 3c1 4 5 5.500 5 10.500a5 5 0 0 1-10 0c0-2 1-3.500 2-4.500 0 2 1 3 2 3 1-3-1-5 1-9z"/>',
     bomb: '<circle cx="10" cy="14" r="7"/><path d="M15 9l2.500-2.500M19 2.500v2M22 5.500h-2"/>', portal: '<circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="4"/>',
     train: '<rect x="5" y="3" width="14" height="14" rx="3"/><path d="M5 10.500h14M8.500 14v.1M15.500 14v.1M8 17l-2.500 4M16 17l2.500 4"/>',
     road: '<path d="M8 21 10.500 3M16 21 13.500 3M12 19v-3M12 12.500v-2.500M12 7V5.500"/>',
     pen: '<path d="M4 20l1-5L16 4l4 4L9 19l-5 1M13.500 6.500l4 4"/>',
     calendar: '<path d="M4 6h16v14H4zM4 10.500h16M8.500 3.500v4M15.500 3.500v4M9 15.500l2 2 4-4"/>',
+    jungle: '<path d="M12 21c0-5 .5-8 2-11M14 10c-4-4-8-3-11 0 3-1 6-1 8 1M14 10c-1-4 1-6 6-7-1 3-2 5-4 6 3-1 5 1 5 5-2-2-4-3-7-4"/>',
     peak: '<path d="M2 20 9.500 6l4 7 2.500-4L22 20zM9.500 6v-4l4 1.500-4 1.500"/>', sea: '<path d="M3 8c3-3 6 3 9 0s6 3 9 0M3 13c3-3 6 3 9 0s6 3 9 0M3 18c3-3 6 3 9 0s6 3 9 0"/>', crown: '<path d="M3 8l4.500 4L12 5l4.500 7L21 8l-2 11H5z"/>'
 }
 const getIcon = (name) => `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${ICONS[name]}</svg>`
@@ -33,7 +34,7 @@ export class Map
         { name: 'Oasis', respawnName: 'oasis', offset: { x: 0, y: 0 } },
         { name: 'NEXX Peak', icon: 'peak', game: 'trail', respawnName: 'peak', isNew: true, offset: { x: 0.13, y: -0.17 } },
         { name: 'Base camp', respawnName: 'peak', offset: { x: 0, y: 0 } },
-        { name: 'Midnight drag', icon: 'bolt', game: 'drag', respawnName: 'airfield', offset: { x: 0.15, y: 0 } },
+        { name: 'Amazon', icon: 'jungle', respawnName: 'amazon', isNew: true, offset: { x: 0.03, y: 0.24 } },
         { name: 'Airfield', respawnName: 'airfield', offset: { x: 0.03, y: 0 } },
         { name: 'Lighthouse', respawnName: 'lighthouse', offset: { x: 0, y: 0 } },
         { name: 'Project worlds', icon: 'portal', respawnName: 'worlds', offset: { x: -0.005, y: 0.02 } },
@@ -194,7 +195,7 @@ export class Map
         
         this.texture.update = () =>
         {
-            const url = this.game.dayCycles.intervalEvents.get('night').inInterval ? 'ui/map/map-night.webp?cb=8' : 'ui/map/map-day.webp?cb=8'
+            const url = this.game.dayCycles.intervalEvents.get('night').inInterval ? 'ui/map/world-night.webp?cb=1' : 'ui/map/world-day.webp?cb=1'
 
             if(url !== this.texture.previousUrl)
             {
@@ -242,8 +243,8 @@ export class Map
         let x = coordinates.x
         let y = typeof coordinates.z !== 'undefined' ? coordinates.z : coordinates.y
 
-        x = (x - this.game.terrain.center.x) / this.game.terrain.size
-        y = (y - this.game.terrain.center.z) / this.game.terrain.size
+        x = (x - this.game.terrain.center.x) / this.game.terrain.whole.size
+        y = (y - this.game.terrain.center.z) / this.game.terrain.whole.size
 
         x += 0.5
         y += 0.5

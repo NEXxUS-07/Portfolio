@@ -5,16 +5,10 @@ import { clamp, lerp } from '../utilities/maths.js'
 
 const ROCKS = 7
 const GAP = 58                  // Metres between two events
-// What can happen where, in metres of the trail, and how often
-const PLACES = {
-    snowball: { from: 1440, to: 1880, count: 2 },
-    gust: { from: 1390, to: 1900, count: 2 },
-    rocks: { from: 330, to: 1420, count: 4 },
-    fire: { from: 150, to: 1300, count: 3 }
-}
 const SIGN = - 1         // Falls away from the wall
-const MUD = [ 215, 1008 ]       // Rain waits before the mud
-const WARNINGS = { snowball: 'Snowball! Move aside', rocks: 'Falling rocks!', fire: 'Burning tree!', rain: 'Cloudburst: the mud gets deeper', gust: 'Storm wind! Hold on' }
+const WARNINGS = { snowball: 'Snowball! Move aside', rocks: 'Falling rocks!', fire: 'Burning tree!', rain: 'Cloudburst: the mud gets deeper', gust: 'Storm wind! Hold on', snake: 'Anaconda! Let it pass', nuts: 'Monkeys throw coconuts!', tree: 'Falling tree!' }
+const HURT = { snowball: 0.17, rocks: 0.1, fire: 0.13, tree: 0.13, snake: 0.15, nuts: 0.06 }
+const SEGMENTS = 17
 
 const createRandom = (seed) => () =>
 {
@@ -25,7 +19,8 @@ const createRandom = (seed) => () =>
 }
 
 /**
- * The mountain is alive: snowballs, falling rocks, burning trees, cloudbursts and wind. Each climb has other events at other
+ * The mountain is alive: snowballs, falling rocks, burning trees, cloudbursts and wind. In the jungle it's snakes, coconuts and
+ * falling trees. Where they can happen is in data/offroad.js. Each climb has other events at other
  * places, but everybody in a race gets the same ones. Close dodges in a row are worth more and more coins.
  * Everything is built once and only moved, so nothing has to be prepared during a ride.
  */
@@ -48,6 +43,18 @@ export class Hazards
         this.ball = this.build([ ball(1, '#f4f7ff'), ...[ 0, 1, 2, 3, 4, 5 ].map(i => ball(0.42, i % 2 ? '#dfe6ff' : '#ffffff', [ Math.sin(i * 2.4) * 0.66, Math.cos(i * 1.7) * 0.66, Math.sin(i * 1.1 + 1) * 0.6 ])) ])
         this.rocks = Array.from({ length: ROCKS }, (_, i) => ({ mesh: this.build([ part(new THREE.DodecahedronGeometry(1, 0), [ '#a892d6', '#8f79c4', '#b7a4e0' ][i % 3], [ 0, 0, 0 ], [ i, i * 2, 0 ], [ 1.1, 0.85, 1 ]) ]), velocity: new THREE.Vector3(), radius: 0.6 + i % 3 * 0.18, isOn: false }))
         this.tree = this.build([ tube(0.2, 0.36, 6, 7, '#4a2a22', [ 0, 3, 0 ]), ...[ 1.6, 2.7, 3.7, 4.7 ].flatMap((y, i) => [ tube(0.04, 0.1, 1.5, 5, '#3a2020', [ Math.cos(i * 2) * 0.55, y, Math.sin(i * 2) * 0.55 ], [ Math.sin(i * 2) * 1.1, 0, - Math.cos(i * 2) * 1.1 ]) ]), ...[ 1, 2.2, 3.4, 4.6 ].map(y => tube(0.24, 0.3, 0.24, 7, '#ff7a2c', [ 0, y, 0 ])) ])
+        this.nuts = Array.from({ length: ROCKS }, (_, i) => ({ mesh: this.build([ ball(0.9, '#6b4028'), part(new THREE.IcosahedronGeometry(0.4, 0), '#8f5c3c', [ 0, 0.62, 0 ]) ]), velocity: new THREE.Vector3(), radius: 0.36, isOn: false }))
+        this.trunk = this.build([ tube(0.3, 0.44, 6.4, 8, '#7a5638', [ 0, 3.2, 0 ]), ...[ 1.4, 2.8, 4.4 ].map((y, i) => tube(0.05, 0.12, 1.3, 5, '#6b4a30', [ Math.cos(i * 2) * 0.6, y, Math.sin(i * 2) * 0.6 ], [ Math.sin(i * 2) * 1.1, 0, - Math.cos(i * 2) * 1.1 ])), ...[ [ 0, 6.6, 0, 0.9 ], [ 0.6, 6, 0.5, 0.6 ], [ - 0.5, 6.1, - 0.5, 0.65 ] ].map(([ x, y, z, size ], i) => part(new THREE.DodecahedronGeometry(size, 0), i % 2 ? '#4f8f3a' : '#6fae3e', [ x, y, z ], [ i, i * 2, 0 ])), ...[ 0.9, 2.2, 3.6 ].map((y, i) => part(new THREE.DodecahedronGeometry(0.24, 0), '#7fb544', [ i % 2 ? 0.3 : - 0.3, y, 0.2 ])) ])
+        // Body in pieces, thick in the middle, with the pattern of an anaconda
+        this.snake = Array.from({ length: SEGMENTS }, (_, i) =>
+        {
+            const thick = i === 0 ? 0.36 : 0.44 * Math.sin(Math.PI * Math.min(0.94, 0.2 + i / SEGMENTS * 0.8)) + 0.04
+            return this.build(i === 0 ? [
+                part(new THREE.IcosahedronGeometry(0.4, 1), '#5f7f2c', [ 0, 0, 0 ], [ 0, 0, 0 ], [ 1.35, 0.72, 0.95 ]), part(new THREE.IcosahedronGeometry(0.3, 1), '#e0c25a', [ 0.1, - 0.12, 0 ], [ 0, 0, 0 ], [ 1.4, 0.5, 0.9 ]),
+                ...[ - 1, 1 ].flatMap(side => [ ball(0.09, '#ffd84a', [ 0.22, 0.2, side * 0.22 ]), ball(0.045, '#1d1721', [ 0.29, 0.22, side * 0.25 ]) ]), part(new THREE.BoxGeometry(0.42, 0.02, 0.05), '#e23b2c', [ 0.66, - 0.05, 0 ])
+            ] : [ part(new THREE.IcosahedronGeometry(thick, 1), i % 2 ? '#6b8a30' : '#5a7628', [ 0, 0, 0 ], [ 0, 0, 0 ], [ 1.25, 0.9, 1 ]), part(new THREE.IcosahedronGeometry(thick * 0.55, 0), i % 2 ? '#2e3a1a' : '#e0c25a', [ 0, thick * 0.5, 0 ], [ 0, 0, 0 ], [ 1.1, 0.8, 1.1 ]) ])
+        })
+        this.meshes = [ this.ball, this.tree, this.trunk, ...this.rocks.map(rock => rock.mesh), ...this.nuts.map(nut => nut.mesh), ...this.snake ]
         this.reset()
     }
 
@@ -80,12 +87,14 @@ export class Hazards
         this.clear()
         const random = this.random = createRandom(seed)
         this.combo = this.bonus = this.dodges = 0
-        const events = MUD.filter(() => random() < 0.7).map(at => ({ kind: 'rain', at }))
+        const { hazards, rain } = this.trail.map
+        const muds = rain ?? this.trail.data.parts.filter(([ name ]) => name === 'Mud' || name === 'Swamp').map(([ , from ]) => from - 40)
+        const events = muds.filter(() => random() < 0.6).map(at => ({ kind: 'rain', at }))
         if(!events.length)
-            events.push({ kind: 'rain', at: MUD[Math.floor(random() * 2)] })
-        for(const kind in PLACES)
+            events.push({ kind: 'rain', at: muds[Math.floor(random() * muds.length)] })
+        for(const kind in hazards)
         {
-            const { from, to, count } = PLACES[kind]
+            const { from, to, count } = hazards[kind]
             for(let i = 0, tries = 0; i < count && tries < 40; tries++)
             {
                 const at = from + random() * (to - from)
@@ -102,9 +111,10 @@ export class Hazards
     clear()
     {
         this.active = null
-        this.ball.visible = this.tree.visible = false
-        for(const rock of this.rocks)
-            rock.isOn = rock.mesh.visible = false
+        for(const mesh of this.meshes)
+            mesh.visible = false
+        for(const rock of [ ...this.rocks, ...this.nuts ])
+            rock.isOn = false
     }
 
     // From here on. Used after a jump to another place
@@ -119,24 +129,29 @@ export class Hazards
     {
         const { trail, random } = this
         const { at, kind } = event
-        this.active = { kind, at, time: 0, closest: Infinity, isHit: false, inside: trail.isLeftOutside(Math.floor((at + 30) / 3)) ? 1 : - 1 }
+        this.active = { kind, at, time: 0, closest: Infinity, isHit: false, inside: trail.map.isRound ? trail.isLeftOutside(Math.floor((at + 30) / 3)) ? 1 : - 1 : random() < 0.5 ? 1 : - 1 }
         const { active } = this
         trail.warn(WARNINGS[kind], kind)
         this.game.haptics?.play('tap')
         if(kind === 'snowball')
-            Object.assign(active, { metres: at + 50, lane: (random() < 0.5 ? - 1 : 1) * lerp(1.1, 1.6, random()), side: 0, radius: 1.3, speed: 6 })
-        else if(kind === 'rocks')
+            Object.assign(active, { metres: at + 50, lane: (random() < 0.5 ? - 1 : 1) * lerp(1.1, 1.6, random()), side: 0, radius: 1.3, speed: 4 })
+        else if(kind === 'rocks' || kind === 'nuts')
         {
             const { audio } = this.game
-            audio.groups.get('slide')?.play?.(this.toPoint(at + 34, active.inside * 6))
-            this.rocks.forEach((rock, i) => { Object.assign(rock, { isOn: false, isDone: false, closest: Infinity, delay: 0.35 + i * 0.42 + random() * 0.2, metres: at + 24 + i * 4 + random() * 3, speed: lerp(3.6, 6, random()) }) })
+            if(kind === 'rocks')
+                audio.groups.get('slide')?.play?.(this.toPoint(at + 34, active.inside * 6))
+            active.list = this[kind]
+            active.list.forEach((rock, i) => { Object.assign(rock, { isOn: false, isDone: false, closest: Infinity, delay: 0.15 + random() * 0.5, metres: at + 18 + i * 5 + random() * 3, speed: lerp(3.6, 6, random()) }) })
         }
-        else if(kind === 'fire')
+        else if(kind === 'snake')
+            Object.assign(active, { metres: at + 26, way: active.inside, head: - 6.4 })
+        else if(kind === 'fire' || kind === 'tree')
         {
             const place = trail.getPlace(at + 38, active.inside * 4.3)
             Object.assign(active, { place, metres: at + 38, fall: 0, isFalling: false, spots: [ [ 24, 5.2 ], [ 30, - 5 ], [ 45, 5.4 ], [ 50, - 5.2 ] ].map(([ ahead, side ]) => trail.getPlace(at + ahead, side)) })
-            this.tree.position.set(place.x, this.game.terrain.getHeight(place.x, place.z) - 0.1, place.z)
-            this.tree.visible = true
+            active.tree = kind === 'fire' ? this.tree : this.trunk
+            active.tree.position.set(place.x, this.game.terrain.getHeight(place.x, place.z) - 0.1, place.z)
+            active.tree.visible = true
         }
     }
 
@@ -158,14 +173,15 @@ export class Hazards
         const { player, physicalVehicle, haptics, view, audio, world } = this.game
         const { body } = physicalVehicle.chassis.physical
         const away = Math.hypot(player.position.x - x, player.position.z - z) || 1
-        const velocity = body.linvel(), push = force * 0.55 / away
-        body.setLinvel({ x: velocity.x * 0.25 + (player.position.x - x) * push, y: 2.4, z: velocity.z * 0.25 + (player.position.z - z) * push }, true)
+        const velocity = body.linvel(), push = force * (physicalVehicle.isTruck ? 0.32 : 0.5) / away
+        body.setLinvel({ x: velocity.x * 0.25 + (player.position.x - x) * push, y: physicalVehicle.isTruck ? 1.3 : 2.4, z: velocity.z * 0.25 + (player.position.z - z) * push }, true)
         body.setAngvel({ x: 0, y: (Math.random() < 0.5 ? - 1 : 1) * 1.1, z: 0 }, true)
         haptics?.play('crash', 0.8)
         view.chase.land(1)
         audio.groups.get('hitDefault')?.playRandomNext?.(120, player.position)
         world.effects.burst(kind, player.position, 14, 6, 5, 1.2)
         this.trail.warn('Ouch!', 'hit')
+        this.trail.hurt(HURT[active.kind] ?? 0.1)
     }
 
     // Passed without a touch. In a row it counts more
@@ -215,7 +231,7 @@ export class Hazards
             return
         }
         active.time += delta
-        if(this[`run${active.kind[0].toUpperCase()}${active.kind.slice(1)}`](active, delta, game.player.position) || active.time > 24)
+        if(this[`run${active.kind[0].toUpperCase()}${active.kind.slice(1)}`](active, delta, game.player.position) || active.time > 60)
             this.clear()
     }
 
@@ -234,8 +250,8 @@ Object.assign(Hazards.prototype, {
     {
         const { trail, game } = this
         const mesh = this.ball
-        active.speed = Math.min(10.5, active.speed + delta * 1.6)
-        active.radius = Math.min(1.95, active.radius + delta * 0.16)
+        active.speed = Math.min(6.6, active.speed + delta * 0.9)
+        active.radius = Math.min(1.95, active.radius + delta * 0.11)
         const before = active.metres
         active.metres -= active.speed * delta
         const ahead = active.metres - trail.metres
@@ -285,7 +301,7 @@ Object.assign(Hazards.prototype, {
     {
         const { trail, game } = this
         let isAny = false
-        for(const rock of this.rocks)
+        for(const rock of active.list)
         {
             if(rock.isDone)
                 continue
@@ -293,9 +309,10 @@ Object.assign(Hazards.prototype, {
             const { mesh, velocity, radius } = rock
             if(!rock.isOn)
             {
-                if((rock.delay -= delta) > 0)
+                // Not before the rider is close
+                if(trail.metres < rock.metres - 10 || (rock.delay -= delta) > 0)
                     continue
-                const { x, y, z, angle } = trail.getPlace(rock.metres, active.inside * 6.4)
+                const { x, y, z, angle } = trail.getPlace(rock.metres, active.inside * (active.kind === 'nuts' ? 5.2 : 6.4))
                 rock.isOn = mesh.visible = true
                 rock.age = 0
                 mesh.scale.setScalar(radius)
@@ -312,25 +329,25 @@ Object.assign(Hazards.prototype, {
             {
                 mesh.position.y = ground
                 if(velocity.y < - 3)
-                    game.world.effects.burst('dust', { x: mesh.position.x, y: ground - 0.6, z: mesh.position.z }, 5, 3, 2.4)
+                    game.world.effects.burst('earth', { x: mesh.position.x, y: ground - 0.6, z: mesh.position.z }, 5, 3, 2.4)
                 velocity.y = Math.max(2.4, - velocity.y * 0.42)
             }
             const away = this.getAway(position, mesh.position.x, mesh.position.y, mesh.position.z) - radius
             rock.closest = Math.min(rock.closest, away)
             active.closest = Math.min(active.closest, away)
             if(away < 0.6)
-                this.hit(mesh.position.x, mesh.position.z, 5, 'dust')
-            if(rock.age > 3.6)
+                this.hit(mesh.position.x, mesh.position.z, 5, 'earth')
+            if(rock.age > 3)
             {
                 rock.isDone = true
                 rock.isOn = mesh.visible = false
             }
         }
-        if(trail.metres > active.at + 58 || !isAny && active.time > 4)
+        if(trail.metres > active.at + 62 || !isAny && active.time > 4)
         {
             if(!active.isHit && trail.metres > active.at + 24 && active.closest < 9)
                 this.dodge(active.closest, 2.2)
-            return !isAny || trail.metres > active.at + 58
+            return !isAny || trail.metres > active.at + 62
         }
         return false
     },
@@ -338,11 +355,12 @@ Object.assign(Hazards.prototype, {
     // The forest burns, and one tree falls over the trail. The way around it is on the side of the valley, or over it
     runFire(active, delta, position)
     {
-        const { trail, game, tree } = this
+        const { trail, game } = this
+        const { tree } = active, isBurning = active.kind === 'fire'
         const { effects } = game.world
         const { place, metres, inside } = active
         const ahead = metres - trail.metres
-        if(ahead < 23)
+        if(ahead < 12)
             active.isFalling = true
         if(active.isFalling && active.fall < 1)
         {
@@ -350,8 +368,8 @@ Object.assign(Hazards.prototype, {
             active.fall = Math.min(1, active.fall + active.speed * delta)
             if(active.fall === 1)
             {
-                effects.burst('spark', this.toPoint(metres, inside * 1.5), 16, 7, 7)
-                effects.burst('dust', this.toPoint(metres, inside * 1.5), 8, 5, 2)
+                isBurning && effects.burst('spark', this.toPoint(metres, inside * 1.5), 16, 7, 7)
+                effects.burst('earth', this.toPoint(metres, inside * 1.5), 8, 5, 2)
                 game.haptics?.play('land', 0.8)
                 ahead < 30 && game.view.chase.land(0.3)
             }
@@ -362,7 +380,7 @@ Object.assign(Hazards.prototype, {
         const up = this.up ??= new THREE.Vector3()
         up.set(0, 1, 0).applyQuaternion(tree.quaternion)
         active.tick = (active.tick ?? 0) + delta
-        while(active.tick > 0.022)
+        while(isBurning && active.tick > 0.022)
         {
             active.tick -= 0.022
             const h = Math.random() * 5.6
@@ -382,9 +400,9 @@ Object.assign(Hazards.prototype, {
             active.closest = Math.min(active.closest, away)
             if(away < 0.95 && y - up.y * h < 1.25)
             {
-                this.hit(tree.position.x + up.x * h, tree.position.z + up.z * h, 4, 'spark')
+                this.hit(tree.position.x + up.x * h, tree.position.z + up.z * h, 4, isBurning ? 'spark' : 'earth')
                 active.isBurnt = true
-                effects.burst('smoke', this.toPoint(metres, 0), 12, 4, 4, 2)
+                effects.burst(isBurning ? 'smoke' : 'earth', this.toPoint(metres, 0), 12, 4, 4, 2)
                 tree.visible = false
                 return true
             }
@@ -395,6 +413,61 @@ Object.assign(Hazards.prototype, {
             this.dodge(active.closest, 1.8)
         }
         return ahead < - 24
+    },
+
+    runTree(...parameters)
+    {
+        return this.runFire(...parameters)
+    },
+
+    runNuts(...parameters)
+    {
+        return this.runRocks(...parameters)
+    },
+
+    // Comes out of the leaves when somebody is close, and crosses the trail without any hurry
+    runSnake(active, delta, position)
+    {
+        const { trail, game, snake } = this
+        const ahead = active.metres - trail.metres
+        if(ahead < 17)
+            active.head += delta * 1.25
+        const { angle } = trail.getPlace(active.metres)
+        let least = Infinity, atX = 0, atZ = 0
+        snake.forEach((mesh, i) =>
+        {
+            const side = active.head - i * 0.62
+            const wave = Math.sin(side * 1.05 + 1) * 0.75
+            const place = trail.getPlace(active.metres + wave, side * active.way)
+            const isLow = side < - 6.6 || side > 7.6
+            const y = game.terrain.getHeight(place.x, place.z) + (isLow ? - 0.7 : 0.22)
+            mesh.visible = side > - 7.4 && side < 8.4
+            mesh.position.set(place.x, mesh.visible && mesh.userData.isUp ? lerp(mesh.position.y, y, Math.min(1, delta * 6)) : y, place.z)
+            mesh.userData.isUp = mesh.visible
+            // Along the wave
+            mesh.rotation.y = angle - active.way * (Math.PI / 2 - Math.cos(side * 1.05 + 1) * 0.66)
+            if(!mesh.visible)
+                return
+            const away = this.getAway(position, place.x, y, place.z)
+            if(away < least)
+            {
+                least = away
+                atX = place.x
+                atZ = place.z
+            }
+        })
+        active.closest = Math.min(active.closest, least)
+        if(least < 1.35)
+        {
+            this.hit(atX, atZ, 6, 'earth')
+            active.isHit = true
+        }
+        if(ahead < - 5 && !active.isDone)
+        {
+            active.isDone = true
+            active.isHit || this.dodge(active.closest, 2.6)
+        }
+        return ahead < - 16 || active.head > 20 && ahead > - 5 && active.isDone
     },
 
     // The mud gets deeper while it pours
@@ -408,7 +481,7 @@ Object.assign(Hazards.prototype, {
             const place = trail.getPlace(trail.metres + 22, - active.inside * 13)
             game.world.lightnings?.create?.(new THREE.Vector3(place.x, game.terrain.getHeight(place.x, place.z), place.z))
         }
-        return trail.metres > active.at + 95
+        return trail.metres > active.at + 95 || active.time > 55
     },
 
     // Pushes towards the valley, in waves

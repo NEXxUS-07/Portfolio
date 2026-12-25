@@ -209,7 +209,8 @@ export class Chase
         }
 
         // Look a little ahead of the rider
-        const radius = lerp(lerp(12, 7, zoom), lerp(22, 14, zoom) + Math.sin(this.time * 0.8) * 0.5, this.drone)
+        const wide = vehicle?.isTruck ? 1.14 : 1
+        const radius = lerp(lerp(12, 7, zoom) * wide, lerp(22, 14, zoom) + Math.sin(this.time * 0.8) * 0.5, this.drone)
         const ahead = lerp(2.5, 4, this.drone) * p
         const phi = lerp(this.phi, Math.PI * 0.21, this.drone)
         this.target.copy(focus)

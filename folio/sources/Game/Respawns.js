@@ -44,7 +44,7 @@ export class Respawns
         let place = { x: player.position.x, z: player.position.z, rotation: Math.atan2(- forward.z, forward.x) }
         // In a world of its own: in front of its door
         if(worlds?.current)
-            place = worlds.back ?? this.items.get('landing').position
+            place = worlds.isAway ? worlds.back ?? this.items.get('landing').position : { x: 318, z: - 40, rotation: 0.3 }
         const ground = terrain.getHeight(place.x, place.z)
         const isHigh = !worlds?.current && player.position.y - ground > 2
         // High up, or in the water: the closest starting point
@@ -96,6 +96,8 @@ export class Respawns
         // Desert
         for(const [ name, x, z, rotation ] of respawns)
             this.items.set(name, { name, position: new THREE.Vector3(x, 5.5, z), rotation })
+        // Where the road goes into the jungle
+        this.items.set('amazon', { name: 'amazon', position: new THREE.Vector3(322, 4, - 42), rotation: 0.45 })
     }
 
     getByName(name)

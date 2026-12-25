@@ -14,7 +14,7 @@ const post = async (op, body, options = {}) =>
 /**
  * Riders of one room. They talk directly to each other: the server only introduces them, and passes the positions on
  * for those whose network doesn't allow it.
- * "on" gets: change(), state(id, view), message(id, object), gone(id)
+ * "on" gets: change(), state(id, view), message(id, object), gone(id), voice(id, track, receiver)
  */
 export class Link
 {
@@ -170,6 +170,7 @@ export class Link
         peer.isOpen = false
         peer.since = performance.now()
         const connection = peer.connection = new RTCPeerConnection({ iceServers: SERVERS })
+        connection.ontrack = ({ track, receiver }) => { this.on.voice?.(peer.id, track, receiver) }
         // Positions may get lost, words may not
         peer.fast = connection.createDataChannel('fast', { negotiated: true, id: 1, ordered: false, maxRetransmits: 0 })
         peer.safe = connection.createDataChannel('safe', { negotiated: true, id: 2 })
@@ -206,6 +207,28 @@ export class Link
         return connection
     }
 
+    // A line for the voice is there from the start, silent until the microphone is on: nothing has to be agreed on again
+    setVoice(peer, transceiver)
+    {
+        if(!transceiver)
+            return
+        peer.voice = transceiver
+        const codecs = RTCRtpReceiver.getCapabilities?.('audio')?.codecs.filter(({ mimeType }) => /opus/i.test(mimeType))
+        if(codecs?.length)
+            transceiver.setCodecPreferences?.(codecs)
+        transceiver.direction = 'sendrecv'
+        if(this.track)
+            transceiver.sender.replaceTrack(this.track).catch(() => {})
+    }
+
+    setTrack(track)
+    {
+        this.track = track
+        for(const { voice, connection } of this.peers.values())
+            if(voice && connection?.signalingState !== 'closed')
+                voice.sender.replaceTrack(track).catch(() => {})
+    }
+
     // The addresses are part of the message: one letter each way is enough
     async describe(connection)
     {
@@ -224,6 +247,7 @@ export class Link
     {
         peer.tries++
         const connection = this.open(peer)
+        this.setVoice(peer, connection.addTransceiver('audio', { direction: 'sendrecv' }))
         const data = await this.describe(connection)
         if(peer.connection !== connection || !this.me)
             return
@@ -241,6 +265,7 @@ export class Link
         {
             const connection = this.open(peer)
             await connection.setRemoteDescription({ type, sdp })
+            this.setVoice(peer, connection.getTransceivers().find(({ receiver }) => receiver.track.kind === 'audio'))
             const data = await this.describe(connection)
             if(peer.connection !== connection || !this.me)
                 return

@@ -1,10 +1,11 @@
 import { Game } from './Game.js'
 
-const TEXTURE = 'ui/map/map-day.webp?cb=8'
+const TEXTURE = 'ui/map/world-day.webp?cb=1'
 const THEMES = {
     home: { title: 'Home', accent: '#ffb98f' },
     desert: { title: 'Fire canyon', accent: '#ff7a3c' },
-    peak: { title: 'NEXX Peak', accent: '#b9d8ff' }
+    peak: { title: 'NEXX Peak', accent: '#b9d8ff' },
+    amazon: { title: 'Amazon', accent: '#8fe35a' }
 }
 
 /**
@@ -33,10 +34,10 @@ export class MiniMap
         this.image.decoding = 'async'
         this.image.addEventListener('load', () =>
         {
-            // A small copy: the full map is 1920 pixels wide, the disc about 150
+            // A small copy: the full map is 1920 pixels wide, the disc about 150 for a tenth of it
             const small = document.createElement('canvas')
-            small.width = small.height = 960
-            small.getContext('2d').drawImage(this.image, 0, 0, 960, 960)
+            small.width = small.height = 1400
+            small.getContext('2d').drawImage(this.image, 0, 0, 1400, 1400)
             this.picture = small
         })
         this.game.viewport.events.on('change', () => { this.size = 0 })
@@ -77,7 +78,7 @@ export class MiniMap
     setPlace(player)
     {
         const biome = this.game.terrain.getBiome(player.x, player.z)
-        const name = biome.peak > 0.5 ? 'peak' : biome.desert > 0.5 ? 'desert' : 'home'
+        const name = this.game.terrain.getRadius(player.x, player.z) > 246 ? 'amazon' : biome.peak > 0.5 ? 'peak' : biome.desert > 0.5 ? 'desert' : 'home'
         if(this.theme !== name)
         {
             this.theme = name
@@ -142,11 +143,11 @@ export class MiniMap
         if(this.picture)
         {
             const { terrain } = this.game
-            const extent = terrain.size * scale
+            const extent = terrain.whole.size * scale
             context.save()
             context.translate(half, half)
             context.rotate(theta)
-            context.drawImage(this.picture, (terrain.center.x - terrain.size / 2 - player.x) * scale, (terrain.center.z - terrain.size / 2 - player.z) * scale, extent, extent)
+            context.drawImage(this.picture, (terrain.center.x - terrain.whole.size / 2 - player.x) * scale, (terrain.center.z - terrain.whole.size / 2 - player.z) * scale, extent, extent)
             context.restore()
 
             // Softer at night, still easy to read

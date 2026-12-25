@@ -26,13 +26,14 @@ export class Quality
         { name: 'High', ratio: 2, pixels: 3.5e6, shadows: 1024, focus: false }
     ]
 
-    // Images per second to pick from. 0 is up to 90: the most the screen and the device can hold
-    static RATES = [ 0, 60, 90 ]
+    // Images per second to pick from. 0 is Auto: an even 60, which nearly every device can hold
+    static RATES = [ 0, 70, 90 ]
     static RATE_NAMES = [ 'Auto', 'Medium', 'High' ]
-    static AUTO = 90
+    static AUTO = 60
 
     constructor()
     {
+        this.showroomScale = 1
         this.game = Game.getInstance()
 
         this.events = new Events()
@@ -80,14 +81,10 @@ export class Quality
         this.light = this.isMobile && isRecent && [ 1, 2 ].includes(saved.light) ? saved.light : 0
         if(this.light)
             this.date = saved.date
-        // Picked by the visitor: held, and sharpness gives way instead. "isCalm" is the 60 of older visits
-        this.target = [ 60, 90 ].includes(saved.target) ? saved.target : saved.isCalm === true && !saved.target ? 60 : 0
-        // Auto on phones holds 60, and goes up once where the phone has a lot of room
-        this.isFast = !this.isMobile || isRecent && saved.isFast === true
-        this.isFastTried = isRecent && saved.isFastTried === true
-        // 90 was picked, but this phone calculates too long for it: an even 60 until the next try
+        // Picked by the visitor: held, and sharpness gives way instead
+        this.target = [ 70, 90 ].includes(saved.target) ? saved.target : 0
+        // More was picked, but this phone calculates too long for it: an even 60 until the next try
         this.isHeavy = this.isMobile && isRecent && saved.isHeavy === true
-        this.room = 0
         this.isLimited = false
         this.canRise = true
         this.rests = [ 45, 240 ]                    // Seconds before trying all the images again
@@ -126,9 +123,9 @@ export class Quality
     {
         const { ratio, pixels } = this.settings
         const max = Math.min(window.devicePixelRatio, ratio, Math.sqrt(pixels / Math.max(1, width * height)))
-        // In the garage only the bike is drawn: as sharp as the screen, within reason
+        // In the garage only one thing is drawn: up to 4K, and the showroom takes some of it back where that is too much
         if(this.isShowroom)
-            return Math.max(max * this.scale, Math.min(window.devicePixelRatio, 2, Math.sqrt(2600000 / Math.max(1, width * height))))
+            return Math.max(max * this.scale, Math.min(Math.max(window.devicePixelRatio, 2), 3, Math.sqrt((this.isMobile ? 3.7e6 : 8.3e6) / Math.max(1, width * height))) * this.showroomScale)
         return Math.max(0.45, max * this.scale)
     }
 
@@ -161,13 +158,13 @@ export class Quality
     {
         if(this.isTest)
             return
-        try { localStorage.setItem(Quality.STORAGE_KEY, JSON.stringify({ [this.isAuto ? 'learned' : 'choice']: this.next?.tier ?? this.tier, scale: this.next?.scale ?? this.scale, divider: this.divider, light: this.light, date: this.date ?? (this.isFastTried || this.isHeavy ? Date.now() : null), target: this.target, isFast: this.isFast, isFastTried: this.isFastTried, isHeavy: this.isHeavy, version: 9 })) } catch(error) {}
+        try { localStorage.setItem(Quality.STORAGE_KEY, JSON.stringify({ [this.isAuto ? 'learned' : 'choice']: this.next?.tier ?? this.tier, scale: this.next?.scale ?? this.scale, divider: this.divider, light: this.light, date: this.date ?? (this.isHeavy ? Date.now() : null), target: this.target, isHeavy: this.isHeavy, version: 9 })) } catch(error) {}
     }
 
     // What is really held of the wish
     get goal()
     {
-        return this.target === 90 && this.isHeavy ? 60 : this.target
+        return this.isHeavy ? 0 : this.target
     }
 
     // Seconds between two images. 0 is as fast as the screen
@@ -186,14 +183,15 @@ export class Quality
     // One of how many images of the screen is drawn
     get step()
     {
-        return this.goal ? this.getDivider(this.goal) : Math.max(this.divider, this.getDivider(this.isFast ? Quality.AUTO : 60))
+        return this.goal ? this.getDivider(this.goal) : Math.max(this.divider, this.getDivider(Quality.AUTO))
     }
 
-    // 90 on a screen of 120: three images out of four. 60 on a screen of 90: two out of three
+    // 90 on a screen of 120: three images out of four. 60 on a screen of 90: two out of three. 70 fits no usual screen but 144
     get isUneven()
     {
         const shown = this.hertz / this.step
-        return this.goal === 60 ? shown > 80 : shown > 100
+        const { goal } = this
+        return goal === 90 ? shown > 100 : goal === 70 ? shown > 78 || shown < 66 && this.hertz > 78 : shown > 80
     }
 
     // A screen can only leave out whole images. The nearest even rhythm, rather a bit faster than much slower
@@ -246,10 +244,6 @@ export class Quality
     {
         this.target = target
         this.isHeavy = false
-        // Worth a new try with everything
-        this.isFastTried = false
-        this.isFast = !this.isMobile
-        this.room = 0
         this.divider = 1
         this.light = 0
         this.date = null
@@ -315,7 +309,7 @@ export class Quality
         this.canRise = false
         // 11 milliseconds for one image, and half of them already gone before anything is drawn. 45, then 70, then 50 feels
         // much worse than 60 all the time. Fewer pixels wouldn't change it
-        if(this.isMobile && this.target === 90 && !this.isHeavy && (this.work > 6 || state.tries >= 2 || this.scale < 0.6))
+        if(this.isMobile && this.target && !this.isHeavy && (this.work > 6 || state.tries >= 2 || this.scale < 0.6))
         {
             this.isHeavy = true
             this.date = Date.now()
@@ -465,39 +459,6 @@ export class Quality
 
         if(this.target && frame > (this.rhythm || this.period || 1 / 60) * 1.12)
             return this.hold(frame, state, change)
-
-        // Auto on a phone
-        if(this.isMobile && !this.target && this.period < SETTLE.fast)
-        {
-            if(this.isFast && this.divider === 1 && frame > (this.rhythm || this.period) * 1.12)
-            {
-                if(++this.room >= 2)
-                {
-                    // Not for this phone: back to an even 60, and it stays
-                    this.isFast = false
-                    this.room = 0
-                    state.wait = 0.6
-                    this.save()
-                    this.events.trigger('change')
-                }
-                return
-            }
-            if(!this.isFast && !this.isFastTried && !this.light && this.divider === 1)
-            {
-                this.room = this.work < 3.8 ? this.room + time : 0
-                if(this.room > 25)
-                {
-                    this.isFast = this.isFastTried = true
-                    this.room = 0
-                    state.wait = 0.6
-                    this.save()
-                    this.events.trigger('change')
-                    return
-                }
-            }
-            else if(this.isFast)
-                this.room = 0
-        }
 
         // Fast screens: 84 images, then 110, then 95 feels worse than an even number. First a bit less sharp, then fewer images.
         const rhythm = this.rhythm || this.period

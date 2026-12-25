@@ -207,6 +207,9 @@ glass()
         &[data-kind="gust"]
             background #3f56c4
 
+        &[data-kind="tip"]
+            background #1d1721d9
+
         &[data-kind="fire"]
             background #ff6a26
 
@@ -280,6 +283,48 @@ glass()
             &.is-down
                 border-color #8fe35a
 
+    // Four wheels from above, the front is on top
+    .frame
+        display block
+        position relative
+        width 30px
+        height 30px
+        margin 0 auto 2px
+
+        &::before
+            content ''
+            position absolute
+            box-sizing border-box
+            inset 2px 9px
+            border 2px solid #ffffff73
+            border-top-width 4px
+            border-radius 4px 4px 2px 2px
+
+        i
+            position absolute
+            top 4px
+            right 1px
+            width 6px
+            height 9px
+            border-radius 2px
+            background #ffffff4d
+            transition background-color 0.12s
+
+            &:nth-child(even)
+                right auto
+                left 1px
+
+            &:nth-child(n + 3)
+                top 17px
+
+            &.is-down
+                background #8fe35a
+
+    .tools button[hidden],
+    &:not(.is-car) .of-car,
+    &.is-car .of-bike
+        display none
+
     .names
         display flex
         align-items center
@@ -296,25 +341,6 @@ glass()
 
         &.is-new
             animation trail-new 0.7s ease-out
-
-    .auto
-        position relative
-        padding 1px 6px 2px
-        border-radius 7px
-        background var(--line)
-        color #ffffff
-        font-size 9px
-        font-weight 800
-        pointer-events auto
-        cursor pointer
-
-        &.is-on
-            background #ff6a26
-
-        &::before
-            content ''
-            position absolute
-            inset -8px -8px -2px
 
     // Mud, rock, gravel, road
     .slider
@@ -375,14 +401,23 @@ glass()
         .gear b
             color #ffb04a
 
-    .fuel
+    .bars
+        display grid
+        gap 3px
         text-align left
+
+        label
+            display flex
+            align-items center
+            gap 5px
+
+        small
+            width 26px
 
         span
             display block
-            width 40px
+            width 44px
             height 5px
-            margin-top 4px
             border-radius 3px
             overflow hidden
             background var(--line)
@@ -395,6 +430,38 @@ glass()
 
             &.is-low
                 background #ff4d3a
+
+            &.is-hit
+                animation trail-hit 0.6s ease-out
+
+        label:last-child i:not(.is-low)
+            background #ffb04a
+
+    b.tows
+        color #ff9a4a
+        font-size 11px
+        letter-spacing 1px
+
+    // Fills while the truck rests at a cache
+    .cache
+        display none
+        position absolute
+        left 50%
+        top 34%
+        width 64px
+        height 64px
+        margin-left -32px
+        align-items center
+        justify-content center
+        border-radius 50%
+        background radial-gradient(#1d1721 0 25px, transparent 26px), conic-gradient(#8fe35a var(--done, 0%), #ffffff40 0)
+
+        svg
+            width 28px
+            height 28px
+
+        &.is-visible
+            display flex
 
     .tools
         display flex
@@ -432,6 +499,12 @@ glass()
 
             &.is-needed
                 animation trail-needed 0.8s ease-in-out infinite
+
+            &[data-hud="winchButton"]
+                background radial-gradient(#1d1721 0 23px, transparent 24px), conic-gradient(#ffb04a var(--charge, 100%), #ffffff33 0)
+
+                &.is-on
+                    background radial-gradient(#ff6a26 0 23px, transparent 24px), conic-gradient(#ffffff var(--charge, 100%), #ffffff33 0)
 
     // Phones: the dials under the map, the rest between the map and the menu
     html.is-mode-touch &
@@ -510,6 +583,11 @@ glass()
                 right calc(20px + env(safe-area-inset-right))
                 bottom calc(20vh + 236px)
 
+@keyframes trail-hit
+    30%
+        background #ff4d3a
+        transform scaleY(2.4)
+
 @keyframes trail-needed
     50%
         background #ff6a26
@@ -547,8 +625,11 @@ html.is-on-trail
 
 html.is-on-trail.is-mode-touch
     .map-trigger,
-    .party-trigger
+    .party-trigger:not(.is-voice)
         visibility hidden
+
+    .party-trigger.is-voice
+        top 70px
 
     .notifications
         top calc(84px + env(safe-area-inset-top)) !important
@@ -564,7 +645,7 @@ html.is-on-trail.is-mode-touch .minimap
     .fps
         left calc(var(--size) + 8px)
 
-// The accelerator takes the place of the nitro, and the nitro that of the tricks
+// The accelerator takes the place of the nitro. A truck has none
 .ride-buttons .pedal
     display none
     --size 116px
@@ -598,17 +679,14 @@ html.is-on-trail.is-mode-touch .minimap
         animation trail-pedal 0.9s ease-in-out infinite
 
 html.is-on-trail
-    .ride-buttons .trick
+    .ride-buttons .trick,
+    .ride-buttons .boost,
+    .world
         display none
 
     &:not(.has-ride-pads) .ride-buttons
         .pedal
             display flex
-
-        .boost
-            --size 74px
-            --x -8px
-            --y -124px
 
 @keyframes trail-pedal
     50%
@@ -811,3 +889,468 @@ html.is-cheering
     .notifications,
     .touch-buttons
         visibility hidden
+
+
+// Trail, stage and vehicle
+.offroad-panel
+    .sheet
+        max-width 690px
+        padding 14px 16px
+        display grid
+        grid-template-columns 1fr 1.25fr
+        gap 14px
+
+        @media (orientation: portrait)
+            grid-template-columns 1fr
+
+    button[aria-pressed]
+        background #ffffff17
+        color #ffffff
+        border-radius 12px
+        box-shadow inset 0 0 0 2px transparent
+        transition background 0.15s, transform 0.12s
+
+        &[aria-pressed="true"]
+            background #ff6a2640
+            box-shadow inset 0 0 0 2px #ff7a2c
+
+        &:active
+            transform scale(0.98)
+
+        &:disabled
+            opacity 0.45
+
+    .maps
+        display grid
+        gap 8px
+
+        @media (orientation: portrait)
+            grid-template-columns 1fr 1fr
+            padding-top 40px
+
+        button
+            position relative
+            overflow hidden
+            min-height 128px
+            padding 0 12px 9px
+            text-align left
+            display flex
+            flex-direction column
+            justify-content flex-end
+
+        img
+            position absolute
+            inset 2px
+            width calc(100% - 4px)
+            height calc(100% - 4px)
+            object-fit cover
+            border-radius 10px
+
+        button::after
+            content ''
+            position absolute
+            inset 2px
+            border-radius 10px
+            background linear-gradient(transparent 30%, #1d1721e0 88%)
+
+        strong,
+        span
+            position relative
+            z-index 1
+
+        strong
+            font-size 18px
+            font-weight 900
+            line-height 1.1
+
+        span
+            font-size 12px
+            font-weight 700
+
+    .choice
+        display flex
+        flex-direction column
+        gap 7px
+        min-width 0
+
+    .stages
+        display grid
+        gap 5px
+
+        @media (orientation: landscape)
+            padding-right 44px
+
+        button
+            display flex
+            align-items center
+            gap 9px
+            height 37px
+            padding 0 11px
+            text-align left
+            font-size 14px
+            font-weight 800
+
+        b
+            width 21px
+            height 21px
+            flex none
+            border-radius 50%
+            background #ff7a2c
+            font-size 12px
+            line-height 21px
+            text-align center
+
+        span
+            flex 1
+            line-height 1.05
+            white-space nowrap
+
+        small
+            display block
+            color #ffceca
+            font-size 11px
+            font-weight 700
+            font-variant-numeric tabular-nums
+
+        em
+            color #ffc83a
+            font-size 13px
+            font-style normal
+
+    .vehicles
+        display grid
+        grid-template-columns 1fr 1fr
+        gap 6px
+
+        button
+            display flex
+            align-items center
+            justify-content center
+            gap 7px
+            height 38px
+            font-size 14px
+            font-weight 800
+
+        svg
+            width 26px
+            height 26px
+
+    .note
+        margin 0 2px
+        font-size 12px
+        font-weight 700
+
+    .go
+        height 44px
+        border-radius 22px
+        background linear-gradient(#ffb02e, #ff6a26)
+        color #ffffff
+        font-size 18px
+        font-weight 900
+
+        &:active
+            transform scale(0.97)
+
+    @media (max-height: 400px)
+        .stages button
+            height 33px
+
+        .go
+            height 40px
+
+.ride-garage
+    position absolute
+    left 50%
+    bottom calc(14px + env(safe-area-inset-bottom))
+    transform translate(-50%, 20px)
+    display flex
+    align-items center
+    gap 14px
+    max-width calc(100vw - 24px)
+    box-sizing border-box
+    padding 10px 12px
+    border-radius 18px
+    background #1d1721d9
+    color #ffffff
+    font-weight 700
+    font-size 13px
+    opacity 0
+    pointer-events none
+    transition opacity 0.25s, transform 0.25s
+
+    .studio[data-mode="offroad"].is-visible &
+        opacity 1
+        pointer-events auto
+        transform translate(-50%, 0)
+
+    button
+        color inherit
+        font inherit
+        cursor pointer
+
+    svg
+        width 16px
+        height 16px
+        display block
+
+    .back
+        display flex
+        align-items center
+        gap 6px
+        height 40px
+        padding 0 14px 0 10px
+        border-radius 20px
+        background #ffffff17
+
+    .ride
+        display flex
+        align-items center
+        gap 4px
+
+        > div
+            min-width 118px
+            display grid
+            justify-items center
+            gap 6px
+
+        strong
+            font-size 15px
+
+        .dots
+            display flex
+            gap 5px
+
+            i
+                width 6px
+                height 6px
+                border-radius 3px
+                background #ffffff40
+                transition width 0.2s, background-color 0.2s
+
+                &.is-on
+                    width 16px
+                    background #ff7a2c
+
+    .step
+        display grid
+        place-items center
+        width 40px
+        height 40px
+        border-radius 50%
+        background #ff7a2c
+
+        &:active
+            transform scale(0.92)
+
+        &[data-step="1"] svg
+            transform scaleX(-1)
+
+    .paints
+        display flex
+        gap 2px
+        transition opacity 0.2s
+
+        &.is-off
+            opacity 0.25
+            pointer-events none
+
+        button
+            width 30px
+            height 40px
+            display grid
+            place-items center
+
+            &::after
+                content ''
+                width 20px
+                height 20px
+                border-radius 50%
+                background var(--paint)
+                box-shadow 0 0 0 2px #ffffff40
+                transition box-shadow 0.15s
+
+            &[aria-pressed="true"]::after
+                box-shadow 0 0 0 2px #1d1721, 0 0 0 4px #ffffff
+
+    // What is special about this one
+    p
+        position absolute
+        left 50%
+        bottom calc(100% + 8px)
+        margin 0
+        padding 6px 14px
+        border-radius 14px
+        background #1d1721b3
+        transform translateX(-50%)
+        text-align center
+        text-wrap balance
+        width max-content
+        max-width 100%
+        box-sizing border-box
+
+    .stats
+        display grid
+        grid-template-columns auto auto
+        gap 5px 12px
+        font-size 11px
+
+        span
+            display grid
+            grid-template-columns 52px 44px
+            align-items center
+
+        i
+            height 5px
+            border-radius 3px
+            overflow hidden
+            background #ffffff26
+
+            &::after
+                content ''
+                display block
+                height 100%
+                border-radius inherit
+                background #ff7a2c
+                transform-origin 0 50%
+                transform scaleX(var(--amount))
+                transition transform 0.3s
+
+    .go
+        height 40px
+        padding 0 24px
+        border-radius 20px
+        background #ff7a2c
+        font-size 15px
+        white-space nowrap
+
+    @media (orientation: portrait)
+        flex-wrap wrap
+        justify-content space-between
+        width calc(100vw - 24px)
+        row-gap 8px
+
+    @media (orientation: landscape) and (max-width: 760px)
+        gap 8px
+
+        .stats, .back span
+            display none
+
+    @media (orientation: landscape) and (min-width: 761px) and (max-width: 940px)
+        gap 10px
+
+        .back span
+            display none
+
+        .paints button
+            width 26px
+
+        .stats
+            gap 5px 8px
+
+            span
+                grid-template-columns 50px 34px
+
+// The display of the ride has this place
+html.is-on-trail .notifications
+    display none !important
+
+// Car or bike, after a trail
+.ride-choice
+    position absolute
+    left 50%
+    bottom calc(22px + env(safe-area-inset-bottom))
+    z-index 6
+    box-sizing border-box
+    width 330px
+    max-width calc(100% - 24px)
+    padding 12px 14px 14px
+    glass()
+    border-radius 18px
+    background #1d1721e6
+    color #ffffff
+    font-family "Nunito", sans-serif
+    text-align center
+    transform translate(-50%, 24px)
+    opacity 0
+    visibility hidden
+    transition transform 0.35s cubic-bezier(0.2, 1.4, 0.4, 1), opacity 0.25s, visibility 0s 0.35s
+
+    &.is-visible
+        transform translate(-50%, 0)
+        opacity 1
+        visibility visible
+        transition-delay 0s
+
+    strong
+        display block
+        font-size 16px
+        font-weight 900
+
+    span
+        display block
+        margin 2px 0 10px
+        color #ffffffb8
+        font-size 12px
+        font-weight 700
+
+    div
+        display flex
+        gap 8px
+
+    button
+        flex 1
+        min-height 44px
+        border-radius 12px
+        background #ffffff1f
+        color #ffffff
+        font 800 14px "Nunito", sans-serif
+        cursor pointer
+        touch-action manipulation
+
+        &.is-main
+            background #ff8a2a
+            color #1d1721
+
+        &:focus-visible
+            outline 2px solid #ffceca
+
+    @media (max-height: 460px)
+        bottom auto
+        top calc(10px + env(safe-area-inset-top))
+        padding 8px 12px 10px
+
+        span
+            margin-bottom 7px
+
+.ride-bike
+    position absolute
+    top calc(14px + env(safe-area-inset-top))
+    left 50%
+    z-index 5
+    display none
+    align-items center
+    gap 7px
+    height 40px
+    padding 0 14px 0 11px
+    glass()
+    border-radius 20px
+    color #ffb56b
+    font 800 13px "Nunito", sans-serif
+    cursor pointer
+    transform translateX(-50%)
+    touch-action manipulation
+
+    &.is-visible
+        display flex
+
+    svg
+        width 24px
+        height 24px
+
+    &:focus-visible
+        outline 2px solid #ffceca
+
+html.input-filter-menu, html.input-filter-modal, html.is-on-trail
+    .ride-choice, .ride-bike
+        opacity 0
+        pointer-events none

@@ -229,8 +229,12 @@
         opacity 0
 
 // Nothing of the island on the screen
+html.is-in-world:not(.is-on-trail) .minimap
+    opacity 0
+    visibility hidden
+    pointer-events none
+
 html.is-in-world
-    .minimap,
     .mission,
     .map-trigger,
     .drone-finder

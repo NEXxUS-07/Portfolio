@@ -1,7 +1,8 @@
 import * as THREE from 'three/webgpu'
 import { Game } from '../Game.js'
-import { color, float, Fn, If, max, materialNormal, min, mix, mul, normalWorld, positionLocal, positionWorld, smoothstep, texture, uv, varying, vec3, vec4 } from 'three/tsl'
+import { color, float, Fn, If, max, materialNormal, min, mix, mul, normalWorld, positionLocal, positionWorld, smoothstep, texture, uv, varying, vec2, vec3, vec4 } from 'three/tsl'
 import { uniform } from '../utilities/uniform.js'
+import { pictures, wildGround } from './Wild.js'
 import { MeshDefaultMaterial } from '../Materials/MeshDefaultMaterial.js'
 
 export class Floor
@@ -52,7 +53,7 @@ export class Floor
             const height = heightNode(positionWorld.xz)
             const flat = normalNode(positionWorld.xz).y
             const isPeak = smoothstep(104, 112, positionWorld.x).mul(smoothstep(- 36, - 44, positionWorld.z))
-            return vec3(isPeak, smoothstep(0.93, 0.8, flat), smoothstep(33, 40, height).mul(smoothstep(0.5, 0.75, flat)).mul(isPeak))
+            return vec3(isPeak, smoothstep(0.93, 0.8, flat), smoothstep(27, 33, height).mul(smoothstep(0.5, 0.75, flat)).mul(isPeak))
         })())
 
         // Terrain data
@@ -81,9 +82,9 @@ export class Floor
 
             // NEXX Peak: brown trail, bare rock where it is steep, snow at the top. Worked out for each corner of the ground, not each pixel
             const isPeak = peak.x.toVar()
-            const dirt = mix(vec3(0.42, 0.17, 0.075), vec3(0.6, 0.27, 0.12), slabNoise.mul(0.75).add(slabsTexture.mul(0.25)))
+            const dirt = mix(vec3(0.27, 0.15, 0.08), vec3(0.45, 0.29, 0.17), slabNoise.mul(0.75).add(slabsTexture.mul(0.25)))
             finalColor.assign(mix(finalColor, dirt.mul(smoothstep(0.36, 0.6, slabTerrain).mul(- 0.45).add(1)), slabTerrain.mul(3).clamp(0, 1).mul(isPeak)))
-            const rockColor = mix(vec3(0.42, 0.31, 0.62), vec3(0.72, 0.58, 0.92), slabsTexture.mul(0.6).add(slabNoise.mul(0.4)))
+            const rockColor = mix(vec3(0.24, 0.23, 0.24), vec3(0.5, 0.47, 0.46), slabsTexture.mul(0.6).add(slabNoise.mul(0.4)))
             finalColor.assign(mix(finalColor, rockColor, peak.y.mul(isPeak)))
             finalColor.assign(mix(finalColor, vec3(0.93, 0.93, 1), peak.z.mul(smoothstep(0.34, 0.1, slabTerrain).mul(0.42).add(0.58))))
 
@@ -108,8 +109,19 @@ export class Floor
             return mix(finalColor, finalColor.mul(meadow), terrainData.g.mul(this.aerial))
         })()
 
+        // The mountain during an off-road ride: stones, ruts, mud and grass from close by
+        const wildColorNode = Fn(() =>
+        {
+            const p = positionWorld.xz
+            const place = texture(pictures.peak, p.sub(vec2(99.75, - 240)).div(240)).rgb
+            const steep = peak.y.mul(1.15)
+            const wild = wildGround({ p, away: place.r.mul(8), wet: max(place.g, smoothstep(0.1, 0.4, terrainData.b)), stone: max(place.b.mul(smoothstep(0.75, 0.5, place.r)), steep), snow: peak.z }).toVar()
+            wild.mulAssign(mix(vec3(1), mix(vec3(0.5, 0.45, 0.42), vec3(0.7, 0.76, 0.9), peak.z), terrainData.a.mul(1.5).clamp(0, 1).mul(terrainData.b.mul(4).clamp(0, 1).oneMinus()).mul(0.8)))
+            return mix(this.game.terrain.colorNode(terrainData, p), wild, peak.x)
+        })()
+
         // Material
-        const material = new MeshDefaultMaterial({
+        const create = (colorNode) => new MeshDefaultMaterial({
             colorNode: colorNode,
             normalNode: varying(this.game.terrain.normalNode(positionWorld.xz)).normalize(),
             shadowNode: max(terrainData.g.mul(this.aerial.oneMinus()), this.game.wind.cloudNode(positionWorld.xz)),
@@ -117,8 +129,10 @@ export class Floor
             hasLightBounce: false,
             wireframe: false
         })
+        const material = this.material = create(colorNode)
+        this.wildMaterial = create(wildColorNode)
         // Displacement
-        material.positionNode = Fn(() =>
+        material.positionNode = this.wildMaterial.positionNode = Fn(() =>
         {
             const uvDim = min(min(uv().x, uv().y).mul(20), 1)
 
@@ -149,6 +163,13 @@ export class Floor
             this.game.debug.addThreeColorBinding(this.debugPanel, slabHighColor.value, 'slabHighColor')
             this.game.debug.addThreeColorBinding(this.debugPanel, slabLowColor.value, 'slabLowColor')
         }
+    }
+
+    // Stands ready before the ride, see Trail.start()
+    setWild(isWild)
+    {
+        this.mesh.material = isWild ? this.wildMaterial : this.material
+        this.game.world.grass.wild.value = isWild ? 1 : 0
     }
 
     setPhysical()
@@ -204,8 +225,9 @@ export class Floor
 
         // Bedrock
         if(
-            Math.abs(this.game.player.position.x - this.game.terrain.center.x) > this.game.terrain.size / 2 - this.bedRock.halfWidth ||
-            Math.abs(this.game.player.position.z - this.game.terrain.center.z) > this.game.terrain.size / 2 - this.bedRock.halfWidth
+            (Math.abs(this.game.player.position.x - this.game.terrain.center.x) > this.game.terrain.size / 2 - this.bedRock.halfWidth ||
+            Math.abs(this.game.player.position.z - this.game.terrain.center.z) > this.game.terrain.size / 2 - this.bedRock.halfWidth) &&
+            !(this.game.worlds?.land && this.game.terrain.getRadius(this.game.player.position.x, this.game.player.position.z) < this.game.terrain.whole.size / 2 - this.bedRock.halfWidth)
         )
         {
             if(!this.bedRock.enabled)

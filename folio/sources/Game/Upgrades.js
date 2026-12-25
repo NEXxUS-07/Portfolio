@@ -45,7 +45,7 @@ export class Upgrades
     get isFair()
     {
         const { worlds, party, daily, world } = this.game
-        return !!(party?.race || world.trail?.run?.isTogether || daily?.run || worlds?.current?.item?.name === 'crown')
+        return !!(party?.race || world.trail?.run || daily?.run || worlds?.current?.item?.name === 'crown')
     }
 
     // Everything as it left the factory, then what each part adds

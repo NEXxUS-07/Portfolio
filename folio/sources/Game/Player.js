@@ -463,13 +463,17 @@ export class Player
 
     respawn(respawnName = null, callback = null)
     {
+        // On the trail it costs a tow
+        const { trail } = this.game.world
+        if(!respawnName && !callback && trail?.run && !trail.isTowing)
+            return trail.tow()
+
         this.game.overlay.show(async () =>
         {
             if(typeof callback === 'function')
                 callback()
 
             // Find respawn
-            const { trail } = this.game.world
             if(respawnName)
                 trail?.stop()
             let respawn = trail?.run ? trail.getRespawn() : respawnName ? this.game.respawns.getByName(respawnName) : this.game.respawns.getClosest(this.position)
@@ -704,8 +708,7 @@ export class Player
 
         // Sea achievement
         const terrain = this.game.terrain
-        const outside = Math.max(Math.abs(this.position.x - terrain.center.x), Math.abs(this.position.z - terrain.center.z)) - terrain.size / 2
-        if(outside > 8 && !this.game.worlds?.current && !this.game.worlds?.isMoving)
+        if(terrain.getRadius(this.position.x, this.position.z) > terrain.whole.radius + 4 && !this.game.worlds?.isAway && !this.game.worlds?.isMoving)
             this.game.achievements.setProgress('sea', 1)
 
         // Go high achievements

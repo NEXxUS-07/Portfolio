@@ -15,8 +15,8 @@ const KINDS = {
     snow: { from: [ 0.95, 1, 1.05 ], to: [ 0.75, 0.88, 1.05 ], life: [ 0.35, 0.7 ], size: [ 0.1, 0.24 ], gravity: - 9, drag: 1 },
     splash: { from: [ 1.1, 1.15, 1.2 ], to: [ 0.45, 0.8, 1.05 ], life: [ 0.35, 0.75 ], size: [ 0.07, 0.17 ], gravity: - 13, drag: 0.8 },
     dust: { from: [ 0.95, 0.42, 0.2 ], to: [ 0.7, 0.27, 0.14 ], life: [ 0.35, 0.75 ], size: [ 0.14, 0.34 ], gravity: - 1, drag: 2, grows: true },
-    mud: { from: [ 0.4, 0.17, 0.085 ], to: [ 0.27, 0.11, 0.06 ], life: [ 0.45, 0.95 ], size: [ 0.07, 0.21 ], gravity: - 12, drag: 0.7 },
-    earth: { from: [ 1, 0.5, 0.24 ], to: [ 0.78, 0.36, 0.2 ], life: [ 0.35, 0.8 ], size: [ 0.08, 0.2 ], gravity: - 9, drag: 1.2 }
+    mud: { from: [ 0.16, 0.1, 0.06 ], to: [ 0.12, 0.08, 0.05 ], life: [ 0.45, 0.95 ], size: [ 0.07, 0.21 ], gravity: - 12, drag: 0.7 },
+    earth: { from: [ 0.36, 0.25, 0.15 ], to: [ 0.28, 0.2, 0.13 ], life: [ 0.35, 0.8 ], size: [ 0.08, 0.2 ], gravity: - 9, drag: 1.2 }
 }
 
 /**
@@ -261,7 +261,7 @@ export class Effects
         const { trail } = this.game.world
         if(!(trail?.aside < 4.6))
             return 'earth'
-        return { mud: 'mud', snow: 'snow', ice: 'snow', water: 'splash' }[trail.kind] ?? 'earth'
+        return { mud: 'mud', swamp: 'mud', snow: 'snow', ice: 'snow', water: 'splash' }[trail.kind] ?? 'earth'
     }
 
     updateAir(delta)

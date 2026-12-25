@@ -25,7 +25,7 @@ export class Studio
     constructor()
     {
         this.game = Game.getInstance()
-        this.mode = null            // 'garage' or 'photo'
+        this.mode = null            // 'garage', 'offroad' (choice of a car) or 'photo'
         this.progress = 0
         this.theta = 0
         this.phi = 1.3
@@ -93,7 +93,9 @@ export class Studio
         {
             this.stage.setPointerCapture?.(event.pointerId)
             pointers.set(event.pointerId, { x: event.clientX, y: event.clientY })
-            this.isTouched = true
+            this.isTouched = this.mode !== 'offroad'
+            this.swipe = this.drag = 0
+            this.since = performance.now()
             if(pointers.size === 2)
                 distance = spread()
         })
@@ -105,7 +107,14 @@ export class Studio
             const x = event.clientX - pointer.x, y = event.clientY - pointer.y
             pointer.x = event.clientX
             pointer.y = event.clientY
-            if(pointers.size === 1)
+            if(pointers.size === 1 && this.mode === 'offroad')
+            {
+                // One car at a time: a swipe brings the next
+                this.swipe += x
+                this.drag = this.swipe * 5 / Math.max(300, innerWidth)
+                this.phi = clamp(this.phi - y * 0.003, 0.9, 1.5)
+            }
+            else if(pointers.size === 1)
             {
                 this.theta -= x * 0.0065
                 this.phi = clamp(this.phi - y * 0.0045, 0.25, 1.62)
@@ -119,7 +128,15 @@ export class Studio
             }
         })
         for(const type of [ 'pointerup', 'pointercancel', 'lostpointercapture' ])
-            this.stage.addEventListener(type, (event) => { pointers.delete(event.pointerId) })
+            this.stage.addEventListener(type, (event) =>
+            {
+                if(!pointers.delete(event.pointerId) || this.mode !== 'offroad')
+                    return
+                const { swipe } = this, isFast = performance.now() - this.since < 280
+                this.swipe = this.drag = 0
+                if(type === 'pointerup' && Math.abs(swipe) > (isFast ? 28 : Math.min(110, innerWidth * 0.18)))
+                    this.onSwipe?.(swipe < 0 ? 1 : - 1)
+            })
         this.stage.addEventListener('wheel', (event) =>
         {
             event.preventDefault()
@@ -181,6 +198,11 @@ export class Studio
         })
     }
 
+    get isRoom()
+    {
+        return this.mode === 'garage' || this.mode === 'offroad'
+    }
+
     // Sun and sky of an hour, or the real ones again
     light(progress)
     {
@@ -200,7 +222,7 @@ export class Studio
         if(this.mode === mode || reveal.step !== 2 || view.cinematic.active)
             return
         const isBusy = view.chase.isRacing || !!this.game.world.arena?.mode
-        if(mode === 'garage' && isBusy)
+        if(mode !== 'photo' && isBusy)
         {
             menu.close()
             this.game.notifications.show('<div class="top"><div class="title">Finish the game first</div></div><div class="bottom"><div class="description">The garage opens after it</div></div>', '', 2.5, null, 'garage')
@@ -229,24 +251,29 @@ export class Studio
         // Three quarters from the front
         this.mode = mode
         this.isTouched = mode === 'photo'
+        this.swipe = this.drag = 0
         const front = Math.atan2(vehicle.forward.x, vehicle.forward.z)
-        if(mode === 'garage')
+        if(mode !== 'photo')
             this.light(TIMES.Day)
         // On the side of the sun
         const side = Math.sin(this.game.lighting.spherical.theta - front) < 0 ? - 1 : 1
-        this.theta = front + side * (mode === 'garage' ? 0.75 : 0.95)
+        this.theta = front + side * (mode !== 'photo' ? 0.75 : 0.95)
         this.swing = 0
-        this.phi = mode === 'garage' ? 1.32 : 1.38
-        this.radius = mode === 'garage' ? 5.6 : 6.4
-        this.lift = 0
+        this.phi = mode !== 'photo' ? 1.32 : 1.38
+        this.radius = mode === 'offroad' ? innerHeight < 480 ? 7 : 6.2 : mode !== 'photo' ? 5.6 : 6.4
+        // Above the bar with the buttons, which takes a third of a phone
+        this.lift = mode === 'offroad' ? innerHeight < 480 ? - 0.62 : - 0.12 : 0
         Object.assign(this.eased, { theta: this.theta, phi: this.phi, radius: this.radius })
         view.speedLines.mesh.visible = false
         for(const item of this.game.interactivePoints.items)
             item.group.visible = false
-        if(mode === 'garage')
+        if(mode !== 'photo')
         {
-            this.game.garage.update()
-            this.game.garage.showTab('upgrades')
+            if(mode === 'garage')
+            {
+                this.game.garage.update()
+                this.game.garage.showTab('upgrades')
+            }
             this.showroom.enter()
         }
         else
@@ -304,17 +331,17 @@ export class Studio
         this.progress = lerp(this.from, this.mode ? 1 : 0, k * k * (3 - 2 * k))
         // Noon leaves the sides of the bike in the shade
         if(this.mode)
-            this.lamp = this.mode === 'garage' ? 1 : 0.4
+            this.lamp = this.isRoom ? 1 : 0.4
         this.game.materials.bikeLamp.value = this.progress * this.lamp
         if(this.progress === 0)
             return
 
-        if(this.mode === 'garage' && !this.isTouched && !chase.reduced)
+        if(this.isRoom && !this.isTouched && !chase.reduced)
         {
-            // From side to side, in the light
+            // The car turns to show every side, the bike goes from side to side, in the light
             const before = Math.sin(this.swing)
             this.swing += ticker.delta * 0.35
-            this.theta += (Math.sin(this.swing) - before) * 0.7
+            this.theta += this.mode === 'offroad' ? ticker.delta * 0.16 : (Math.sin(this.swing) - before) * 0.7
         }
         const ease = 1 - Math.exp(- ticker.delta * 14)
         for(const name in this.eased)

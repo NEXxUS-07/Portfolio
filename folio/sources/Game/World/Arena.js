@@ -418,6 +418,11 @@ export class Arena
             if(!item.active)
                 continue
             item.time += delta
+            if(this.game.worlds?.current)
+            {
+                item.active = item.mesh.visible = item.mark.visible = false
+                continue
+            }
             const k = Math.min(1, item.time / item.duration)
             item.mesh.position.lerpVectors(item.from, item.to, k)
             item.mesh.position.y = item.arc ? item.mesh.position.y + Math.sin(k * Math.PI) * item.arc : item.from.y + (item.to.y - item.from.y) * k * k
@@ -1069,7 +1074,7 @@ export class Arena
         this.jumps ??= Object.fromEntries(Object.keys(this.lands).map(name => [ name, this.biomes.groups.flatMap(group => group.items).filter(item => /^(ramp|skiJump|spikes|iceSpikes|block)/.test(item.type)) ]))
 
         // Not at the airfield, nor in the plane
-        const isQuiet = player.z < 15 || this.game.plane?.isActive
+        const isQuiet = player.z < 15 || this.game.plane?.isActive || !!this.game.worlds?.current
         const biome = this.game.terrain.getBiome(player.x, player.z)
         const isPlaying = this.mode && player.x > 60
         const name = this.game.reveal.step !== 2 ? null : isPlaying ? this.mode.land.name : biome.desert > 0.5 && !isQuiet ? 'desert' : null

@@ -17,7 +17,7 @@ const BIRDS = 6
 // The dog lives where the ride begins. It never goes farther than the first radius, and sees the bike come back at the second
 const HOME = { x: 41, z: 37, leave: 17, greet: 23 }
 
-const shape = (geometry, colour, { position = [ 0, 0, 0 ], rotation = [ 0, 0, 0 ], scale = [ 1, 1, 1 ], joint = [ 0, 0, 0, 0 ] } = {}) =>
+export const shape = (geometry, colour, { position = [ 0, 0, 0 ], rotation = [ 0, 0, 0 ], scale = [ 1, 1, 1 ], joint = [ 0, 0, 0, 0 ] } = {}) =>
 {
     if(geometry.index)
         geometry = geometry.toNonIndexed()

@@ -3,7 +3,7 @@ import { clamp } from '../utilities/maths.js'
 
 const STORAGE_KEY = 'ride-layout'
 const LEAST = 0.6, MOST = 1.6, STEP = 0.1
-const NAMES = { slider: 'Slider', boost: 'Nitro', brake: 'Brake', jump: 'Jump', trick: 'Trick', left: 'Left', right: 'Right', gas: 'Gas', pedal: 'Accelerator', peakBoost: 'Nitro' }
+const NAMES = { slider: 'Slider', boost: 'Nitro', brake: 'Brake', jump: 'Jump', trick: 'Trick', left: 'Left', right: 'Right', gas: 'Gas', pedal: 'Accelerator' }
 
 /**
  * Touch buttons where the visitor wants them. Kept as a part of the screen, once for each way of holding the phone,
@@ -39,15 +39,10 @@ export class Layout
         return this.saved[width > height ? 'wide' : 'tall']
     }
 
-    // On the mountain the accelerator has the place of the nitro, and the nitro another one
-    getKey(name)
-    {
-        return name === 'boost' && document.documentElement.classList.contains('is-on-trail') ? 'peakBoost' : name
-    }
-
+    // On the trail the accelerator has the place of the nitro
     getPlace(name)
     {
-        return this.places[this.getKey(name)] ?? (name === 'pedal' ? this.places.boost : undefined)
+        return this.places[name] ?? (name === 'pedal' ? this.places.boost : undefined)
     }
 
     // On the screen, with the button to go back that belongs to the slider
@@ -184,7 +179,7 @@ export class Layout
         const box = this.getBox(name)
         x ??= box.left + box.width / 2
         y ??= box.top + box.height / 2
-        this.places[this.getKey(name)] = { x: clamp(x / width, 0, 1), y: clamp(y / height, 0, 1), size }
+        this.places[name] = { x: clamp(x / width, 0, 1), y: clamp(y / height, 0, 1), size }
         this.apply([ name ])
         this.setHandles()
     }

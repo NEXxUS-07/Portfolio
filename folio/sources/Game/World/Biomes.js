@@ -5,6 +5,8 @@ import { InteractivePoints } from '../InteractivePoints.js'
 import { MeshDefaultMaterial } from '../Materials/MeshDefaultMaterial.js'
 import { layout, ramps, signs } from '../../data/biomes.js'
 import { props, buildProp } from './Props.js'
+import { getLeafMaterial, loadPictures } from './Wild.js'
+import { loadCars } from './Cars.js'
 import { remapClamp } from '../utilities/maths.js'
 
 const up = new THREE.Vector3(0, 1, 0)
@@ -92,7 +94,7 @@ export class Biomes
         {
             const [ type, level = 0 ] = source.type.split('@')
             const prop = props[type]
-            if(!prop)
+            if(!prop || type === 'puddle')      // The ground has its own water there
                 continue
             const key = `${type}${source.x > 100 ? 'desert' : 'home'}`
             if(!byGroup.has(key))
@@ -125,11 +127,22 @@ export class Biomes
             meshes.push(new THREE.InstancedMesh(glow, this.glowMaterial, count))
         }
 
+        if(prop.leaves)
+        {
+            const leaves = prop.leaves()
+            leaves.setAttribute('tint', tint)
+            const crown = new THREE.InstancedMesh(leaves, getLeafMaterial(), count)
+            crown.castShadow = crown.receiveShadow = true
+            meshes.push(crown)
+        }
+
         const center = new THREE.Vector2()
         const entry = { items, meshes, tint, center, radius: 0 }
         geometry.computeBoundingSphere()
         const { center: middle, radius } = geometry.boundingSphere
-        entry.culling = this.game.culling.add(meshes.map(mesh => ({ mesh, attribute: mesh.instanceMatrix })), new Float32Array(count * 16), items.map(item => (middle.length() + radius) * item.scale), [ tint ])
+        const room = middle.length() + radius + (prop.leaves ? 2.2 : 0)
+        entry.culling = this.game.culling.add(meshes.map(mesh => ({ mesh, attribute: mesh.instanceMatrix })), new Float32Array(count * 16), items.map(item => room * item.scale), [ tint ])
+        entry.culling.zone = null
 
         items.forEach((item, index) =>
         {
@@ -489,6 +502,12 @@ export class Biomes
 
     update()
     {
+        // Not while the page still starts
+        if(!this.hasPictures && this.game.warmup?.isReady)
+        {
+            this.hasPictures = true
+            Promise.all([ loadPictures(), loadCars('ridge') ]).catch(() => {})
+        }
         const player = this.game.player.position
         const delta = this.game.ticker.delta
         const elapsed = this.game.ticker.elapsed

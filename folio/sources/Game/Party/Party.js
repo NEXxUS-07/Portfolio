@@ -6,9 +6,12 @@ import { WORLDS } from '../Worlds/Worlds.js'
 import { Crown } from './Crown.js'
 import { Drag } from './Drag.js'
 import { Moto } from './Moto.js'
+import { Voice } from './Voice.js'
 import { MOTO_PLACES } from '../Worlds/places.js'
 import { WORLD_NAMES } from '../../data/championship.js'
 import { buildRival } from '../World/Props.js'
+import { buildTruck, getCarMaterial, loadCars } from '../World/Cars.js'
+import { CARS, MAPS } from '../../data/offroad.js'
 import { clamp } from '../utilities/maths.js'
 import { Link } from './Link.js'
 import { FriendsList } from './FriendsList.js'
@@ -20,6 +23,8 @@ const LATE = 0.14, LATE_SLOW = 1.5      // Seconds behind, so that there is alwa
 const HEIGHT = 0.87                     // From the middle of the bike to the ground
 const COUNTDOWN = 5
 const FLYING = 1
+const TRUCK = 2, NAMES = Object.keys(CARS)          // Which of the four cars is in the two bits after it
+const WAIT = { peak: 9, amazon: 16 }       // Seconds until the start. The Amazon has to be loaded
 const PLACES = { scanner: 720, camera: 940, vault: 1160, rooftop: 1400, crown: 1640, drag: 1900, sea: 1770, canyon: 3300, ...Object.fromEntries(WORLD_NAMES.map((name, i) => [ name, MOTO_PLACES[i][2] ])) }      // Small worlds, from their origin
 
 const escape = (text) => String(text).replace(/[&<>"']/g, character => `&#${character.charCodeAt(0)};`)
@@ -72,12 +77,14 @@ export class Party
             gone: (id) => { this.removeRider(id) },
             lost: () => { this.tell('Connection lost', 'Open the riders panel to join again') },
             state: (id, data) => { this.receive(id, data) },
-            message: (id, message) => { this.hear(id, message) }
+            message: (id, message) => { this.hear(id, message) },
+            voice: (id, track, receiver) => { this.voice.hear(id, track, receiver) }
         }, () => this.getSlowState())
 
         this.crown = new Crown(this)
         this.drag = new Drag(this)
         this.moto = new Moto(this)
+        this.voice = new Voice(this)
         this.setPanel()
         this.game.inputs.events.on('honk', (action) => { if(action.active && this.isOn) this.link.say({ e: 'honk' }) })
         this.game.ticker.events.on('tick', () => { this.update() }, 12)
@@ -119,7 +126,7 @@ export class Party
                     <p class="error" role="alert"></p>
                     <ul class="list"></ul>
                     <div class="games">
-                        <div class="play"><div><strong>NEXX Peak</strong><span>Two kilometres of trail to the snow</span></div><button data-game="trail">Climb</button></div>
+                        <div class="play"><div><strong>Off-road</strong><span>NEXX Peak or the Amazon, car or bike</span></div><button data-game="trail">Drive</button></div>
                         <div class="play"><div><strong>Endless Canyon</strong><span>Beat the list of your friends</span></div><button data-world-game="canyon">Ride</button></div>
                         <div class="play"><div><strong>Motocross Championship</strong><span>Six tracks, five rivals, one cup</span></div><button data-game="moto">Race</button></div>
                         <div class="play"><div><strong>Crown Chase</strong><span>Try it now against computer riders</span></div><button data-game="crown">Play</button></div>
@@ -132,7 +139,7 @@ export class Party
                     <p class="hint">Friends scan the code, or type the number.</p>
                     <ul class="list"></ul>
                     <div class="games">
-                        <div class="play"><div><strong>NEXX Peak</strong><span>First to the summit, up to 8 riders</span></div><button data-game="trail" class="is-main">Race</button></div>
+                        <div class="play"><div><strong>Off-road</strong><span>NEXX Peak or the Amazon, up to 8 drivers</span></div><button data-game="trail" class="is-main">Race</button></div>
                         <div class="play"><div><strong>Motocross Championship</strong><span>Six tracks against each other and the rivals</span></div><button data-game="moto" class="is-main">Race</button></div>
                         <div class="play"><div><strong>Crown Chase</strong><span>Keep the crown for 40 seconds while all hunt you</span></div><button data-game="crown" class="is-main">Play</button></div>
                         <div class="play"><div><strong>Midnight drag race</strong><span>Start at green, change gear at the right moment</span></div><button data-game="drag" class="is-main">Race</button></div>
@@ -353,6 +360,7 @@ export class Party
 
     refresh()
     {
+        this.voice.refresh()
         const { ui, isOn, link } = this
         this.element.classList.toggle('is-on', isOn)
         this.smile.classList.toggle('is-on', isOn)
@@ -379,17 +387,22 @@ export class Party
         {
             const rider = this.riders.get(peer.id)
             const metres = rider?.isKnown ? Math.round(Math.hypot(rider.position.x - position.x, rider.position.z - position.z)) : null
-            const place = !peer.isOpen && !rider?.isKnown ? 'Connecting' : rider?.isFlying ? 'In the plane' : this.getWorld(rider)?.title ?? (metres === null ? '' : `${metres} m away`)
-            return [ peer, place, this.friendsList.getState(peer.id) ]
+            const place = !peer.isOpen && !rider?.isKnown ? 'Connecting' : rider?.isFlying ? 'In the plane' : this.getWorld(rider)?.title ?? (rider?.isKnown && this.game.terrain.getRadius(rider.position.x, rider.position.z) > 252 ? 'Amazon' : null) ?? (metres === null ? '' : `${metres} m away`)
+            return [ peer, place, this.friendsList.getState(peer.id), this.voice.isMuted(peer.id) ]
         })
         const key = JSON.stringify(items.map(([ peer, ...rest ]) => [ peer.id, ...rest ]))
         if(key === this.listKey)
             return
         this.listKey = key
-        ui.members.replaceChildren(this.getRow(`${link.me.name} (you)`, link.me.colour, ''), ...items.map(([ peer, place, state ]) =>
+        ui.members.replaceChildren(this.getRow(`${link.me.name} (you)`, link.me.colour, ''), ...items.map(([ peer, place, state, isMuted ]) =>
         {
             const row = this.getRow(peer.name, peer.colour, place, 'Ride to', () => { this.rideTo(peer.id) })
-            row.lastChild.before(this.friendsList.getSave(peer, state))
+            const mute = document.createElement('button')
+            mute.className = 'mute'
+            mute.textContent = isMuted ? 'Unmute' : 'Mute'
+            mute.setAttribute('aria-label', `${mute.textContent} ${peer.name}`)
+            mute.addEventListener('click', () => { this.voice.mute(peer.id); this.refreshList() })
+            row.lastChild.before(this.friendsList.getSave(peer, state), mute)
             return row
         }))
     }
@@ -423,7 +436,7 @@ export class Party
             this.game.scene.add(sprite)
             return { canvas, texture, label: sprite }
         }
-        const rider = { id, name: '', tint: main, group, mesh, ...makeLabel(512, 96, 5), emoji: makeLabel(128, 128, 1.7), emojiTime: 0, samples: [], position: new THREE.Vector3(), quaternion: new THREE.Quaternion(), lean: 0, isKnown: false, isFlying: false, progress: null, finish: null }
+        const rider = { id, name, tint: main, group, mesh, ...makeLabel(512, 96, 5), emoji: makeLabel(128, 128, 1.7), emojiTime: 0, samples: [], position: new THREE.Vector3(), quaternion: new THREE.Quaternion(), lean: 0, isKnown: false, isFlying: false, progress: null, finish: null }
         this.drawName(rider, name)
         this.game.scene.add(group)
         this.riders.set(id, rider)
@@ -434,9 +447,12 @@ export class Party
     }
 
     // Dark and square like the panels, with the colour of the bike
-    drawName({ canvas, texture, tint }, name)
+    drawName(rider, title)
     {
+        const { canvas, texture, tint } = rider
         const context = canvas.getContext('2d')
+        const name = rider.isTalking ? `🎤 ${title}` : title
+        context.clearRect(0, 0, canvas.width, canvas.height)
         context.font = '800 54px Nunito, sans-serif'
         const width = Math.min(508, context.measureText(name).width + 48), left = (512 - width) / 2
         context.fillStyle = '#1d1721e6'
@@ -457,7 +473,9 @@ export class Party
             return
         this.riders.delete(id)
         rider.group.removeFromParent()
-        rider.mesh.geometry.dispose()
+        for(const shape of rider.shapes ? Object.values(rider.shapes) : [ rider.mesh.geometry ])
+            shape.dispose()
+        this.voice.remove(id)
         for(const item of [ rider, rider.emoji ])
         {
             item.label.removeFromParent()
@@ -485,7 +503,7 @@ export class Party
     {
         const { plane, player, physicalVehicle } = this.game
         const isFlying = plane.isActive
-        return { position: isFlying ? plane.position : player.position, quaternion: physicalVehicle.quaternion, flags: isFlying ? FLYING : 0, progress: this.game.world.trail?.run ? this.game.world.trail.getProgress() : this.race?.state === 'running' ? Math.round(this.race.progress / this.race.length * 250) : this.race?.state === 'done' ? 251 : this.moto.world ? this.moto.getProgress() : 255 }
+        return { position: isFlying ? plane.position : player.position, quaternion: physicalVehicle.quaternion, flags: (isFlying ? FLYING : 0) | (this.game.world.trail?.truck.isOn ? TRUCK | NAMES.indexOf(this.game.world.trail.truck.name) << 2 : 0), progress: this.game.world.trail?.run ? this.game.world.trail.getProgress() : this.race?.state === 'running' ? Math.round(this.race.progress / this.race.length * 250) : this.race?.state === 'done' ? 251 : this.moto.world ? this.moto.getProgress() : 255 }
     }
 
     getSlowState()
@@ -514,7 +532,30 @@ export class Party
             return
         this.addSample(rider, position, quaternion.normalize(), isSlow ? LATE_SLOW : LATE)
         rider.isFlying = !!(values[7] & FLYING)
+        this.setTruck(rider, values[7] & TRUCK ? NAMES[values[7] >> 2 & 3] : null)
         rider.progress = values[8] <= 251 ? Math.min(1, values[8] / 250) : null
+    }
+
+    // Drives one of the cars, in the same colour as the bike. Null is the bike
+    setTruck(rider, name)
+    {
+        if(name === (rider.isTruck ?? null))
+            return
+        rider.isTruck = name
+        const { mesh } = rider
+        rider.shapes ??= { bike: [ mesh.geometry, mesh.material ] }
+        const show = () =>
+        {
+            const shape = rider.shapes[rider.isTruck ?? 'bike']
+            if(!shape)
+                return
+            [ mesh.geometry, mesh.material ] = shape
+            mesh.geometry.computeBoundingSphere()
+        }
+        if(name && !rider.shapes[name])
+            loadCars(name).catch(() => {}).then(() => { rider.shapes[name] ??= [ buildTruck(rider.tint, name), getCarMaterial() ]; show() })
+        else
+            show()
     }
 
     addSample(rider, position, quaternion, late = LATE)
@@ -576,7 +617,8 @@ export class Party
         const turn = clamp(Math.atan2(Math.sin(yaw - (rider.yaw ?? yaw)), Math.cos(yaw - (rider.yaw ?? yaw))) / Math.max(0.001, delta), - 4, 4)
         rider.yaw = yaw
         rider.lean += (clamp(- turn * 0.2, - 0.5, 0.5) - rider.lean) * Math.min(1, delta * 5)
-        group.rotateX(rider.lean)
+        if(!rider.isTruck)
+            group.rotateX(rider.lean)
 
         label.position.set(position.x, position.y + (rider.hasCrown ? 3.1 : 2.3), position.z)
         const size = 5 * clamp(away / 14, 0.9, 3)
@@ -605,7 +647,9 @@ export class Party
         overlay.show(async () =>
         {
             const { x, z } = rider.position
-            if(worlds.current && !there)
+            if(terrain.getRadius(x, z) > 236 && !there)
+                await Promise.race([ worlds.load('amazon').then(world => world && worlds.warm(world)), new Promise(resolve => setTimeout(resolve, 20000)) ])
+            if(worlds.isAway && !there)
                 worlds.close()
             // On the ground below, if it flies
             const place = new THREE.Vector3(x + 3, there ? 1.6 : Math.max(0, terrain.getHeight(x + 3, z + 1.5), rider.isFlying ? 0 : rider.position.y - 1) + 1.6, z + 1.5)
@@ -676,12 +720,14 @@ export class Party
         else if(message.e === 'trail-invite' && !this.game.world.trail.run)
         {
             const since = performance.now(), seed = Number.isInteger(message.r) ? message.r : 1
-            this.invite(`${peer.name} climbs NEXX Peak`, 'Race!', () => { this.game.world.trail.start(1 + [ ...this.link.peers.keys() ].indexOf(peer.id) % 6, true, 9 - (performance.now() - since) / 1000, seed) })
+            const map = Object.hasOwn(MAPS, message.m) ? message.m : 'peak', stage = [ 0, 1, 2, 3, 4 ].includes(message.s) ? message.s : 4
+            const { trail } = this.game.world
+            this.invite(`${peer.name}: ${MAPS[map].title}, ${MAPS[map].stages[stage]?.name ?? 'whole trail'}`, 'Race!', () => { trail.start({ map, stage, vehicle: trail.records.choice.vehicle, lane: 1 + [ ...this.link.peers.keys() ].indexOf(peer.id) % 6, isTogether: true, wait: WAIT[map] - (performance.now() - since) / 1000, seed }) })
         }
-        else if(message.e === 'trail-done' && Number.isFinite(message.t) && message.t > 20 && message.t < 1800)
+        else if(message.e === 'trail-done' && Number.isFinite(message.t) && message.t > 5 && message.t < 3600)
         {
             rider.trailTime = message.t
-            this.tell(`${peer.name} reached the summit`, `${Math.floor(message.t / 60)}:${(message.t % 60).toFixed(1).padStart(4, '0')}`, 3)
+            this.tell(`${peer.name} is at the finish`, `${Math.floor(message.t / 60)}:${(message.t % 60).toFixed(1).padStart(4, '0')}`, 3)
         }
         else if(message.e === 'cheers')
         {
@@ -724,7 +770,10 @@ export class Party
     play(name)
     {
         if(name === 'trail')
-            return this.callClimb()
+        {
+            this.hide()
+            return import('../World/OffroadPanel.js').then(({ OffroadPanel }) => { OffroadPanel.show() })
+        }
         if(this.game.worlds.current?.item.name === name || name === 'moto' && this.moto.world)
             return this.hide()
         const hasFriends = [ ...this.link.peers.values() ].some(peer => peer.isOpen)
@@ -735,17 +784,16 @@ export class Party
             this.link.say({ e: `${name}-invite`, k: name === 'moto' ? this.moto.round : 0 })
     }
 
-    // NEXX Peak, see World/Trail.js
-    callClimb()
+    // The off-road game, see World/OffroadPanel.js. Who is in the room is asked to come
+    startTrail({ map, stage, vehicle })
     {
-        const hasFriends = [ ...this.link.peers.values() ].some(peer => peer.isOpen)
-        const { trail } = this.game.world
-        const wait = 9, seed = Math.floor(Math.random() * 1e9)
-        if(!trail.start(0, hasFriends, wait, seed))
-            return
-        this.hide()
-        if(hasFriends)
-            this.link.say({ e: 'trail-invite', r: seed })
+        const isTogether = [ ...this.link.peers.values() ].some(peer => peer.isOpen)
+        const seed = Math.floor(Math.random() * 1e9)
+        if(!this.game.world.trail.start({ map, stage, vehicle, isTogether, wait: WAIT[map], seed }))
+            return false
+        if(isTogether)
+            this.link.say({ e: 'trail-invite', r: seed, m: map, s: stage })
+        return true
     }
 
     enterGame(name, isWaiting = false)
@@ -814,7 +862,7 @@ export class Party
         {
             if(this.race !== race)
                 return overlay.hide()
-            if(worlds.current)
+            if(worlds.isAway)
                 worlds.close()
             const place = arena.getRoad(land, race.start - lane * 2.6, lane % 2 ? 1.5 : - 1.5)
             race.hold = new THREE.Vector3(place.x, arena.getGround(place.x, place.z) + 1.4, place.z)

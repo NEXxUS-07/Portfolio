@@ -147,15 +147,20 @@ export class SummitStation
         document.fonts?.load('700 60px "Amatic SC"').then(() => { this.draw() }).catch(() => {})
     }
 
+    get medal()
+    {
+        return [ null, 'Bronze', 'Silver', 'Gold' ][this.trail.records.peak.stars[4]]
+    }
+
     // What the board and the panel tell about this rider
     get facts()
     {
-        const { saved, length, medal } = this.trail
+        const saved = this.trail.records.peak, { length } = data, { medal } = this
         return [
             [ `${(Math.min(saved.high, length) / 1000).toFixed(2)} km`, 'Highest point' ],
             [ saved.best ? getTime(saved.best) : '–', medal ? `${medal} medal` : 'Best time' ],
             [ String(saved.climbs), saved.climbs === 1 ? 'Summit' : 'Summits' ],
-            [ `${data.checks.filter(metres => metres <= saved.high).length}/${data.checks.length}`, 'Flags' ],
+            [ `${data.checks.filter(metres => metres <= saved.high).length}/${data.checks.length}`, 'Caches' ],
             [ String(saved.dodges), 'Dodges' ],
             [ String(saved.cheers), 'Cheers' ]
         ]
@@ -175,7 +180,7 @@ export class SummitStation
         text('3,100 m', w - 34, 54, `700 66px ${title}`, '#ffe6c8', 'right')
 
         // The way up, with a light for each flag
-        const share = Math.min(1, this.trail.saved.high / this.trail.length)
+        const share = Math.min(1, this.trail.records.peak.high / data.length)
         c.fillStyle = '#4a4058'
         c.fillRect(34, 138, w - 68, 14)
         c.fillStyle = '#ffb02e'
@@ -183,8 +188,8 @@ export class SummitStation
         for(const metres of data.checks)
         {
             c.beginPath()
-            c.arc(34 + metres / this.trail.length * (w - 68), 145, 13, 0, Math.PI * 2)
-            c.fillStyle = metres <= this.trail.saved.high ? '#8fe35a' : '#6a5f7c'
+            c.arc(34 + metres / data.length * (w - 68), 145, 13, 0, Math.PI * 2)
+            c.fillStyle = metres <= this.trail.records.peak.high ? '#8fe35a' : '#6a5f7c'
             c.fill()
         }
         this.facts.forEach(([ value, name ], i) =>
@@ -300,8 +305,8 @@ export class SummitStation
     fill()
     {
         const { ui, state } = this
-        ui.way.style.width = `${Math.min(100, this.trail.saved.high / this.trail.length * 100)}%`
-        ui.flags.forEach((flag, i) => { flag.classList.toggle('is-on', data.checks[i] <= this.trail.saved.high) })
+        ui.way.style.width = `${Math.min(100, this.trail.records.peak.high / data.length * 100)}%`
+        ui.flags.forEach((flag, i) => { flag.classList.toggle('is-on', data.checks[i] <= this.trail.records.peak.high) })
         const line = (name, ...texts) => { const item = document.createElement('li'); texts.forEach((text, i) => { const child = document.createElement([ 'strong', 'span', 'em' ][i]); child.textContent = text; item.append(child) }); item.className = name; return item }
         ui.facts.replaceChildren(...this.facts.map(([ value, name ]) => line('', value, name)))
         for(const tab of ui.tabs)
@@ -383,7 +388,7 @@ export class SummitStation
         this.isFilmed = true
         document.documentElement.classList.add('is-cheering')
         this.lift(4.6)
-        this.trail.saved.cheers++
+        this.trail.records.peak.cheers++
         this.trail.save()
         this.draw()
         world.visualVehicle.bikeRider?.celebrate(4.2)

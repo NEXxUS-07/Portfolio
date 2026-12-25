@@ -37,6 +37,7 @@ export class MeshDefaultMaterial extends THREE.MeshLambertNodeMaterial
         this.hasFog = parameters.hasFog ?? true
         this.hasWater = parameters.hasWater ?? true
         this.hasReveal = parameters.hasReveal ?? true
+        this.isTurned = parameters.isTurned ?? true     // The back is lit from its own side
 
         this._colorNode = parameters.colorNode ?? color(0xffffff)
         this._normalNode = parameters.normalNode ?? normalWorld
@@ -73,7 +74,7 @@ export class MeshDefaultMaterial extends THREE.MeshLambertNodeMaterial
 
             // Normal orientation
             const reorientedNormal = this._normalNode.toVar()
-            if(this.side === THREE.DoubleSide || this.side === THREE.BackSide)
+            if(this.isTurned && (this.side === THREE.DoubleSide || this.side === THREE.BackSide))
             {
                 If(frontFacing.not(), () => { reorientedNormal.mulAssign(-1) })
             }
