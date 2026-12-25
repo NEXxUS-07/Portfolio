@@ -53,16 +53,17 @@ export class Options
             const { target, hertz, rate, frame, rhythm, period } = quality
             const real = quality.isSteady ? 30 : rate
             const isShort = frame > (rhythm || period) * 1.2
-            // What the screen really shows, when it is something else
-            rateText.textContent = !target ? `Auto (${real})` : Math.abs(rate - target) > 2 ? `${target} (${rate})` : `${target}`
-            if(!target)
-                tooltip.textContent = quality.isMobile ? 'Even, and easy on the battery' : 'Follows your screen and your device'
-            else if(isShort)
-                tooltip.textContent = `This device reaches about ${Math.round(1 / frame)} here. Auto is smoother`
-            else if(target > hertz * 1.05)
+            const wanted = target || Quality.AUTO
+            // What is really shown, when it is something else
+            rateText.textContent = `${target ? '' : 'Auto '}${wanted}${Math.abs(real - wanted) > 2 ? ` (${real})` : ''}`
+            if(isShort)
+                tooltip.textContent = `This device reaches about ${Math.round(1 / frame)} here`
+            else if(wanted > hertz * 1.05)
                 tooltip.textContent = `Your screen shows ${hertz} at most`
+            else if(target)
+                tooltip.textContent = 'Held at 60. Cooler, and easy on the battery'
             else
-                tooltip.textContent = 'Held. If needed the picture gets less sharp'
+                tooltip.textContent = real < wanted - 2 ? `Even ${real}: the most this device holds` : 'Smoothest. 60 is easier on the battery'
         }
         const move = (step) =>
         {

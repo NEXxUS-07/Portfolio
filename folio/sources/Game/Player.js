@@ -519,6 +519,14 @@ export class Player
         this.game.achievements.addProgress('honk')
     }
 
+    // The brake of the phones goes back once the bike has stopped
+    brakeOrBack()
+    {
+        const isRolling = this.game.physicalVehicle.forwardSpeed > 1.5
+        this.accelerating = isRolling ? 0 : - 1
+        this.braking = isRolling ? 1 : 0
+    }
+
     updatePrePhysics()
     {
         this.accelerating = 0
@@ -612,13 +620,8 @@ export class Player
                 this.boosting = 1
             this.steering = this.game.controls.isTilt ? this.game.controls.tiltSteering : (stick.left ? 1 : 0) - (stick.right ? 1 : 0)
 
-            // The brake goes back once the bike has stopped
             if(stick.brake)
-            {
-                const isRolling = this.game.physicalVehicle.forwardSpeed > 1.5
-                this.accelerating = isRolling ? 0 : - 1
-                this.braking = isRolling ? 1 : 0
-            }
+                this.brakeOrBack()
         }
         else if(stick.isUsable)
         {
@@ -629,10 +632,7 @@ export class Player
             if(stick.boost)
                 this.boosting = 1
             if(stick.brake)
-            {
-                this.accelerating = 0
-                this.braking = 1
-            }
+                this.brakeOrBack()
         }
 
         /**

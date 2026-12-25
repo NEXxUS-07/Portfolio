@@ -42,9 +42,9 @@
 | Drop a bomb | `X` | Music | `N` |
 | Interact | `Enter` | Respawn | `R` |
 
-Drag race: `Space` to start and change gear, `Shift` for nitro. Phones have a slider to steer, or buttons, tilt or a thumb stick, with a sensitivity setting (Options). Gamepads work too.
+Drag race: `Space` to start and change gear, `Shift` for nitro. Phones have a slider to steer with a button to go back, or buttons, tilt or a thumb stick, with a sensitivity setting (Options). Gamepads work too.
 
-Graphics are High or Low under Menu → Options. Add [`#fps`](https://kaushiknexx.vercel.app/#fps) to the address to see the frame rate.
+Graphics are High or Low, and the frame rate Auto 90 or 60, under Menu → Options. Add [`#fps`](https://kaushiknexx.vercel.app/#fps) to the address to see the frame rate.
 
 ## Run it
 

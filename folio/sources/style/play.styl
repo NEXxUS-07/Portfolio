@@ -698,8 +698,8 @@ html.is-mode-touch
 .ride-slider
     display none
     position absolute
-    left calc(24px + env(safe-area-inset-left))
-    bottom calc(34px + env(safe-area-inset-bottom))
+    left calc(clamp(44px, 7.5vw, 110px) + env(safe-area-inset-left))
+    bottom calc(clamp(80px, 18vh, 110px) + env(safe-area-inset-bottom))
     width 212px
     height 58px
     box-sizing border-box
@@ -719,7 +719,41 @@ html.is-mode-touch
     &::before
         content ''
         position absolute
-        inset -34px -24px
+        inset -34px -24px -72px
+
+    // To go back, right below: the thumb slides down to it
+    .back
+        display flex
+        align-items center
+        justify-content center
+        gap 6px
+        position absolute
+        left 50%
+        top calc(100% + 13px)
+        width 124px
+        height 46px
+        margin-left -62px
+        box-sizing border-box
+        border 3px solid #ffceca99
+        border-radius 23px
+        background radial-gradient(ellipse at top left, #3a3044e6, #1d1721e6)
+        color #ffffff
+        font-family "Nunito", sans-serif
+        font-size 15px
+        font-weight 800
+        line-height 1
+        pointer-events none
+        transition transform 0.12s
+
+        svg
+            width 20px
+            height 20px
+
+        &.is-held
+            transform scale(0.94)
+            border-color #ff5a26
+            background #ffceca
+            color #1d1721
 
     svg
         width 24px
@@ -749,10 +783,11 @@ html.is-mode-touch
             border-color #ff5a26
 
     @media (max-aspect-ratio: 1/1)
-        bottom calc(max(120px, 20vh) - 66px + env(safe-area-inset-bottom))
+        left calc(24px + env(safe-area-inset-left))
+        bottom calc(max(120px, 20vh) - 62px + env(safe-area-inset-bottom))
 
     @media (max-height: 350px), (max-width: 380px)
-        left calc(14px + env(safe-area-inset-left))
+        left calc(28px + env(safe-area-inset-left))
         width 184px
 
 html.has-ride-slider

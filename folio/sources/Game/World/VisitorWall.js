@@ -147,7 +147,21 @@ export class VisitorWall
     {
         const place = new THREE.Vector3(0, 2, 3.4).applyMatrix4(this.matrix)
         this.place = place
-        this.game.interactivePoints.create(place, 'Sign the wall', InteractivePoints.ALIGN_RIGHT, InteractivePoints.STATE_CONCEALED, () => { this.open() })
+        const point = this.game.interactivePoints.create(place, 'Sign the wall', InteractivePoints.ALIGN_RIGHT, InteractivePoints.STATE_CONCEALED, () => { this.open() })
+
+        // It blinks until somebody is there
+        let last = 1
+        this.game.ticker.events.on('tick', () =>
+        {
+            if(!point.group.visible)
+                return
+            const isWaiting = point.state === InteractivePoints.STATE_CONCEALED
+            const size = isWaiting ? 1.35 + Math.sin(this.game.ticker.elapsed * 5) * 0.45 : 1
+            if(size === last)
+                return
+            last = size
+            point.group.scale.setScalar(0.85 * size)
+        }, 9)
     }
 
     async open()

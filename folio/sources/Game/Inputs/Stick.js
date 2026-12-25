@@ -8,8 +8,9 @@ const DEAD = 7
 
 /**
  * Touch controls behind the bike.
- * The slider and the stick work alike: hold to ride, left or right to turn, pull down to brake and go back.
- * The slider has its place on the screen, the stick appears under the thumb.
+ * The slider and the stick work alike: hold to ride, left or right to turn.
+ * The slider has its place on the screen, with a button to go back below it: the thumb can slide from one to the other.
+ * The stick appears under the thumb, pulled down it brakes and goes back.
  */
 export class Stick
 {
@@ -30,6 +31,7 @@ export class Stick
         this.knob = this.element.querySelector('.js-stick-knob')
         this.slider = this.game.domElement.querySelector('.js-ride-slider')
         this.sliderKnob = this.slider.querySelector('i')
+        this.back = this.slider.querySelector('.js-ride-back')
         this.buttons = this.game.domElement.querySelector('.js-ride-buttons')
         this.pads = this.game.domElement.querySelector('.js-ride-pads')
         this.held = {}
@@ -61,10 +63,15 @@ export class Stick
                 return
             const touch = event.changedTouches[0]
             const { left, width } = this.slider.getBoundingClientRect()
+            const back = this.back.getBoundingClientRect()
+            const isBack = touch.clientY > back.top - 4
             this.identifier = touch.identifier
             this.active = this.isOn = true
             this.startTime = - Infinity
-            this.origin.x = left + width / 2
+            this.backTop = back.top
+            this.throttle = isBack ? - 1 : 1
+            // Straight back, wherever the button is touched
+            this.origin.x = isBack ? touch.clientX : left + width / 2
             this.origin.y = touch.clientY
             this.move(touch)
         }, { passive: false })
@@ -75,6 +82,7 @@ export class Stick
                 return
             const touch = event.changedTouches[0]
             this.identifier = touch.identifier
+            this.backTop = null
             this.active = true
             this.isOn = false
             this.startTime = performance.now()
@@ -129,7 +137,10 @@ export class Stick
         // Precise in the middle, strong at the end
         const side = clamp((Math.abs(x) - DEAD) / (RADIUS - DEAD), 0, 1)
         this.steering = this.isOn ? - Math.sign(x) * this.game.controls.shape(side) : 0
-        this.throttle = !this.isOn ? 0 : y > RADIUS * 0.6 ? - 1 : 1
+        if(this.backTop !== null)       // A thumb on the edge doesn't change its mind all the time
+            this.throttle = clientY > this.backTop + (this.throttle < 0 ? - 14 : 4) ? - 1 : 1
+        else
+            this.throttle = !this.isOn ? 0 : y > RADIUS * 0.6 ? - 1 : 1
         this.offset = { x, y: clamp(clientY - this.origin.y, - RADIUS, RADIUS) }
     }
 
@@ -228,9 +239,12 @@ export class Stick
             if(!this.active)
                 this.sliderKnob.style.transform = ''
         }
+        const isBack = this.active && this.throttle < 0
+        if(isBack !== this.wasBack)
+            this.back.classList.toggle('is-held', this.wasBack = isBack)
         if(this.active && this.game.controls.isSlider)
         {
-            this.sliderKnob.style.transform = `translate3d(${this.offset.x}px, ${this.throttle < 0 ? 10 : 0}px, 0)`
+            this.sliderKnob.style.transform = `translate3d(${this.offset.x}px, 0, 0)`
             return
         }
         if(this.active)

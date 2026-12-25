@@ -26,8 +26,9 @@ export class Quality
         { name: 'High', ratio: 2, pixels: 3.5e6, shadows: 1024, focus: false }
     ]
 
-    // Images per second to pick from. 0 follows the screen and the device
-    static RATES = [ 0, 60, 90 ]
+    // Images per second to pick from. 0 is up to 90: the most the screen and the device can hold
+    static RATES = [ 0, 60 ]
+    static AUTO = 90
 
     constructor()
     {
@@ -76,7 +77,7 @@ export class Quality
         if(this.light)
             this.date = saved.date
         // Picked by the visitor: held, and sharpness gives way instead. "isCalm" is the 60 of older visits
-        this.target = Quality.RATES.includes(saved.target) ? saved.target : saved.target > 90 ? 90 : saved.isCalm === true ? 60 : 0
+        this.target = saved.target === 60 || saved.isCalm === true && !saved.target ? 60 : 0
         this.isLimited = false
         this.canRise = true
         this.rests = [ 45, 240 ]                    // Seconds before trying all the images again
@@ -159,20 +160,21 @@ export class Quality
             return 0
         const { step } = this
         if(this.isUneven)
-            return 1 / this.target
+            return 1 / (this.target || Quality.AUTO)
         return step > 1 ? this.period * step : 0
     }
 
-    // One of how many images of the screen is drawn. Phones stay at 60 by themselves: smooth, and they don't get hot or slow down
+    // One of how many images of the screen is drawn
     get step()
     {
-        return this.target ? this.getDivider(this.target) : Math.max(this.divider, this.isMobile ? this.getDivider(60) : 1)
+        return this.target ? this.getDivider(this.target) : Math.max(this.divider, this.getDivider(Quality.AUTO))
     }
 
-    // 90 on a screen of 120: three images out of four
+    // 90 on a screen of 120: three images out of four. 60 on a screen of 90: two out of three
     get isUneven()
     {
-        return this.target === 90 && this.hertz / this.step > 100
+        const shown = this.hertz / this.step
+        return this.target ? shown > 80 : shown > 100
     }
 
     // A screen can only leave out whole images. The nearest even rhythm, rather a bit faster than much slower
@@ -347,7 +349,10 @@ export class Quality
         if(time < 0.9 || state.deltas.length < 6)
             return
         const { length } = state.deltas
-        const frame = state.deltas.sort((a, b) => a - b)[Math.floor(length * 0.6)]
+        // Long and short gaps on purpose: the average counts
+        const { isUneven } = this
+        const middle = state.deltas.sort((a, b) => a - b)[Math.floor(length * 0.6)]
+        const frame = isUneven ? time / length : middle
         const gaps = state.deltas
         this.frame = frame
         state.deltas = []
@@ -365,15 +370,15 @@ export class Quality
 
         // Fast screens: 84 images, then 110, then 95 feels worse than an even number. First a bit less sharp, then fewer images.
         const rhythm = this.rhythm || this.period
-        if(this.period < SETTLE.fast && frame < 1 / 40 && !this.isUneven)
+        if(this.period < SETTLE.fast && frame < 1 / 40)
         {
-            const late = gaps.filter(value => value > rhythm + this.period * 0.5).length / length
+            const late = isUneven ? (frame > rhythm * 1.1 ? 0.2 : 0) : gaps.filter(value => value > rhythm + this.period * 0.5).length / length
             state.uneven = late > 0.12 ? state.uneven + 1 : 0
             if(state.uneven >= 3)
             {
                 state.uneven = 0
-                // Too much to calculate. 60 images with everything are better than 90 without, but 60 are worth leaving out details
-                const isEnough = this.period * (this.step + 1) < 1 / 58
+                // Too much to calculate: small things far away are left out first
+                const isEnough = !isUneven && this.period * (this.step + 1) < 1 / 58
                 if(!isEnough && this.setLight())
                 {
                     state.wait = 0.6

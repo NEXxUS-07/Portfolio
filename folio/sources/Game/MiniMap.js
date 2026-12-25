@@ -178,8 +178,9 @@ export class MiniMap
         }
 
         // Places
-        for(const { position, isGame } of this.places)
-            dot(position.x, position.z, isGame ? 4.5 : 2.5, isGame ? '#d5ff95' : '#ffffff')
+        const blink = Math.sin(now * 5) * 0.5 + 0.5
+        for(const { position, isGame, isWriting } of this.places)
+            isWriting ? dot(position.x, position.z, 4 + blink * 3, blink > 0.5 ? '#ffffff' : '#ff5a26') : dot(position.x, position.z, isGame ? 4.5 : 2.5, isGame ? '#d5ff95' : '#ffffff')
 
         // Coins that are left
         const { coins } = this.game.world.biomes

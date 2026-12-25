@@ -339,6 +339,53 @@
                 background #ffffff
 
 
+        // New ones and the wall to write on: the name is always there, below
+        &.is-new,
+        &.is-writing
+            .name-container
+                top calc(50% + 21px)
+                bottom auto
+
+                @media (max-width: 1100px), (max-height: 600px)
+                    top calc(50% + 16px)
+
+                .name
+                    transform none
+                    padding 1px 6px
+                    font-size 13px
+                    letter-spacing 0.5px
+
+                    @media (max-width: 1100px), (max-height: 600px)
+                        font-size 10px
+
+        // Above, the canyon is right below
+        &.is-writing .name-container
+            top auto
+            bottom calc(50% + 21px)
+
+            @media (max-width: 1100px), (max-height: 600px)
+                top auto
+                bottom calc(50% + 16px)
+
+        &.is-writing .pin
+            background #ff5a26
+            color #ffffff
+
+            // Only transform and opacity: a blinking icon must not cost images per second
+            &::after
+                content ''
+                position absolute
+                inset -3px
+                border 3px solid #ff5a26
+                pointer-events none
+                animation map-blink 1.2s ease-out infinite
+
+            svg
+                animation map-blink-icon 1.2s ease-in-out infinite
+
+        &.is-new .pin
+            background #ffc52e
+
         .name-container
             display flex
             justify-content center
@@ -370,8 +417,24 @@
                     @media only screen and (max-width 520px)
                         display initial
 
+    @keyframes map-blink
+        from
+            opacity 1
+            transform scale(1)
+        to
+            opacity 0
+            transform scale(2.1)
+
+    @keyframes map-blink-icon
+        50%
+            opacity 0.25
+
     // Beside the map, or under it on a phone held upright
     .games
+        .is-writing svg
+            color #ff9a3c
+            animation map-blink-icon 1.2s ease-in-out infinite
+
         position absolute
         left calc(100% + 12px)
         top 0

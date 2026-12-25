@@ -8,6 +8,7 @@ const ICONS = {
     flame: '<path d="M12 3c1 4 5 5.500 5 10.500a5 5 0 0 1-10 0c0-2 1-3.500 2-4.500 0 2 1 3 2 3 1-3-1-5 1-9z"/>', bolt: '<path fill="currentColor" d="M13 2 5 13.500h6L10 22l9-12h-6z"/>',
     bomb: '<circle cx="10" cy="14" r="7"/><path d="M15 9l2.500-2.500M19 2.500v2M22 5.500h-2"/>', portal: '<circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="4"/>',
     train: '<rect x="5" y="3" width="14" height="14" rx="3"/><path d="M5 10.500h14M8.500 14v.1M15.500 14v.1M8 17l-2.500 4M16 17l2.500 4"/>',
+    pen: '<path d="M4 20l1-5L16 4l4 4L9 19l-5 1M13.500 6.500l4 4"/>',
     roofs: '<path d="M3 21V11h7v10M14 21V5h7v16"/>', sea: '<path d="M3 8c3-3 6 3 9 0s6 3 9 0M3 13c3-3 6 3 9 0s6 3 9 0M3 18c3-3 6 3 9 0s6 3 9 0"/>', crown: '<path d="M3 8l4.500 4L12 5l4.500 7L21 8l-2 11H5z"/>'
 }
 const getIcon = (name) => `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${ICONS[name]}</svg>`
@@ -34,7 +35,10 @@ export class Map
         { name: 'Airfield', respawnName: 'airfield', offset: { x: 0.03, y: 0 } },
         { name: 'Lighthouse', respawnName: 'lighthouse', offset: { x: 0, y: 0 } },
         { name: 'Project worlds', icon: 'portal', respawnName: 'worlds', offset: { x: -0.005, y: 0.02 } },
-        { name: 'Visitor Wall', respawnName: 'wall', offset: { x: 0, y: 0 } },
+        // Their doors are close together: the pins stand further apart
+        { name: 'Motocross', icon: 'flag', game: 'moto', isNew: true, offset: { x: 0.065, y: 0.055 } },
+        { name: 'Under the sea', icon: 'sea', game: 'sea', isNew: true, offset: { x: - 0.075, y: 0.13 } },
+        { name: 'Visitor Wall', icon: 'pen', isWriting: true, respawnName: 'wall', offset: { x: 0, y: 0 } },
         { name: 'Train heist', icon: 'train', respawnName: 'train', offset: { x: 0, y: 0 } },
         { name: 'Bomb drop', icon: 'bomb', respawnName: 'timeMachine', offset: { x: 0, y: 0 } },
     ]
@@ -79,8 +83,7 @@ export class Map
 
         for(const item of this.locations.items)
         {
-            const respawn = this.game.respawns.getByName(item.respawnName)
-            const mapPosition = this.worldToMap(respawn.position)
+            const mapPosition = this.worldToMap(this.getPosition(item))
 
             // HTML
             const html = /* html */`
@@ -93,6 +96,8 @@ export class Map
             const element = document.createElement('div')
             element.classList.add('location')
             element.classList.toggle('is-game', !!item.icon)
+            element.classList.toggle('is-new', !!item.isNew)
+            element.classList.toggle('is-writing', !!item.isWriting)
             element.innerHTML = html
             element.style.left = `${(mapPosition.x + item.offset.x)* 100}%`
             element.style.top = `${(mapPosition.y + item.offset.y)* 100}%`
@@ -100,10 +105,10 @@ export class Map
             
             this.element.append(element)
 
-            // With a finger: the first tap shows the name, the second one goes there
+            // With a finger: the first tap shows the name, the second one goes there. Some names are always shown
             element.addEventListener('click', () =>
             {
-                if(this.game.inputs.mode === Inputs.MODE_TOUCH && this.selected !== element)
+                if(this.game.inputs.mode === Inputs.MODE_TOUCH && this.selected !== element && !item.isNew && !item.isWriting)
                     return this.select(element)
                 this.go(item)
             })
@@ -118,8 +123,19 @@ export class Map
         element.classList.add('is-selected')
     }
 
-    go(item)
+    // In front of a place, or the door of a small world
+    getPosition({ respawnName, game })
     {
+        return respawnName ? this.game.respawns.getByName(respawnName).position : this.game.worlds.items[game]
+    }
+
+    async go(item)
+    {
+        if(item.game)
+        {
+            this.game.modals.close()
+            return item.game === 'sea' ? this.game.worlds.enter('sea') : (await import('./Party/Party.js')).Party.play(item.game)
+        }
         this.game.player.respawn(item.respawnName, () =>
         {
             this.game.view.focusPoint.isTracking = true
@@ -137,27 +153,21 @@ export class Map
             button.innerHTML = `${getIcon(icon)}<span>${name}</span>`
             button.addEventListener('click', action)
             list.append(button)
+            return button
         }
-        for(const [ name, icon, game ] of [ [ 'Motocross', 'flag', 'moto' ], [ 'Crown Chase', 'crown', 'crown' ] ])
-            add(name, icon, async () =>
-            {
-                this.game.modals.close()
-                ;(await import('./Party/Party.js')).Party.play(game)
-            })
-        add('Under the sea', 'sea', () =>
-        {
-            this.game.modals.close()
-            this.game.worlds.enter('sea')
-        })
-        for(const item of this.locations.items)
-            if(item.icon)
-                add(item.name, item.icon, () => { this.go(item) })
+        const { items } = this.locations
+        for(const item of items.filter(item => item.isNew))
+            add(item.name, item.icon, () => { this.go(item) })
+        for(const item of items.filter(item => item.isWriting))
+            add('Sign the wall', item.icon, () => { this.go(item) }).classList.add('is-writing')
+        for(const item of [ { name: 'Crown Chase', icon: 'crown', game: 'crown' }, ...items.filter(item => item.icon && !item.isNew && !item.isWriting) ])
+            add(item.name, item.icon, () => { this.go(item) })
     }
     
     // Names and positions, for the mini map
     getPlaces()
     {
-        return Map.LOCATIONS.map(item => ({ name: item.name.replace(/<br \/>/g, ''), isGame: !!item.icon, position: this.game.respawns.getByName(item.respawnName).position }))
+        return Map.LOCATIONS.map(item => ({ name: item.name.replace(/<br \/>/g, ''), isGame: !!item.icon, isWriting: !!item.isWriting, position: this.getPosition(item) }))
     }
 
     setPlayer()
