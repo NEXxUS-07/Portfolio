@@ -166,8 +166,9 @@ export class CityGate
             .then(async ({ City }) =>
             {
                 const city = new City(this)
-                await city.build(this.game.reveal?.step === 2)
+                await city.build(true)
                 this.city = city
+                this.game.warmup.add(city.group)
             })
             .catch((error) =>
             {

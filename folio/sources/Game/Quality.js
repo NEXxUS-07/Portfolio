@@ -27,7 +27,8 @@ export class Quality
     ]
 
     // Images per second to pick from. 0 is up to 90: the most the screen and the device can hold
-    static RATES = [ 0, 60 ]
+    static RATES = [ 0, 60, 90 ]
+    static RATE_NAMES = [ 'Auto', 'Medium', 'High' ]
     static AUTO = 90
 
     constructor()
@@ -77,7 +78,7 @@ export class Quality
         if(this.light)
             this.date = saved.date
         // Picked by the visitor: held, and sharpness gives way instead. "isCalm" is the 60 of older visits
-        this.target = saved.target === 60 || saved.isCalm === true && !saved.target ? 60 : 0
+        this.target = [ 60, 90 ].includes(saved.target) ? saved.target : saved.isCalm === true && !saved.target ? 60 : 0
         this.isLimited = false
         this.canRise = true
         this.rests = [ 45, 240 ]                    // Seconds before trying all the images again
@@ -174,7 +175,7 @@ export class Quality
     get isUneven()
     {
         const shown = this.hertz / this.step
-        return this.target ? shown > 80 : shown > 100
+        return this.target === 60 ? shown > 80 : shown > 100
     }
 
     // A screen can only leave out whole images. The nearest even rhythm, rather a bit faster than much slower

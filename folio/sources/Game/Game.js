@@ -58,6 +58,9 @@ import { Map } from './Map.js'
 import { Stunts } from './Stunts.js'
 import { Missions } from './Missions.js'
 import { Garage } from './Garage.js'
+import { Daily } from './Daily.js'
+import { Guide } from './Guide.js'
+import { Layout } from './Inputs/Layout.js'
 import { Tour } from './Tour.js'
 import { Plane } from './Plane.js'
 import { Worlds } from './Worlds/Worlds.js'
@@ -253,10 +256,13 @@ export class Game
         this.overlay = new Overlay()
         await breathe()
         this.haptics = new Haptics()
+        this.layout = new Layout()
+        this.guide = new Guide()
         await breathe()
         this.options = new Options()
         await breathe()
         this.missions = new Missions()
+        this.daily = new Daily()
         await breathe()
         this.garage = new Garage()
         await breathe()
@@ -282,12 +288,13 @@ export class Game
 
         this.isBuilding = false
 
-        // Tokyo too: building it during the ride froze the picture on phones
-        await this.world.cityGate?.prepareAll()
-
-        // Everything ready to draw before the visitor can start
+        // The place around the start is ready to draw before the visitor can go
         await this.warmup.run((progress) => { this.world.intro.updateProgress(0.75 + progress * 0.25) })
         this.warmup.end()
+        this.warmup.continue()
+        this.audio.load()
+        // Tokyo is built now, piece by piece: later it would freeze the ride on phones
+        this.ticker.wait(8, () => { this.world.cityGate?.load() })
 
         this.ticker.wait(3, () =>
         {

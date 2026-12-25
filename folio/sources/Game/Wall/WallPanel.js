@@ -46,10 +46,10 @@ export class WallPanel
                         <label>Your name<input name="name" maxlength="14" autocomplete="nickname" autocapitalize="words" enterkeyhint="done"></label>
                         <button class="send" type="submit">Put it on the wall</button>
                         <p class="error" role="alert"></p>
-                        <p class="note">Kaushik looks at it first. Then everybody sees it, with your name.</p>
+                        <p class="note">You see it at once. Everybody else sees it, with your name, when Kaushik approves it.</p>
                     </div>
                 </form>
-                <div class="done" role="status"><strong>Thank you!</strong><p>It is on its way. Kaushik looks at it first, then it stays on the wall for everyone.</p><button class="again">Leave another</button><button class="ride">Back to the ride</button></div>
+                <div class="done" role="status"><strong>Thank you!</strong><p>It is on the wall now, but only you see it. When Kaushik approves it, it stays there for everyone.</p><button class="again">Leave another</button><button class="ride">Back to the ride</button></div>
             </div>`
         this.game.domElement.append(element)
         const get = (selector) => element.querySelector(selector)
@@ -213,6 +213,8 @@ export class WallPanel
                 throw new Error(data.error || 'No answer. Try again soon.')
             try { localStorage.setItem(STORAGE_KEY, name) } catch(error) {}
             element.classList.add('is-done')
+            if(data.entry?.id)
+                this.wall.keepMine(data.entry)
             this.game.world.confetti?.pop(this.wall.place.clone())
         }
         catch(error)

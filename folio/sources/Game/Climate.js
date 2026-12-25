@@ -176,7 +176,7 @@ export class Climate
         if(game.party?.isOn || game.story?.isActive)
             return this.endHint()
         // Not in the middle of something else
-        const isFree = game.worlds.canMove && !game.worlds.current && (filters.has('wandering') || !filters.size)
+        const isFree = !game.guide.isActive && !game.daily.run && game.worlds.canMove && !game.worlds.current && (filters.has('wandering') || !filters.size)
         if(hint.state === 'waiting')
         {
             if(isFree)

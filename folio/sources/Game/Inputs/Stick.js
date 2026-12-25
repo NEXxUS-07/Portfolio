@@ -63,6 +63,7 @@ export class Stick
                 return
             const touch = event.changedTouches[0]
             const { left, width, bottom } = this.slider.getBoundingClientRect()
+            this.scale = width / this.slider.offsetWidth
             // Everything below the slider goes back, not only the button
             const isBack = touch.clientY > bottom
             this.identifier = touch.identifier
@@ -82,6 +83,7 @@ export class Stick
                 return
             const touch = event.changedTouches[0]
             this.identifier = touch.identifier
+            this.scale = 1
             this.backTop = null
             this.active = true
             this.isOn = false
@@ -118,16 +120,17 @@ export class Stick
 
     move({ clientX, clientY })
     {
+        const radius = RADIUS * this.scale      // The slider can be made larger
         let x = clientX - this.origin.x
         const y = clientY - this.origin.y
         if(Math.hypot(x, y) > DEAD * 1.6)
             this.isOn = true
 
         // The stick follows a thumb that goes too far, so turning the other way is always at once
-        if(Math.abs(x) > RADIUS)
+        if(Math.abs(x) > radius)
         {
-            this.origin.x = clientX - RADIUS * Math.sign(x)
-            x = RADIUS * Math.sign(x)
+            this.origin.x = clientX - radius * Math.sign(x)
+            x = radius * Math.sign(x)
         }
         if(y < - RADIUS)
             this.origin.y = clientY + RADIUS
@@ -135,7 +138,7 @@ export class Stick
             this.origin.y = clientY - RADIUS * 1.4
 
         // Precise in the middle, strong at the end
-        const side = clamp((Math.abs(x) - DEAD) / (RADIUS - DEAD), 0, 1)
+        const side = clamp((Math.abs(x) - DEAD) / (radius - DEAD), 0, 1)
         this.steering = this.isOn ? - Math.sign(x) * this.game.controls.shape(side) : 0
         if(this.backTop !== null)       // A thumb on the edge doesn't change its mind all the time
             this.throttle = clientY > this.backTop + (this.throttle < 0 ? - 12 : 0) ? - 1 : 1
@@ -225,7 +228,9 @@ export class Stick
             this.buttons.classList.toggle('is-visible', isUsable)
             this.slider.classList.toggle('is-visible', isUsable)
             this.pads.classList.toggle('is-visible', isUsable)
-            if(!isUsable)
+            if(isUsable)
+                this.game.layout?.apply()
+            else
             {
                 this.release()
                 this.setHeld(null, false)
@@ -244,7 +249,7 @@ export class Stick
             this.back.classList.toggle('is-held', this.wasBack = isBack)
         if(this.active && this.game.controls.isSlider)
         {
-            this.sliderKnob.style.transform = `translate3d(${this.offset.x}px, 0, 0)`
+            this.sliderKnob.style.transform = `translate3d(${this.offset.x / this.scale}px, 0, 0)`
             return
         }
         if(this.active)

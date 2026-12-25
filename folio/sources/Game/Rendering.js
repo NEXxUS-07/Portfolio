@@ -243,6 +243,8 @@ export class Rendering
             let isSkipped = true
             this.bloomPass.updateBefore = (frame) =>
             {
+                if(this.game.warmup?.isQuiet)
+                    return
                 isSkipped = !isSkipped
                 if(!isSkipped)
                     return updateBefore(frame)

@@ -114,6 +114,7 @@ export class Controls
         classList.toggle('has-ride-pads', this.choice === BUTTONS || this.choice === TILT)
         classList.toggle('has-ride-slider', this.choice === SLIDER)
         classList.toggle('has-ride-tilt', this.choice === TILT)
+        this.game.layout?.apply()
     }
 
     // iPhones ask the visitor, and only during a tap

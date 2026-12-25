@@ -11,7 +11,7 @@ async function paint(canvas,entry){
  drawEntry(context,entry,20,14,canvas.width-40,canvas.height-24,flag)
 }
 function drawVisitorWall(){
- node(editor,'p','Visitors leave a signature, a sticker or a flag in your world. Nobody sees it until you approve it here. No publishing needed.').className='hint'
+ node(editor,'p','Visitors leave a signature, a sticker or a flag in your world. Until you approve it here, only the visitor who left it sees it. You can still delete it afterwards. No publishing needed.').className='hint'
  const area=node(editor,'div')
  const show=state=>{
  area.replaceChildren();setWaiting(state.waiting.length)
@@ -35,7 +35,7 @@ function drawVisitorWall(){
  })
  if(state.waiting.length>1)node(top,'button','Approve all').onclick=()=>{if(confirm('Approve all '+state.waiting.length+'?'))decide(state.waiting.map(e=>e.id),true,'All on the wall.')}
  section('On the wall',state.shown,'The wall is still empty.',(row,entry)=>{
- const off=node(row,'button','Take down');off.className='remove';off.onclick=()=>{if(confirm('Take down what '+entry.n+' left? It is deleted.'))decide([entry.id],false,'Taken down.')}
+ const off=node(row,'button','Delete');off.className='remove';off.onclick=()=>{if(confirm('Delete what '+entry.n+' left? It leaves the wall for everyone.'))decide([entry.id],false,'Deleted from the wall.')}
  })
  if(state.shown.length)node(area,'p','The world shows the newest 32 signatures and stickers and the newest 16 flags. The last 200 are kept here.').className='hint'
  }

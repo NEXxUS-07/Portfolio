@@ -54,16 +54,17 @@ export class Options
             const real = quality.isSteady ? 30 : rate
             const isShort = frame > (rhythm || period) * 1.2
             const wanted = target || Quality.AUTO
-            // What is really shown, when it is something else
-            rateText.textContent = `${target ? '' : 'Auto '}${wanted}${Math.abs(real - wanted) > 2 ? ` (${real})` : ''}`
+            rateText.textContent = Quality.RATE_NAMES[Quality.RATES.indexOf(target)]
             if(isShort)
                 tooltip.textContent = `This device reaches about ${Math.round(1 / frame)} here`
             else if(wanted > hertz * 1.05)
                 tooltip.textContent = `Your screen shows ${hertz} at most`
+            else if(target === 60)
+                tooltip.textContent = 'Cooler, and easy on the battery'
             else if(target)
-                tooltip.textContent = 'Held at 60. Cooler, and easy on the battery'
+                tooltip.textContent = 'Smoothest. Needs a strong device'
             else
-                tooltip.textContent = real < wanted - 2 ? `Even ${real}: the most this device holds` : 'Smoothest. 60 is easier on the battery'
+                tooltip.textContent = real < wanted - 2 ? 'Follows your device: as even as it can' : 'Follows your device'
         }
         const move = (step) =>
         {
@@ -100,6 +101,13 @@ export class Options
         this.game.menu.items.get('options').events.on('open', update)
         this.game.inputs.events.on('modeChange', update)
         element.addEventListener('click', async () => { await this.game.controls.toggle(); update() })
+
+        // Only where there are buttons to touch
+        const row = this.element.querySelector('.js-layout-row')
+        if(this.game.quality.isMobile)
+            row.querySelector('button').addEventListener('click', () => { this.game.layout.open() })
+        else
+            row.remove()
 
         const sensitivity = this.element.querySelector('.js-sensitivity-toggle')
         const show = () => { sensitivity.querySelector('span').textContent = Controls.SENSITIVITIES[this.game.controls.level][0] }

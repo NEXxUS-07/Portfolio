@@ -36,6 +36,11 @@ async function shown(){
  const all=await read(SHOWN)
  return {wall:all.filter(e=>e.k!=='flag').slice(0,PLACES.wall),flags:all.filter(e=>e.k==='flag').slice(0,PLACES.flags)}
 }
+// What became of the ones a visitor left: still waiting, or approved. The others are gone
+async function states(ids){
+ const [waiting,done]=await Promise.all([read(WAITING),read(SHOWN)])
+ return Object.fromEntries(ids.flatMap(id=>waiting.some(e=>e.id===id)?[[id,'waiting']]:done.some(e=>e.id===id)?[[id,'shown']]:[]))
+}
 // False when too many are waiting: nobody can push out what others left
 const leave=async entry=>await db('EVAL',"if redis.call('LLEN',KEYS[1])>=tonumber(ARGV[2]) then return 0 end redis.call('LPUSH',KEYS[1],ARGV[1]) return 1",1,WAITING,JSON.stringify(entry),MOST)===1
 const everything=async()=>{const [waiting,done]=await Promise.all([read(WAITING),read(SHOWN)]);return {waiting,shown:done}}
@@ -48,4 +53,4 @@ async function decide(ids,isApproved){
  await db('EVAL',"if redis.call('LREM',KEYS[1],0,ARGV[1])>0 and ARGV[2]=='1' then redis.call('LPUSH',KEYS[2],ARGV[1]) redis.call('LTRIM',KEYS[2],0,tonumber(ARGV[3])-1) end return 1",2,key,SHOWN,v,isApproved?'1':'0',KEPT)
  }
 }
-module.exports={check,shown,leave,everything,waitingCount,decide}
+module.exports={states,check,shown,leave,everything,waitingCount,decide}

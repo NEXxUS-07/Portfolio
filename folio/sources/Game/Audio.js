@@ -43,6 +43,17 @@ export class Audio
         })
     }
 
+    // The sounds would slow down what the first picture needs: they come right after it
+    load()
+    {
+        if(this.isLoading)
+            return
+        this.isLoading = true
+        for(const { howl, loaded } of [ ...this.groups.values() ].flatMap(group => group.items))
+            if(loaded && howl.state() === 'unloaded')
+                howl.load()
+    }
+
     register(options = {})
     {
         // Group
@@ -79,7 +90,7 @@ export class Audio
             autoplay: (this.initiated && options.autoplay) ?? false,
             loop: options.loop ?? false,
             volume: options.volume ?? 0.5,
-            preload: options.preload ?? true,
+            preload: this.isLoading && (options.preload ?? true),
             onloaderror: () =>
             {
                 console.error(`Audio > Load error > ${options.path}`, options)

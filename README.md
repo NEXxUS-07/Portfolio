@@ -26,7 +26,8 @@
 - **Project worlds:** small playable worlds for SkinFair AI, NEXXSNAP and the security tools.
 - **Play together:** up to 8 riders in a room. Motocross Championship, Tokyo drag race, Crown Chase, canyon race or free ride. The first three also work alone.
 - **Train heist:** a steam train runs around the whole island. Jump on from a ramp, ride along the roofs, grab the gold and reach the safe.
-- **Visitor Wall:** leave a signature, a sticker or a flag. It stays there for everyone once Kaushik approves it.
+- **Visitor Wall:** leave a signature, a sticker or a flag. You see it at once, everyone else once Kaushik approves it.
+- **Daily challenge:** a new one every day, the same for everyone, with a list of the best and your days in a row.
 - **More games:** story mode with a boss, race circuit, rooftop jumps, bowling, bomb survival, 12 missions and 24 coins.
 - **The island:** home, a fire canyon, Tokyo at night, a lighthouse, and rain and thunderstorms.
 - **The ride:** NEXXUS29 dirt bike with stunts, a garage, a plane to fly, a drone view, photo mode and music that follows you.
@@ -44,7 +45,7 @@
 
 Drag race: `Space` to start and change gear, `Shift` for nitro. Phones have a slider to steer with a button to go back, or buttons, tilt or a thumb stick, with a sensitivity setting (Options). Gamepads work too.
 
-Graphics are High or Low, and the frame rate Auto 90 or 60, under Menu → Options. Add [`#fps`](https://kaushiknexx.vercel.app/#fps) to the address to see the frame rate.
+Graphics are High or Low, and the frame rate Auto, Medium (60) or High (90), under Menu → Options. On a phone, Buttons → Move puts the controls where you like. Add [`#fps`](https://kaushiknexx.vercel.app/#fps) to the address to see the frame rate.
 
 ## Run it
 
@@ -62,7 +63,7 @@ npm run dev
 | --- | --- |
 | `folio/` | Source of the 3D world. Text and links are in `folio/sources/data/` |
 | `world/` | Models, sounds, images and the built bundle |
-| `admin/`, `api/` | Owner dashboard ([setup](docs/admin.md)), leaderboard, whispers, visitor wall and multiplayer |
+| `admin/`, `api/` | Owner dashboard ([setup](docs/admin.md)), leaderboard, whispers, visitor wall, daily challenge and multiplayer |
 | `reading.html`, `assets/` | Quick-read page, resume and fonts |
 
 Riders in a room connect directly, so their devices can see each other's internet address.

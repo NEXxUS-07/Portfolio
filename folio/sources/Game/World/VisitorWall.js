@@ -12,6 +12,7 @@ export const WALL = { x: 95.5, z: - 4, rotation: 1.22 }
 const FACE = { width: 10.4, height: 4.456, pixels: 1792, tall: 768, top: 124, columns: 8, rows: 4 }
 const FLAGS = { count: 16, side: 4, width: 192, height: 160 }
 const WOOD = '#a8573f', DARK = '#3a3046', STONE = '#6b5a78', CREAM = '#fff3e2'
+const MINE_KEY = 'ride-wall', MINE = 6      // Left by this visitor and not approved yet: only seen here
 const FRESH = 120       // Seconds before asking again, when somebody comes near
 
 /**
@@ -174,13 +175,18 @@ export class VisitorWall
     async look()
     {
         if(this.isLooking)
+        {
+            this.isStale = true
             return
+        }
         this.isLooking = true
         this.time = 0
         try
         {
             const response = await fetch('/api/wall', { signal: AbortSignal.timeout(8000) })
             const state = response.ok ? await response.json() : null
+            if(state && Array.isArray(state.wall) && Array.isArray(state.flags))
+                await this.addMine(state)
             const text = JSON.stringify(state)
             // Painted again only when something is new: it is sent to the graphics chip as a whole
             if(state && Array.isArray(state.wall) && Array.isArray(state.flags) && text !== this.shown)
@@ -200,6 +206,54 @@ export class VisitorWall
         }
         catch(error) {}
         this.isLooking = false
+        if(this.isStale)
+        {
+            this.isStale = false
+            this.look()
+        }
+    }
+
+    getMine()
+    {
+        try
+        {
+            const list = JSON.parse(localStorage.getItem(MINE_KEY))
+            return Array.isArray(list) ? list.filter(entry => entry && typeof entry.id === 'string' && typeof entry.n === 'string').slice(0, MINE) : []
+        }
+        catch(error) { return [] }
+    }
+
+    // The visitor sees it at once. Everybody else does after the owner said yes, and a refused one goes away
+    keepMine(entry)
+    {
+        this.setMine([ entry, ...this.getMine() ])
+        this.shown = null
+        this.look()
+    }
+
+    setMine(list)
+    {
+        try { localStorage.setItem(MINE_KEY, JSON.stringify(list.slice(0, MINE))) } catch(error) {}
+    }
+
+    async addMine(state)
+    {
+        const isThere = (entry) => state.wall.some(({ id }) => id === entry.id) || state.flags.some(({ id }) => id === entry.id)
+        const saved = this.getMine()
+        let mine = saved.filter(entry => !isThere(entry))
+        if(mine.length)
+        {
+            const response = await fetch(`/api/wall?mine=${mine.map(({ id }) => id).join()}`, { signal: AbortSignal.timeout(8000) }).catch(() => null)
+            if(response?.ok)
+            {
+                const states = await response.json()
+                mine = mine.filter(({ id }) => states[id])
+            }
+        }
+        if(mine.length !== saved.length)
+            this.setMine(mine)
+        for(const entry of [ ...mine ].reverse())
+            (entry.k === 'flag' ? state.flags : state.wall).unshift({ ...entry, isMine: true })
     }
 
     draw({ wall, flags }, images = new Map())
@@ -239,6 +293,16 @@ export class VisitorWall
             context.translate((i % columns + 0.5) * width, top + (Math.floor(i / columns) + 0.5) * height)
             context.rotate(turn)
             drawEntry(context, entry, - width * 0.44, - height * 0.45, width * 0.88, height * 0.9)
+            if(entry.isMine)
+            {
+                context.fillStyle = '#ff5a26'
+                context.fillRect(- width * 0.44, - height * 0.45, width * 0.5, 30)
+                context.fillStyle = '#ffffff'
+                context.textAlign = 'center'
+                context.textBaseline = 'middle'
+                context.font = '700 28px "Amatic SC", sans-serif'
+                context.fillText('Only you see it', - width * 0.19, - height * 0.45 + 16)
+            }
             context.restore()
         })
         this.face.map.needsUpdate = true

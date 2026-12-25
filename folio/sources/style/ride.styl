@@ -1,0 +1,304 @@
+@import './panels.styl'
+
+// First ride: a hint next to the thing it is about
+.guide
+    panel()
+    position absolute
+    z-index 12
+    width 236px
+    padding 12px 52px 14px 18px
+    box-sizing border-box
+    visibility hidden
+    opacity 0
+    transform translateY(8px)
+    transition opacity 0.25s, transform 0.35s cubic-bezier(0.22, 1, 0.36, 1), visibility 0s 0.35s
+
+    &.is-visible
+        visibility visible
+        opacity 1
+        transform none
+        transition opacity 0.25s, transform 0.35s cubic-bezier(0.22, 1, 0.36, 1)
+
+    h2
+        panel-title(32px)
+
+    p
+        margin 2px 0 8px
+        font-size 15px
+        line-height 1.3
+
+    button
+        red-button()
+        position absolute
+        right 8px
+        top 8px
+        width 36px
+        height 36px
+        padding 9px
+        z-index 1
+
+    .dots
+        display flex
+        gap 6px
+
+        i
+            width 18px
+            height 4px
+            background alpha(#ffceca, 0.25)
+
+            &.is-on
+                background #ff5a26
+
+.guide-ring
+    position absolute
+    z-index 11
+    box-sizing border-box
+    border 3px solid #ff9a3c
+    border-radius 999px
+    pointer-events none
+    visibility hidden
+
+    &.is-visible
+        visibility visible
+        animation guide-ring 1.1s ease-in-out infinite
+
+    @media (prefers-reduced-motion: reduce)
+        animation none !important
+
+@keyframes guide-ring
+    50%
+        opacity 0.35
+        transform scale(1.06)
+
+// Moving the touch buttons
+.layout
+    position absolute
+    inset 0
+    z-index 15
+    background alpha(#1d1721, 0.45)
+    color #ffffff
+    font-family "Nunito", sans-serif
+    touch-action none
+    user-select none
+    -webkit-user-select none
+
+    .handle
+        position absolute
+        box-sizing border-box
+        border 3px dashed #ff9a3c
+        border-radius 999px
+        cursor grab
+        touch-action none
+
+        &.is-slider
+            border-radius 36px
+
+        &.is-picked
+            border-style solid
+            border-color #ffffff
+            background alpha(#ff9a3c, 0.25)
+
+        &[hidden]
+            display none
+
+    .bar
+        panel()
+        position absolute
+        left 50%
+        top calc(12px + env(safe-area-inset-top))
+        transform translateX(-50%)
+        width max-content
+        max-width calc(100vw - 24px)
+        padding 12px 20px 16px
+        box-sizing border-box
+        text-align center
+
+    h2
+        panel-title(34px)
+
+    p
+        margin 2px 0 10px
+        font-size 14px
+        color #ffceca
+
+    .tools
+        display flex
+        align-items center
+        justify-content center
+        gap 8px
+        position relative
+
+    output
+        min-width 50px
+        font-size 15px
+        font-weight 800
+        font-variant-numeric tabular-nums
+
+    button
+        line-button()
+        min-height 44px
+        min-width 44px
+        padding 4px 14px
+
+        &.is-main
+            border-color #ff5a26
+            background linear-gradient(#ff7a3c, #e8431a)
+            color #ffffff
+
+// The challenge of the day
+.daily-panel
+    .sheet
+        display grid
+        grid-template-columns 1fr 1fr
+        gap 0 28px
+        max-width 620px
+
+    .about
+        position relative
+        display flex
+        flex-direction column
+        align-items flex-start
+
+    h2
+        padding-right 0
+
+    h3
+        panel-title(32px)
+
+    p
+        margin 8px 0 0
+        font-size 15px
+        line-height 1.35
+
+    .streak
+        display inline-flex
+        align-items center
+        gap 6px
+        padding 4px 12px 4px 8px
+        background alpha(#ff5a26, 0.2)
+        color #ffb37a
+        font-weight 800
+
+        svg
+            width 20px
+            height 20px
+            color #ff5a26
+
+    .result
+        color #d5ff95
+        font-size 18px
+        font-weight 800
+
+    form
+        display flex
+        align-items flex-end
+        gap 8px
+        width 100%
+        margin-top 10px
+
+        label
+            flex 1
+            min-width 0
+            font-size 14px
+
+        input
+            display block
+            width 100%
+            height 44px
+            margin-top 3px
+            padding 0 10px
+            box-sizing border-box
+            border 1px solid alpha(#ffceca, 0.5)
+            border-radius 8px
+            background alpha(#000000, 0.3)
+            color #ffffff
+            font inherit
+            font-size 16px
+
+    .send
+        line-button()
+        flex none
+        width auto
+        margin 0
+        min-height 44px
+        padding 4px 12px
+        font-size 15px
+
+    .error:empty
+        display none
+
+    .error
+        color #ff9d8a
+
+    .start
+        margin-top 16px
+        width 100%
+        min-height 50px
+        border 0
+        border-radius 8px
+        background linear-gradient(#ff7a3c, #e8431a)
+        color #ffffff
+        font-size 19px
+        font-weight 800
+
+    .today
+        position relative
+        min-width 0
+
+    ol
+        margin 8px 0 0
+        padding 0
+        list-style none
+        counter-reset place
+
+    li
+        display flex
+        gap 10px
+        padding 4px 6px
+        counter-increment place
+        font-size 15px
+        border-bottom 1px solid alpha(#ffceca, 0.15)
+
+        &::before
+            content counter(place)
+            width 18px
+            color #ffb37a
+            font-weight 800
+
+        span
+            flex 1
+            overflow hidden
+            text-overflow ellipsis
+            white-space nowrap
+
+        b
+            font-variant-numeric tabular-nums
+
+        &.is-me
+            background alpha(#ff5a26, 0.25)
+
+    .note
+        color #ffceca
+        font-size 14px
+
+    @media (max-width: 560px)
+        .sheet
+            grid-template-columns 1fr
+
+        .today
+            margin-top 18px
+
+    @media (max-height: 500px)
+        .sheet
+            padding 18px 22px
+
+        h2
+            font-size 36px
+
+        li
+            padding 1px 6px
+            font-size 14px
+
+        .start
+            margin-top 10px
+            min-height 46px

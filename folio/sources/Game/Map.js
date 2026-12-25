@@ -9,6 +9,7 @@ const ICONS = {
     bomb: '<circle cx="10" cy="14" r="7"/><path d="M15 9l2.500-2.500M19 2.500v2M22 5.500h-2"/>', portal: '<circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="4"/>',
     train: '<rect x="5" y="3" width="14" height="14" rx="3"/><path d="M5 10.500h14M8.500 14v.1M15.500 14v.1M8 17l-2.500 4M16 17l2.500 4"/>',
     pen: '<path d="M4 20l1-5L16 4l4 4L9 19l-5 1M13.500 6.500l4 4"/>',
+    calendar: '<path d="M4 6h16v14H4zM4 10.500h16M8.500 3.500v4M15.500 3.500v4M9 15.500l2 2 4-4"/>',
     roofs: '<path d="M3 21V11h7v10M14 21V5h7v16"/>', sea: '<path d="M3 8c3-3 6 3 9 0s6 3 9 0M3 13c3-3 6 3 9 0s6 3 9 0M3 18c3-3 6 3 9 0s6 3 9 0"/>', crown: '<path d="M3 8l4.500 4L12 5l4.500 7L21 8l-2 11H5z"/>'
 }
 const getIcon = (name) => `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${ICONS[name]}</svg>`
@@ -156,6 +157,7 @@ export class Map
             return button
         }
         const { items } = this.locations
+        add('Daily challenge', 'calendar', () => { this.game.daily.open() })
         for(const item of items.filter(item => item.isNew))
             add(item.name, item.icon, () => { this.go(item) })
         for(const item of items.filter(item => item.isWriting))
