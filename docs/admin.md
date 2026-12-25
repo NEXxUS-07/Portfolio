@@ -13,7 +13,7 @@ Open /admin and choose World map in the menu. Pick a thing, tap the map to place
 
 ## Visitor Wall
 
-Visitors leave a signature, a sticker or a small flag at the wall between home and the lighthouse. Nothing is shown to others until you press Approve under Visitor Wall in /admin. Refuse and Take down delete it for good. Changes need no publishing and reach visitors within a minute or two. The world shows the newest 32 signatures and stickers and the newest 16 flags. The last 200 approved ones are kept. At most 150 can wait: after that new ones are turned away until you decide on some. Names are limited to 14 characters, with links and common offensive words refused, and each connection can leave four in ten minutes. Drawings are not checked by a program, so look at each one.
+Visitors leave a signature, a sticker or a small flag at the wall between home and the lighthouse. The visitor sees it at once, nobody else does until you press Approve under Visitor Wall in /admin. Refuse deletes it for good, and so does Delete for one already approved. Changes need no publishing and reach visitors within a minute or two. The world shows the newest 32 signatures and stickers and the newest 16 flags. The last 200 approved ones are kept. At most 150 can wait: after that new ones are turned away until you decide on some. Names are limited to 14 characters, with links and common offensive words refused, and each connection can leave four in ten minutes. Drawings are not checked by a program, so look at each one.
 
 ## Whispers and lap times
 
