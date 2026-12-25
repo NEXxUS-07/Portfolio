@@ -19,6 +19,12 @@ Visitors leave a signature, a sticker or a small flag at the wall between home a
 
 Visitors share the latest 30 whispers and the best lap times (the top ten show in the game, 100 are kept). Whispers are limited to 30 characters, with links and common offensive words refused, and each connection is rate limited. Lap times come from the visitor's browser, so a determined visitor can send a false one. Delete either under Riders.
 
+## Endless Canyon and speed check
+
+The canyon list keeps the best run of each rider (1,000 at most). Scores come from the visitor's browser and are only checked for what is possible, so a determined visitor can send a false one.
+
+Open the site with #check at the end of the address to measure the speed of a device at eleven places. The result is saved under a five-letter code for 30 days, without a name or an address: /api/speed?code=ABCDE shows it again.
+
 ## Editing
 
 Content starts from admin/defaults.json. Add up to ten projects, and use Move up and Move down to order them. Use short titles, concise summaries and landscape images. Original projects retain their custom walkthrough unless detached. Media accepts JPEG, PNG or WebP. Résumé accepts PDF. Each upload is limited to 3 MB and is stored immediately under a public random URL. Avoid sensitive uploads. Replacement and deletion remove references on publish. Previous files stay in Redis and original assets remain in Git. Back up Redis before removing any unreferenced files.

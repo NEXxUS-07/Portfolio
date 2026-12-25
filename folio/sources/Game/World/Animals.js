@@ -11,7 +11,7 @@ const wrap = (angle) => Math.atan2(Math.sin(angle), Math.cos(angle))
 const smooth = (t) => t * t * (3 - 2 * t)
 
 // Where the birds eat: next to the roads of the whole island
-const FLOCKS = [ [ 47, 33 ], [ 31, 21 ], [ 15, 2 ], [ 52, - 14 ], [ - 14, 30 ], [ 6, - 40 ], [ 62, 44 ], [ 100, 6 ], [ 130, 60 ], [ 176, 128 ], [ 232, 74 ], [ 60, - 112 ], [ - 40, - 84 ], [ 30, 130 ], [ 284, 0 ], [ 270, - 100 ], [ 196, - 30 ] ]
+const FLOCKS = [ [ 47, 33 ], [ 31, 21 ], [ 15, 2 ], [ 52, - 14 ], [ - 14, 30 ], [ 6, - 40 ], [ 62, 44 ], [ 100, 6 ], [ 130, 60 ], [ 176, 128 ], [ 232, 74 ], [ 60, - 112 ], [ - 40, - 84 ], [ 30, 130 ], [ 284, 0 ], [ 270, - 100 ], [ 196, - 30 ], [ 24, 48 ], [ - 30, 4 ], [ 108, 34 ] ]
 const BIRDS = 6
 
 // The dog lives where the ride begins. It never goes farther than the first radius, and sees the bike come back at the second
@@ -479,8 +479,29 @@ export class Animals
             while(trail.length > 1 && Math.hypot(trail[0].x - mesh.position.x, trail[0].z - mesh.position.z) < 1.4)
                 trail.shift()
             next = trail[0]
-            isResting = vehicle.xzSpeed < 1.5 && far < 4.2
+            isResting = vehicle.xzSpeed < 1.5 && far < 4.2 && !(dog.zoom > 0)
+            // Bored: it runs a round or two and jumps, to make the rider play
+            if(isResting && dog.bored > 7)
+            {
+                dog.zoom = 3.4
+                dog.next = dog.time + 0.3
+            }
             wanted = isResting ? 0 : clamp((far + Math.max(0, trail.length - 6) * 0.5 - 3.2) * 2.1, 0, 27)
+            if(dog.zoom > 0)
+            {
+                dog.zoom = vehicle.xzSpeed > 3 ? 0 : dog.zoom - delta
+                dog.circle = (dog.circle ?? 0) + delta * 3
+                next = { x: target.x + Math.cos(dog.circle) * 3, z: target.z + Math.sin(dog.circle) * 3 }
+                wanted = 9.5
+                isHappy = true
+                if(dog.time > dog.next)
+                {
+                    dog.next = dog.time + 1
+                    this.hop(3.8)
+                    this.barking.play()
+                    dog.spin ||= 1
+                }
+            }
         }
         else if(dog.state === 'goodbye')
         {

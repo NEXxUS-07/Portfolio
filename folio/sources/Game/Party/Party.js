@@ -20,7 +20,7 @@ const LATE = 0.14, LATE_SLOW = 1.5      // Seconds behind, so that there is alwa
 const HEIGHT = 0.87                     // From the middle of the bike to the ground
 const COUNTDOWN = 5
 const FLYING = 1
-const PLACES = { scanner: 720, camera: 940, vault: 1160, rooftop: 1400, crown: 1640, drag: 1900, sea: 1770, ...Object.fromEntries(WORLD_NAMES.map((name, i) => [ name, MOTO_PLACES[i][2] ])) }      // Small worlds, from their origin
+const PLACES = { scanner: 720, camera: 940, vault: 1160, rooftop: 1400, crown: 1640, drag: 1900, sea: 1770, canyon: 3300, ...Object.fromEntries(WORLD_NAMES.map((name, i) => [ name, MOTO_PLACES[i][2] ])) }      // Small worlds, from their origin
 
 const escape = (text) => String(text).replace(/[&<>"']/g, character => `&#${character.charCodeAt(0)};`)
 
@@ -119,6 +119,7 @@ export class Party
                     <p class="error" role="alert"></p>
                     <ul class="list"></ul>
                     <div class="games">
+                        <div class="play"><div><strong>Endless Canyon</strong><span>Beat the list of your friends</span></div><button data-world-game="canyon">Ride</button></div>
                         <div class="play"><div><strong>Motocross Championship</strong><span>Six tracks, five rivals, one cup</span></div><button data-game="moto">Race</button></div>
                         <div class="play"><div><strong>Crown Chase</strong><span>Try it now against computer riders</span></div><button data-game="crown">Play</button></div>
                         <div class="play"><div><strong>Tokyo drag race</strong><span>One button, 360 metres</span></div><button data-game="drag">Race</button></div>
@@ -142,6 +143,8 @@ export class Party
         const get = (selector) => element.querySelector(selector)
         this.ui = { sheet: get('.sheet'), out: get('.out'), in: get('.in'), count: get('.count'), error: get('.error'), name: get('[name="name"]'), room: get('[name="room"]'), number: get('.number'), kind: get('.kind'), qr: get('.qr'), copy: get('.copy'), race: get('.race'), who: get('.out .list'), members: get('.in .list'), emojis: get('.emojis') }
         this.ui.name.value = this.name
+        for(const button of element.querySelectorAll('[data-world-game]'))
+            button.addEventListener('click', () => { button.blur(); this.hide(); this.game.worlds.enter(button.dataset.worldGame) })
         // Taps stay on the panel
         for(const type of [ 'pointerdown', 'touchstart', 'wheel' ])
             element.addEventListener(type, (event) => { event.stopPropagation() }, { passive: true })

@@ -122,10 +122,10 @@ export class Rider
         pelvis.position.copy(PELVIS)
         pelvis.position.x += - back * 0.14 + stand * 0.1
         pelvis.position.y += up + Math.abs(lean) * 0.02
-        pelvis.position.z += - lean * 0.12
+        pelvis.position.z += - lean * 0.2       // Hangs off to the inside
         pelvis.quaternion.setFromAxisAngle(X, - lean * 0.25).multiply(turn.setFromAxisAngle(Z, - stand * 0.12 + back * 0.1))
 
-        chest.quaternion.setFromAxisAngle(Y, steering * 0.22).multiply(turn.setFromAxisAngle(X, - lean * 0.42)).multiply(turn.setFromAxisAngle(Z, height * 0.9 - back * 0.22 + breath + stand * 0.05))
+        chest.quaternion.setFromAxisAngle(Y, steering * 0.22).multiply(turn.setFromAxisAngle(X, - lean * 0.52)).multiply(turn.setFromAxisAngle(Z, height * 0.9 - back * 0.22 + breath + stand * 0.05))
         chest.position.copy(pelvis.position)
 
         head.position.subVectors(NECK, PELVIS).applyQuaternion(chest.quaternion).add(chest.position)
@@ -194,8 +194,8 @@ export class Rider
         ease('cheer', this.joy > 0 ? 1 : 0, 9)
         ease('rest', this.idle > 7 && this.idle % 9 > 7 ? 1 : 0, 6)
 
-        ease('back', braking ? - 0.5 : boosting ? 1 : clamp(accelerating, - 0.4, 1) * 0.45, 5)
-        ease('stand', inAir ? 1 : this.joy > 0 ? 0.8 : boosting ? 0.35 : 0, inAir ? 5 : 9)
+        ease('back', braking ? - 0.5 : boosting ? 1.25 : clamp(accelerating, - 0.4, 1) * 0.45, 5)
+        ease('stand', inAir ? 1.15 : this.joy > 0 ? 0.8 : boosting ? 0.35 : 0, inAir ? 5 : 9)
         ease('look', clamp(steering * 1.1 - lean * 0.45, - 0.8, 0.8) + (speed < 0.6 ? Math.sin(state.time * 0.7) * 0.25 : 0), 7)
 
         // Inside foot out in the slower, tighter turns

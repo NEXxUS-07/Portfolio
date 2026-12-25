@@ -10,9 +10,9 @@
 
 </div>
 
-| Motocross Championship | The podium | The city below the sea |
+| Endless Canyon | Motocross Championship | The city below the sea |
 | :---: | :---: | :---: |
-| ![Leading the final in the stadium](docs/motocross.jpg) | ![The champion on the podium with two rivals](docs/podium.jpg) | ![Riding down the glass tunnel past a sunken ship](docs/deep.jpg) |
+| ![Riding between rocks and coins down an endless road](docs/canyon.jpg) | ![Leading the final in the stadium](docs/motocross.jpg) | ![Riding down the glass tunnel past a sunken ship](docs/deep.jpg) |
 | **Tokyo** | **Tokyo drag race** | **Fire canyon** |
 | ![The crossing at night, with a big screen and shop signs](docs/tokyo.jpg) | ![Two visitors and computer riders in a drag race](docs/together.jpg) | ![Boosting between rows of fire](docs/desert.jpg) |
 | **Career road** | **Project worlds** | **Boss fight** |
@@ -20,6 +20,7 @@
 
 ## What's inside
 
+- **Endless Canyon:** the road never ends and gets faster. Dodge rocks, jump gaps, and raise the multiplier with near misses and flips. One crash ends the run, one tap starts the next. World list, friends list and your own best run as a ghost.
 - **Motocross Championship:** six races against Rio, Yuki, Viper, Nova and Duke, from the desert to a stadium with a singing crowd. Points, a podium and six bike parts to win. Alone or with friends.
 - **The Deep:** ride down a glass tunnel past whales and a sunken ship to a city below the sea, and find seven hidden pearls.
 - **Portfolio:** career road, projects, skills, certificates and contact links. In a hurry? Take the 60-second tour.
@@ -46,7 +47,7 @@
 
 Drag race: `Space` to start and change gear, `Shift` for nitro. Phones have a slider to steer with a button to go back, or buttons, tilt or a thumb stick, with a sensitivity setting (Options). Gamepads work too.
 
-Graphics are High or Low, and the frame rate Auto, Medium (60) or High (90), under Menu → Options. On a phone, Buttons → Move puts the controls where you like. Add [`#fps`](https://kaushiknexx.vercel.app/#fps) to the address to see the frame rate.
+Graphics are High or Low, and the frame rate Auto, Medium (60) or High (90), under Menu → Options. On a phone, Buttons → Move puts the controls where you like. Add [`#fps`](https://kaushiknexx.vercel.app/#fps) to the address to see the frame rate, or [`#check`](https://kaushiknexx.vercel.app/#check) for a two-minute speed check of the whole map.
 
 ## Run it
 
@@ -64,7 +65,7 @@ npm run dev
 | --- | --- |
 | `folio/` | Source of the 3D world. Text and links are in `folio/sources/data/` |
 | `world/` | Models, sounds, images and the built bundle |
-| `admin/`, `api/` | Owner dashboard ([setup](docs/admin.md)), leaderboard, whispers, visitor wall, daily challenge and multiplayer |
+| `admin/`, `api/` | Owner dashboard ([setup](docs/admin.md)), leaderboard, whispers, visitor wall, daily challenge, canyon list, speed check and multiplayer |
 | `reading.html`, `assets/` | Quick-read page, resume and fonts |
 
 Riders in a room connect directly, so their devices can see each other's internet address.

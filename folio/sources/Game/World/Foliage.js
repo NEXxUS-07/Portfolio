@@ -22,6 +22,8 @@ export class Foliage
 
         this.setGeometry()
         this.turn = uniform(0)
+        // Where the bike passes, and how fast (0 to 1). The same for all the trees and bushes
+        this.passing = Foliage.passing ??= uniform(new THREE.Vector3())
         this.setFromReferences()
         this.originsAttribute = new THREE.InstancedBufferAttribute(new Float32Array(this.transformMatrices.flatMap(matrix => matrix.elements.slice(12, 15))), 3)
         this.originsAttribute.setUsage(THREE.DynamicDrawUsage)
@@ -174,6 +176,13 @@ export class Foliage
             const sway = this.game.wind.offsetNode(this.origins.xz)
             positionLocal.addAssign(vec3(sway.x, sway.length().mul(- 0.2), sway.y).mul(0.32))
 
+            // And bends away from a bike that passes close by, then swings back
+            const away = this.origins.xz.sub(this.passing.xy)
+            const distance = away.length().max(0.01)
+            const push = distance.remapClamp(1, 5.5, 1, 0).mul(this.passing.z)
+            const bent = away.div(distance).mul(push)
+            positionLocal.addAssign(vec3(bent.x, push.mul(- 0.35), bent.y).mul(0.55))
+
             return positionLocal//.add(vec3(wind.x, 0, wind.y).mul(multiplier))
         })()
 
@@ -237,6 +246,11 @@ export class Foliage
     update()
     {
         this.turn.value = this.game.view.chase.theta - this.game.view.spherical.theta
+        const { physicalVehicle: vehicle, ticker } = this.game
+        const passing = this.passing.value
+        passing.x = vehicle.position.x
+        passing.y = vehicle.position.z
+        passing.z += (Math.min(1, vehicle.xzSpeed / 14) - passing.z) * Math.min(1, ticker.delta * 2.5)
         this.material.seeThroughPosition.value.copy(this.game.world.visualVehicle.screenPosition)
 
         this.material.seeThroughEdgeMin.value = 3 / this.game.view.spherical.radius.current * this.seeThroughMultiplier

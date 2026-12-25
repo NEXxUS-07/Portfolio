@@ -131,6 +131,25 @@ export class Stunts
         }
     }
 
+    // The top of a very high jump is worth a longer look. Only while riding around alone: a race has one clock for all
+    slowDown()
+    {
+        const { flight, game } = this
+        const { physicalVehicle: vehicle, view, time } = game
+        const speed = vehicle.chassis.physical.body.linvel().y
+        if(flight.isSlow || flight.last === undefined || flight.last <= 0 || speed > 0)
+        {
+            flight.last = speed
+            return
+        }
+        flight.isSlow = true
+        this.isCalm ??= matchMedia('(prefers-reduced-motion: reduce)').matches
+        if(this.isCalm || !this.isUsable || view.chase.isRacing || game.worlds.current || game.party?.isOn || game.plane.isActive || game.world.arena?.mode || game.daily?.run || this.getFlightLeft().height < 5.5)
+            return
+        time.bulletTime.activate(0.7)
+        game.haptics?.play('land', 0.4)
+    }
+
     land()
     {
         const { flight } = this
@@ -185,6 +204,7 @@ export class Stunts
         {
             this.flight ??= { time: 0, tricks: [] }
             this.flight.time += delta
+            this.slowDown()
         }
         else if(this.flight && (!this.active || this.active.k > 0.2) && vehicle.wheels.inContactCount > 1)
             this.land()

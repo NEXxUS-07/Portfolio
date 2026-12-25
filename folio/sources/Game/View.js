@@ -365,6 +365,7 @@ export class View
 
     setRoll()
     {
+        this.drift = 0
         this.roll = {}
         this.roll.value = 0
         this.roll.velocity = 0
@@ -726,6 +727,14 @@ export class View
         // Default camera position
         this.delta = this.position.clone().sub(this.defaultCamera.position)
         this.defaultCamera.position.copy(this.position)
+        // Before the ride the camera floats a little around the bike
+        if(this.drift > 0)
+        {
+            const time = this.game.ticker.elapsed
+            this.defaultCamera.position.x += Math.sin(time * 0.42) * 0.9 * this.drift
+            this.defaultCamera.position.y += (Math.sin(time * 0.31) * 0.5 - (1 - this.drift) * 0.6) * this.drift
+            this.defaultCamera.position.z += Math.cos(time * 0.42) * 0.55 * this.drift
+        }
 
         // Default camera look at and roll
         this.defaultCamera.rotation.set(0, 0, 0)

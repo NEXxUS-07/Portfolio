@@ -31,6 +31,70 @@ $orange = #ffceca
     &:focus-visible
         outline 3px solid #ffffff
 
+// The name falls in letter by letter, and flies off when the ride starts
+.start-title
+    position absolute
+    left 0
+    right 0
+    top @css{ calc(5vh + env(safe-area-inset-top)) }
+    z-index 9
+    display none
+    pointer-events none
+    color #ffffff
+    text-align center
+
+    &.is-visible
+        display block
+
+    strong
+        display block
+        font 700 clamp(44px, 13vh, 118px) / 1 "Amatic SC", sans-serif
+        letter-spacing 0.06em
+        text-shadow 0 3px 0 #8f1530, 0 6px 22px alpha(#1d1721, 0.55)
+
+    i
+        display inline-block
+        font-style normal
+        animation title-in 0.7s cubic-bezier(0.2, 1.5, 0.4, 1) calc(0.35s + var(--n) * 0.07s) both
+
+    span
+        display inline-block
+        margin-top 4px
+        padding 3px 14px
+        background radial-gradient(ellipse at top right, #ff5a26, #8f1530)
+        font 800 clamp(13px, 2.6vh, 20px) / 1.5 "Nunito", sans-serif
+        animation title-line 0.45s ease-out 1.3s both
+
+    &.is-leaving
+        i
+            animation title-out 0.5s ease-in calc(var(--n) * 0.03s) both
+
+        span
+            animation title-line 0.25s ease-in reverse both
+
+    @media (prefers-reduced-motion: reduce)
+        i,
+        span
+            animation none !important
+
+        &.is-leaving
+            opacity 0
+
+@keyframes title-in
+    from
+        opacity 0
+        transform translateY(-70px) rotate(-14deg)
+
+@keyframes title-out
+    to
+        opacity 0
+        transform translateY(-60px) rotate(10deg)
+
+@keyframes title-line
+    from
+        opacity 0
+        transform scaleX(0.2)
+
 /**
  * One minute tour
  */

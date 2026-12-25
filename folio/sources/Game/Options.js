@@ -109,7 +109,6 @@ export class Options
         else
             row.remove()
 
-        this.setFriends()
 
         const sensitivity = this.element.querySelector('.js-sensitivity-toggle')
         const show = () => { sensitivity.querySelector('span').textContent = Controls.SENSITIVITIES[this.game.controls.level][0] }
@@ -245,77 +244,4 @@ export class Options
     }
 
     // Saved friends, and a way to delete them. Below the row, over the whole width
-    setFriends()
-    {
-        const { ticker } = this.game
-        const button = this.element.querySelector('.js-friends-row button'), row = this.element.querySelector('.js-friends-list'), cell = row.querySelector('td')
-        const refresh = () =>
-        {
-            const { list } = this.game.friends
-            button.querySelector('span').textContent = list.length ? `${list.length} saved` : 'None'
-            button.classList.toggle('is-disabled', !list.length)
-            if(!list.length)
-                toggle(false)
-            const key = list.map(({ id, n }) => id + n).join()
-            if(key === this.friendsKey)
-                return
-            this.friendsKey = key
-            cell.replaceChildren(...list.map(({ id, n }) =>
-            {
-                const item = document.createElement('div'), name = document.createElement('strong'), remove = document.createElement('button')
-                item.className = 'friend'
-                name.textContent = n
-                remove.type = 'button'
-                remove.className = 'button is-small'
-                remove.textContent = 'Delete'
-                remove.setAttribute('aria-label', `Delete ${n} from your friends`)
-                remove.addEventListener('click', async () =>
-                {
-                    remove.blur()
-                    // Two taps: the first may be a slip
-                    if(!remove.classList.contains('is-sure'))
-                    {
-                        remove.classList.add('is-sure')
-                        remove.textContent = 'Sure?'
-                        setTimeout(() => { remove.classList.remove('is-sure'); if(remove.textContent === 'Sure?') remove.textContent = 'Delete' }, 3500)
-                        return
-                    }
-                    remove.disabled = true
-                    remove.textContent = '…'
-                    try
-                    {
-                        await this.game.friends.ask('remove', { friend: id })
-                        item.classList.add('is-leaving')
-                        setTimeout(() => { this.game.friends.forget(id) }, 260)
-                    }
-                    catch(error)
-                    {
-                        remove.disabled = false
-                        remove.textContent = 'Try again'
-                    }
-                })
-                item.append(name, remove)
-                return item
-            }))
-        }
-        const toggle = (isOpen) =>
-        {
-            row.classList.toggle('is-open', isOpen)
-            button.setAttribute('aria-expanded', String(isOpen))
-        }
-        button.addEventListener('click', () =>
-        {
-            if(!this.game.friends.list.length)
-                return
-            toggle(!row.classList.contains('is-open'))
-            if(row.classList.contains('is-open'))
-                row.scrollIntoView({ block: 'nearest', behavior: 'smooth' })
-        })
-        // The friends are made after the options
-        ticker.wait(2, () =>
-        {
-            this.game.friends.events.on('change', refresh)
-            refresh()
-        })
-    }
 }

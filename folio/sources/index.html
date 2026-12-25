@@ -248,7 +248,7 @@
         <div class="js-party-hint party-hint" role="status">
             <button class="js-party-hint-close hint-close" aria-label="Close"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" aria-hidden="true"><path d="M5 5l14 14M19 5L5 19"/></svg></button>
             <h2>Play together</h2>
-            <ul><li><strong>Motocross Championship</strong> Six tracks, five rivals, one cup</li><li><strong>Crown Chase</strong> Take the crown and ride away</li><li><strong>Tokyo drag race</strong> One button, 360 metres</li><li><strong>Canyon race</strong> Up to 8 riders</li><li><strong>Free ride</strong> Emojis, honks and friends by QR code</li></ul>
+            <ul><li><strong>Endless Canyon</strong> Faster and faster, one crash ends it</li><li><strong>Motocross Championship</strong> Six tracks, five rivals, one cup</li><li><strong>Crown Chase</strong> Take the crown and ride away</li><li><strong>Tokyo drag race</strong> One button, 360 metres</li><li><strong>Canyon race</strong> Up to 8 riders</li><li><strong>Free ride</strong> Emojis, honks and friends by QR code</li></ul>
             <button class="hint-open" data-party>See the games</button>
         </div>
 
@@ -295,6 +295,16 @@
                         <div class="button-inner">
                             <div class="icon-container">
                                 <img src="ui/gear.svg" loading="lazy">
+                            </div>
+                        </div>
+                    </button>
+
+                    <!-- Friends -->
+                    <button class="js-navigation-item item" data-name="friends" aria-label="Friends">
+                        <div class="button-inner">
+                            <div class="icon-container">
+                                <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" stroke-linecap="round" aria-hidden="true"><circle cx="9" cy="8" r="3.500"/><path d="M2.500 20c0-4 3-6.500 6.500-6.500s6.500 2.500 6.500 6.500M15.500 4.800a3.500 3.500 0 0 1 0 6.400M18 14.300c2.200.9 3.500 3 3.500 5.700"/></svg>
+                                <b class="js-friends-count count"></b>
                             </div>
                         </div>
                     </button>
@@ -368,6 +378,11 @@
                             <img class="background" src="ui/previews/options.webp" loading="lazy" draggable="false">
                         </div>
 
+                        <!-- Friends -->
+                        <div class="js-preview preview friends-preview">
+                            <img class="background" src="ui/previews/friends.webp" loading="lazy" draggable="false">
+                        </div>
+
                         <!-- Garage and missions -->
                         <div class="js-preview preview garage-preview">
                             <img class="background" src="ui/previews/garage.webp" loading="lazy" draggable="false">
@@ -406,7 +421,18 @@
                         <div class="js-content content home-content">
                             <div class="content-inner">
                                 <div class="title">Kaushik's Home</div>
-                                <div class="buttons"><button class="button is-small" data-daily>Daily challenge</button> <button class="button is-small" data-tour>60-second tour</button> <button class="button is-small" data-plane>Fly over the map</button> <button class="button is-small" data-doors>Project worlds</button> <button class="button is-small" data-story>Story mode</button> <button class="button is-small" data-party>Ride together</button> <button class="button is-small" data-wall>Visitor Wall</button></div>
+                                <div class="cards">
+                                    <button class="card is-big" data-world="canyon"><img src="ui/cards/canyon.webp" alt="" loading="lazy" draggable="false"><strong>Endless Canyon</strong><span>How far can you ride?</span></button>
+                                    <button class="card" data-play="moto"><img src="ui/cards/moto.webp" alt="" loading="lazy" draggable="false"><strong>Motocross</strong><span>Six tracks, one cup</span></button>
+                                    <button class="card" data-play="crown"><img src="ui/cards/crown.webp" alt="" loading="lazy" draggable="false"><strong>Crown Chase</strong><span>Take it and ride away</span></button>
+                                    <button class="card" data-play="drag"><img src="ui/cards/drag.webp" alt="" loading="lazy" draggable="false"><strong>Tokyo drag</strong><span>One button, 360 metres</span></button>
+                                    <button class="card" data-daily><img src="ui/cards/daily.webp" alt="" loading="lazy" draggable="false"><strong>Daily challenge</strong><span>A new one each day</span></button>
+                                    <button class="card" data-friends><img src="ui/cards/friends.webp" alt="" loading="lazy" draggable="false"><strong>Friends</strong><span>Ride together</span></button>
+                                    <button class="card" data-doors><img src="ui/cards/worlds.webp" alt="" loading="lazy" draggable="false"><strong>Project worlds</strong><span>Play my projects</span></button>
+                                    <button class="card" data-story><img src="ui/cards/story.webp" alt="" loading="lazy" draggable="false"><strong>Story mode</strong><span>Five chapters, one boss</span></button>
+                                    <button class="card" data-plane><img src="ui/cards/plane.webp" alt="" loading="lazy" draggable="false"><strong>Fly</strong><span>See it all from above</span></button>
+                                </div>
+                                <div class="buttons"><button class="button is-small" data-tour>60-second tour</button> <button class="button is-small" data-wall>Visitor Wall</button> <button class="button is-small" data-party>Ride together</button></div>
                                 <p class="text">Welcome!</p>
                                 <p class="text">My name is <strong>Kaushik DB</strong>. I'm a final-year <strong>B.Tech Information Science</strong> student from Puttur, India, graduating in 2027.</p>
                                 <p class="text">I'm looking for an entry-level role in <strong>software, AI/ML or cybersecurity</strong>.</p>
@@ -531,17 +557,6 @@
                                                 </button>
                                             </td>
                                         </tr>
-                                        <tr class="js-friends-row">
-                                            <td>
-                                                Friends
-                                            </td>
-                                            <td>
-                                                <button class="button is-small" aria-expanded="false">
-                                                    <span>None</span>
-                                                </button>
-                                            </td>
-                                        </tr>
-                                        <tr class="js-friends-list friends-list"><td></td></tr>
                                         <tr>
                                             <td>
                                                 I'm stuck!
@@ -588,6 +603,22 @@
                                         </tr>
                                     </tbody>
                                 </table>
+                            </div>
+                        </div>
+
+                        <!-- Friends -->
+                        <div class="js-content content friends-content">
+                            <div class="content-inner">
+                                <div class="title">Friends</div>
+                                <ul class="js-friends-tab list"></ul>
+                                <div class="empty">
+                                    <p class="text">No friends yet. Ride together, tap <strong>Save</strong> next to a rider, and they stay here.</p>
+                                </div>
+                                <p class="js-friends-error error" role="alert"></p>
+                                <div class="more">
+                                    <button class="js-friends-ride button is-small is-main">Ride together</button>
+                                    <button class="js-friends-notify button is-small">Messages: Off</button>
+                                </div>
                             </div>
                         </div>
 
@@ -1179,6 +1210,9 @@
         </div>
 
         <!-- Notifications -->
+        <!-- On the first screen, over the landing -->
+        <div class="js-start-title start-title" aria-hidden="true"><strong><i style="--n:0">K</i><i style="--n:1">A</i><i style="--n:2">U</i><i style="--n:3">S</i><i style="--n:4">H</i><i style="--n:5">I</i><i style="--n:6">K</i> <i style="--n:8">D</i><i style="--n:9">B</i></strong><span>Ride through my world</span></div>
+
         <div class="js-notifications notifications">
             <div class="js-items items"></div>
         </div>

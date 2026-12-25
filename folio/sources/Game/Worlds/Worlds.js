@@ -19,6 +19,7 @@ export const WORLDS = [
     { name: 'crown', title: 'Crown Chase', project: null, load: () => import('./CrownArena.js') },
     { name: 'drag', title: 'Tokyo drag race', project: null, load: () => import('./DragStrip.js') },
     { name: 'sea', title: 'Ride below the sea', project: 'The Deep', colour: '#2fc8ff', x: 81, z: 52, load: () => import('./DeepSea.js') },
+    { name: 'canyon', title: 'Ride as far as you can', project: 'Endless Canyon', colour: '#ff5a26', x: 92.5, z: 60.5, load: () => import('./Canyon.js') },
     // Which of the six tracks is known by Party/Moto.js
     { name: 'moto', title: 'Motocross', project: 'Championship', colour: '#ff5a26', x: 86.5, z: 57.5, load: null },
     ...TRACKS.map(({ name, title }) => ({ name: `moto-${name}`, title, project: null, load: () => import('./Motocross.js') }))
@@ -159,6 +160,8 @@ export class Worlds
         element.addEventListener('keydown', (event) => { if(event.code === 'Space') event.preventDefault() })
         for(const button of this.game.domElement.querySelectorAll('[data-world]'))
             button.addEventListener('click', () => { button.blur(); this.game.menu.close(); this.enter(button.dataset.world) })
+        for(const button of this.game.domElement.querySelectorAll('[data-play]'))
+            button.addEventListener('click', () => { button.blur(); this.game.menu.close(); this.play(button.dataset.play) })
         for(const button of this.game.domElement.querySelectorAll('[data-doors]'))
             button.addEventListener('click', () =>
             {

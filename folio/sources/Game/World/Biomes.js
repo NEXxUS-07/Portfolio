@@ -20,6 +20,9 @@ export class Biomes
         this.groups = []
         this.dynamics = []
         this.triggers = []
+        this.swingers = []
+        this.swinging = new Set()
+        this.swing = new THREE.Quaternion()
         this.arenaRecords = []      // Bombs and traps, see Arena.js
         this.near = []
         this.nearCenter = new THREE.Vector3(Infinity, 0, 0)
@@ -147,6 +150,9 @@ export class Biomes
 
             const record = { type, prop, item, index, entry, reference, position: reference.position.clone(), amount: 1, cooldown: 0 }
             this.setMatrix(record)
+
+            if([ 'sign', 'palm', 'cactus' ].includes(type))
+                this.swingers.push(record)
 
             if(prop.colliders?.length)
                 this.addPhysical(record, quaternion)
@@ -433,6 +439,31 @@ export class Biomes
         element.classList.add('is-visible')
     }
 
+    // Signs, palms and cactuses swing when the bike rushes past
+    updateSwinging(player, delta)
+    {
+        const speed = this.game.physicalVehicle.xzSpeed
+        if(speed > 5)
+            for(const record of this.nearSwingers ?? [])
+                if(!(record.swing > 0.6) && Math.hypot(record.position.x - player.x, record.position.z - player.z) < 4.5)
+                {
+                    record.swing = 1
+                    record.force = Math.min(1, speed / 18) * (record.type === 'sign' ? 0.22 : 0.11)
+                    const { forward } = this.game.physicalVehicle
+                    record.axis = new THREE.Vector3(forward.z, 0, - forward.x).normalize()
+                    this.swinging.add(record)
+                }
+        for(const record of this.swinging)
+        {
+            record.swing = Math.max(0, record.swing - delta / 1.7)
+            const angle = Math.sin((1 - record.swing) * 19) * record.swing * record.swing * record.force
+            this.swing.setFromAxisAngle(record.axis, angle).multiply(record.reference.quaternion)
+            this.setMatrix(record, record.reference.position, this.swing)
+            if(!record.swing)
+                this.swinging.delete(record)
+        }
+    }
+
     // A coin that was touched flies into the rider. All of them, also when the bike is already far away
     updateFlying(player, delta, elapsed)
     {
@@ -473,10 +504,13 @@ export class Biomes
         if(this.coins.flying.size)
             this.updateFlying(player, delta, elapsed)
 
+        this.updateSwinging(player, delta)
+
         // Only look closely at what is around
         if(this.nearCenter.distanceTo(player) > 6)
         {
             this.nearCenter.copy(player)
+            this.nearSwingers = this.swingers.filter(record => Math.hypot(record.position.x - player.x, record.position.z - player.z) < 14)
             this.near = this.triggers.filter(record => Math.hypot(record.position.x - player.x, record.position.z - player.z) < 45)
         }
 

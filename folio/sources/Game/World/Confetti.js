@@ -175,6 +175,9 @@ export class Confetti
     pop(position = null, radius = 4, elevation = 6)
     {
         const _position = position ?? new THREE.Vector3(this.game.player.position.x, 0, this.game.player.position.z)
+        const { player, world } = this.game
+        if(!position || Math.hypot(position.x - player.position.x, position.z - player.position.z) < 2.5)
+            world.visualVehicle?.bikeRider?.celebrate?.(2.8)
         const availableConfetti = this.pool.find(confetti => confetti.available)
 
         if(availableConfetti)

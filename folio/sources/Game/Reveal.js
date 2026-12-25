@@ -110,6 +110,10 @@ export class Reveal
                     }
                 )
 
+                if(!matchMedia('(prefers-reduced-motion: reduce)').matches)
+                    gsap.to(this.game.view, { drift: 1, duration: 3, ease: 'power1.inOut' })
+                this.game.domElement.querySelector('.js-start-title').classList.add('is-visible')
+
                 // Intro loader => Show label and sound button
                 this.game.world.intro.setText()
                 this.game.world.intro.setSoundButton()
@@ -195,6 +199,10 @@ export class Reveal
             )
 
             this.game.tour.leaveIntro()
+            gsap.to(this.game.view, { drift: 0, duration: 1.4 / speedMultiplier, ease: 'power2.inOut', overwrite: true })
+            const title = this.game.domElement.querySelector('.js-start-title')
+            title.classList.add('is-leaving')
+            setTimeout(() => { title.remove() }, 1200)
 
             // Intro loader => Hide label
             this.game.world.intro.hideLabel()

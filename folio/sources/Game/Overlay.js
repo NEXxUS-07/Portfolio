@@ -128,6 +128,7 @@ export class Overlay
     {
         this.inverted.value = 1
         this.sounds.hide.play()
+        this.game.view?.chase?.arrive()
         gsap.to(this.progress, { value: 0, ease: 'power1.inOut', overwrite: true, duration: 2, onComplete: () =>
         {
             this.mesh.visible = false

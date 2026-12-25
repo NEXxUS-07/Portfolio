@@ -367,6 +367,39 @@ export class VisualVehicle
         bike.leanAngle += (leanTarget - bike.leanAngle) * Math.min(1, delta * 6)
         bike.lean.rotation.x = bike.leanAngle
 
+        // The springs give way when it lands, and the whole bike with the rider goes down a bit and comes back
+        const feel = this.feel ??= { fall: 0, squash: 0, speed: 0, inAir: false, burst: 0 }
+        const fall = - physicalVehicle.velocity.y / this.game.ticker.deltaScaled
+        if(inAir)
+            feel.fall = Math.max(fall, feel.fall * 0.98)
+        else if(feel.inAir)
+        {
+            const force = clamp((feel.fall - 2) / 8, 0, 1)
+            if(force > 0.05)
+            {
+                feel.speed += force * 4.2
+                this.game.view.chase.land(force)
+                // The frame scrapes the ground
+                if(force > 0.6 && physicalVehicle.position.y > 0)
+                    this.game.world.effects?.burst('spark', { x: physicalVehicle.position.x, y: physicalVehicle.position.y - 0.9, z: physicalVehicle.position.z }, force * 14, 6, 4)
+            }
+            feel.fall = 0
+        }
+        feel.inAir = inAir
+        // Pushed back when the nitro starts
+        const isBurning = this.game.player.boosting && this.game.player.accelerating > 0
+        feel.burst += ((isBurning ? 1 : 0) - feel.burst) * Math.min(1, delta * (isBurning ? 5 : 3))
+        if(feel.speed || feel.squash)
+        {
+            feel.speed += (- feel.squash * 190 - feel.speed * 15) * this.game.ticker.delta
+            feel.squash = clamp(feel.squash + feel.speed * this.game.ticker.delta, - 0.1, 0.2)
+            if(Math.abs(feel.speed) + Math.abs(feel.squash) < 0.002)
+                feel.speed = feel.squash = 0
+        }
+        this.parts.chassis.scale.set(1 + feel.squash * 0.35 + feel.burst * 0.035, 1 - feel.squash, 1 + feel.squash * 0.35)
+        if(feel.squash)
+            this.parts.chassis.position.y -= feel.squash * 0.5
+
         // Fork: the axle sits at the bottom, the tubes stay on the frame
         const frontX = FRONT_X
         const rideY = RIDE_Y

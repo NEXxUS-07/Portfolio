@@ -34,6 +34,9 @@ export class Chase
         this.orbit = 0          // The drone circles around when the bike stops
         this.time = 0
         this.room = 1           // Shorter when something is in the way
+        this.arrival = 0        // After a change of place the camera comes closer, 1 to 0
+        this.push = 0           // Speed: the view opens, 0 to 1 and a bit more
+        this.kick = { value: 0, speed: 0 }          // A landing goes through the camera
         this.low = 0            // Ducks under what is above: start gantry, arches
 
         this.choice = { race: true, ride: true }
@@ -110,6 +113,38 @@ export class Chase
         return this.hasLeft
     }
 
+    // The nitro opens the view, quickly in and slowly out
+    getPush()
+    {
+        const { player, physicalVehicle, ticker } = this.game
+        if(this.reduced_ ??= this.reduced)
+            return 0
+        if(!document.documentElement.classList.contains('is-in-canyon'))
+        {
+            const wanted = player?.boosting && player.accelerating > 0 ? Math.min(1, physicalVehicle.xzSpeed / 14) : 0
+            this.push += (wanted - this.push) * (1 - Math.exp(- ticker.delta * (wanted > this.push ? 4 : 2)))
+            if(Math.abs(wanted - this.push) < 0.004)
+                this.push = wanted
+        }
+        this.arrival = Math.max(0, this.arrival - ticker.delta / 1.7)
+        const { kick } = this
+        kick.speed += (- kick.value * 160 - kick.speed * 17) * ticker.delta
+        kick.value += kick.speed * ticker.delta
+        return this.push + this.arrival * this.arrival * (3 - 2 * this.arrival) * 1.5
+    }
+
+    arrive()
+    {
+        this.arrival = this.reduced_ ? 0 : 1
+    }
+
+    // "force" from 0 to 1
+    land(force)
+    {
+        if(!this.reduced_)
+            this.kick.speed -= force * 3.2
+    }
+
     // Changes the camera computed by View
     // At once behind a bike that has just been turned
     face(rotation)
@@ -145,7 +180,7 @@ export class Chase
         // The close-ups of projects, career... are framed for the usual camera
         const p = this.amount = this.progress * (1 - (this.game.view?.cinematic?.progress ?? 0))
         const isPortrait = camera.aspect < 1
-        const fov = lerp(this.fov.base, isPortrait ? this.fov.portrait : this.fov.landscape, p)
+        const fov = lerp(this.fov.base, (isPortrait ? this.fov.portrait : this.fov.landscape) + this.getPush() * 9, p)
         if(camera.fov !== fov)
         {
             for(const item of [ camera, this.game.view.camera ])
@@ -203,6 +238,7 @@ export class Chase
 
         camera.position.copy(this.target).addScaledVector(this.offset, this.room)
         const ground = this.game.terrain.getHeight(camera.position.x, camera.position.z)
+        camera.position.y += this.kick.value * p
         camera.position.y = Math.max(camera.position.y, Math.max(ground, this.game.water?.surfaceElevation ?? 0) + 0.9)
         camera.rotation.set(0, 0, 0)
         camera.lookAt(this.target)
