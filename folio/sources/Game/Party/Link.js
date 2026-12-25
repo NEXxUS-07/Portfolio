@@ -178,6 +178,10 @@ export class Link
         // Positions may get lost, words may not
         peer.fast = connection.createDataChannel('fast', { negotiated: true, id: 1, ordered: false, maxRetransmits: 0 })
         peer.safe = connection.createDataChannel('safe', { negotiated: true, id: 2 })
+        // Ruts and other long lists, in order
+        peer.bulk = connection.createDataChannel('bulk', { negotiated: true, id: 3 })
+        peer.bulk.binaryType = 'arraybuffer'
+        peer.bulk.onmessage = ({ data }) => { if(data instanceof ArrayBuffer && data.byteLength <= 1200) this.on.bulk?.(peer.id, new DataView(data)) }
         peer.fast.binaryType = 'arraybuffer'
         peer.fast.onmessage = ({ data }) => { if(data instanceof ArrayBuffer && data.byteLength <= 40) this.on.state(peer.id, new DataView(data)) }
         peer.safe.onmessage = ({ data }) =>
@@ -317,6 +321,28 @@ export class Link
         for(const { isOpen, fast } of this.peers.values())
             if(isOpen && fast.readyState === 'open' && fast.bufferedAmount < 2000)
                 fast.send(buffer)
+    }
+
+    // To one rider: the rope between two cars
+    sendTo(id, buffer)
+    {
+        const peer = this.peers.get(id)
+        if(peer?.isOpen && peer.fast.readyState === 'open' && peer.fast.bufferedAmount < 2000)
+            peer.fast.send(buffer)
+    }
+
+    // To one rider or to all. False when it is too much at once
+    sendBulk(buffer, id = null)
+    {
+        for(const peer of id ? [ this.peers.get(id) ] : this.peers.values())
+        {
+            if(!peer?.isOpen || peer.bulk.readyState !== 'open')
+                continue
+            if(peer.bulk.bufferedAmount > 60000)
+                return false
+            peer.bulk.send(buffer)
+        }
+        return true
     }
 
     say(message)

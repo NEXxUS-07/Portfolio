@@ -43,6 +43,9 @@ export class CarPhysics
         this.drops = RAYS.map(() => 0)
         this.weights = RAYS.map(() => 0)
         this.steer = 0
+        this.pulls = []             // Ropes to other cars, see World/Recovery/Pull.js
+        this.pressed = new Map()    // Ruts of the last moment, for the others
+        this.inertia = INERTIA
         this.reset()
     }
 
@@ -58,10 +61,11 @@ export class CarPhysics
     }
 
     // A heavier body to turn than the bike's
-    set(isOn)
+    set(isOn, mass = 2.5)
     {
-        const { body } = this.vehicle.chassis.physical
-        body.collider(0).setMassProperties(2.5, isOn ? MIDDLE : { x: 0, y: - 0.5, z: 0 }, isOn ? INERTIA : { x: 1, y: 1, z: 1 }, { x: 0, y: 0, z: 0, w: 1 })
+        const { body } = this.vehicle.chassis.physical, k = mass / 2.5
+        this.inertia = { x: INERTIA.x * k, y: INERTIA.y * k, z: INERTIA.z * k }
+        body.collider(0).setMassProperties(isOn ? mass : 2.5, isOn ? MIDDLE : { x: 0, y: - 0.5, z: 0 }, isOn ? this.inertia : { x: 1, y: 1, z: 1 }, { x: 0, y: 0, z: 0, w: 1 })
         body.recomputeMassPropertiesFromColliders()
         this.reset()
     }
@@ -86,7 +90,11 @@ export class CarPhysics
             {
                 const key = (i + p) * 65536 + k + q, was = this.ruts.get(key) ?? 0
                 const now = Math.min(Math.max(was, most), was + amount * (p || q ? p && q ? 0.35 : 0.6 : 1))
-                now > was && this.ruts.set(key, now)
+                if(now > was)
+                {
+                    this.ruts.set(key, now)
+                    this.pressed.set(key, now)
+                }
             }
         // The oldest are washed out
         if(this.ruts.size > RUTS)
@@ -100,21 +108,21 @@ export class CarPhysics
 
     addImpulse(x, y, z, arm)
     {
-        const { speed, turning, local, back, quaternion, mass } = this
+        const { speed, turning, local, back, quaternion, mass, inertia } = this
         speed.x += x / mass
         speed.y += y / mass
         speed.z += z / mass
         local.set(arm.y * z - arm.z * y, arm.z * x - arm.x * z, arm.x * y - arm.y * x).applyQuaternion(back)
-        local.set(local.x / INERTIA.x, local.y / INERTIA.y, local.z / INERTIA.z).applyQuaternion(quaternion)
+        local.set(local.x / inertia.x, local.y / inertia.y, local.z / inertia.z).applyQuaternion(quaternion)
         turning.add(local)
     }
 
     // How easily this point gives way along a direction
     getGive(arm, way)
     {
-        const { local, back, mass } = this
+        const { local, back, mass, inertia } = this
         local.crossVectors(arm, way).applyQuaternion(back)
-        return 1 / mass + local.x * local.x / INERTIA.x + local.y * local.y / INERTIA.y + local.z * local.z / INERTIA.z
+        return 1 / mass + local.x * local.x / inertia.x + local.y * local.y / inertia.y + local.z * local.z / inertia.z
     }
 
     getSpeed(arm, way)
@@ -209,6 +217,14 @@ export class CarPhysics
         const time = Math.min(0.12, ticker.deltaScaled), steps = clamp(Math.ceil(time / SUBSTEP), 4, 24), h = time / steps
         if(!time)
             return
+        // On its roof it digs in: a rope rolls it over instead of dragging it along
+        const isDug = this.pulls.length > 0 && vehicle.upward.y < 0.35
+        if(isDug !== !!this.isDug)
+        {
+            this.isDug = isDug
+            for(let i = 0; i < body.numColliders(); i++)
+                body.collider(i).setFriction(isDug ? 2 : 0.4)
+        }
         const mass = this.mass = body.mass(), weight = mass * GRAVITY, radius = settings.radius
         this.quaternion = vehicle.quaternion
         this.back.copy(vehicle.quaternion).invert()
@@ -245,9 +261,14 @@ export class CarPhysics
         const { most, goal, gain, band, engineBrake } = drive
         let slipping = 0, held = 0, given = 0
 
+        for(const pull of this.pulls)
+            pull.begin(this)
+
         for(let n = 0; n < steps; n++)
         {
             this.speed.y -= GRAVITY * h
+            for(const pull of this.pulls)
+                pull.step(h, this)
             const mean = this.mean = (items[0].spin + items[1].spin + items[2].spin + items[3].spin) / 4
 
             // The foot asks for a speed, and the engine pushes as hard as it can and needs to
@@ -389,6 +410,9 @@ export class CarPhysics
             this.turning.addScaledVector(forward, sideward.y * (0.84 - up.y) * 17 * time - (roll * sideward.y < 0 ? roll : 0) * Math.min(1, time * 4))
         if(!held)
             this.turning.multiplyScalar(Math.exp(- time * 0.8))
+
+        for(const pull of this.pulls)
+            pull.end(this, time)
 
         // The world adds the gravity itself
         this.speed.y += GRAVITY * time

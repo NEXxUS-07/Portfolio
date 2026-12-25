@@ -1,13 +1,28 @@
 import * as THREE from 'three/webgpu'
-import { clamp, lerp } from '../utilities/maths.js'
+import { CARS } from '../../data/offroad.js'
+import { clamp } from '../utilities/maths.js'
+import { getHook, HOOKS, FRONT, REAR } from './Recovery/hooks.js'
+import { EQUIPMENT, KN, Line, TYPES } from './Recovery/Line.js'
+import { BYTES, Pull } from './Recovery/Pull.js'
+import { RopeView } from './Recovery/RopeView.js'
+import { creakSound, hookSound, Motor, snapSound } from './Recovery/sounds.js'
+import { TowPanel } from './Recovery/TowPanel.js'
+import { Dummy } from './Recovery/Dummy.js'
+import { Convoy } from './Recovery/Convoy.js'
 
-const LENGTH = 7.4          // Metres between the middles of two cars, with the rope just tight
-const HOOK = 13, SNAP = 19
-const ALONE = 14            // Seconds a rival helps
+const NEAR = 24                 // Metres in which a car can be asked
+const WAIT = 15                 // Seconds for an answer
+const PAUSE = 3, SULK = 12      // Seconds until the next request, and after a no
+const MOST = 2                  // Ropes at one car
+const RATE = 1 / 30             // Seconds between two messages of a rope
+const ALONE = 14                // Seconds a rival helps
+const STORAGE_KEY = 'ride-rescue'
+export const ALLOWED = { all: 'Everyone', convoy: 'My convoy', friends: 'Friends', none: 'Nobody' }
 
 /**
- * One car pulls another. Each device only moves its own car: the rope pulls on both ends, so the one with grip drags the one
- * without. Without friends on the trail a rival ahead takes the rope for a moment.
+ * Ropes between cars. Nobody is hooked on without a yes: one asks, with the hooks and the equipment, the other one accepts.
+ * Both cars stay two cars, each on its own device. Between them is only what a rope can do, see Recovery/Pull.js and Line.js.
+ * Messages are { e: 'tow', a, k, to }: "a" is ask, yes, no, cancel, off, line (still there) or reel, "k" the number of the rope
  */
 export class TowRope
 {
@@ -15,166 +30,615 @@ export class TowRope
     {
         this.kit = kit
         this.game = kit.game
-        this.partner = this.near = null
-        this.speed = new THREE.Vector3()
-        this.last = new THREE.Vector3()
-        this.way = new THREE.Vector3()
-        this.axis = new THREE.Vector3(1, 0, 0)
+        this.lines = new Map()          // All of the room. Those of the own car have a "pull"
+        this.asked = null               // The own request
+        this.request = null             // Somebody else's
+        this.blocked = new Set()
+        this.pauses = new Map()
+        this.near = null
+        this.look = this.sent = this.elapsed = 0
+        this.view = new DataView(new ArrayBuffer(BYTES))
+        this.motor = new Motor()
         this.a = new THREE.Vector3()
-        this.b = new THREE.Vector3()
-        this.time = this.look = 0
+        this.allowed = 'all'
+        try { this.allowed = ALLOWED[localStorage.getItem(STORAGE_KEY)] ? localStorage.getItem(STORAGE_KEY) : 'all' } catch(error) {}
+        this.convoy = this.game.convoy = new Convoy(kit)
+        this.panel = new TowPanel(this)
     }
 
+    /**
+     * Who is there
+     */
     get party()
     {
         const { party } = this.game
         return party?.isOn ? party : null
     }
 
-    getPosition(partner)
+    get me()
     {
-        return partner.position ?? partner.mesh.position
+        return this.party?.link.me.id ?? 'me'
     }
 
-    // { rider } of the room, or { bot }
-    find()
+    // Ropes at the own car
+    get own()
     {
-        const { position } = this.game.player, { run } = this.kit.trail, { forward } = this.game.physicalVehicle
-        let best = null, least = HOOK
-        const test = (partner, place) =>
-        {
-            const away = place.distanceTo(position)
-            if(away < least)
+        return [ ...this.lines.values() ].filter(({ pull }) => pull)
+    }
+
+    get partner()
+    {
+        for(const { pull, other } of this.lines.values())
+            if(pull)
+                return other
+        return null
+    }
+
+    get car()
+    {
+        return this.kit.truck.name
+    }
+
+    setAllowed(name)
+    {
+        this.allowed = name
+        try { localStorage.setItem(STORAGE_KEY, name) } catch(error) {}
+    }
+
+    block(id)
+    {
+        this.blocked.add(id)
+        this.game.party?.voice.isMuted(id) || this.game.party?.voice.mute(id)
+        for(const line of this.own)
+            line.other.id === id && this.end(line)
+        this.request?.from === id && this.answer(false)
+    }
+
+    // Everybody who could take a rope, the closest first
+    getOthers()
+    {
+        const { position } = this.game.player, { run } = this.kit.trail, list = []
+        list.push(...this.getRiders())
+        this.dummy && list.push(this.dummy.end)
+        if(!list.length && run?.state === 'running' && !run.isTogether && !this.rest)
+            for(const bot of run.bots)
+                if(bot.rider.mesh.visible)
+                    list.push(this.getBot(bot))
+        for(const other of list)
+            other.away = other.position.distanceTo(position)
+        return list.filter(({ away }) => away < NEAR).sort((a, b) => a.away - b.away)
+    }
+
+    // Friends in cars, however far
+    getRiders()
+    {
+        const list = []
+        for(const rider of this.party?.riders.values() ?? [])
+            if(rider.isKnown && rider.isTruck && !rider.isFlying && !this.blocked.has(rider.id))
             {
-                least = away
-                best = partner
+                const end = this.getRider(rider)
+                end.away = end.position.distanceTo(this.game.player.position)
+                list.push(end)
+            }
+        return list
+    }
+
+    getRider(rider)
+    {
+        const end = rider.towEnd ??= { id: rider.id, name: rider.name, rider, position: rider.position, quaternion: rider.quaternion }
+        end.car = rider.isTruck || 'ridge'
+        end.mass = CARS[end.car].mass
+        return end
+    }
+
+    // A rival ahead: nobody can hold it back, and it lets go after a while
+    getBot(bot)
+    {
+        const { mesh } = bot.rider
+        return bot.towEnd ??= {
+            id: `bot${this.kit.trail.run.bots.indexOf(bot)}`, name: 'Rival', car: 'ridge', mass: 2.5, bot, position: mesh.position, quaternion: mesh.quaternion, height: 0.9, isLocal: true, isFixed: true, yes: true,
+            speed: new THREE.Vector3(), last: mesh.position.clone(),
+            begin: ({ key, far, line }) =>
+            {
+                const end = bot.towEnd
+                this.getPlace(end.id, this.lines.get(key).b.hook, far.position)
+                far.velocity.copy(end.speed)
+                far.age = 0
+                far.isKnown = true
+                far.ack = [ ...line.impulse ]
             }
         }
-        for(const rider of this.party?.riders.values() ?? [])
-            if(rider.isKnown && rider.isTruck && !rider.isFlying)
-                test(rider, rider.position)
-        if(!best && run?.state === 'running' && !run.isTogether && !this.rest)
-            for(const { rider } of run.bots)
-                if(rider.mesh.visible && this.way.copy(rider.mesh.position).sub(position).dot(forward) > 2)
-                    test(rider, rider.mesh.position)
-        return best
     }
 
-    say(isOn)
+    getState(other)
     {
-        if(this.partner?.id)
-            this.party?.link.say({ e: 'tow', to: this.partner.id, on: isOn })
+        const up = this.a.set(0, 1, 0).applyQuaternion(other.quaternion).y, { status } = other.rider ?? {}
+        return up < 0.35 ? 'Overturned' : status?.isStuck ? 'Stuck' : status && status.damage > 0.5 ? `Damage ${Math.round(status.damage * 100)}%` : status && status.fuel < 0.15 ? 'Low fuel' : 'Ready'
     }
 
+    // Place of a hook in the world
+    getPlace(who, index, out)
+    {
+        if(who === this.me)
+        {
+            const { physicalVehicle: vehicle } = this.game
+            return getHook(this.car, index, out).applyQuaternion(vehicle.quaternion).add(vehicle.position)
+        }
+        const other = this.getEnd(who)
+        if(!other)
+            return null
+        getHook(other.car, index, out)
+        out.y += other.height ?? 0
+        return out.applyQuaternion(other.quaternion).add(other.position)
+    }
+
+    getEnd(id)
+    {
+        if(this.dummy?.end.id === id)
+            return this.dummy.end
+        const rider = this.party?.riders.get(id)
+        if(rider)
+            return rider.isTruck && !rider.isFlying ? this.getRider(rider) : null
+        const bot = this.kit.trail.run?.bots.find(item => item.towEnd?.id === id)
+        return bot?.towEnd ?? null
+    }
+
+    // How many ropes a car has, and whether one leads to another over some cars
+    getCount(id)
+    {
+        return [ ...this.lines.values() ].filter(({ a, b }) => a.who === id || b.who === id).length
+    }
+
+    isJoined(from, to)
+    {
+        const seen = new Set([ from ]), todo = [ from ]
+        while(todo.length)
+        {
+            const at = todo.pop()
+            if(at === to)
+                return true
+            for(const { a, b } of this.lines.values())
+            {
+                const next = a.who === at ? b.who : b.who === at ? a.who : null
+                if(next && !seen.has(next))
+                {
+                    seen.add(next)
+                    todo.push(next)
+                }
+            }
+        }
+        return false
+    }
+
+    // Why it is not possible, or null. "from" and "to" are { who, hook }
+    getProblem(from, to, type)
+    {
+        const a = this.getPlace(from.who, from.hook, new THREE.Vector3()), b = this.getPlace(to.who, to.hook, new THREE.Vector3())
+        if(!a || !b || !EQUIPMENT[type])
+            return 'Not in reach'
+        if(this.getCount(from.who) >= MOST || this.getCount(to.who) >= MOST)
+            return 'Two ropes at one car are the most'
+        if(this.isJoined(from.who, to.who))
+            return 'These cars are already on one rope'
+        if([ ...this.lines.values() ].some(({ a, b }) => [ a, b ].some(({ who, hook }) => who === from.who && hook === from.hook || who === to.who && hook === to.hook)))
+            return 'This point is taken'
+        if(type === 'winch' && from.hook !== FRONT && from.hook !== REAR)
+            return 'The winch is in the middle, front or rear'
+        const away = a.distanceTo(b), { reach } = EQUIPMENT[type]
+        if(away > reach)
+            return `Too far: ${away.toFixed(1)} m of ${reach} m`
+        return null
+    }
+
+    /**
+     * Asking
+     */
+    tell(text, kind = 'gust')
+    {
+        const { trail } = this.kit
+        trail.run ? trail.warn(text, kind) : this.game.world.arena.hud.say(text, 1.6)
+    }
+
+    say(a, line, more = {})
+    {
+        this.party?.link.say({ e: 'tow', a, k: line.key, to: line.to ?? line.other?.id, ...more })
+    }
+
+    // Key and button: the menu, or away with it
     toggle()
     {
-        const { trail } = this.kit, tell = (text) => { trail.run ? trail.warn(text, 'gust') : this.game.world.arena.hud.say(text, 1.6) }
-        if(this.partner)
-        {
-            this.release()
-            return tell('Rope off')
-        }
-        const near = this.find()
-        if(!near)
-            return tell('Drive close to another car')
-        this.hook(near)
-        this.say(true)
-        tell(near.name ? `Rope on: ${near.name}` : 'A rival gives you a tow')
+        this.panel.toggle()
     }
 
-    hook(partner)
+    ask(other, type, from, to, kind = 'pull')
     {
-        this.partner = partner
-        this.time = 0
-        this.last.copy(this.getPosition(partner))
-        this.speed.set(0, 0, 0)
+        const { me } = this, now = performance.now()
+        const problem = this.getProblem({ who: me, hook: from }, { who: other.id, hook: to }, type)
+        if(problem)
+            return this.tell(problem)
+        if(this.asked)
+            return this.tell('Wait for the answer first')
+        if(now < (this.pauses.get(other.id) ?? 0))
+            return this.tell(`${other.name} needs a moment. Try again soon`)
+        const key = 1 + Math.floor(Math.random() * 65534)
+        if(other.yes)
+        {
+            this.connect({ key, type, a: { who: me, hook: from }, b: { who: other.id, hook: to } })
+            return this.tell(other.bot ? 'A rival gives you a tow' : 'Rope on. Now pull slowly')
+        }
+        if(!this.party.link.peers.get(other.id)?.isOpen)
+            return this.tell('A rope needs a direct connection to this player')
+        this.pauses.set(other.id, now + PAUSE * 1000)
+        this.asked = { key, type, from, hook: to, to: other.id, name: other.name, left: WAIT }
+        this.say('ask', this.asked, { t: TYPES.indexOf(type), f: from, h: to, w: kind === 'help' ? 1 : 0 })
         this.game.audio.groups.get('click')?.play()
-        this.game.haptics?.play('land', 0.4)
     }
 
-    // From the other side
+    cancel()
+    {
+        if(!this.asked)
+            return
+        this.say('cancel', this.asked)
+        this.asked = null
+    }
+
+    isAllowed(rider)
+    {
+        const { party, game: { friends }, kit: { trail } } = this
+        if(this.blocked.has(rider.id) || this.allowed === 'none')
+            return false
+        if(this.allowed === 'friends')
+            return friends.list.some(({ player }) => player === rider.id)
+        return this.allowed === 'all' || !!trail.run?.isTogether && !!party
+    }
+
+    // From the others
     hear(rider, message)
     {
-        if(message.to !== this.party?.link.me.id)
+        const { a, k: key, to } = message, isMine = to === this.me, line = this.lines.get(key)
+        if(!Number.isInteger(key) || key < 1 || key > 65535)
             return
-        if(!message.on)
-            return this.partner === rider && this.release(false)
-        if(!this.kit.isOn || rider.position.distanceTo(this.game.player.position) > SNAP)
-            return
-        this.hook(rider)
-        this.kit.park(false)
-        this.game.world.arena.hud.say(`${rider.name} takes you on the rope`, 2)
+        const isGood = TYPES[message.t] && HOOKS[message.f] && HOOKS[message.h]
+        if(a === 'ask' && isMine && isGood)
+        {
+            const now = performance.now(), type = TYPES[message.t]
+            const answer = (r) => { this.party.link.say({ e: 'tow', a: 'no', k: key, to: rider.id, r }) }
+            if(now < (rider.nextAsk ?? 0))
+                return
+            rider.nextAsk = now + PAUSE * 800
+            if(!this.isAllowed(rider) || !this.kit.isOn)
+                return answer(1)
+            if(this.request)
+                return answer(2)
+            if(this.getProblem({ who: rider.id, hook: message.f }, { who: this.me, hook: message.h }, type))
+                return answer(3)
+            this.request = { key, type, from: rider.id, name: rider.name, hook: message.f, mine: message.h, isHelp: message.w === 1, left: WAIT }
+            this.panel.showRequest()
+            this.game.audio.groups.get('alarm')?.play(this.game.player.position.clone())
+            this.game.haptics?.play('near')
+        }
+        else if(a === 'cancel' && this.request?.key === key && this.request.from === rider.id)
+        {
+            this.tell(`${rider.name} took it back`)
+            this.closeRequest()
+        }
+        else if(a === 'no' && isMine && this.asked?.key === key && this.asked.to === rider.id)
+        {
+            this.pauses.set(rider.id, performance.now() + SULK * 1000)
+            this.asked = null
+            this.tell([ `${rider.name} said no`, `${rider.name} takes no ropes`, `${rider.name} is asked by somebody else`, 'It moved too far away', `${rider.name} gave no answer` ][message.r] ?? 'No')
+        }
+        else if(a === 'yes' && isGood)
+        {
+            // The one who asked is "a". For all the others it is only something to see
+            if(isMine ? this.asked?.key !== key || this.asked.to !== rider.id : !this.party.riders.has(to))
+                return
+            isMine && (this.asked = null)
+            this.connect({ key, type: TYPES[message.t], a: { who: to, hook: message.f }, b: { who: rider.id, hook: message.h } })
+            isMine && this.tell(`${rider.name} is on the rope`)
+        }
+        else if(a === 'off' && line && [ line.a.who, line.b.who ].includes(rider.id))
+        {
+            line.pull && this.tell([ `${rider.name} let the rope go`, 'The rope tore', 'Too far apart', 'Connection lost' ][message.r] ?? 'Rope off', message.r === 1 ? 'hit' : 'gust')
+            message.r === 1 && snapSound()
+            this.drop(line)
+        }
+        else if(a === 'line' && isGood && !line && this.party.riders.has(message.b) && message.b !== this.me)
+            this.connect({ key, type: TYPES[message.t], a: { who: rider.id, hook: message.f }, b: { who: message.b, hook: message.h } })
+        else if(a === 'reel' && line?.pull?.isOwner && line.a.who === rider.id && [ - 1, 0, 1 ].includes(message.w))
+            line.line.reel = message.w
     }
 
-    release(isTold = true)
+    answer(isYes)
     {
-        if(!this.partner)
+        const { request } = this
+        if(!request)
             return
-        isTold && this.say(false)
-        if(!this.partner.id)
+        const { key, type, from, hook, mine } = request
+        const problem = isYes && this.getProblem({ who: from, hook }, { who: this.me, hook: mine }, type)
+        if(problem)
+            this.tell(problem)
+        this.party?.link.say(isYes && !problem ? { e: 'tow', a: 'yes', k: key, to: from, t: TYPES.indexOf(type), f: hook, h: mine } : { e: 'tow', a: 'no', k: key, to: from, r: problem ? 3 : 0 })
+        this.closeRequest()
+        if(isYes && !problem)
+            this.connect({ key, type, a: { who: from, hook }, b: { who: this.me, hook: mine } })
+    }
+
+    closeRequest()
+    {
+        this.request = null
+        this.panel.hideRequest()
+    }
+
+    /**
+     * On the rope
+     */
+    connect({ key, type, a, b })
+    {
+        const { me } = this
+        if(this.lines.has(key))
+            return
+        const item = { key, type, a, b, line: null, pull: null, other: null, time: 0, warned: 0 }
+        this.lines.set(key, item)
+        const from = this.getPlace(a.who, a.hook, new THREE.Vector3()), to = this.getPlace(b.who, b.hook, new THREE.Vector3())
+        const line = item.line = new Line(type, from && to ? from.distanceTo(to) : 6)
+        const isA = a.who === me
+        if(!isA && b.who !== me)
+            return
+        const other = item.other = this.getEnd(isA ? b.who : a.who), { party } = this
+        // Whose winch it is
+        line.strength = CARS[isA ? this.car : other.car].rope ?? 1
+        // The one who was first in the room works it out
+        const isOwner = !other.rider || party.link.me.number < party.link.peers.get(other.id).number
+        item.pull = new Pull({ key, line, local: getHook(this.car, (isA ? a : b).hook, new THREE.Vector3()), isOwner, other })
+        this.game.physicalVehicle.car.pulls.push(item.pull)
+        item.start = { position: other.position.clone(), isOver: this.getState(other) === 'Overturned', isStuck: !!other.rider?.status?.isStuck }
+        hookSound()
+        this.game.haptics?.play('land', 0.4)
+        this.kit.trail.run && (this.kit.trail.run.ropes = (this.kit.trail.run.ropes ?? 0) + 1)
+        this.panel.close()
+    }
+
+    drop(item)
+    {
+        this.checkDeed(item)
+        this.lines.delete(item.key)
+        const { pulls } = this.game.physicalVehicle.car, at = pulls.indexOf(item.pull)
+        at >= 0 && pulls.splice(at, 1)
+        if(item.other?.bot)
             this.rest = 20
-        this.partner = null
-        if(this.rope)
-            this.rope.visible = false
+    }
+
+    // Was it a help? The other one was stuck or on its roof, and is not any more
+    checkDeed({ other, pull, line, start })
+    {
+        if(!pull || !other.rider || Math.hypot(...line.impulse) < 4)
+            return
+        if(start.isOver && this.getState(other) !== 'Overturned')
+            this.convoy.count('righted')
+        else if((start.isStuck || start.isOver) && other.position.distanceTo(start.position) > 6)
+            this.convoy.count('pulled')
+    }
+
+    // Lets go, without a push for either of them. "reason" as in hear()
+    end(item, reason = 0)
+    {
+        item.other?.rider && this.say('off', item, { r: reason })
+        this.drop(item)
+    }
+
+    // All ropes of the own car
+    release()
+    {
+        for(const item of this.own)
+            this.end(item)
+        this.asked && this.cancel()
+        this.request && this.answer(false)
+        this.convoy.answer(false)
+        this.dummy?.remove()
+        this.panel.close()
+    }
+
+    reel(item, way)
+    {
+        // The one who brought the winch has the control
+        if(!item.pull || !EQUIPMENT[item.type].isWinch || item.a.who !== this.me || item.way === way)
+            return
+        item.way = way
+        if(item.pull.isOwner)
+            item.line.reel = way
+        else
+            this.say('reel', item, { w: way })
+    }
+
+    receive(id, view)
+    {
+        const item = this.lines.get(view.getUint16(0))
+        if(item?.pull && item.other.id === id)
+            item.pull.read(view, performance.now())
+        else if(!item && performance.now() > (this.stray ?? 0))
+        {
+            // It is gone here: the other one missed it
+            this.stray = performance.now() + 500
+            this.party?.link.say({ e: 'tow', a: 'off', k: view.getUint16(0), to: id, r: 3 })
+        }
+    }
+
+    // Somebody for training, when nobody else is there
+    practise(isOver = false)
+    {
+        this.dummy?.remove()
+        this.dummy = new Dummy(this, isOver)
+        this.tell(isOver ? 'Hook on to its sill and pull it over' : 'It is stuck. Hook on and pull it out')
+    }
+
+    /**
+     * Update
+     */
+    getFlags(item)
+    {
+        const { player, physicalVehicle: vehicle } = this.game
+        return (vehicle.handbrake || player.braking > 0.1 ? 1 : 0) | (player.accelerating > 0.1 ? 2 : 0) | (player.accelerating < - 0.1 ? 4 : 0) | (vehicle.car.slip > 0.4 ? 8 : 0) | (vehicle.upward.y < 0.35 ? 16 : 0) | (item.isBlocked ? 32 : 0) | (item.line.isOver ? 64 : 0) | (item.line.isIn ? 128 : 0)
+    }
+
+    // One word for what is going on, and how bad it is
+    getNotice(item)
+    {
+        const { line, pull } = item, { flags } = pull.far, load = line.tension / line.most, { player, physicalVehicle: vehicle } = this.game
+        if(!pull.isLocal && pull.silence > 1)
+            return [ 'Connection lost', 'red' ]
+        if(line.is.isWinch && (line.heat > 0.9 || line.isOver || pull.isOwner === false && flags & 64))
+            return [ line.heat > 0.9 ? 'Winch is hot' : 'Winch overload', 'red' ]
+        if(load > 0.8)
+            return [ 'Too much tension', 'red' ]
+        if(item.isBlocked)
+            return [ 'Something is in the way', 'orange' ]
+        if(flags & 1)
+            return [ `${item.other.name} is braking`, 'orange' ]
+        if(vehicle.car.slip > 0.55 && Math.abs(player.accelerating) > 0.2)
+            return [ 'No traction', 'orange' ]
+        if(load < 0.01)
+            return [ 'Rope is slack', 'green' ]
+        return load > 0.12 ? [ 'Pulling', load > 0.5 ? 'yellow' : 'green' ] : [ 'Connected', 'green' ]
     }
 
     update(delta)
     {
+        const { kit, game, party, own } = this
         this.rest = Math.max(0, (this.rest ?? 0) - delta)
+        this.elapsed += delta
         this.look -= delta
         if(this.look < 0)
         {
-            this.look = 0.25
-            this.near = this.partner ? null : this.find()
+            this.look = 0.2
+            this.others = this.getOthers()
+            this.near = this.others[0] ?? null
+            for(const item of own)
+                this.checkWay(item)
         }
-        const { partner } = this
-        if(!partner)
-            return
-        const { player, physicalVehicle: vehicle, ticker, scene } = this.game
-        const place = this.getPosition(partner), isBot = !partner.id
-        this.time += delta
-        const isGone = isBot ? !partner.mesh.visible || this.time > ALONE || this.kit.trail.run?.state !== 'running' : !partner.isKnown || partner.isFlying || !partner.isTruck
-        const way = this.way.copy(place).sub(player.position), distance = way.length()
-        if(isGone || distance > SNAP || delta === 0)
-            return delta === 0 || this.release()
-        way.divideScalar(distance)
-        // The velocity of the other end, without the jumps of the network
-        this.speed.lerp(this.a.copy(place).sub(this.last).divideScalar(Math.max(delta, 0.001)).clampLength(0, 30), Math.min(1, delta * 6))
-        this.last.copy(place)
-
-        const stretch = distance - LENGTH
-        if(stretch > 0)
+        this.dummy?.update()
+        for(const wait of [ this.asked, this.request ])
         {
-            const { body } = vehicle.chassis.physical, velocity = body.linvel(), step = ticker.deltaScaled
-            const now = velocity.x * way.x + velocity.y * way.y + velocity.z * way.z
-            const other = this.speed.dot(way) / 2       // A second of the physics is two
-            const push = clamp(stretch * 5 + (other - now) * 2.2, 0, 13) * step
-            body.setLinvel({ x: velocity.x + way.x * push, y: velocity.y + way.y * push + push * 0.1, z: velocity.z + way.z * push }, true)
-            const { forward } = vehicle, isAhead = forward.dot(way) > 0
-            if(isAhead)
+            if(!wait || (wait.left -= delta) > 0)
+                continue
+            if(wait === this.asked)
             {
-                const spin = body.angvel(), turn = forward.z * way.x - forward.x * way.z
-                body.setAngvel({ x: spin.x, y: lerp(spin.y, turn * 1.8, 1 - Math.exp(- delta * 3 * Math.min(1, stretch))), z: spin.z }, true)
+                this.tell('No answer')
+                this.cancel()
+            }
+            else
+            {
+                party?.link.say({ e: 'tow', a: 'no', k: wait.key, to: wait.from, r: 4 })
+                this.closeRequest()
             }
         }
 
-        if(!this.rope)
+        this.sent += delta
+        const isTime = this.sent > RATE
+        if(isTime)
+            this.sent = Math.min(RATE, this.sent - RATE)
+        let load = 0, isIn = false
+        for(const item of [ ...this.lines.values() ])
         {
-            this.rope = new THREE.Mesh(this.kit.trail.ropeGeometry, this.game.world.biomes.material)
-            scene.add(this.rope)
+            item.time += delta
+            if(!item.pull)
+            {
+                // Seen only: gone with its cars, or when nobody speaks of it any more
+                if(!this.getEnd(item.a.who) || !this.getEnd(item.b.who) || item.time > 14)
+                    this.drop(item)
+                continue
+            }
+            const { pull, line, other } = item
+            const isThere = other === this.getEnd(other.id) && (!other.bot || item.time < ALONE && kit.trail.run?.state === 'running')
+            if(!isThere || !pull.update(delta))
+            {
+                isThere ? this.tell('Connection lost') : other.bot || this.tell('The other car is gone')
+                this.end(item, 3)
+                continue
+            }
+            if(other.bot)
+                this.moveBot(item, delta)
+            if(pull.isOwner)
+            {
+                line.wind(delta)
+                if(line.isBroken)
+                {
+                    this.tell('The rope tore', 'hit')
+                    snapSound()
+                    game.haptics?.play('hit', 0.8)
+                    this.end(item, 1)
+                    continue
+                }
+                if(line.distance > line.length + 14)
+                {
+                    this.tell('Too far apart')
+                    this.end(item, 2)
+                    continue
+                }
+                // For those who come later
+                if(other.rider && (item.told = (item.told ?? 0) + delta) > 5)
+                {
+                    item.told = 0
+                    const isA = item.a.who === this.me, [ mine, far ] = isA ? [ item.a, item.b ] : [ item.b, item.a ]
+                    this.say('line', item, { t: TYPES.indexOf(item.type), b: far.who, f: mine.hook, h: far.hook })
+                }
+            }
+            if(isTime && other.rider)
+                party.link.sendTo(other.id, pull.write(this.view, Math.round(performance.now()), this.getFlags(item)))
+            load = Math.max(load, line.tension / line.most)
+            isIn ||= line.is.isWinch && (pull.isOwner ? line.isIn : !!(pull.far.flags & 128))
         }
-        // From bumper to bumper
-        const end = (from, forward, to, out) => out.copy(from).addScaledVector(forward, Math.sign(forward.dot(this.b.copy(to).sub(from))) * 2.3)
-        const other = partner.mesh ?? partner.group
-        this.kit.forward.copy(vehicle.forward)
-        const start = end(player.position, this.kit.forward, place, this.a).clone()
-        const stop = end(place, this.b.clone().set(1, 0, 0).applyQuaternion(partner.quaternion ?? other.quaternion), player.position, this.a)
-        start.y -= 0.35
-        stop.y += isBot ? 0.75 : - 0.35
-        const line = stop.sub(start), length = Math.max(0.1, line.length())
-        this.rope.visible = true
-        this.rope.position.copy(start)
-        this.rope.quaternion.setFromUnitVectors(this.axis, line.divideScalar(length))
-        this.rope.scale.set(length, 1, 1)
+        this.motor.set(isIn, load)
+        if(load > 0.45 && this.elapsed > (this.creak ?? 0))
+        {
+            this.creak = this.elapsed + 0.25 + Math.random() * 0.5 * (1.4 - load)
+            creakSound(load)
+            load > 0.7 && game.haptics?.play('road', load)
+        }
+        if(this.lines.size || this.wasDrawn || this.panel.tab === 'tow')
+            this.draw(delta)
+        this.convoy.update(delta)
+        this.panel.update(delta)
+    }
+
+    // How fast the rival is
+    moveBot({ other }, delta)
+    {
+        const { speed, last, position } = other
+        speed.lerp(this.a.copy(position).sub(last).divideScalar(Math.max(0.001, delta) * 2).clampLength(0, 6), Math.min(1, delta * 8))
+        last.copy(position)
+    }
+
+    // A rock or the slope between the hooks
+    checkWay(item)
+    {
+        const { RAPIER, physics } = this.game, from = this.getPlace(item.a.who, item.a.hook, new THREE.Vector3()), to = this.getPlace(item.b.who, item.b.hook, new THREE.Vector3())
+        if(!from || !to || item.line.distance < item.line.length - 0.3)
+            return void (item.isBlocked = false)
+        const way = to.sub(from), length = way.length()
+        way.divideScalar(length || 1)
+        const flags = RAPIER.QueryFilterFlags.EXCLUDE_DYNAMIC | RAPIER.QueryFilterFlags.EXCLUDE_SENSORS
+        item.isBlocked = length > 1.5 && !!physics.world.castRay(new RAPIER.Ray(from.addScaledVector(way, 0.5), way), length - 1, true, flags)
+    }
+
+    draw(delta)
+    {
+        const items = []
+        for(const item of this.lines.values())
+        {
+            const from = this.getPlace(item.a.who, item.a.hook, item.from ??= new THREE.Vector3()), to = this.getPlace(item.b.who, item.b.hook, item.to ??= new THREE.Vector3())
+            if(from && to && from.distanceTo(this.game.player.position) < 120)
+                items.push({ key: item.key, from, to, length: item.line.length, tension: item.pull ? clamp(item.line.tension / item.line.most, 0, 1) : from.distanceTo(to) > item.line.length ? 0.4 : 0, thick: item.type === 'strap' ? 1.5 : item.type === 'winch' ? 0.75 : 1.1 })
+        }
+        const preview = this.panel.getPreview()
+        preview && items.push(preview)
+        this.wasDrawn = items.length > 0
+        this.ropes ??= new RopeView(this.game, this.kit.trail.ropeGeometry)
+        this.ropes.update(items, delta)
+    }
+
+    getKilonewtons(value)
+    {
+        return value * KN
     }
 }

@@ -78,6 +78,7 @@ export class Party
             gone: (id) => { this.removeRider(id) },
             lost: () => { this.tell('Connection lost', 'Open the riders panel to join again') },
             state: (id, data) => { this.receive(id, data) },
+            bulk: (id, view) => { this.game.convoy?.hearRuts(id, view) },
             message: (id, message, late) => { this.hear(id, message, late) },
             voice: (id, track, receiver) => { this.voice.hear(id, track, receiver) }
         }, () => this.getSlowState())
@@ -534,6 +535,9 @@ export class Party
         if(!rider)
             return
         const isSlow = typeof data === 'string'
+        // The rope between two cars, see World/Recovery/Pull.js
+        if(!isSlow && data.byteLength === 38)
+            return this.game.world.trail?.kit.rope.receive(id, data)
         // Computer riders of Crown Chase have another size
         if(!isSlow && data.byteLength !== 20)
             return data.byteLength > 4 && (data.byteLength - 4) % 12 === 0 && this.crown.hearBots(this.link.peers.get(id)?.number, data)
@@ -750,6 +754,8 @@ export class Party
         }
         else if(message.e === 'friend')
             this.game.friends.look()
+        else if(message.e === 'crew')
+            this.game.convoy?.hear(rider, message)
         else if(message.e === 'tow')
             this.game.world.trail.kit.rope.hear(rider, message)
         else if(message.e === 'cheers')
