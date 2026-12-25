@@ -15,6 +15,7 @@ import { CARS, MAPS } from '../../data/offroad.js'
 import { clamp } from '../utilities/maths.js'
 import { Link } from './Link.js'
 import { FriendsList } from './FriendsList.js'
+import { getName, SCAN } from './names.js'
 
 const COLOURS = [ '#ff5a3c', '#3aa0ff', '#ffc52e', '#b46bff', '#29c7a0', '#ff6fb1', '#f5f0e6', '#7bd13b' ]
 const EMOJIS = [ '👋', '😂', '🔥', '❤️', '👍', '😎', '🏁', '😮' ]
@@ -77,7 +78,7 @@ export class Party
             gone: (id) => { this.removeRider(id) },
             lost: () => { this.tell('Connection lost', 'Open the riders panel to join again') },
             state: (id, data) => { this.receive(id, data) },
-            message: (id, message) => { this.hear(id, message) },
+            message: (id, message, late) => { this.hear(id, message, late) },
             voice: (id, track, receiver) => { this.voice.hear(id, track, receiver) }
         }, () => this.getSlowState())
 
@@ -122,7 +123,7 @@ export class Party
                         <label>Your name<input name="name" maxlength="14" autocomplete="nickname" autocapitalize="words" enterkeyhint="go" required></label>
                         <button class="is-main" type="submit">Join the riders</button>
                     </form>
-                    <div class="more"><button class="private">Private room</button><form class="by-number"><input name="room" inputmode="numeric" pattern="[1-9][0-9]{4}" maxlength="5" placeholder="Friend's number" aria-label="Number of a friend's room"><button type="submit">Join</button></form></div>
+                    <div class="more"><button class="scan"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${SCAN}</svg><span>Scan code</span></button><button class="private">Private room</button><form class="by-number"><input name="room" inputmode="numeric" pattern="[1-9][0-9]{4}" maxlength="5" placeholder="Friend's number" aria-label="Number of a friend's room"><button type="submit">Join</button></form></div>
                     <p class="error" role="alert"></p>
                     <ul class="list"></ul>
                     <div class="games">
@@ -151,7 +152,7 @@ export class Party
         this.game.domElement.append(element)
         const get = (selector) => element.querySelector(selector)
         this.ui = { sheet: get('.sheet'), out: get('.out'), in: get('.in'), count: get('.count'), error: get('.error'), name: get('[name="name"]'), room: get('[name="room"]'), number: get('.number'), kind: get('.kind'), qr: get('.qr'), copy: get('.copy'), race: get('.race'), who: get('.out .list'), members: get('.in .list'), emojis: get('.emojis') }
-        this.ui.name.value = this.name
+        this.ui.name.value = this.name || getName()
         for(const button of element.querySelectorAll('[data-world-game]'))
             button.addEventListener('click', () => { button.blur(); this.hide(); this.game.worlds.enter(button.dataset.worldGame) })
         // Taps stay on the panel
@@ -165,6 +166,7 @@ export class Party
             button.addEventListener('click', () => { button.blur(); this.setTab(button.dataset.tab) })
         get('.out > form').addEventListener('submit', (event) => { event.preventDefault(); this.join({ room: this.wanted ?? '' }) })
         get('.by-number').addEventListener('submit', (event) => { event.preventDefault(); if(this.ui.room.value) this.join({ room: this.ui.room.value }) })
+        get('.scan').addEventListener('click', () => { this.scan() })
         get('.private').addEventListener('click', () => { this.join({ isPrivate: true }) })
         get('.leave').addEventListener('click', () => { this.leave() })
         this.ui.copy.addEventListener('click', () => { this.share() })
@@ -304,6 +306,16 @@ export class Party
         this.refresh()
     }
 
+    // The camera reads the code on the phone of a friend, and one is in the room
+    async scan()
+    {
+        const { scanRoom } = await import('./Scan.js'), room = await scanRoom()
+        if(!room)
+            return
+        this.ui.name.value ||= getName()
+        await this.join({ room })
+    }
+
     leave()
     {
         this.stopRace()
@@ -318,14 +330,13 @@ export class Party
         return `${location.origin}/#join=${room}`
     }
 
-    async drawCode(room)
+    async drawCode(room, qr = this.ui.qr)
     {
         const { default: qrcode } = await import('qrcode-generator')
         const code = qrcode(0, 'M')
         code.addData(this.getUrl(room))
         code.make()
         const count = code.getModuleCount(), unit = 8, border = 3
-        const { qr } = this.ui
         qr.width = qr.height = (count + border * 2) * unit
         const context = qr.getContext('2d')
         context.fillStyle = '#ffffff'
@@ -373,7 +384,7 @@ export class Party
         ui.number.textContent = room
         ui.kind.textContent = isPrivate === '1' ? 'Private room' : 'Room'
         this.refreshList()
-        ui.race.disabled = !!this.race || ![ ...link.peers.values() ].some(peer => peer.isOpen)
+        ui.race.disabled = !!this.race || !link.peers.size
         // New riders on the island
         for(const peer of link.peers.values())
             this.addRider(peer)
@@ -387,7 +398,7 @@ export class Party
         {
             const rider = this.riders.get(peer.id)
             const metres = rider?.isKnown ? Math.round(Math.hypot(rider.position.x - position.x, rider.position.z - position.z)) : null
-            const place = !peer.isOpen && !rider?.isKnown ? 'Connecting' : rider?.isFlying ? 'In the plane' : this.getWorld(rider)?.title ?? (rider?.isKnown && this.game.terrain.getRadius(rider.position.x, rider.position.z) > 252 ? 'Amazon' : null) ?? (metres === null ? '' : `${metres} m away`)
+            const place = !peer.isOpen && !rider?.isKnown ? link.isSlow(peer.id) ? 'Slow line' : 'Connecting' : rider?.isFlying ? 'In the plane' : this.getWorld(rider)?.title ?? (rider?.isKnown && this.game.terrain.getRadius(rider.position.x, rider.position.z) > 252 ? 'Amazon' : null) ?? (metres === null ? '' : `${metres} m away`)
             return [ peer, place, this.friendsList.getState(peer.id), this.voice.isMuted(peer.id) ]
         })
         const key = JSON.stringify(items.map(([ peer, ...rest ]) => [ peer.id, ...rest ]))
@@ -684,7 +695,8 @@ export class Party
         setTimeout(() => { ghost.remove() }, 1500)
     }
 
-    hear(id, message)
+    // "late" is in seconds: words that went over the server
+    hear(id, message, late = 0)
     {
         const rider = this.riders.get(id), peer = this.link.peers.get(id)
         if(!rider || !peer || !message || typeof message !== 'object')
@@ -722,7 +734,7 @@ export class Party
             this.invite(`${peer.name} starts a race`, 'Race!', () => { this.startRace(1 + [ ...this.link.peers.keys() ].indexOf(peer.id) % 3) })
         else if(message.e === 'trail-invite' && !this.game.world.trail.run)
         {
-            const since = performance.now(), seed = Number.isInteger(message.r) ? message.r : 1
+            const since = performance.now() - late * 1000, seed = Number.isInteger(message.r) ? message.r : 1
             const map = Object.hasOwn(MAPS, message.m) ? message.m : 'peak', stage = [ 0, 1, 2, 3, 4 ].includes(message.s) ? message.s : 4
             const { trail } = this.game.world
             const join = () => { trail.start({ map, stage, lane: 1 + [ ...this.link.peers.keys() ].indexOf(peer.id) % 6, isNight: message.n === 1, mode: message.x === 1 ? 'explore' : 'race', isTogether: true, wait: WAIT[map] - (performance.now() - since) / 1000, seed }) }
@@ -783,11 +795,11 @@ export class Party
         if(name === 'trail')
         {
             this.hide()
-            return import('../World/OffroadPanel.js').then(({ OffroadPanel }) => { OffroadPanel.show(map, true) })
+            return import('../World/OffroadPanel.js').then(({ OffroadPanel }) => { OffroadPanel.show(map) })
         }
         if(this.game.worlds.current?.item.name === name || name === 'moto' && this.moto.world)
             return this.hide()
-        const hasFriends = [ ...this.link.peers.values() ].some(peer => peer.isOpen)
+        const hasFriends = this.link.peers.size > 0
         if(!this.enterGame(name, hasFriends))
             return
         this.hide()
@@ -798,7 +810,7 @@ export class Party
     // The off-road game, see World/OffroadPanel.js. Who is in the room is asked to come
     startTrail({ map, stage, isNight, mode = 'race' })
     {
-        const isTogether = [ ...this.link.peers.values() ].some(peer => peer.isOpen)
+        const isTogether = this.link.peers.size > 0
         const seed = Math.floor(Math.random() * 1e9)
         if(!this.game.world.trail.start({ map, stage, isNight, mode, isTogether, wait: WAIT[map], seed }))
             return false
@@ -819,11 +831,17 @@ export class Party
         return worlds.enter(name === 'moto' ? this.moto.getWorldName(hasRoom) : name)
     }
 
-    invite(title, label, action, seconds = 7)
+    invite(title, label, action, seconds = 15)
     {
         const end = performance.now() + seconds * 1000
+        clearTimeout(this.inviteTimer)
+        // In the middle of a change of place: a moment later
         if(!this.game.worlds.canMove)
+        {
+            if(seconds > 1)
+                this.inviteTimer = setTimeout(() => { this.invite(title, label, action, seconds - 0.5) }, 500)
             return
+        }
         const card = document.createElement('div')
         card.className = 'invite'
         const text = document.createElement('p'), yes = document.createElement('button'), no = document.createElement('button')
@@ -854,7 +872,7 @@ export class Party
         if(![ 'moto', 'crown', 'drag', 'trail' ].includes(game))
             return
         // The others are asked too, as soon as there is a connection
-        for(let i = 0; i < 40 && this.isOn && ![ ...this.link.peers.values() ].some(peer => peer.isOpen); i++)
+        for(let i = 0; i < 40 && this.isOn && !this.link.peers.size; i++)
             await new Promise(resolve => setTimeout(resolve, 250))
         if(this.link.me?.room === room)
             this.play(game)

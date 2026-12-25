@@ -6,6 +6,9 @@ const PLAYERS=prefix+'play:players',MAIL=prefix+'play:mail',COUNT=prefix+'play:c
 const SILENCE=25000,ROOM=8
 const ID=/^[0-9a-f-]{36}$/
 // "x,y,z,rotation,flags,progress": the slow way, for those who cannot connect directly
+// Optional: a TURN server of your own, for networks that allow no direct connection. Without one the slow way is used
+const {TURN_URL,TURN_USER,TURN_PASSWORD}=process.env
+const relay=TURN_URL&&TURN_USER&&TURN_PASSWORD?{urls:TURN_URL.split(','),username:TURN_USER,credential:TURN_PASSWORD}:undefined
 const STATE=/^[-0-9.,]{0,60}$/
 
 // Forgets the silent ones, then gives everybody
@@ -82,7 +85,7 @@ module.exports=async(req,res)=>{
  const result=await db('EVAL',JOIN,3,PLAYERS,MAIL,COUNT,Date.now(),id,secret(key),name,room,body.isPrivate?'1':'0',known,...codes)
  if(result==='full')return send(409,{error:'This room is full. Eight riders is the most.'})
  const state=JSON.parse(result)
- return send(200,{id,key,name,...state,members:list(state.members)})
+ return send(200,{id,key,name,...state,relay,members:list(state.members)})
  }
  if(!ID.test(body.id))return send(400,{error:'Join first.'})
  if(op==='beat'){

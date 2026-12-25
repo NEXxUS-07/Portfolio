@@ -377,6 +377,8 @@ export class Worlds
     async play(name, map = null)
     {
         this.rest = 3
+        if(name === 'trail')
+            return (await import('../World/OffroadPanel.js')).OffroadPanel.show(map)
         ;(await import('../Party/Party.js')).Party.play(name, map)
     }
 
@@ -427,6 +429,8 @@ export class Worlds
         this.current = null
         if(world.settings.isLand)
         {
+            this.hud.card.classList.remove('is-visible')
+            this.hud.element.classList.remove('is-visible')
             this.game.dayCycles.override.end(3.5)
             this.game.weather.override.end(3)
             return
@@ -530,7 +534,8 @@ export class Worlds
             return button
         }))
         hud.card.classList.toggle('is-gold', isGold)
-        hud.element.classList.toggle('is-card', !this.current)
+        // The Amazon is part of the island: no title and no button to leave
+        hud.element.classList.toggle('is-card', !this.isAway)
         hud.element.classList.add('is-visible')
         hud.card.classList.add('is-visible')
     }
@@ -539,7 +544,7 @@ export class Worlds
     {
         const { hud } = this
         hud.card.classList.remove('is-visible')
-        if(!this.current)
+        if(!this.isAway)
             hud.element.classList.remove('is-visible')
     }
 

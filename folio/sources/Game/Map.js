@@ -138,6 +138,9 @@ export class Map
         if(item.game)
         {
             this.game.modals.close()
+            // Alone or together, then the garage, then the map
+            if(item.game === 'trail')
+                return (await import('./World/OffroadPanel.js')).OffroadPanel.show(item.map)
             return item.game === 'sea' ? this.game.worlds.enter('sea') : (await import('./Party/Party.js')).Party.play(item.game, item.map)
         }
         this.game.player.respawn(item.respawnName, () =>
