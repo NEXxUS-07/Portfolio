@@ -3,6 +3,7 @@ import { mergeGeometries, toCreasedNormals } from 'three/addons/utils/BufferGeom
 import { attribute, cameraPosition, color, float, Fn, max, mix, normalWorld, normalWorldGeometry, positionLocal, positionView, positionWorld, smoothstep, texture, uv, varying, vec2, vec3, vertexColor } from 'three/tsl'
 import { Game } from '../Game.js'
 import { MeshDefaultMaterial } from '../Materials/MeshDefaultMaterial.js'
+import { loadTrees } from './WildTrees.js'
 import { loadScans } from './Scans.js'
 
 /**
@@ -20,7 +21,7 @@ export const pictures = {
     peak: picture('terrain/peak.webp?cb=2', { generateMipmaps: false, minFilter: THREE.LinearFilter })
 }
 let loading = null
-export const loadPictures = () => loading ??= Promise.all([ loadScans(), ...Object.values(pictures).map(async (texture) =>
+export const loadPictures = () => loading ??= Promise.all([ loadScans(), loadTrees(), ...Object.values(pictures).map(async (texture) =>
 {
     const { file } = texture.userData
     texture.image = await new THREE.ImageLoader().loadAsync(texture === pictures.scans && Game.getInstance().quality.isMobile ? file.replace('scans', 'scans-small') : file)

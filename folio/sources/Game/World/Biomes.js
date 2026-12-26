@@ -5,12 +5,14 @@ import { InteractivePoints } from '../InteractivePoints.js'
 import { MeshDefaultMaterial } from '../Materials/MeshDefaultMaterial.js'
 import { layout, ramps, signs } from '../../data/biomes.js'
 import { props, buildProp, hasWood } from './Props.js'
+import { buildTree, whenTrees } from './WildTrees.js'
 import { getLeafMaterial, loadPictures, getRockMaterial } from './Wild.js'
 import { buildScan, getScanMaterial, getWoodMaterial, isScanned, whenScans } from './Scans.js'
 import { loadCars } from './Cars.js'
 import { remapClamp } from '../utilities/maths.js'
 
 const up = new THREE.Vector3(0, 1, 0)
+const PEAK_TREES = [ 'fir', 'gum', 'pine', 'snag' ]
 
 // The desert, the snow land, and everything the owner adds from /admin
 export class Biomes
@@ -155,6 +157,20 @@ export class Biomes
             crown.castShadow = crown.receiveShadow = true
             meshes.push(crown)
         }
+
+        // The better trees of NEXX Peak as well
+        PEAK_TREES.includes(type) && whenTrees(() =>
+        {
+            const { wood, leaves } = buildTree(type)
+            for(const [ i, shape ] of [ wood, leaves ].entries())
+            {
+                if(!shape || !meshes[i])
+                    continue
+                shape.setAttribute('tint', tint)
+                meshes[i].geometry.dispose()
+                meshes[i].geometry = shape
+            }
+        })
 
         const center = new THREE.Vector2()
         const entry = { items, meshes, tint, center, radius: 0 }

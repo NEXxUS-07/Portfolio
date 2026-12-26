@@ -5,6 +5,7 @@ import { buildProp, props } from '../World/Props.js'
 import { MeshDefaultMaterial } from '../Materials/MeshDefaultMaterial.js'
 import { getExtras, withExtras } from '../World/Obstacles.js'
 import { loadBodies } from './bodies.js'
+import { buildTree } from '../World/WildTrees.js'
 import { getLeafMaterial, getRockMaterial, loadPictures, pictures, wildGround } from '../World/Wild.js'
 import { buildScan, getScanMaterial, getWoodMaterial, isScanned } from '../World/Scans.js'
 import { loadCars } from '../World/Cars.js'
@@ -279,8 +280,8 @@ export class Land extends World
         {
             if(type === 'puddle')
                 continue            // The ground draws its own water
-            const list = data.plants[type], prop = { ...kinds[type], isWild: true }, count = list.length, isScan = isScanned(type)
-            const geometry = isScan ? buildScan(type, this.item.name === 'safari' ? 'savanna' : 'jungle') : buildProp(type, prop)
+            const list = data.plants[type], prop = { ...kinds[type], isWild: true }, count = list.length, isScan = isScanned(type), tree = buildTree(type)
+            const geometry = isScan ? buildScan(type, this.item.name === 'safari' ? 'savanna' : 'jungle') : tree?.wood ?? buildProp(type, prop)
             const tint = new THREE.InstancedBufferAttribute(new Float32Array(count * 3), 3)
             geometry.setAttribute('tint', tint)
             geometry.computeBoundingSphere()
@@ -323,7 +324,7 @@ export class Land extends World
             const meshes = [ mesh ]
             if(prop.leaves)
             {
-                const leaves = prop.leaves()
+                const leaves = tree?.leaves ?? prop.leaves()
                 leaves.setAttribute('tint', tint)
                 leaves.computeBoundingSphere()
                 reach = Math.max(reach, leaves.boundingSphere.center.length() + leaves.boundingSphere.radius)
