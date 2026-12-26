@@ -7,7 +7,7 @@ import { clamp, lerp } from './utilities/maths.js'
 const STORAGE_KEY = 'ride-camera'
 const SEAT = { x: 0.78, y: 0.86 }       // Of the view over the bonnet, from the middle of the physics
 const WHEEL_SEAT = { x: - 2.7, y: 0.35, z: 2.15 }     // Beside the car: the front and the rear tyre are seen
-const CAR_VIEWS = [ 'far', 'close', 'wheel', 'front' ]
+const CAR_VIEWS = [ 'far', 'close', 'low', 'spot', 'wheel', 'front' ], OUTSIDE = [ 'far', 'close', 'low', 'spot' ]
 const wrap = (angle) => Math.atan2(Math.sin(angle), Math.cos(angle))
 
 /**
@@ -40,10 +40,12 @@ export class Chase
         this.arrival = 0        // After a change of place the camera comes closer, 1 to 0
         this.push = 0           // Speed: the view opens, 0 to 1 and a bit more
         this.kick = { value: 0, speed: 0 }          // A landing goes through the camera
-        this.carView = 'far'    // In a car: 'far' over what comes next, 'close', 'wheel' beside the tyres, 'front' over the bonnet
+        this.carView = 'far'    // In a car: 'far' over what comes next, 'close', 'low' behind the wheels, 'spot' from above to place them, 'wheel' beside the tyres, 'front' over the bonnet
         this.seated = null      // The last seat in the car, 'wheel' or 'front'
         this.front = 0
         this.far = 0
+        this.under = 0          // How much of the views 'low' and 'spot'
+        this.above = 0
         this.look = { yaw: 0, pitch: 0, rest: 0, touch: null }      // Turned by hand, all the way around
         this.seat = new THREE.Vector3()
         this.seatTurn = new THREE.Quaternion()
@@ -52,7 +54,7 @@ export class Chase
 
         this.choice = { race: true, ride: true }
         try { Object.assign(this.choice, JSON.parse(localStorage.getItem(STORAGE_KEY))) } catch(error) {}
-        if([ 'far', 'close' ].includes(this.choice.car))
+        if(OUTSIDE.includes(this.choice.car))
             this.carView = this.choice.car
 
         this.game.inputs.addActions([ { name: 'camera', categories: [ 'wandering', 'racing' ], keys: [ 'Keyboard.KeyC' ] } ])
@@ -153,7 +155,7 @@ export class Chase
             this.carView = CAR_VIEWS[(CAR_VIEWS.indexOf(this.carView) + 1) % CAR_VIEWS.length]
             this.look.yaw = this.look.pitch = 0
             this.game.audio.groups.get('click')?.play()
-            if([ 'far', 'close' ].includes(this.carView))
+            if(OUTSIDE.includes(this.carView))
             {
                 this.choice.car = this.carView
                 try { localStorage.setItem(STORAGE_KEY, JSON.stringify(this.choice)) } catch(error) {}
@@ -337,11 +339,14 @@ export class Chase
         // Look a little ahead of the rider
         const isCar = vehicle?.isTruck
         this.far += ((isCar && this.carView === 'far' ? 1 : 0) - this.far) * Math.min(1, delta * 3)
+        const near = Math.min(1, delta * 3)
+        this.under += ((isCar && this.carView === 'low' ? 1 : 0) - this.under) * near
+        this.above += ((isCar && this.carView === 'spot' ? 1 : 0) - this.above) * near
         // Low and close below a roof
         const roof = isCar ? this.game.world?.trail?.roof ?? 0 : 0
-        const radius = lerp(lerp(lerp(lerp(12, 7, zoom) * (isCar ? 1.14 : 1), lerp(14.6, 8.5, zoom), this.far), lerp(9.5, 6.5, zoom), roof), lerp(22, 14, zoom) + Math.sin(this.time * 0.8) * 0.5, this.drone)
-        const ahead = lerp(lerp(2.5, 3.4, this.far), 4, this.drone) * p * (isCar && vehicle.forwardSpeed < - 0.6 ? 0.3 : 1)
-        const phi = clamp(lerp(lerp(lerp(this.phi, Math.PI * 0.35, this.far), Math.PI * 0.425, roof), Math.PI * 0.21, this.drone) + look.pitch, 0.35, 1.62)
+        const radius = lerp(lerp(lerp(lerp(12, 7, zoom) * (isCar ? 1.14 : 1), lerp(14.6, 8.5, zoom), this.far) * (1 - this.under * 0.3) * (1 - this.above * 0.12), lerp(9.5, 6.5, zoom), roof), lerp(22, 14, zoom) + Math.sin(this.time * 0.8) * 0.5, this.drone)
+        const ahead = lerp(lerp(2.5, 3.4, this.far) - this.above * 2.6, 4, this.drone) * p * (isCar && vehicle.forwardSpeed < - 0.6 ? 0.3 : 1)
+        const phi = clamp(lerp(lerp(lerp(this.phi, Math.PI * 0.35, this.far) + this.under * 0.12 - this.above * 0.85, Math.PI * 0.425, roof), Math.PI * 0.21, this.drone) + look.pitch, 0.35, 1.62)
         this.target.copy(focus)
         this.target.x -= Math.sin(this.yaw + this.orbit + look.yaw) * ahead
         this.target.z -= Math.cos(this.yaw + this.orbit + look.yaw) * ahead

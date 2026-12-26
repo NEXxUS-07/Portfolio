@@ -166,7 +166,7 @@ export class CarPhysics
                 best = lengths[i]
                 tilt = hit.normal.x * sideward.x + hit.normal.y * sideward.y + hit.normal.z * sideward.z
                 wheel.rut = rut
-                wheel.isOnLog = bump > 0 && bed.isLog
+                wheel.on = bump > 0 ? bed.on : null
             }
         }
         const was = wheel.inContact
@@ -299,8 +299,10 @@ export class CarPhysics
                     continue
                 }
                 const stop = Math.max(0, squeeze - SAG - TRAVEL.up * 0.7)
-                let spring = stiff * squeeze + stiff * stop * 5 + bar * (other.length - wheel.length)
-                spring -= rate * critical * (drive.damp ?? 1) * (rate < 0 ? 0.24 : 0.36)
+                // A bent arm sags and hardly damps: that corner rocks on
+                const worn = wheel.worn ?? 0
+                let spring = stiff * (1 - worn * 0.2) * squeeze + stiff * stop * 5 + bar * (other.length - wheel.length)
+                spring -= rate * critical * (1 - worn * 0.62) * (rate < 0 ? 0.24 : 0.36)
                 spring = clamp(spring, 0, weight * 1.6)
                 // What the tyre pulls up at an edge, the spring doesn't carry
                 const lift = (wheel.hold ?? 0) * wheel.along.dot(up)

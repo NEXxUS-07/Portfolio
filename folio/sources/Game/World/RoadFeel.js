@@ -2,6 +2,7 @@ import * as THREE from 'three/webgpu'
 import { Game } from '../Game.js'
 import { clamp, lerp } from '../utilities/maths.js'
 import { SIZE } from './Cars.js'
+import { WildSounds } from './WildSounds.js'
 
 const random = (min, max) => min + Math.random() * (max - min)
 // What flies off a tyre, how much of it, and which recording belongs to the ground
@@ -30,6 +31,7 @@ export class RoadFeel
         this.point = new THREE.Vector3()
         this.pipe = new THREE.Vector3()
         this.setSounds()
+        this.wild = new WildSounds(trail)
         this.setPipe()
     }
 
@@ -99,6 +101,7 @@ export class RoadFeel
     setOn(isOn)
     {
         this.isOn = isOn
+        this.wild.setOn(isOn)
         for(const item of this.loops)
         {
             if(isOn && !item.howl.playing())
@@ -131,6 +134,7 @@ export class RoadFeel
         this.isAiring = isAiring
         this.mark = mark
         this.roll(delta, vehicle, game.world.effects)
+        this.wild.update(delta)
         this.breathe(delta, vehicle, game.world.effects, player)
     }
 
@@ -190,7 +194,7 @@ export class RoadFeel
                 effects.emit(dirt === 'drop' && Math.random() < 0.3 ? 'foam' : dirt, point.x + forward.x * off + sideward.x * random(- 0.12, 0.12), point.y + 0.08, point.z + forward.z * off + sideward.z * random(- 0.12, 0.12), - forward.x * back + sideward.x * out, lift, - forward.z * back + sideward.z * out, random(0.5, 1.05))
             }
             // Dry ground hangs in the air behind the car
-            if(i > 1 && speed > 2.4 && (dirt === 'earth' || dirt === 'sand' || dirt === 'grit') && !(trail.hazards.rain > 0.3) && Math.random() < delta * speed * 1.5 * effects.amount)
+            if(i > 1 && speed > 2.4 && (dirt === 'earth' || dirt === 'sand' || dirt === 'grit') && !(trail.hazards.rain > 0.3) && !(tyre.damp > 0.25) && Math.random() < delta * speed * 1.5 * effects.amount)
                 effects.emit('haze', tyre.point.x - forward.x * 0.5, tyre.point.y + 0.15, tyre.point.z - forward.z * 0.5, random(- 0.5, 0.5), random(0.4, 1.1), random(- 0.5, 0.5), 0.7 + speed * 0.08)
         })
         for(const name in wanted)

@@ -58,12 +58,13 @@ export class OffroadPanel
                 <div class="choice">
                     <div class="modes" role="group" aria-label="How to drive">${Object.entries(MODES).map(([ name, { title, text } ]) => `<button data-mode="${name}"><strong>${title}</strong><span>${text}</span></button>`).join('')}</div>
                     <div class="stages"></div>
+                    <p class="route"></p>
                     <p class="note" role="status"></p>
                     <div class="row"><button class="night" data-night aria-pressed="false">${icon('<path d="M20 14.500A8.500 8.500 0 0 1 9.500 4a8.500 8.500 0 1 0 10.500 10.500z"/>')}<span>Night</span></button><button class="car" data-garage>${ARROW}<span>Garage</span></button><button class="go" data-start>Start</button></div>
                 </div>
             </div>`
         this.game.domElement.append(element)
-        this.ui = { maps: [ ...element.querySelectorAll('[data-map]') ], modes: [ ...element.querySelectorAll('[data-mode]') ], stages: element.querySelector('.stages'), note: element.querySelector('.note'), night: element.querySelector('.night'), form: element.querySelector('.enter'), number: element.querySelector('.code strong'), people: element.querySelector('.people'), error: element.querySelector('.error'), share: element.querySelector('[data-share]'), start: element.querySelector('[data-start]'), qr: element.querySelector('.qr') }
+        this.ui = { maps: [ ...element.querySelectorAll('[data-map]') ], modes: [ ...element.querySelectorAll('[data-mode]') ], stages: element.querySelector('.stages'), note: element.querySelector('.note'), route: element.querySelector('.route'), night: element.querySelector('.night'), form: element.querySelector('.enter'), number: element.querySelector('.code strong'), people: element.querySelector('.people'), error: element.querySelector('.error'), share: element.querySelector('[data-share]'), start: element.querySelector('[data-start]'), qr: element.querySelector('.qr') }
         this.ui.form.addEventListener('submit', (event) => { event.preventDefault(); this.enter() })
 
         for(const type of [ 'pointerdown', 'touchstart', 'wheel' ])
@@ -370,6 +371,8 @@ export class OffroadPanel
             button.setAttribute('aria-pressed', button.dataset.map === map)
         const list = [ ...stages, { name: 'Whole trail', from: 0, to: stages.at(- 1).to } ]
         ui.stages.innerHTML = list.map(({ name, from, to }, i) => `<button data-stage="${i}" aria-pressed="${i === stage}" ${trail.isOpen(map, i, mode) ? '' : 'disabled'}><b>${i === 4 ? '★' : i + 1}</b><span>${name}<small>${i === 4 ? '' : `${Math.round((to - from) / 10) * 10} m`}${isRace && times[i] ? `${i === 4 ? '' : ' · '}${getTime(times[i])}` : i === 4 ? `${(to / 1000).toFixed(2)} km` : ''}</small></span>${!trail.isOpen(map, i, mode) ? '<em>Locked</em>' : isRace ? STAR(stars[i]) : mode === 'skill' ? `<em>${skill[i] ? `${skill[i]}%` : 'New'}</em>` : '<em>Start</em>'}</button>`).join('')
+        const part = list[stage], minutes = Math.max(1, Math.round((part.to - part.from) / MAPS[map].pace / 60 * 1.35)), grounds = MAPS[map].grounds[stage] ?? [ ...new Set(MAPS[map].grounds.flat()) ].slice(0, 4)
+        ui.route.textContent = `${grounds.join(' · ')} · about ${minutes} min`
         ui.note.textContent = this.isLate ? 'Finish the other race first.' : mode === 'explore' ? 'From here to the end of the trail. Recover to the last checkpoint as often as you like.' : mode === 'skill' ? 'Each hard part: no damage, no wheelspin, one go. After 2 tows from the last checkpoint.' : `${stage === 4 ? '3 tows' : '1 tow'}, then again from the last checkpoint. Third star below ${getTime(trail.getPar(map, stage)).replace(/\.\d$/, '')}.`
         this.isLate = false
     }
@@ -387,7 +390,7 @@ export class OffroadPanel
                 <button class="back">${ARROW}<span>Back</span></button>
                 <div class="ride"><button class="step" data-step="-1" aria-label="Before">${ARROW}</button><div><strong role="status"></strong><span class="dots" aria-hidden="true">${RIDES.map(() => '<i></i>').join('')}</span></div><button class="step" data-step="1" aria-label="Next">${ARROW}</button></div>
                 <div class="paints" role="group" aria-label="Colour">${PAINTS.map((colour, i) => `<button data-paint="${i}" style="--paint:${colour}" aria-label="Colour ${i + 1}"></button>`).join('')}</div>
-                <div class="stats">${STATS.map(name => `<span>${name}<i></i></span>`).join('')}</div>
+                <div class="stats">${STATS.map(name => `<span>${name}<i></i></span>`).join('')}<em class="facts"></em></div>
                 <button class="go"></button>
                 <p role="status"></p>`
             studio.element.append(element)
@@ -444,7 +447,8 @@ export class OffroadPanel
     {
         const { garage, ride, choice } = this, car = CARS[ride]
         garage.querySelector('strong').textContent = car.title
-        garage.querySelector('p').textContent = car.feature
+        garage.querySelector('p[role]').textContent = car.feature
+        garage.querySelector('.facts').textContent = `Approach ${car.approach}° · Clearance ${car.clearance} cm · Tank ${car.tank} l`
         for(const button of garage.querySelectorAll('[data-paint]'))
             button.setAttribute('aria-pressed', Number(button.dataset.paint) === choice.paint)
         garage.querySelectorAll('.stats i').forEach((bar, i) => { bar.style.setProperty('--amount', car.stats[i]) })

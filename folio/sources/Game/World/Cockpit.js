@@ -367,7 +367,7 @@ export class Cockpit
         if(spot.isFar)
         {
             this.at = i
-            return this.set('ask', `Too far: ${spot.away.toFixed(1)} m. The line is ${this.trail.reach} m`)
+            return this.set('ask', `${(spot.away - this.trail.reach).toFixed(1)} m too far. Drive closer`)
         }
         const { isRear } = this
         this.stop()
@@ -430,7 +430,7 @@ export class Cockpit
         const away = position.distanceTo(to)
         this.pin(tag, x, y + 1.1, z)
         tag.classList.toggle('is-far', !!spot.isFar)
-        this.set('tag', spot.isFar ? `${away.toFixed(1)} m · line is ${trail.reach} m` : `${away.toFixed(1)} m`)
+        this.set('tag', spot.isFar ? `${Math.max(0.1, away - trail.reach).toFixed(1)} m too far` : `${away.toFixed(1)} m`)
         if(spot.isFar)
             trail.rope.visible = false
         else
@@ -509,7 +509,7 @@ export class Cockpit
                 this.letters[name].classList.toggle('is-on', name === this.gear)
         }
         const { chase } = view
-        this.set('camera', chase.isDrone ? 'Drone' : { far: 'Trail', close: 'Close', wheel: 'Wheels', front: 'Bonnet' }[chase.carView])
+        this.set('camera', chase.isDrone ? 'Drone' : { far: 'Trail', close: 'Close', low: 'Low', spot: 'Above', wheel: 'Wheels', front: 'Bonnet' }[chase.carView])
         this.set('key', isOff ? 'Start' : 'Engine')
         const { run } = trail
         this.set('tows', run ? run.mode === 'explore' ? 'Expedition' : `Tows ${run.tows}` : 'Free ride')
@@ -517,7 +517,7 @@ export class Cockpit
         for(const name in states)
             acts[name].classList.toggle('is-on', !!states[name])
         acts.start.classList.toggle('is-needed', isOff && !(kit.starting > 0))
-        acts.lights.classList.toggle('is-high', kit.lights === 2)
+        acts.lights.classList.toggle('is-high', kit.lights > 1)
         acts.tow.classList.toggle('is-needed', !!kit.rope.near && !kit.rope.partner)
         acts.winch.classList.toggle('is-needed', trail.stuck > 1.6 && !trail.winch.isOn && !this.isPicking)
         acts.winch.style.setProperty('--charge', trail.winch.charge.toFixed(2))

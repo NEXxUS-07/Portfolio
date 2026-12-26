@@ -90,7 +90,7 @@ export class Audio
             autoplay: (this.initiated && options.autoplay) ?? false,
             loop: options.loop ?? false,
             volume: options.volume ?? 0.5,
-            preload: this.isLoading && (options.preload ?? true),
+            preload: !!this.isLoading && (options.preload ?? true),
             onloaderror: () =>
             {
                 console.error(`Audio > Load error > ${options.path}`, options)

@@ -38,18 +38,22 @@ export const VEHICLES = {
 // "stats" are for the garage: power, speed, climbing, strength, fuel
 export const CARS = {
     ridge: {
+        approach: 41, clearance: 31, tank: 85,
         title: 'Ridge Crawler', feature: 'Crawler gear and long springs: soft over rocks', paint: 0, place: [ 1.316, 0.796 ], mass: 2.4, size: 0.74,
         high: 0.33, low: 0.92, topHigh: 0.84, topLow: 0.34, grip: 1.03, turn: 0.86, hurt: 1.2, safe: 1.14, rise: 0.2, spring: 0.85, stats: [ 0.9, 0.5, 0.9, 0.8, 0.6 ]
     },
     s70: {
+        approach: 35, clearance: 25, tank: 138,
         title: 'S70 Expedition', feature: 'Big tank, fast air pump and the strongest winch', paint: 6, place: [ 1.328, 0.723 ], mass: 3.1, size: 0.72,
         high: 0.35, low: 0.8, topHigh: 0.8, turn: 0.8, hurt: 1.05, thirst: 0.62, pump: 2.2, rope: 1.35, spring: 1.1, stats: [ 0.75, 0.42, 0.7, 0.95, 1 ]
     },
     runner: {
+        approach: 37, clearance: 27, tank: 68,
         title: 'Trail Runner', feature: 'Light and quick: the fastest, but it breaks sooner', paint: 4, place: [ 1.302, 0.793 ], mass: 2.0, size: 0.74,
         high: 0.39, low: 0.76, topHigh: 1.06, topLow: 0.46, grip: 0.95, turn: 0.95, hurt: 2.1, thirst: 1.25, spring: 1.15, stats: [ 0.8, 0.95, 0.65, 0.4, 0.5 ]
     },
     s79: {
+        approach: 33, clearance: 26, tank: 85,
         title: 'S79 Overland', feature: 'Strong lockers: climbs with one wheel in the air', paint: 5, place: [ 1.328, 0.721 ], mass: 2.7, size: 0.72,
         drive: 1.2, turn: 0.84, stats: [ 0.7, 0.62, 0.95, 0.7, 0.6 ]
     }
@@ -71,11 +75,12 @@ export const EXTRAS = {
     safari: safari.extras
 }
 
-// "pace" in metres per second is worth the third star
+// "pace" in metres per second is worth the third star. "grounds" of each stage: the parts that take the most of it
 export const MAPS = {
     peak: {
         title: 'NEXX Peak', text: '2 km up to the snow', image: '/world/ui/map/trail.webp', top: 'Summit', pace: 4.1,
         stages: peak.stages.map(([ name, from, to ]) => ({ name, from, to })),
+        grounds: [ [ 'Logs', 'Mud', 'Creek' ], [ 'Rock garden', 'Mud hole', 'Side slope' ], [ 'Rock steps', 'Side slope', 'Steep climb' ], [ 'Snow', 'Ice', 'Rock garden' ] ],
         clear: [ 'Plank bridge', 'Logs', 'Rock garden', 'Rock steps', 'Ice', 'Cross axle', 'Rock slabs', 'Crest' ],
         rain: peak.parts.filter(([ name ]) => name.startsWith('Mud')).map(([ , from ]) => from - 48),
         hazards: { snowball: { from: 1440, to: 1880, count: 2 }, gust: { from: 1390, to: 1900, count: 2 }, rocks: { from: 330, to: 1420, count: 5 }, fire: { from: 150, to: 1300, count: 3 } }
@@ -83,6 +88,7 @@ export const MAPS = {
     amazon: {
         title: 'Amazon', text: '3.29 km around the island', image: '/world/ui/map/amazon.webp?cb=2', top: 'Lost temple', pace: 4.1,
         stages: [ { name: 'River bank', from: 0, to: 885 }, { name: 'Deep jungle', from: 885, to: 1838 }, { name: 'Waterfall', from: 1838, to: 2787 }, { name: 'Lost temple', from: 2787, to: 3289 } ],
+        grounds: [ [ 'Logs', 'Swamp', 'Roots' ], [ 'Swamp', 'River', 'Steep climb' ], [ 'Swamp', 'Roots', 'Rock garden' ], [ 'Rock steps', 'Logs', 'Mud hole' ] ],
         clear: [ 'Plank bridge', 'Logs', 'Rock garden', 'Rock steps', 'River', 'Cross axle', 'Rock slabs', 'Crest' ],
         rain: null,
         hazards: { snake: { from: 60, to: 3180, count: 7 }, nuts: { from: 120, to: 3150, count: 6 }, tree: { from: 240, to: 3180, count: 5 } }
@@ -91,6 +97,7 @@ export const MAPS = {
     safari: {
         title: 'Safari', text: '7 km of Africa, the hardest', image: '/world/ui/map/safari.webp?cb=1', top: 'Old caves', pace: 4.4, hard: 1.35,
         stages: safari.stages.map(([ name, from, to ]) => ({ name, from, to })),
+        grounds: [ [ 'Sand', 'Ruts', 'Steep climb' ], [ 'Swamp', 'River', 'Mud hole' ], [ 'Deep sand', 'Side slope', 'Steep climb' ], [ 'Rock garden', 'Rock steps', 'Deep sand' ] ],
         clear: [ 'Plank bridge', 'Logs', 'Rock garden', 'Rock steps', 'River', 'Deep sand', 'Cross axle', 'Rock slabs', 'Crest' ],
         rain: [ 380, 1370, 2085, 2645 ],
         hazards: { stampede: { from: 180, to: 5150, count: 9 }, charge: { from: 700, to: 6900, count: 7 }, sand: { from: 3330, to: 5150, count: 5 }, rocks: { from: 5200, to: 6900, count: 6 } }

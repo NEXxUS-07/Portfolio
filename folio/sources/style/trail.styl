@@ -1522,6 +1522,12 @@ html.is-cheering
             width 26px
             height 26px
 
+    .route
+        margin 0 2px
+        color #ffb066
+        font-size 11.5px
+        font-weight 800
+
     .note
         margin 0 2px
         font-size 12px
@@ -1704,6 +1710,13 @@ html.is-cheering
                 transform-origin 0 50%
                 transform scaleX(var(--amount))
                 transition transform 0.3s
+
+        .facts
+            grid-column 1 / -1
+            color #ffc48a
+            font-size 10.5px
+            font-style normal
+            white-space nowrap
 
     .go
         height 40px
@@ -2034,3 +2047,48 @@ html.is-filming .trail, html.is-filming .cockpit
 
     html.is-mode-touch &
         display none
+
+// The first time with the winch
+.trail .trail-lesson
+    max-width 330px
+    padding 5px 6px 6px 13px
+
+    &[hidden]
+        display none
+
+    &.is-new
+        animation lesson-new .5s ease-out both
+
+    b
+        flex none
+        color #ff9a3c
+
+    span
+        margin 0
+        padding 0
+        border 0
+        flex 1 1 auto
+        font-size 11.5px
+        line-height 1.2
+
+    button
+        flex none
+        height 26px
+        padding 0 11px
+        border 0
+        border-radius 13px
+        background #ff8a2c33
+        color #ffc48a
+        font inherit
+        font-size 11px
+        font-weight 800
+        cursor pointer
+        pointer-events auto
+
+.trail:has(.trail-lesson:not([hidden])) .quest:not(.trail-lesson)
+    display none
+
+@keyframes lesson-new
+    from
+        opacity 0
+        transform translateY(-8px)

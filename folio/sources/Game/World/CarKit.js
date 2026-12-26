@@ -6,7 +6,7 @@ import { clamp } from '../utilities/maths.js'
 import { TowRope } from './TowRope.js'
 import { Cockpit } from './Cockpit.js'
 
-const LIGHTS = [ 'Lights off', 'Fog lights', 'High beam' ]
+const LIGHTS = [ 'Lights off', 'Fog lights', 'High beam', 'Roof lights' ]
 const CRANK = 1.15          // Seconds of the starter
 
 /**
@@ -179,7 +179,7 @@ export class CarKit
         this.game.haptics?.play('road', 1)
     }
 
-    changeLights(value = (this.lights + 1) % 3)
+    changeLights(value = (this.lights + 1) % 4)
     {
         this.isChosen = true            // No longer by itself
         this.lights = value
@@ -281,16 +281,16 @@ export class CarKit
         const isLit = this.starting <= 0 ? 1 : 0.25 + 0.2 * Math.sin(this.game.ticker.elapsed * 50)
         const wanted = Math.max(this.lights ? 1 : 0, this.flicker > 0 ? 0.8 : 0) * isLit
         this.power += (wanted - this.power) * Math.min(1, delta * 9)
-        const isHigh = this.lights === 2
-        this.wide = (this.wide ?? 0) + ((isHigh ? 0 : 1) - (this.wide ?? 0)) * Math.min(1, delta * 6)
+        const isHigh = this.lights > 1
+        this.wide = (this.wide ?? 0) + ((this.lights === 3 ? 0.7 : isHigh ? 0 : 1) - (this.wide ?? 0)) * Math.min(1, delta * 6)
 
         const forward = this.forward.copy(vehicle.forward)
         lighting.lampPosition.value.copy(vehicle.position).addScaledVector(forward, 2.2)
         lighting.lampDirection.value.copy(forward)
         lighting.lampWide.value = this.wide
         // Hardly seen in the sun
-        const night = Math.max(0.3, this.trail.dark, this.trail.cover ?? 0)
-        lighting.lampPower.value = this.power < 0.01 ? 0 : this.power * (isHigh ? 1.5 : 1) * night
+        const isRoof = this.lights === 3, night = Math.max(0.3, this.trail.dark, this.trail.cover ?? 0)
+        lighting.lampPower.value = this.power < 0.01 ? 0 : this.power * (isRoof ? 1.9 : isHigh ? 1.5 : 1) * night
         this.front[0].userData.power.value = this.power * (isHigh ? 1 : 0.7)
         this.back[0].userData.power.value = clamp((player.braking || vehicle.handbrake || player.accelerating < 0 ? 1 : 0) + this.power * 0.35, 0, 1)
 

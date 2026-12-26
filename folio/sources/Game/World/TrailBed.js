@@ -155,6 +155,17 @@ export class TrailBed
             if(!a || !b || !c || Math.abs((a.y + b.y) / 2 - c.y) > 0.2)
                 return
             const r = high * 0.8
+            // In mud often two short ones: one looks out of its rut, the other lies too deep to help
+            if((kind === 'mud' || kind === 'swamp') && luck(7) < 0.45)
+            {
+                for(const side of [ - 1, 1 ])
+                {
+                    const isUp = side > 0 === luck(8) < 0.5, x = here.x + dx * side * 0.95, z = here.z + dz * side * 0.95, ground = this.getGround(x, z, here.y ?? 0)
+                    const high2 = isUp ? high : 0.05
+                    ground && this.spread({ x, z, y: ground.y, low: side > 0 ? c.y : a.y, top: side > 0 ? b.y : c.y, dx, dz, half: 0.75, r, h: high2, isRoot: true, isLog: true, shade: 0.8 + luck(9 + side) * 0.35 }, 0.75, dx, dz)
+                }
+                return
+            }
             return this.spread({ x: here.x, z: here.z, y: c.y, low: a.y, top: b.y, dx, dz, half, r, h: high, isRoot: true, isLog: true, shade: 0.8 + luck(6) * 0.35 }, half, dx, dz)
         }
         if(luck(4) < big.ledge)
@@ -213,7 +224,7 @@ export class TrailBed
             return 0
         const bed = BEDS[kind] ?? BEDS.dirt, i = Math.floor(x / CELL), k = Math.floor(z / CELL)
         let high = 0
-        this.isLog = false
+        this.on = null
         for(let u = i - 1; u <= i + 1; u++)
             for(let w = k - 1; w <= k + 1; w++)
             {
@@ -234,7 +245,8 @@ export class TrailBed
                     if(top > high)
                     {
                         high = top
-                        this.isLog = !!item.isLog
+                        // Only what looks out of the mud: a buried log holds nothing
+                        this.on = top - rut < 0.03 ? null : item.isLog ? 'log' : item.isRoot ? null : top > 0.07 ? 'stone' : null
                     }
                 }
             }
