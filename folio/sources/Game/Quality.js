@@ -2,6 +2,7 @@ import { Rescue } from './Rescue.js'
 import { Events } from './Events.js'
 import { Game } from './Game.js'
 import { clamp } from './utilities/maths.js'
+import { Places } from '../data/places.js'
 
 // Seconds to settle, and gap between two images of a fast screen
 const SETTLE = { time: 20, fast: 1 / 85 }
@@ -14,6 +15,7 @@ const RETRY = 3 * 24 * 3600 * 1000      // Milliseconds
 export class Quality
 {
     static STORAGE_KEY = 'ride-graphics'
+    static PLACES_KEY = 'ride-places'
 
     // Two settings: High on computers, Low on phones
     static TIERS = [
@@ -76,6 +78,9 @@ export class Quality
         // it makes them hot
         this.most = this.isMobile ? 0.66 : 1
         this.scale = saved.scale >= 0.45 && saved.scale <= 1 ? Math.min(saved.scale, this.most) : this.isMobile ? (this.isWeak() ? 0.55 : this.most) : 1
+        let places = null
+        try { places = JSON.parse(localStorage.getItem(Quality.PLACES_KEY)) } catch(error) {}
+        this.places = new Places(places)
         // Fast screens: all the images, or every second, third or fourth one when the device can't follow. Tried again after a few days
         const isRecent = saved.version === 9 && Date.now() - saved.date < RETRY
         this.divider = isRecent && saved.divider >= 1 && saved.divider <= 4 ? saved.divider : 1
@@ -208,7 +213,31 @@ export class Quality
         this.canRise = true
         this.state = null
         this.next = null
-        this.set(tier, this.isMobile && tier === 0 ? this.most : 1)
+        this.later = null
+        // What was learned with other graphics doesn't count any more
+        this.places.known = {}
+        this.places.home = this.isMobile && tier === 0 ? this.most : 1
+        this.set(tier, this.places.home)
+    }
+
+    /**
+     * To an off-road map by its name, or back to the island with null. What this device could hold there the last time is set behind the
+     * curtain, before the first metre, and the island gets its own sharpness back
+     */
+    goTo(name)
+    {
+        const { places } = this
+        if(places.name === name)
+            return
+        const scale = Math.min(places.go(name, this.scale, Date.now()), Math.max(this.scale, this.most))
+        this.later = this.state = null
+        if(scale === this.scale)
+            return
+        if(!this.isQuiet)
+            return this.setLater(this.tier, scale, 0)
+        this.scale = scale
+        this.game.viewport.refresh()
+        this.events.trigger('change')
     }
 
     set(tier, scale = 1)
@@ -216,6 +245,7 @@ export class Quality
         const isNew = tier !== this.tier
         this.tier = tier
         this.scale = scale
+        this.places.learn(scale, Date.now())
         if(isNew)
             this.events.trigger('tier', [ tier ])
         this.game.viewport.refresh()
@@ -227,7 +257,7 @@ export class Quality
     {
         if(this.isTest)
             return
-        try { localStorage.setItem(Quality.STORAGE_KEY, JSON.stringify({ [this.isAuto ? 'learned' : 'choice']: this.next?.tier ?? this.tier, scale: this.next?.scale ?? this.scale, divider: this.divider, light: this.light, date: this.date ?? (this.isHeavy ? Date.now() : null), target: this.target, isHeavy: this.isHeavy, version: 9 })) } catch(error) {}
+        try { localStorage.setItem(Quality.STORAGE_KEY, JSON.stringify({ [this.isAuto ? 'learned' : 'choice']: this.next?.tier ?? this.tier, scale: this.next?.scale ?? (this.places.name ? this.places.home : this.scale), divider: this.divider, light: this.light, date: this.date ?? (this.isHeavy ? Date.now() : null), target: this.target, isHeavy: this.isHeavy, version: 9 })); localStorage.setItem(Quality.PLACES_KEY, JSON.stringify(this.places.known)) } catch(error) {}
     }
 
     // What is really held of the wish
@@ -644,7 +674,9 @@ export class Quality
         }
         else if(!isSettling && !this.next && state.calm > 60)
         {
-            this.next = { tier: this.tier, scale: Math.min(this.most, this.scale + 0.1) }
+            const scale = Math.min(this.most, this.scale + 0.1)
+            this.next = { tier: this.tier, scale: this.places.name ? this.places.home : scale }
+            this.places.learn(scale, Date.now())
             this.save()
         }
     }

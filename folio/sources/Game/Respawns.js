@@ -100,6 +100,8 @@ export class Respawns
         this.items.set('amazon', { name: 'amazon', position: new THREE.Vector3(322, 4, - 42), rotation: 0.45 })
         // The first metres of the Safari
         this.items.set('safari', { name: 'safari', position: new THREE.Vector3(536, 7.4, - 166.5), rotation: 0.67 })
+        // And of Red Rock
+        this.items.set('redrock', { name: 'redrock', position: new THREE.Vector3(794.6, 9.2, 73.2), rotation: 0.06 })
     }
 
     getByName(name)

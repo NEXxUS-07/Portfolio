@@ -89,7 +89,18 @@ export class Hazards
         this.clear()
         const random = this.random = createRandom(seed)
         this.combo = this.bonus = this.dodges = 0
-        const { hazards, rain } = this.trail.map
+        const { hazards, rain, name: map } = this.trail.map
+        // Loose rocks are of the stone of the land
+        if(this.stone !== map)
+        {
+            this.stone = map
+            const colour = map === 'redrock' ? [ 1.5, 0.84, 0.62 ] : [ 1, 1, 1 ]
+            for(const { mesh: { geometry: { attributes: { tint } } } } of this.rocks)
+            {
+                tint.array.forEach((_, i, list) => { list[i] = colour[i % 3] })
+                tint.needsUpdate = true
+            }
+        }
         const muds = rain ?? this.trail.data.parts.filter(([ name ]) => name === 'Mud' || name === 'Swamp').map(([ , from ]) => from - 40)
         const events = muds.filter(() => random() < 0.6).map(at => ({ kind: 'rain', at }))
         if(!events.length)

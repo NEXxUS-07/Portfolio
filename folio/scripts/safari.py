@@ -211,7 +211,7 @@ for name in ('day', 'night'):
     im = np.clip((im * (1 - far_) + deep(name) * far_)[::-1, ::-1], 0, 255); show = Image.fromarray((gaussian_filter((~hole).astype(float), 5)[::-1, ::-1] * 255).astype('u1'))
     page = Image.new('RGB', (PIC, PIC), tuple(int(round(v)) for v in deep(name))); put_ = lambda size: ((round(size * K),) * 2, (round(PIC / 2 - size * K / 2),) * 2)
     size, box = put_(840); page.paste(Image.open(f'{WORLD}/ui/map/world-{name}.webp').convert('RGB').resize(size, Image.LANCZOS), box)
-    size, box = put_(SIZE); page.paste(Image.fromarray(im.astype('u1')).resize(size, Image.LANCZOS), box, show.resize(size, Image.LANCZOS)); page.save(f'{WORLD}/ui/map/whole-{name}.webp', quality=82)
+    size, box = put_(SIZE); page.paste(Image.fromarray(im.astype('u1')).resize(size, Image.LANCZOS), box, show.resize(size, Image.LANCZOS)); page.save(f'{WORLD}/ui/map/lands-{name}.webp', quality=82)
     if name == 'day': page.resize((960, 960), Image.LANCZOS).save(f'{WORLD}/ui/map/safari.webp', quality=82)
 g = np.gradient(level, .5)
 for n, a, b in parts:

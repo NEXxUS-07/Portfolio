@@ -30,7 +30,7 @@ export class LooseStones
         const { game: { quality, scene } } = this, most = COUNT[quality.isMobile ? 0 : 1]
         this.mesh?.removeFromParent()
         this.mesh?.geometry.dispose()
-        const geometry = buildStone('pale', { peak: 'peak', amazon: 'jungle', safari: 'savanna' }[this.map])
+        const geometry = buildStone('pale', { peak: 'peak', amazon: 'jungle', safari: 'savanna', redrock: 'redrock' }[this.map])
         geometry.setAttribute('tint', new THREE.InstancedBufferAttribute(new Float32Array(most * 3).fill(0.95), 3))
         const mesh = this.mesh = new THREE.InstancedMesh(geometry, getScanMaterial(), most)
         mesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage)

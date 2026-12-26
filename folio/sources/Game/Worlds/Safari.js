@@ -184,6 +184,11 @@ export default class Safari extends Land
         }, { position: [ place.x - Math.cos(angle) * 0.2, place.y, place.z + Math.sin(angle) * 0.2 ], rotation: [ 0, angle - Math.PI / 2, 0 ] })
     }
 
+    arrive()
+    {
+        this.cave.arrive()
+    }
+
     show(isShown)
     {
         super.show(isShown)

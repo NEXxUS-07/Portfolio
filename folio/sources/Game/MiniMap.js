@@ -1,12 +1,14 @@
 import { Game } from './Game.js'
+import { HELMET } from './Map.js'
 
-const TEXTURE = 'ui/map/whole-day.webp?cb=1'
+const TEXTURE = 'ui/map/whole-day.webp?cb=2'
 const THEMES = {
     home: { title: 'Home', accent: '#ffb98f' },
     desert: { title: 'Fire canyon', accent: '#ff7a3c' },
     peak: { title: 'NEXX Peak', accent: '#b9d8ff' },
     amazon: { title: 'Amazon', accent: '#8fe35a' },
-    safari: { title: 'Safari', accent: '#ffb347' }
+    safari: { title: 'Safari', accent: '#ffb347' },
+    redrock: { title: 'Red Rock', accent: '#ff7a3c' }
 }
 
 /**
@@ -35,10 +37,10 @@ export class MiniMap
         this.image.decoding = 'async'
         this.image.addEventListener('load', () =>
         {
-            // A small copy: the full map is 2200 pixels wide, the disc about 150 for a tenth of it
+            // A smaller copy: the full map is 2560 pixels wide, the disc about 150 for a tenth of it
             const small = document.createElement('canvas')
-            small.width = small.height = 1880
-            small.getContext('2d').drawImage(this.image, 0, 0, 1880, 1880)
+            small.width = small.height = 2200
+            small.getContext('2d').drawImage(this.image, 0, 0, 2200, 2200)
             this.picture = small
         })
         this.game.viewport.events.on('change', () => { this.size = 0 })
@@ -259,13 +261,30 @@ export class MiniMap
                 dot(rider.mesh.position.x, rider.mesh.position.z, 4.5, rider.color, true)
         }
 
-        // Friends, in the colour of their bike and with the way they look
+        // Friends: a helmet in the colour of their bike
+        const helmet = (x, z, colour) =>
+        {
+            let [ px, py ] = place(x, z)
+            const distance = Math.hypot(px - half, py - half), limit = half - 12 * unit, k = distance > limit ? limit / distance : 1
+            context.save()
+            context.translate(half + (px - half) * k, half + (py - half) * k)
+            context.scale(unit * 0.72, unit * 0.72)
+            context.translate(- 12, - 12)
+            const path = this.helmet ??= new Path2D(HELMET)
+            context.lineWidth = 4
+            context.lineJoin = 'round'
+            context.strokeStyle = '#1d1721'
+            context.stroke(path)
+            context.fillStyle = colour
+            context.fill(path)
+            context.restore()
+        }
         const { party } = this.game, watched = party?.watch.isOn ? party.watch.id : null
         for(const rider of party?.riders.values() ?? [])
         {
             if(!rider.isKnown || party.getWorld(rider) || rider.id === watched)
                 continue
-            dot(rider.position.x, rider.position.z, 5.5, rider.tint, true)
+            helmet(rider.position.x, rider.position.z, rider.tint)
         }
         if(watched)
             dot(this.game.player.position.x, this.game.player.position.z, 5, '#ffffff', true)

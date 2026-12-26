@@ -12,6 +12,7 @@ import numpy as np, bpy
 from skimage.measure import marching_cubes
 OUT = os.path.join(os.path.dirname(os.path.abspath(__file__)), '../../world/terrain/animals-%s.bin')
 AMAZON = 'jaguar capybara caiman dolphin monkey sloth toucan frog snake viper'.split()
+REDROCK = 'ram coyote lizard'.split(); LAND = lambda n: 'amazon' if n in AMAZON else 'redrock' if n in REDROCK else 'safari'
 V = lambda *a: np.array(a, float)
 lin = lambda h: (lambda c: np.where(c <= .04045, c / 12.92, ((c + .055) / 1.055) ** 2.4))(np.array([int(h[i:i + 2], 16) for i in (1, 3, 5)]) / 255)
 step = lambda x, a, b: (lambda t: t * t * (3 - 2 * t))(np.clip((x - a) / (b - a), 0, 1))
@@ -167,12 +168,12 @@ for name in names:
     made = build(name, SPECIES[name]); print(name.ljust(11), *[f'{k} {len(m[3])} triangles, {len(m[0])} corners' for k, m in made.items()], 'size', np.round(made['high'][0].min(0), 2), np.round(made['high'][0].max(0), 2), flush=True)
     np.save(f'{cache}/{name}.npy', made, allow_pickle=True); folder and look(made['high'], f'{folder}/{name}.png')
 # All that were made so far, a file for each land: places in 16 bits, directions and colours (their root) in 8
-for land in ('safari', 'amazon'):
+for land in sorted({LAND(n) for n in names}):
     head, parts, at = {}, [], 0
     def put(a, kind):
         global at
         raw = np.ascontiguousarray(a, kind).tobytes(); raw += b'\0' * (-len(raw) % 4); parts.append(raw); at += len(raw); return at - len(raw)
-    for name in [n for n in SPECIES if (n in AMAZON) == (land == 'amazon') and os.path.exists(f'{cache}/{n}.npy')]:
+    for name in [n for n in SPECIES if LAND(n) == land and os.path.exists(f'{cache}/{n}.npy')]:
         made = np.load(f'{cache}/{name}.npy', allow_pickle=True).item(); head[name] = {}
         for level, (p, n, c, f, w, m, g) in made.items():
             lo = p.min(0); span = np.ptp(p, 0).max(); q = {'count': len(p), 'low': lo.round(5).tolist(), 'span': round(float(span), 5), 'triangles': len(f)}

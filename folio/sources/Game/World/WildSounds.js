@@ -7,7 +7,8 @@ const pick = (list) => list[Math.floor(Math.random() * list.length)]
 const MAPS = {
     peak: { day: null, night: null, wind: 0.5, far: [ { day: 'hawk', every: [ 16, 45 ], loud: 0.16 } ] },
     amazon: { day: 'amazonDay', night: 'amazonNight', wind: 0, far: [ { day: 'macaw', every: [ 9, 26 ], loud: 0.22 }, { day: 'howler', night: 'howler', every: [ 35, 90 ], loud: 0.14 } ] },
-    safari: { day: 'safariDay', night: 'safariNight', wind: 0.18, far: [ { day: 'vulture', night: 'hyena', every: [ 22, 55 ], loud: 0.13 }, { night: 'lion', every: [ 45, 110 ], loud: 0.12 } ] }
+    safari: { day: 'safariDay', night: 'safariNight', wind: 0.18, far: [ { day: 'vulture', night: 'hyena', every: [ 22, 55 ], loud: 0.13 }, { night: 'lion', every: [ 45, 110 ], loud: 0.12 } ] },
+    redrock: { day: null, night: 'safariNight', wind: 0.42, far: [ { day: 'hawk', night: 'hyena', every: [ 18, 48 ], loud: 0.14 } ] }
 }
 // Who is heard when near: the recording, how far away, how loud, and the seconds until it calls again
 const VOICES = {
@@ -185,8 +186,9 @@ export class WildSounds
         wanted.river = clamp(1 - this.getAway(WATER) / 45, 0, 1) ** 1.6 * 0.4 * open
         wanted.wind = (name === 'peak' ? clamp((y - 8) / 28, 0.12, 1) * map.wind : map.wind) * open
         wanted.cave = cave * 0.5
-        if(map.day)
-            wanted[isDark ? map.night : map.day] = 0.2 * open
+        const around = isDark ? map.night : map.day
+        if(around)
+            wanted[around] = 0.2 * open
         if(name !== 'peak')
             wanted.frogs = clamp(1 - this.getAway(WET) / 40, 0, 1) ** 1.5 * (isDark ? 0.34 : 0.17)
         for(const loop of LOOPS)

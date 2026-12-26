@@ -92,9 +92,10 @@ export const paint = uniform(new THREE.Color(PAINTS[0]))
 export const getInk = () => { const ink = attribute('ink', 'vec4'); return mix(ink.rgb.max(0).pow(2.2), paint, ink.a.step(0.5)) }
 
 let material = null
-export const getCarMaterial = () =>
+// "positionNode" is for the car that is driven, whose axles move: a second material, with the same paint
+export const getCarMaterial = (positionNode = null) =>
 {
-    if(material)
+    if(material && !positionNode)
         return material
     const { fog, lighting } = Game.getInstance()
     const look = attribute('look', 'vec4'), gloss = look.x, metal = look.y, open = look.z
@@ -109,6 +110,10 @@ export const getCarMaterial = () =>
     const mirror = mix(vec3(edge.mul(0.75).add(0.05)), ink, metal.mul(0.8))
     const shine = sky.mul(mirror).mul(gloss.mul(gloss)).add(sun.pow(gloss.mul(110).add(8)).mul(gloss.pow(3)).mul(1.5)).mul(cover.oneMinus()).mul(open.mul(0.7).add(0.3))
     const base = mix(ink.mul(metal.mul(0.45).oneMinus()), mix(color('#4a3422'), color('#7a5b3c'), spots.g), cover).mul(open.mul(0.8).add(0.2))
-    material = new MeshDefaultMaterial({ colorNode: base.add(shine).add(ink.mul(look.w).mul(cover.oneMinus()).mul(1.2)), hasWater: false })
-    return material
+    const made = new MeshDefaultMaterial({ colorNode: base.add(shine).add(ink.mul(look.w).mul(cover.oneMinus()).mul(1.2)), hasWater: false })
+    if(positionNode)
+        made.positionNode = positionNode
+    else
+        material = made
+    return made
 }

@@ -1188,17 +1188,21 @@ html.is-cheering
 
     .maps
         display grid
+        grid-template-columns 1fr 1fr
+        align-content start
         gap 8px
 
         @media (orientation: portrait)
-            grid-template-columns 1fr 1fr
             padding-top 40px
 
         button
             position relative
             overflow hidden
             min-height 128px
-            padding 0 12px 9px
+            padding 0 9px 8px
+
+            @media (min-height: 480px) and (orientation: landscape)
+                min-height 168px
             text-align left
             display flex
             flex-direction column
@@ -1225,12 +1229,13 @@ html.is-cheering
             z-index 1
 
         strong
-            font-size 18px
+            font-size 16px
             font-weight 900
             line-height 1.1
 
         span
-            font-size 12px
+            font-size 11px
+            line-height 1.2
             font-weight 700
 
     // One question after the other
@@ -1931,6 +1936,13 @@ html.is-filming .trail, html.is-filming .cockpit
     opacity 0
     pointer-events none
     transition opacity .4s
+
+// Only the words of the story from the display of the games
+html.is-filming .arena
+    display block !important
+
+    > *:not(.message)
+        display none !important
 
 // Upright: beside the tyres, and the button above the car
 @media (orientation: portrait)

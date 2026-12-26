@@ -2,6 +2,7 @@ import * as THREE from 'three/webgpu'
 import { Game } from '../Game.js'
 import { dirt, getCar, getCarMaterial, getEmpty, getWheels, LOOSE, paint as paintColor, PAINTS, RADIUS, SIZE } from './Cars.js'
 import { CARS } from '../../data/offroad.js'
+import { CarBody, getAxlePosition } from './CarBody.js'
 import { clamp } from '../utilities/maths.js'
 
 const GROUND = - 0.95                   // Of the wheels, from the middle of the physics
@@ -25,6 +26,11 @@ export class Truck
         }
         this.group = new THREE.Group()
         this.body = add(this.group)
+        this.metal = new CarBody()
+        this.body.geometry = getEmpty()
+        this.body.geometry.setAttribute('limb', new THREE.BufferAttribute(new Float32Array(this.body.geometry.attributes.position.count), 1))
+        this.body.material = this.steel = getCarMaterial(getAxlePosition())
+        this.heights = [ 0, 0, 0, 0 ]
         // Hang on the body until they tear off
         this.loose = BREAKS.map(() => ({ mesh: add(this.body), isOff: false, time: 0, speed: new THREE.Vector3(), spin: new THREE.Vector3(), middle: new THREE.Vector3() }))
         this.name = 'ridge'
@@ -37,6 +43,8 @@ export class Truck
         
         this.turn = new THREE.Quaternion()
         this.euler = new THREE.Euler()
+        this.point = new THREE.Vector3()
+        this.whole = 0
     }
 
     // Once the files are there
@@ -48,7 +56,7 @@ export class Truck
         const car = getCar(name)
         if(!car)
             return
-        this.body.geometry = car.body
+        this.body.geometry = this.metal.set(car.body, places[0][0])
         this.wheels.forEach((mesh, i) =>
         {
             mesh.geometry = i % 2 ? car.mirrored : car.wheel
@@ -67,13 +75,12 @@ export class Truck
     {
         const { physicalVehicle: vehicle, world } = this.game
         this.isOn = this.group.visible = isOn
-        const { place: [ x, z ], rise = 0.14, spring = 1, mass = 2.5 } = CARS[this.name]
+        const { place: [ x, z ], rise = 0.14, mass = 2.5 } = CARS[this.name]
         // Longer or heavier than this, and it hangs on logs and rocks at walking pace: the wheels are felt a little further in than
         // they are drawn
         const front = Math.min(x * SIZE, 1.72), belly = Math.min(x * SIZE, 1.12)
         vehicle.isTruck = isOn
         vehicle.rise = isOn ? rise : 0
-        vehicle.spring = isOn ? spring : 1
         dirt.value = 0.08
         for(const item of this.loose)
             this.attach(item)
@@ -90,11 +97,12 @@ export class Truck
         settings.offset = isOn ? { x: front, y: 0, z: z * 1.1 } : { x: 0.9, y: 0, z: 0.75 }
         settings.radius = isOn ? RADIUS * SIZE : 0.4
         vehicle.wheels.updateSettings()
-        vehicle.car.set(isOn, mass)
+        vehicle.car.set(isOn, mass, CARS[this.name])
     }
 
     attach(item)
     {
+        item.swing = item.sway = 0
         item.isOff = false
         item.mesh.visible = true
         item.mesh.position.set(0, 0, 0)
@@ -116,13 +124,39 @@ export class Truck
         audio.groups.get('hitDefault')?.playRandomNext(1, item.at)
     }
 
+    // "way" is where it went when it hit, in the world
+    hit(way, amount)
+    {
+        this.metal.dent(this.point.copy(way).applyQuaternion(this.turn.copy(this.group.quaternion).invert()), amount)
+    }
+
     updateLoose(delta, damage)
     {
+        // A repair takes the same part of the dents out
+        if(damage < this.whole - 0.005)
+            this.metal.mend(damage < 0.02 ? 1 : 1 - damage / this.whole)
+        this.whole = damage
         const { terrain } = this.game
         this.loose.forEach((item, i) =>
         {
             if(!item.isOff)
+            {
+                // Its bolts go one after the other: it hangs and knocks before it falls
+                const weak = clamp((damage - BREAKS[i] * 0.55) / (BREAKS[i] * 0.45), 0, 1)
+                if(weak > 0 || item.swing)
+                {
+                    const { physicalVehicle: vehicle } = this.game, lift = vehicle.velocity.y * 60
+                    item.sway = ((item.sway ?? 0) + ((lift - (item.lift ?? lift)) * 0.5 - (item.swing ?? 0) * 260) * delta) * Math.exp(- delta * 5)
+                    item.lift = lift
+                    item.swing = clamp((item.swing ?? 0) + item.sway * delta * weak, - 0.05, 0.05)
+                    const { mesh, middle } = item, tilt = (i % 2 ? - 1 : 1) * weak * 0.09 + item.swing
+                    mesh.rotation.set(tilt, 0, item.swing * 0.6)
+                    // Around its own middle, and a little down
+                    mesh.position.copy(middle).sub(this.point.copy(middle).applyEuler(mesh.rotation))
+                    mesh.position.y -= weak * 0.035
+                }
                 return void (damage >= BREAKS[i] && this.tear(item))
+            }
             // Repaired
             if(damage < BREAKS[i] - 0.1)
                 return this.attach(item)
@@ -170,13 +204,26 @@ export class Truck
             const low = mesh.userData.flat
             parent.position.y += (y / SIZE - low * RADIUS - parent.position.y) * Math.min(1, delta * 22)
             parent.rotation.y = tyre.turn
+            this.heights[i] = parent.position.y
             parent.scale.set(1 + low * 0.3, 1 - low, 1 + low * 0.5)
             mesh.rotation.z = mesh.userData.roll
         })
         // The body follows the middle of its wheels, with the springs in between
-        const middle = this.wheels.reduce((sum, mesh) => sum + mesh.parent.position.y, 0) / 4
-        const { shake } = this.game.world.trail.feel
-        this.body.position.y = middle - RADIUS + shake.y
+        // It stands still in the physics while they move below it: on a landing it goes down between them. A little lower on soft tyres
+        const { shake } = this.game.world.trail.feel, low = this.wheels.reduce((sum, mesh) => sum + (mesh.userData.flat ?? 0), 0) / 4 * RADIUS
+        const least = Math.min(...this.heights) - RADIUS - 0.2
+        this.body.position.y = Math.max(least, - vehicle.car.stand / SIZE - RADIUS - low + shake.y)
+        // Both wheels of an axle lean with it, and a bent one stands crooked
+        const z = this.wheels[0].parent.position.z, { heights } = this
+        this.wheels.forEach((mesh, i) =>
+        {
+            const pair = i < 2 ? 0 : 2, worn = vehicle.car.items[i].worn ?? 0, side = i % 2 ? - 1 : 1
+            mesh.parent.rotation.x = - Math.atan((heights[pair] - heights[pair + 1]) / 2 / z) + side * worn * 0.13
+            mesh.parent.rotation.y += side * worn * (i < 2 ? - 0.07 : 0.03)
+        })
+        for(let i = 0; i < 4; i++)
+            heights[i] -= this.body.position.y
+        this.metal.follow(heights, z)
         this.body.rotation.set(shake.roll, 0, shake.pitch)
 
         // Mud stays on the paint, a river takes it off

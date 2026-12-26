@@ -2,6 +2,11 @@ import { Vector3 } from 'three/webgpu'
 import { clamp } from 'three/src/math/MathUtils.js'
 import { Game } from './Game.js'
 import { Inputs } from './Inputs/Inputs.js'
+import { Relief } from './Relief.js'
+
+const STORAGE_KEY = 'ride-map'
+// A helmet with its visor: this is how a friend looks on the map
+export const HELMET = 'M3.500 14.500C3.500 8 7.500 4 13 4c5 0 8 3.300 8 7.500v.8h-7.600l-1.600 2.900 1 3.300 7.700.3v1.200c0 .6-.4 1-1 1H8.500c-3 0-5-2.500-5-6.500z'
 
 // Drawn on the pins and in the list of the games
 const ICONS = {
@@ -14,6 +19,7 @@ const ICONS = {
     calendar: '<path d="M4 6h16v14H4zM4 10.500h16M8.500 3.500v4M15.500 3.500v4M9 15.500l2 2 4-4"/>',
     jungle: '<path d="M12 21c0-5 .5-8 2-11M14 10c-4-4-8-3-11 0 3-1 6-1 8 1M14 10c-1-4 1-6 6-7-1 3-2 5-4 6 3-1 5 1 5 5-2-2-4-3-7-4"/>',
     safari: '<path d="M12 21c.5-4 .5-6 0-9M12 14l-5-4M12 13l5-3M3 9c1-4 5-5 9-5s8 1 9 5c-3 1-5 .5-6 0-2 1-4 1-6 0-1 .5-3 1-6 0M7 21h10"/>',
+    redrock: '<path d="M2 20h20M4 20V11c0-5 3.500-8 8-8s8 3 8 8v9M9 20v-7c0-2 1-3.500 3-3.500s3 1.500 3 3.500v7"/>',
     globe: '<circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="5.500"/><path d="M12 12v.1"/>',
     peak: '<path d="M2 20 9.500 6l4 7 2.500-4L22 20zM9.500 6v-4l4 1.500-4 1.500"/>', sea: '<path d="M3 8c3-3 6 3 9 0s6 3 9 0M3 13c3-3 6 3 9 0s6 3 9 0M3 18c3-3 6 3 9 0s6 3 9 0"/>', crown: '<path d="M3 8l4.500 4L12 5l4.500 7L21 8l-2 11H5z"/>'
 }
@@ -39,6 +45,7 @@ export class Map
         { name: 'Base camp', respawnName: 'peak', offset: { x: 0, y: 0 } },
         { name: 'Amazon', icon: 'jungle', game: 'trail', map: 'amazon', respawnName: 'amazon', isNew: true, offset: { x: 0.03, y: 0.24 } },
         { name: 'Safari', icon: 'safari', game: 'trail', map: 'safari', respawnName: 'safari', isNew: true, isFar: true, offset: { x: 0, y: 0.02 } },
+        { name: 'Red Rock', icon: 'redrock', game: 'trail', map: 'redrock', respawnName: 'redrock', isNew: true, isFar: true, offset: { x: 0, y: 0.02 } },
         { name: 'Airfield', respawnName: 'airfield', offset: { x: 0.03, y: 0 } },
         { name: 'Lighthouse', respawnName: 'lighthouse', offset: { x: 0, y: 0 } },
         { name: 'Project worlds', icon: 'portal', respawnName: 'worlds', offset: { x: -0.005, y: 0.02 } },
@@ -73,7 +80,9 @@ export class Map
             // Out there the rider is only on the whole map
             const { x, z } = this.game.player.position
             this.setView(this.game.terrain.getRadius(x, z) > 402)
+            this.setMode(this.is3D)
         })
+        this.modal.events.on('close', () => { this.relief?.close() })
     }
 
     init()
@@ -84,6 +93,9 @@ export class Map
         this.setPlayer()
         this.setTexture()
         this.setFingers()
+        this.relief = new Relief(this)
+        this.is3D = true
+        try { this.is3D = localStorage.getItem(STORAGE_KEY) !== 'flat' } catch {}
         addEventListener('resize', () => { this.modal.isOpen && this.place() })
 
         this.game.ticker.events.on('tick', () =>
@@ -128,6 +140,65 @@ export class Map
         this.setView(false)
     }
 
+    // As a model of the land around the rider, or flat
+    setMode(is3D)
+    {
+        this.is3D = is3D
+        this.element.classList.toggle('is-3d', is3D)
+        this.mode.textContent = is3D ? '2D' : '3D'
+        this.mode.setAttribute('aria-label', is3D ? 'Flat map' : 'Map in 3D')
+        if(is3D)
+        {
+            this.near = { scale: 1, x: 0, y: 0 }
+            this.place()
+            this.relief.open().then((isFine) => { isFine || this.setMode(false) })
+            return this.setZoomName()
+        }
+        this.relief.close()
+        for(const { element } of this.locations.items)
+            element.style.visibility = ''
+        this.setView(this.isWhole)
+    }
+
+    setZoomName()
+    {
+        const isWide = this.is3D && this.relief ? this.relief.isWide : this.isWhole
+        this.zoom.innerHTML = `${getIcon('globe')}<span>${isWide ? this.is3D ? 'Where I am' : 'Island' : 'Whole map'}</span>`
+    }
+
+    // Pins, friends and the rider stand on the model
+    placeOnRelief(isMoved)
+    {
+        const { relief, player, game } = this, isWide = relief.isWide
+        if(isWide !== this.element.classList.contains('is-whole'))
+            this.element.classList.toggle('is-whole', isWide), this.setZoomName()
+        const put = (element, x, z, up) =>
+        {
+            const at = relief.project(x, z, up)
+            element.style.visibility = at.isSeen ? '' : 'hidden'
+            element.style.left = `${(at.x * 100).toFixed(2)}%`
+            element.style.top = `${(at.y * 100).toFixed(2)}%`
+            return at
+        }
+        for(const item of this.locations.items)
+        {
+            const { x, z } = item.place ??= this.getPosition(item), at = put(item.element, x, z, 0)
+            item.element.style.zIndex = Math.round(clamp(at.y, 0, 1) * 1000)
+        }
+        const { x, z } = game.player.position, turn = game.physicalVehicle.yRotation, at = put(player.element, x, z, 0), ahead = relief.project(x + Math.cos(turn) * 8, z - Math.sin(turn) * 8)
+        player.element.style.transform = `rotate(${Math.atan2(ahead.y - at.y, ahead.x - at.x)}rad)`
+        for(const [ id, { element } ] of this.friends ?? [])
+        {
+            const rider = game.party?.riders.get(id)
+            if(!rider || element.hidden)
+                continue
+            const at = put(element, rider.position.x, rider.position.z, 0), { x: fx, z: fz } = (this.forward ??= new Vector3()).set(1, 0, 0).applyQuaternion(rider.quaternion), ahead = relief.project(rider.position.x + fx * 8, rider.position.z + fz * 8)
+            element.style.setProperty('--turn', `${Math.atan2(ahead.y - at.y, ahead.x - at.x)}rad`)
+        }
+        if(isMoved)
+            this.waiting ??= requestAnimationFrame(() => { this.waiting = null; this.setNames() })
+    }
+
     // The island with the jungle, or all of the map: "extent" metres from edge to edge
     setView(isWhole)
     {
@@ -150,7 +221,7 @@ export class Map
         {
             this.zoom = document.createElement('button')
             this.zoom.className = 'zoom'
-            this.zoom.addEventListener('click', () => { this.setView(!this.isWhole) })
+            this.zoom.addEventListener('click', () => { this.is3D ? this.relief.goal = this.relief.isWide ? 260 : 2700 : this.setView(!this.isWhole) })
             this.element.append(this.zoom)
             const steps = document.createElement('div')
             steps.className = 'steps'
@@ -162,9 +233,16 @@ export class Map
                 button.addEventListener('click', () => { this.zoomBy(by) })
                 steps.append(button)
             }
+            this.mode = document.createElement('button')
+            this.mode.addEventListener('click', () =>
+            {
+                try { localStorage.setItem(STORAGE_KEY, this.is3D ? 'flat' : '3d') } catch {}
+                this.setMode(!this.is3D)
+            })
+            steps.prepend(this.mode)
             this.element.append(steps)
         }
-        this.zoom.innerHTML = `${getIcon('globe')}<span>${isWhole ? 'Island' : 'Whole map'}</span>`
+        this.setZoomName()
         this.near = { scale: 1, x: 0, y: 0 }
         this.place()
     }
@@ -185,6 +263,8 @@ export class Map
     // "x" and "y" stay where they are, in parts of the window
     zoomBy(by, x = 0.5, y = 0.5)
     {
+        if(this.is3D)
+            return this.relief.zoomBy(by)
         const { near } = this, scale = clamp(near.scale * by, 1, 6), k = scale / near.scale
         // Further than all of the island: the whole map
         if(near.scale * by < 0.86 && !this.isWhole)
@@ -220,6 +300,11 @@ export class Map
                 if(!isMoved && Math.hypot(now.x - start.x, now.y - start.y) * now.width < 7)
                     return
                 isMoved = true
+                if(this.is3D)
+                {
+                    this.relief.rotate(now.x - before.x, now.y - before.y)
+                    return fingers.set(event.pointerId, now)
+                }
                 this.near.x += now.x - before.x
                 this.near.y += now.y - before.y
                 fingers.set(event.pointerId, now)
@@ -229,6 +314,8 @@ export class Map
             fingers.set(event.pointerId, now)
             const to = getPair()
             isMoved = true
+            if(this.is3D)
+                return this.relief.zoomBy(to.away / from.away)
             this.near.x += to.x - from.x
             this.near.y += to.y - from.y
             this.zoomBy(to.away / from.away, to.x, to.y)
@@ -373,7 +460,7 @@ export class Map
         
         this.texture.update = () =>
         {
-            const url = this.game.dayCycles.intervalEvents.get('night').inInterval ? 'ui/map/whole-night.webp?cb=1' : 'ui/map/whole-day.webp?cb=1'
+            const url = this.game.dayCycles.intervalEvents.get('night').inInterval ? 'ui/map/whole-night.webp?cb=2' : 'ui/map/whole-day.webp?cb=2'
 
             if(url !== this.texture.previousUrl)
             {
@@ -448,7 +535,7 @@ export class Map
                 const element = document.createElement('button')
                 element.className = 'friend'
                 element.setAttribute('aria-label', `Watch ${rider.name}`)
-                element.innerHTML = '<i></i><span></span>'
+                element.innerHTML = `<i></i><svg viewBox="0 0 24 24" aria-hidden="true"><path d="${HELMET}"/></svg><span></span>`
                 element.style.setProperty('--tint', rider.tint)
                 element.lastChild.textContent = rider.name
                 element.addEventListener('click', () => { this.game.modals.close(); party.watch.start(rider.id) })
@@ -463,6 +550,8 @@ export class Map
             if(key === friend.key)
                 continue
             friend.key = key
+            if(this.is3D)
+                continue
             friend.element.style.left = `${x * 100}%`
             friend.element.style.top = `${y * 100}%`
             friend.element.style.setProperty('--turn', `${turn}rad`)
@@ -480,6 +569,12 @@ export class Map
         if(!this.modal.isOpen)
             return
         this.updateFriends()
+        if(this.is3D)
+        {
+            const isMoved = this.relief.update(this.game.ticker.delta)
+            isMoved !== null && this.placeOnRelief(isMoved)
+            return
+        }
 
         const playerRoundedX = Math.round(this.game.player.position.x)
         const playerRoundedY = Math.round(this.game.player.position.z)

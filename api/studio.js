@@ -32,6 +32,14 @@ async function keepGhosts(){
  const old=(await db('HKEYS',ghostsKey)).filter(id=>!ids.includes(id))
  if(old.length)await db('HDEL',ghostsKey,...old)
 }
+// The four cars: only known cars and values inside of their limits, see folio/sources/data/limits.js
+const sheet=require('../admin/cars.json')
+const tuned=c=>c&&typeof c==='object'&&!Array.isArray(c)&&Object.entries(c).every(([name,car])=>{
+ if(!Object.hasOwn(sheet.cars,name)||!car||typeof car!=='object'||Array.isArray(car))return false
+ if(!Object.entries(car).every(([key,v])=>Object.hasOwn(sheet.limits,key)&&between(v,sheet.limits[key].least,sheet.limits[key].most)))return false
+ const all={...sheet.cars[name].values,...car}
+ return all.topLow<all.topHigh*.7&&all.low>all.high*1.5
+})
 const country=v=>/^[a-z]{2}(-[a-z]{2,3})?$/i.test(v)?String(v).toLowerCase():''
 const between=(v,min,max)=>typeof v==='number'&&Number.isFinite(v)&&v>=min&&v<=max
 const text=(v,max)=>v===undefined||typeof v==='string'&&v.length<=max
@@ -146,6 +154,7 @@ module.exports=async(req,res)=>{
  const c=body.content
  if(!c||JSON.stringify(c).length>150000||!['projects','skills','experience','awards'].every(k=>Array.isArray(c[k])&&c[k].every(x=>x&&typeof x.title==='string'&&x.title.trim()&&Object.values(x).every(v=>typeof v==='string')))||c.projects.length>10||c.projects.some(x=>!x.image)||typeof c.resume!=='string')return send(400,{error:'Check titles, images and content length.'})
  if(c.world!==undefined&&(!Array.isArray(c.world)||c.world.length>200||!c.world.every(placed)))return send(400,{error:'Check the map: up to 200 items, https links, and images uploaded here.'})
+ if(c.cars!==undefined&&!tuned(c.cars))return send(400,{error:'Check the cars: a value is outside of its limits.'})
  const revision=randomUUID()
  const ok=await db('EVAL',"local v=redis.call('GET',KEYS[1]); if (v and cjson.decode(v).revision or '')~=ARGV[1] then return 0 end; redis.call('SET',KEYS[1],ARGV[2]);return 1",1,prefix+'content',body.revision||'',JSON.stringify({revision,content:c}))
  return ok?send(200,{revision}):send(409,{error:'Another session published changes. Reload before editing.'})

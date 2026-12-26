@@ -1,8 +1,8 @@
 const $=id=>document.getElementById(id),editor=$('editor'),statusLine=$('status')
-const groups=[['',{stats:'Overview'}],['3D world',{wall:'Visitor Wall',world:'World map',community:'Riders'}],['Portfolio',{projects:'Projects',experience:'Experience',skills:'Skills',awards:'Certifications'}],['Files',{media:'Images',resume:'Résumé'}]]
+const groups=[['',{stats:'Overview'}],['3D world',{wall:'Visitor Wall',world:'World map',cars:'Cars',community:'Riders'}],['Portfolio',{projects:'Projects',experience:'Experience',skills:'Skills',awards:'Certifications'}],['Files',{media:'Images',resume:'Résumé'}]]
 const tabs=Object.assign({},...groups.map(g=>g[1]))
-const intro={projects:'The first entries come first in the 3D world and on the reading page. Up to 10.',experience:'Your work and internships.',skills:'Groups of tools and languages.',awards:'Certificates, awards and courses.',media:'One picture for each project.',resume:'The PDF behind every résumé button.'}
-const icons={stats:'M4 20V11h4v9M10 20V4h4v16M16 20v-6h4v6',wall:'M3 5h18v12H3zM7 21v-4M17 21v-4M6.500 13c2-5 3-5 3 0 1-3 2-3 2.500 0M15 9.500h3M15 12.500h2',world:'M12 21s7-6.500 7-11.500a7 7 0 0 0-14 0C5 14.500 12 21 12 21zM12 7.500a2 2 0 1 0 0 4 2 2 0 0 0 0-4z',community:'M9 5a3.500 3.500 0 1 0 0 7 3.500 3.500 0 0 0 0-7zM2.500 20c.5-4 3-5.500 6.500-5.500s6 1.500 6.500 5.500M16 5.500a3.200 3.200 0 0 1 0 6M18 14.800c2 .7 3.200 2.300 3.500 5.200',projects:'M3 6h7l2 2.500h9V19H3z',experience:'M3 8h18v11H3zM9 8V5h6v3M3 13h18',skills:'M13 2 5 13.500h6L10 22l9-12h-6z',awards:'M12 3a6 6 0 1 0 0 12 6 6 0 0 0 0-12zM8.500 14 7 21.500l5-2.500 5 2.500L15.500 14',media:'M3 5h18v14H3zM3 16l5-5 4 4 3-3 6 5M15.500 8.500v.1',resume:'M6 3h8l4 4v14H6zM9 12h6M9 16h6',more:'M4 6h16M4 12h16M4 18h16'}
+const intro={cars:'Pull, grip, steering, springs, damage, fuel and winch of the four off-road cars. Each value has safe limits, so a car always drives. Publish, then reload the game.',projects:'The first entries come first in the 3D world and on the reading page. Up to 10.',experience:'Your work and internships.',skills:'Groups of tools and languages.',awards:'Certificates, awards and courses.',media:'One picture for each project.',resume:'The PDF behind every résumé button.'}
+const icons={cars:'M3 16v-4l3-1 2-4h8l2 4 3 1v4zM7 19a2 2 0 1 0 0-4 2 2 0 0 0 0 4zM17 19a2 2 0 1 0 0-4 2 2 0 0 0 0 4z',stats:'M4 20V11h4v9M10 20V4h4v16M16 20v-6h4v6',wall:'M3 5h18v12H3zM7 21v-4M17 21v-4M6.500 13c2-5 3-5 3 0 1-3 2-3 2.500 0M15 9.500h3M15 12.500h2',world:'M12 21s7-6.500 7-11.500a7 7 0 0 0-14 0C5 14.500 12 21 12 21zM12 7.500a2 2 0 1 0 0 4 2 2 0 0 0 0-4z',community:'M9 5a3.500 3.500 0 1 0 0 7 3.500 3.500 0 0 0 0-7zM2.500 20c.5-4 3-5.500 6.500-5.500s6 1.500 6.500 5.500M16 5.500a3.200 3.200 0 0 1 0 6M18 14.800c2 .7 3.200 2.300 3.500 5.200',projects:'M3 6h7l2 2.500h9V19H3z',experience:'M3 8h18v11H3zM9 8V5h6v3M3 13h18',skills:'M13 2 5 13.500h6L10 22l9-12h-6z',awards:'M12 3a6 6 0 1 0 0 12 6 6 0 0 0 0-12zM8.500 14 7 21.500l5-2.500 5 2.500L15.500 14',media:'M3 5h18v14H3zM3 16l5-5 4 4 3-3 6 5M15.500 8.500v.1',resume:'M6 3h8l4 4v14H6zM9 12h6M9 16h6',more:'M4 6h16M4 12h16M4 18h16'}
 const quick=['stats','wall','world','community']
 let content,revision,stats,waiting=0,dirty=false,busy=false,current='stats',msgTimer
 function msg(text){statusLine.textContent=text;clearTimeout(msgTimer);if(text&&!text.endsWith('…'))msgTimer=setTimeout(()=>{statusLine.textContent=''},5000)}
@@ -94,6 +94,7 @@ function draw(key){
  if(key==='stats'){drawStats();return}
  if(key==='wall'){drawVisitorWall();return}
  if(key==='world'){drawWorld();return}
+ if(key==='cars'){drawCars();return}
  if(key==='community'){drawCommunity();return}
  if(key==='resume'){const card=node(editor,'div');card.className='box';upload(card,content,'resume');return}
  const media=key==='media',list=media?content.projects:content[key]
@@ -138,6 +139,7 @@ async function openStudio(){
  revision=state?.revision||''
  content=state?.content||await (await fetch('/admin/defaults.json')).json()
  }
+ carSheet||=await (await fetch('/admin/cars.json',{cache:'no-store'})).json()
  $('login').hidden=true;$('studio').hidden=false;msg('');showState();draw(current)
 }
 for(const [title,list] of groups){
@@ -154,6 +156,7 @@ document.querySelector('#login form').onsubmit=e=>{e.preventDefault();run(async(
 $('publish').onclick=()=>run(async()=>{
  if(content.projects.some(p=>p.link&&!/^https:\/\//i.test(p.link)))throw Error('Project links must start with https://')
  if((content.world||[]).some(i=>i.link&&!/^https:\/\//i.test(i.link)))throw Error('Map links must start with https://')
+ if(carTrouble())throw Error(carTrouble())
  if(!confirm('Publish these changes to the 3D world and the reading page?'))return
  $('studio').inert=true
  try{const result=await api('publish',{content,revision});revision=result.revision;dirty=false;showState();msg('Published. Reload the portfolio to see it.')}finally{$('studio').inert=false}

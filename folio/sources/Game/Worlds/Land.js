@@ -36,7 +36,7 @@ export class Land extends World
         const { rows: R, half: HALF, origin: ORIGIN, data, files } = this.spec, { name } = this.item
         const response = await fetch(files.heights)
         const packed = new Uint16Array(await response.arrayBuffer())
-        await Promise.all([ loadPictures(), loadBodies(name), loadCars(this.game.world.trail?.records.choice.car ?? 'ridge') ])
+        await Promise.all([ this.loadMore(), loadPictures(), loadBodies(name), loadCars(this.game.world.trail?.records.choice.car ?? 'ridge') ])
         const { trailTexture } = await this.game.resourcesLoader.load([ [ 'trailTexture', files.trail, 'texture', (resource) => { resource.flipY = false; resource.generateMipmaps = false; resource.minFilter = THREE.LinearFilter } ] ])
         this.trailTexture = trailTexture
         this.heights = Float32Array.from(packed, value => value / 500 - 10)
@@ -70,7 +70,7 @@ export class Land extends World
         const turn = ([ x, z, ...rest ]) => [ ORIGIN[0] - x, ORIGIN[2] - z, ...rest ]
         this.points = data.points.map(([ x, z, y ]) => [ ...turn([ x, z ]), y + ORIGIN[1] ])
         data.parts = withExtras(name, data.parts)
-        this.game.world.trail.addMap(name, { data, points: this.points, checks: data.checks, anchors: data.anchors.map(([ metres, x, z ]) => [ metres, ...turn([ x, z ]) ]), isRound: false })
+        this.game.world.trail.addMap(name, { data, points: this.points, checks: data.checks, anchors: data.anchors.map(([ metres, x, z ]) => [ metres, ...turn([ x, z ]) ]), isRound: false, zones: this.zones ?? null })
         this.setAnimals()
         this.extras.push(...this.animals.meshes)
         for(const child of this.group.children)
@@ -79,6 +79,11 @@ export class Land extends World
             child.matrixAutoUpdate = false
         }
     }
+
+    // Models of its own, and one of them: { geometry, material, prop }
+    async loadMore() {}
+
+    getModel() { return null }
 
     // The colours of a small picture as numbers
     async readPicture(url)
@@ -155,10 +160,10 @@ export class Land extends World
     async setGround(rest)
     {
         const { rows: R, half: HALF, chunks: CHUNKS, origin: ORIGIN, data } = this.spec
-        const { soils: SOILS, dry = 0.12, colours } = this.spec
+        const { soils: SOILS, dry = 0.12, colours, isBare = false, paint = null } = this.spec
         const h = this.heights, { trail, river, base } = this
-        const parts = data.parts.map(([ name, from, to ]) => ({ soil: SOILS[name] ?? [ dry, 0 ], from, to }))
-        const soils = new Float32Array(R * R * 3), normals = new Float32Array(R * R * 3), land = new Uint16Array(R * R * 4), half = THREE.DataUtils.toHalfFloat
+        const parts = data.parts.map(([ name, from, to ]) => ({ soil: SOILS[name] ?? (isBare ? null : [ dry, 0 ]), from, to })).filter(({ soil }) => soil)
+        const soils = new Uint8Array(R * R * 3), normals = new Int16Array(R * R * 3), land = new Uint16Array(R * R * 4), half = THREE.DataUtils.toHalfFloat
         for(let j = 0; j < R; j++)
         {
             await rest()
@@ -167,14 +172,14 @@ export class Land extends World
                 const at = j * R + i
                 const dx = (h[j * R + Math.max(0, i - 1)] - h[j * R + Math.min(R - 1, i + 1)]) / (2 * STEP), dz = (h[Math.max(0, j - 1) * R + i] - h[Math.min(R - 1, j + 1) * R + i]) / (2 * STEP)
                 const length = Math.hypot(dx, 1, dz), steep = Math.hypot(dx, dz), away = river.away[at]
-                normals.set([ dx / length, 1 / length, dz / length ], at * 3)
+                normals.set([ dx / length * 32767, 32767 / length, dz / length * 32767 ], at * 3)
                 land.set([ half(h[at]), half(away), half(steep), half(base ? 1 - Math.max(base[at * 4], base[at * 4 + 1]) / 255 : 1) ], at * 4)
                 const soil = base ? [ base[at * 4 + 2] / 255 * 0.3, Math.max(base[at * 4] / 255, smooth(0.8, 1.3, steep) * (1 - base[at * 4 + 1] / 255)), base[at * 4 + 1] / 255 ] : [ 0.15, smooth(0.85, 1.5, steep), smooth(7.4, 5.2, away) * 0.85 ]
                 if(trail.away[at] < 6)
                 {
                     // Softly from one ground to the next
                     const metres = trail.which[at]
-                    let wet = dry, stone = base ? soil[1] * 0.45 : 0
+                    let wet = dry, stone = base ? soil[1] * (isBare ? 1 : 0.45) : 0
                     for(const part of parts)
                     {
                         const k = smooth(part.from - 4, part.from + 2, metres) * (1 - smooth(part.to - 2, part.to + 4, metres))
@@ -185,15 +190,15 @@ export class Land extends World
                     soil[0] = lerp(soil[0], wet, k)
                     soil[1] = lerp(soil[1], stone, k)
                 }
-                soils.set(soil, at * 3)
+                soils.set(soil.map(value => clamp(value, 0, 1) * 255), at * 3)
             }
         }
         this.land = new THREE.DataTexture(land, R, R, THREE.RGBAFormat, THREE.HalfFloatType)
         this.land.minFilter = this.land.magFilter = THREE.LinearFilter
         this.land.needsUpdate = true
 
-        const soil = attribute('soil', 'vec3'), p = positionWorld.xz
-        const colour = wildGround({ p, away: texture(this.trailTexture, vec2(ORIGIN[0], ORIGIN[2]).sub(p).add(HALF).div(HALF * 2)).r.mul(8), wet: soil.x, stone: soil.y, sand: soil.z, colours, side: normalWorldGeometry })
+        const soil = attribute('soil', 'vec4'), p = positionWorld.xz, away = texture(this.trailTexture, vec2(ORIGIN[0], ORIGIN[2]).sub(p).add(HALF).div(HALF * 2)).r.mul(8)
+        const colour = paint ? paint({ p, away, soil, side: normalWorldGeometry }) : wildGround({ p, away, wet: soil.x, stone: soil.y, sand: soil.z, colours, side: normalWorldGeometry })
         // The sand of the island where they meet, and the colours of its sea below the water
         const { gradientTexture } = this.game.terrain, y = positionWorld.y
         const ground = Fn(() =>
@@ -201,7 +206,7 @@ export class Land extends World
             const deep = y.remap(- 0.25, - 1.5, 0, 1).clamp(0, 1)
             const grain = texture(pictures.detail, p.mul(0.23)).rgb
             const beach = texture(gradientTexture, vec2(0, deep.oneMinus())).rgb.mul(mix(vec3(0.62, 0.68, 0.86).mul(grain.g.mul(0.7).add(grain.b.mul(0.35)).add(0.5)), vec3(1), deep)).toVar()
-            return mix(colour, beach, max(attribute('beach', 'float'), y.smoothstep(- 0.1, - 0.4)))
+            return mix(colour, beach, max(soil.w, y.smoothstep(- 0.1, - 0.4)))
         })()
         const material = new MeshDefaultMaterial({ colorNode: ground, hasWater: false, hasLightBounce: false, shadowNode: this.game.wind.cloudNode(p) })
 
@@ -224,27 +229,27 @@ export class Land extends World
                         most = Math.max(most, h[(v * CELLS + j) * R + u * CELLS + i])
                 if(most < 2)
                     continue
-                const position = new Float32Array(side * side * 3), normal = new Float32Array(side * side * 3), soil = new Float32Array(side * side * 3), beach = new Float32Array(side * side)
+                const position = new Float32Array(side * side * 3), normal = new Int16Array(side * side * 4), soil = new Uint8Array(side * side * 4)
                 for(let j = 0; j < side; j++)
                     for(let i = 0; i < side; i++)
                     {
                         const at = (v * CELLS + j) * R + u * CELLS + i, to = (j * side + i) * 3
                         position[to] = (u * CELLS + i) * STEP - HALF
                         position[to + 1] = h[at]
-                        beach[to / 3] = this.getBeach(position[to], position[to + 2], h[at]) * (trail.away[at] < 8 ? 0 : 1)
                         position[to + 2] = (v * CELLS + j) * STEP - HALF
+                        const item = to / 3 * 4
+                        soil[item + 3] = trail.away[at] < 8 ? 0 : this.getBeach(position[to], position[to + 2], h[at]) * 255
                         for(let k = 0; k < 3; k++)
                         {
-                            normal[to + k] = normals[at * 3 + k]
-                            soil[to + k] = soils[at * 3 + k]
+                            normal[item + k] = normals[at * 3 + k]
+                            soil[item + k] = soils[at * 3 + k]
                         }
                     }
                 const geometry = new THREE.BufferGeometry()
                 geometry.setIndex(indices)
                 geometry.setAttribute('position', new THREE.BufferAttribute(position, 3))
-                geometry.setAttribute('normal', new THREE.BufferAttribute(normal, 3))
-                geometry.setAttribute('beach', new THREE.BufferAttribute(beach, 1))
-                geometry.setAttribute('soil', new THREE.BufferAttribute(soil, 3))
+                geometry.setAttribute('normal', new THREE.BufferAttribute(normal, 4, true))
+                geometry.setAttribute('soil', new THREE.BufferAttribute(soil, 4, true))
                 const mesh = new THREE.Mesh(geometry, material)
                 mesh.receiveShadow = true
                 this.group.add(mesh)
@@ -282,13 +287,13 @@ export class Land extends World
         {
             if(type === 'puddle')
                 continue            // The ground draws its own water
-            const list = data.plants[type], prop = { ...kinds[type], isWild: true }, count = list.length, isScan = isScanned(type), tree = buildTree(type)
-            const geometry = isScan ? buildScan(type, this.item.name === 'safari' ? 'savanna' : 'jungle') : tree?.wood ?? buildProp(type, prop)
+            const list = data.plants[type], model = this.getModel(type), prop = { ...kinds[type], ...model?.prop, isWild: true }, count = list.length, isScan = !model && isScanned(type), tree = buildTree(type)
+            const geometry = model ? model.geometry : isScan ? buildScan(type, { safari: 'savanna', redrock: 'redrock' }[this.item.name] ?? 'jungle') : tree?.wood ?? buildProp(type, prop)
             const tint = new THREE.InstancedBufferAttribute(new Float32Array(count * 3), 3)
             geometry.setAttribute('tint', tint)
             geometry.computeBoundingSphere()
             let reach = geometry.boundingSphere.center.length() + geometry.boundingSphere.radius
-            const mesh = new THREE.InstancedMesh(geometry, isScan ? getScanMaterial() : prop.isStone ? getRockMaterial() : getWoodMaterial(), count)
+            const mesh = new THREE.InstancedMesh(geometry, model ? model.material : isScan ? getScanMaterial() : prop.isStone ? getRockMaterial() : getWoodMaterial(), count)
             mesh.castShadow = !prop.flat && !small.includes(type)
             mesh.receiveShadow = true
             mesh.frustumCulled = false
@@ -311,7 +316,8 @@ export class Land extends World
                 object.matrix.toArray(matrices, i * 16)
                 // Not all the same green
                 const light = 0.94 + (i * 0.618 % 1) * 0.2
-                tint.array.set([ light * (0.94 + (i * 0.31 % 1) * 0.12), light, light * 0.95 ], i * 3)
+                const [ r, g, b ] = prop.tone ?? [ 1, 1, 1 ]
+                tint.array.set([ light * (0.94 + (i * 0.31 % 1) * 0.12) * r, light * g, light * 0.95 * b ], i * 3)
 
                 const u = Math.round((x + HALF) / STEP), v = Math.round((z + HALF) / STEP)
                 if(!prop.colliders || trail.away[v * R + u] >= 9 && !solid.includes(type))

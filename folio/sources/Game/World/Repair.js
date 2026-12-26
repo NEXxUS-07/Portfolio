@@ -80,11 +80,13 @@ export class Repair
     setDoor()
     {
         const { truck } = this.trail, car = getCar(truck.name)
-        if(!car || this.doorOf === truck.name)
+        // With the dents it has now
+        const body = truck.metal.geometry, state = `${truck.name} ${truck.metal.hits} ${truck.metal.level}`
+        if(!car || !body || this.doorOf === state)
             return
-        this.doorOf = truck.name
+        this.doorOf = state
         this.removeDoor()
-        const [ from, to, low ] = DOORS[truck.name] ?? DOORS.ridge, { attributes, index } = car.body, names = Object.keys(attributes)
+        const [ from, to, low ] = DOORS[truck.name] ?? DOORS.ridge, { attributes, index } = body, names = Object.keys(attributes)
         // Inside where all of these are more than 0
         const planes = [ v => v[0] - from, v => to - v[0], v => v[1] - low, v => TOP - v[1], v => to - (v[1] - WINDOW) * SLOPE - v[0] ]
         const sizes = names.map(name => attributes[name].itemSize), first = names.indexOf('position')
@@ -135,7 +137,7 @@ export class Repair
             return geometry
         }
         const material = getCarMaterial(), { material: plain } = this.game.world.biomes, long = to - from, middle = (from + to) / 2
-        this.closed = car.body
+        this.closed = body
         this.open = new THREE.BufferGeometry()
         this.open.setIndex(kept)
         for(const name of names)
@@ -157,6 +159,9 @@ export class Repair
 
     removeDoor()
     {
+        // "open" shares its points with the body: that one is not thrown away here
+        this.frame?.geometry.dispose()
+        this.hinge?.children[0]?.geometry.dispose()
         for(const item of [ this.hinge, this.inside, this.frame ])
             item?.removeFromParent()
         this.hinge = this.inside = this.frame = this.open = null

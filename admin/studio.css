@@ -160,3 +160,10 @@ nav::before{display:none}
 .chart{height:150px}
 }
 @media(prefers-reduced-motion:reduce){*{transition:none!important}}
+.cars label{display:grid;grid-template-columns:1fr auto;gap:2px 12px;margin-top:16px}
+.cars label input,.cars label small{grid-column:1/-1}
+.cars label small{margin:0}
+.cars output{color:var(--peach)}
+.cars summary .hint{margin:0 0 0 auto}
+.cars summary::after{margin-left:0}
+.cars .warning{color:var(--hot);font-weight:700}

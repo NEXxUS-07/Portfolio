@@ -37,7 +37,7 @@ const READY = LONG + 3.3                // Seconds from the last chosen car to t
 const QUIET = 8                         // Seconds without a word: the rider has left, or is back under a new number
 const FLYING = 1
 const TRUCK = 2, NAMES = Object.keys(CARS)          // Which of the four cars is in the two bits after it
-const WAIT = { peak: 40, amazon: 45, safari: 50 }      // Seconds until the start at most: everybody chooses a car first. Sooner when all are there
+const WAIT = { peak: 40, amazon: 45, safari: 50, redrock: 50 }      // Seconds until the start at most: everybody chooses a car first. Sooner when all are there
 const PLACES = { scanner: 720, camera: 940, vault: 1160, rooftop: 1400, crown: 1640, drag: 1900, sea: 1770, canyon: 3300, ...Object.fromEntries(WORLD_NAMES.map((name, i) => [ name, MOTO_PLACES[i][2] ])) }      // Small worlds, from their origin
 
 const escape = (text) => String(text).replace(/[&<>"']/g, character => `&#${character.charCodeAt(0)};`)
@@ -147,7 +147,7 @@ export class Party
                     <p class="error" role="alert"></p>
                     <ul class="list"></ul>
                     <div class="games">
-                        <div class="play"><div><strong>Off-road</strong><span>NEXX Peak, Amazon or Safari, four cars</span></div><button data-game="trail">Drive</button></div>
+                        <div class="play"><div><strong>Off-road</strong><span>Four maps, four cars</span></div><button data-game="trail">Drive</button></div>
                         <div class="play"><div><strong>Endless Canyon</strong><span>Beat the list of your friends</span></div><button data-world-game="canyon">Ride</button></div>
                         <div class="play"><div><strong>Motocross Championship</strong><span>Six tracks, five rivals, one cup</span></div><button data-game="moto">Race</button></div>
                         <div class="play"><div><strong>Crown Chase</strong><span>Try it now against computer riders</span></div><button data-game="crown">Play</button></div>
@@ -160,7 +160,7 @@ export class Party
                     <p class="hint">Friends scan the code, or type the number.</p>
                     <ul class="list"></ul>
                     <div class="games">
-                        <div class="play"><div><strong>Off-road</strong><span>NEXX Peak, Amazon or Safari, up to 8</span></div><button data-game="trail" class="is-main">Race</button></div>
+                        <div class="play"><div><strong>Off-road</strong><span>Four maps, up to 8 drivers</span></div><button data-game="trail" class="is-main">Race</button></div>
                         <div class="play"><div><strong>Motocross Championship</strong><span>Six tracks against each other and the rivals</span></div><button data-game="moto" class="is-main">Race</button></div>
                         <div class="play"><div><strong>Crown Chase</strong><span>Keep the crown for 40 seconds while all hunt you</span></div><button data-game="crown" class="is-main">Play</button></div>
                         <div class="play"><div><strong>Midnight drag race</strong><span>Start at green, change gear at the right moment</span></div><button data-game="drag" class="is-main">Race</button></div>

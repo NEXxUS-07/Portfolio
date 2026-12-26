@@ -59,8 +59,8 @@ const LOW = 7, HIGH = 36                // Tyre pressure
 const DIRECTIONS = [ 'E', 'SE', 'S', 'SW', 'W', 'NW', 'N', 'NE' ]
 const LOCKS = [ 'Open differentials', 'Centre lock', 'Centre and rear lock', 'All locked. It turns wider' ]
 const WHEELS = [ 'front left', 'front right', 'rear left', 'rear right' ]
-const HARD = [ 'Creek', 'River', 'Logs', 'Steep climb', 'Mud', 'Mud hole', 'Swamp', 'Rock garden', 'Rock steps', 'Side slope', 'Roots', 'Ruts', 'Ice', 'Sand', 'Deep sand', 'Cross axle', 'Rock slabs', 'Crest' ]
-const HARD_GROUND = new Set([ 'rock', 'ice', 'wood', 'logs', 'roots', 'slope' ])
+const HARD = [ 'Creek', 'River', 'Logs', 'Steep climb', 'Mud', 'Mud hole', 'Swamp', 'Rock garden', 'Rock steps', 'Side slope', 'Roots', 'Ruts', 'Ice', 'Sand', 'Deep sand', 'Cross axle', 'Rock slabs', 'Crest', 'Fin', 'Ledges', 'Hot tub', 'Twist', 'Slot', 'Rim' ]
+const HARD_GROUND = new Set([ 'rock', 'slickrock', 'ice', 'wood', 'logs', 'roots', 'slope' ])
 const COLOURS = [ '#2f6fb8', '#e8a322', '#4c7a3a' ]
 
 export const getTime = (seconds) => `${Math.floor(seconds / 60)}:${(seconds % 60).toFixed(1).padStart(4, '0')}`
@@ -102,11 +102,11 @@ export class Trail
 
         // Everything the station on top shows, and the same for the other maps
         const empty = () => ({ best: 0, climbs: 0, high: 0, dodges: 0, cheers: 0, stars: [ 0, 0, 0, 0, 0 ], times: [ 0, 0, 0, 0, 0 ], skill: [ 0, 0, 0, 0, 0 ] })
-        this.records = { peak: empty(), amazon: empty(), safari: empty(), choice: { map: 'peak', vehicle: 'truck', stage: 0, car: 'ridge', paint: 0, mode: 'race' } }
+        this.records = { peak: empty(), amazon: empty(), safari: empty(), redrock: empty(), choice: { map: 'peak', vehicle: 'truck', stage: 0, car: 'ridge', paint: 0, mode: 'race' } }
         try
         {
             const saved = JSON.parse(localStorage.getItem(STORAGE_KEY)) ?? {}
-            for(const map of [ 'peak', 'amazon', 'safari' ])
+            for(const map of [ 'peak', 'amazon', 'safari', 'redrock' ])
                 for(const name in this.records[map])
                     this.records[map][name] = Array.isArray(this.records[map][name]) ? this.records[map][name].map((_, i) => clamp(Number(saved[map]?.[name]?.[i]) || 0, 0, name === 'stars' ? 3 : name === 'skill' ? 100 : 1e5)) : Math.max(0, Number(saved[map]?.[name]) || 0)
             const { map, stage, car, paint, mode } = saved.choice ?? {}
@@ -228,6 +228,7 @@ export class Trail
             { type: 'sign', x: 147.5, z: - 38.6, rotation: 2.8, title: 'Climb NEXX Peak', action },
             { type: 'sign', x: 326, z: - 36, rotation: - 2.9, title: 'To the Amazon', action: () => { import('./OffroadPanel.js').then(({ OffroadPanel }) => { OffroadPanel.show('amazon') }) } },
             { type: 'sign', x: 331, z: - 30, rotation: - 2.9, title: 'To the Safari', action: () => { import('./OffroadPanel.js').then(({ OffroadPanel }) => { OffroadPanel.show('safari') }) } },
+            { type: 'sign', x: 336, z: - 24, rotation: - 2.9, title: 'To Red Rock', action: () => { import('./OffroadPanel.js').then(({ OffroadPanel }) => { OffroadPanel.show('redrock') }) } },
             { type: 'trailBoard', x: 155.5, z: - 38.2, rotation: Math.PI, title: 'NEXX Peak', image: '/world/ui/map/trail.webp', text: 'Two kilometres to the summit in four stages: mud holes, rock steps, side slopes, two bridges, snow and ice. Choose one of four cars. Soft tyres for the mud, low gear and diff lock for the steep parts, the winch when nothing else helps. Stop at the fuel caches: only they keep your way.' },
             ...peakDetail.map(([ type, x, z, rotation, scale ]) => ({ type, x, z, rotation, scale })),
             ...getExtras('peak', peakData.points).map(([ type, x, z, rotation, scale ]) => ({ type, x, z, rotation, scale }))
@@ -378,7 +379,7 @@ export class Trail
         }
         const here = this.aside < 4.6 ? this.data.parts.find(([ , start, end ]) => this.metres >= start && this.metres <= end) : null
         this.part = here?.[0] ?? ''
-        this.kind = this.part ? KINDS[this.part] : this.aside < 4.6 && this.map.isRound && this.metres > this.length * 0.94 ? 'snow' : 'dirt'
+        this.kind = this.part ? KINDS[this.part] : this.aside < 4.6 && this.map.isRound && this.metres > this.length * 0.94 ? 'snow' : this.map.ground ?? 'dirt'
     }
 
     /**
@@ -620,7 +621,7 @@ export class Trail
         const metres = this.metres + ahead * way
         const part = isOn ? this.data.parts.find(([ , from, to ]) => metres >= from && metres <= to) : null
         // A ford has dry banks: only a wheel in the water stands on the bed of the river
-        const isIn = wheel.wet > 0.02, name = part ? KINDS[part[0]] : isOn && this.map.isRound && metres > this.length * 0.94 ? 'snow' : 'dirt', kind = name === 'water' && !isIn ? 'gravel' : name
+        const isIn = wheel.wet > 0.02, name = part ? KINDS[part[0]] : isOn && this.map.isRound && metres > this.length * 0.94 ? 'snow' : this.map.ground ?? 'dirt', kind = name === 'water' && !isIn ? 'gravel' : name
         const surface = GROUNDS[kind], match = 1 - Math.min(1, Math.abs(this.psi - surface.psi) / 13)
         const wet = 1 - rain * (surface.deep ? 0.12 : 0.06)
         // Mud fills the tread and is thrown out again by a wheel that turns fast. After a ford the rubber is wet for some seconds
@@ -684,6 +685,11 @@ export class Trail
         const { pump = 1, drive: locker = 1.12, thirst = 1 } = settings
         this.shift()
 
+        // On a long way down the discs glow: low range does it without them
+        const isHot = run && vehicle.car.items.some(wheel => wheel.hot > 1.15)
+        if(isHot && !this.isHot)
+            this.warn('Hot brakes grip less. L or L- holds the car downhill', 'gust')
+        this.isHot = isHot || !!this.isHot && vehicle.car.items.some(wheel => wheel.hot > 0.7)
         this.pedals.update(delta, { gas: run && this.fuel <= 0 ? 0 : player.accelerating, brake: player.braking })
         player.braking = this.pedals.brake
         this.psi += clamp(this.goal - this.psi, - 3.6 * delta * pump, 2.6 * delta * pump)
@@ -755,11 +761,21 @@ export class Trail
         return this.slope.update(delta, { pitch: forward.y, support, wheels, measured: now })
     }
 
+    // Some places beside the way may be driven: the great bowls of Red Rock (Worlds/Dares.js)
+    get isFree()
+    {
+        const { zones } = this.map
+        if(!zones)
+            return false
+        const { x, z } = this.game.player.position
+        return zones.some(zone => (zone.x - x) ** 2 + (zone.z - z) ** 2 < zone.reach ** 2)
+    }
+
     // The car stays on the track. No wall: the closer to the edge, the slower it gets there, and the nose turns along the way
     keep()
     {
         const { physicalVehicle: vehicle, ticker } = this.game, { points, index, side, run } = this
-        if(run.state !== 'running' && run.state !== 'done' || this.isTowing || this.aside > 9 || index < 1 || index > points.length - 3)
+        if(run.state !== 'running' && run.state !== 'done' || this.isTowing || this.aside > 9 || this.isFree || index < 1 || index > points.length - 3)
             return
         const a = points[index - 1], b = points[index + 1], length = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1
         const x = (b[0] - a[0]) / length, z = (b[1] - a[1]) / length, way = Math.sign(side)
@@ -1181,6 +1197,7 @@ export class Trail
             const { items } = vehicle.car, corner = items.reduce((best, wheel, i) => (wheel.hub.x - vehicle.position.x) * way.x + (wheel.hub.z - vehicle.position.z) * way.z > (items[best].hub.x - vehicle.position.x) * way.x + (items[best].hub.z - vehicle.position.z) * way.z ? i : best, 0)
             const blow = Math.min(0.22, (Math.min(change, speed + 1) - 1.7) * 0.04)
             this.hurt(blow, `Hard hit ${WHEELS[corner]}: ${Math.round(blow * run.settings.hurt * 100)}% damage`, HIT, corner)
+            this.truck.hit(way, Math.min(1, blow * run.settings.hurt * 5))
             haptics?.play('crash', Math.min(1, change / 6))
             world.effects.burst('spark', { x: player.position.x + vehicle.forward.x, y: player.position.y - 0.6, z: player.position.z + vehicle.forward.z }, 8, 4, 3)
         }
@@ -1347,6 +1364,8 @@ export class Trail
         const end_ = MAPS[map].stages.at(- 1).to, { from, to } = { ...MAPS[map].stages[stage] ?? { from: 0, to: end_ }, ...mode === 'explore' && { to: end_ } }
         const run = this.run = { state: 'waiting', map, stage, mode, tests: [], used: 0, repairs: 0, touch: null, hasRivals: mode === 'race' && !isTogether, whole: end_, vehicle, settings: { ...VEHICLES[vehicle], ...vehicle === 'truck' && CARS[car] }, isTogether, left: isTogether ? Math.max(4.5, wait) : 4.5, end: 0, lane, from, to, at, isNight, seed, keep: Math.max(9, from, at ?? 0), tows: getTows({ mode, stage }), cans: CANS, kits: 1, patches: 2, pour: 0, towed: 0, hurt: 0, winches: 0, saved: [], calm: 2, over: 0, dry: 0, time, lost: 0, place: 1, bots: [] }
         run.settings.hurt *= SOFT * (MAPS[map].hard ?? 1)
+        // Locked for this drive
+        Object.freeze(run.settings)
         run.end = performance.now() + run.left * 1000
         this.winch.charge = this.other.charge = 1
         this.fuel = fuel
@@ -1381,6 +1400,7 @@ export class Trail
             isTogether && at === null && this.game.party?.link.say({ e: 'trail-here', r: seed })
             vehicle === 'truck' && this.truck.setLook(this.records.choice.car, this.records.choice.paint)
             this.choice.end()
+            this.game.quality.goTo(map)
             this.gates.build(map)
             this.truck.set(vehicle === 'truck')
             this.setBots()
@@ -1525,6 +1545,7 @@ export class Trail
         }
         this.save()
         this.run = null
+        this.game.quality.goTo(null)
         this.isWild && this.game.world.floor.setWild(false)
         this.isWild = false
         this.hazards.clear()
@@ -1587,12 +1608,12 @@ export class Trail
         const coins = 30 * stars + (run.place === 1 ? 60 : 20) + (isFirst ? isWhole ? 250 : 80 : 0) + (isWhole ? 100 : 0) + bonus
         upgrades.earn(coins)
         const isTop = run.to > this.length - 5
-        // The Safari ends in the caves, with a scene of its own
-        const errands = map === 'safari' ? worlds.getLand(map)?.errands : null
+        // Some maps end with a scene of their own
+        const land = worlds.getLand(map), errands = land?.errands ?? null, { gift = '', film = 2600 } = MAPS[map]
         if(isTop && errands)
         {
             errands.deliver()
-            worlds.getLand(map).cave.arrive()
+            land.arrive()
         }
         const jobs = errands?.getResult(run)
         if(isTop && map === 'peak')
@@ -1617,12 +1638,12 @@ export class Trail
             this.stop()
             worlds.showCard({
                 title: `${isWhole ? top : stages[stage].name} ${'★'.repeat(stars)}${'☆'.repeat(3 - stars)}`,
-                text: `${isTop && map === 'safari' ? 'The elders gave you a piece of meat. ' : ''}${[ 'First of all! ', 'Second. ', 'Third. ' ][place - 1] ?? ''}${stars === 3 ? 'Perfect.' : !goals[1] ? 'Second star: no tow and little damage.' : `Third star: below ${getTime(par)}.`} ${coins} coins.${next !== null && isFirst ? ` ${stages[next].name} is open now.` : ''}`,
+                text: `${isTop ? gift : ''}${[ 'First of all! ', 'Second. ', 'Third. ' ][place - 1] ?? ''}${stars === 3 ? 'Perfect.' : !goals[1] ? 'Second star: no tow and little damage.' : `Third star: below ${getTime(par)}.`} ${coins} coins.${next !== null && isFirst ? ` ${stages[next].name} is open now.` : ''}`,
                 facts: [ [ getTime(time), 'Your time' ], [ getTime(saved.times[stage]), 'Your best' ], ...this.getSums(run), ...jobs ? [ [ jobs, 'Missions' ] ] : [] ],
                 isGold: stars === 3,
                 buttons: [ next !== null && !isTogether ? { label: `Next: ${stages[next].name}`, isMain: true, action: () => { this.start({ map, stage: next, vehicle }) } } : { label: 'Choose a trail', isMain: true, action: () => { this.choose() } }, isTop && map === 'peak' ? { label: 'Peak station', action: () => { this.station.show() } } : { label: 'Again', action: () => { isTogether ? this.choose() : this.start({ map, stage, vehicle }) } } ]
             })
-        }, isTop && map === 'safari' ? 10400 : 2600)
+        }, isTop ? film : 2600)
     }
 
     // What the drive cost, and how careful it was
@@ -1682,11 +1703,11 @@ export class Trail
             this.game.party?.link.say({ e: 'trail-done', t: Math.round(run.time * 10) / 10 })
         const coins = isSkill ? 20 * stars : 20 + run.saved.length * 10
         upgrades.earn(coins)
-        const errands = map.name === 'safari' ? worlds.getLand('safari')?.errands : null
+        const land = worlds.getLand(map.name), errands = land?.errands ?? null, { gift = '', film = 2600 } = MAPS[map.name]
         if(isTop && errands)
         {
             errands.deliver()
-            worlds.getLand('safari').cave.arrive()
+            land.arrive()
         }
         const jobs = errands?.getResult(run)
         if(isTop && map.name === 'peak')
@@ -1703,12 +1724,12 @@ export class Trail
             this.stop()
             worlds.showCard({
                 title: isSkill ? `${stages[stage]?.name ?? top} ${'★'.repeat(stars)}${'☆'.repeat(3 - stars)}` : top,
-                text: (isTop && map.name === 'safari' ? 'The elders gave you a piece of meat. ' : '') + (isSkill ? `${points} of ${most} points${isBest ? ', your best here' : ''}. A clean part has no damage, little wheelspin and no second try. ${coins} coins.` : `The whole way, without a clock. ${coins} coins.`),
+                text: (isTop ? gift : '') + (isSkill ? `${points} of ${most} points${isBest ? ', your best here' : ''}. A clean part has no damage, little wheelspin and no second try. ${coins} coins.` : `The whole way, without a clock. ${coins} coins.`),
                 facts: [ isSkill ? [ `${share}%`, 'Points' ] : [ `${((run.to - run.from) / 1000).toFixed(2)} km`, 'Driven' ], [ getTime(run.time), 'Time' ], ...this.getSums(run), ...jobs ? [ [ jobs, 'Missions' ] ] : [] ],
                 isGold: isSkill && stars === 3,
                 buttons: [ { label: 'Choose a trail', isMain: true, action: () => { this.choose() } }, { label: 'Again', action: () => { isTogether ? this.choose() : this.start({ map: map.name, stage, vehicle, mode }) } } ]
             })
-        }, isTop && map.name === 'safari' ? 10400 : 2600)
+        }, isTop ? film : 2600)
     }
 
     // In the summit book, whether it was a race or not
@@ -1782,7 +1803,7 @@ export class Trail
 
             // Fallen off
             const away = player.position.y - this.points[this.index][2]
-            run.lost = this.aside > 10 || Math.abs(away) > 7 ? run.lost + delta : 0
+            run.lost = !this.isFree && (this.aside > 10 || Math.abs(away) > 7) ? run.lost + delta : 0
             if(run.lost > 3 && player.state === Player.STATE_DEFAULT)
             {
                 run.lost = - 4
@@ -1889,7 +1910,7 @@ export class Trail
         for(const bot of run.bots)
         {
             const kind = this.data.parts.find(([ , start, end ]) => bot.metres >= start && bot.metres <= end)?.[0]
-            const slow = kind ? { Mud: 0.6, 'Mud hole': 0.45, Swamp: 0.5, 'Rock garden': 0.6, 'Rock steps': 0.45, Logs: 0.6, Ice: 0.65, Snow: 0.65, Creek: 0.7, River: 0.6, 'Steep climb': 0.6, 'Side slope': 0.75 }[kind] ?? 0.9 : 1.15
+            const slow = kind ? { Mud: 0.6, 'Mud hole': 0.45, Swamp: 0.5, 'Rock garden': 0.6, 'Rock steps': 0.45, Logs: 0.6, Ice: 0.65, Snow: 0.65, Creek: 0.7, River: 0.6, 'Steep climb': 0.6, 'Side slope': 0.75, Ledges: 0.5, Twist: 0.6, 'Hot tub': 0.65, Fin: 0.7 }[kind] ?? 0.9 : 1.15
             // They stop for fuel too
             if(this.map.checks.some(metres => bot.metres > metres + 3 && bot.metres < metres + 4 && bot.cache !== metres && (bot.cache = metres)))
                 bot.rest = 2.4
@@ -1921,7 +1942,7 @@ export class Trail
             const { mesh } = bot.rider
             const place = this.getPlace(bot.metres, bot.lane), ahead = this.getPlace(bot.metres + 2.4, bot.lane)
             mesh.visible = mesh.position.distanceTo(this.game.view.camera.position) < 80
-            const isRough = [ 'Logs', 'Rock garden', 'Rock steps', 'Roots' ].includes(kind)
+            const isRough = [ 'Logs', 'Rock garden', 'Rock steps', 'Roots', 'Ledges', 'Twist' ].includes(kind)
             const bump = isRough ? Math.abs(Math.sin(bot.metres * 1.1)) * 0.2 : 0
             const turn = Math.atan2(Math.sin(ahead.angle - place.angle), Math.cos(ahead.angle - place.angle))
             bot.lean += (clamp(- turn * bot.speed * 0.3, - 0.5, 0.5) - bot.lean) * Math.min(1, delta * 4)

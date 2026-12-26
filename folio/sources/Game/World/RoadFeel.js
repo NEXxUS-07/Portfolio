@@ -8,7 +8,7 @@ const random = (min, max) => min + Math.random() * (max - min)
 // What flies off a tyre, how much of it, and which recording belongs to the ground
 const SPRAY = {
     mud: [ 'mud', 1, 'mud' ], swamp: [ 'mud', 1, 'mud' ], snow: [ 'snow', 0.8, 'slide' ], ice: [ 'snow', 0.25, 'slide' ], water: [ 'drop', 1.2, 'water' ],
-    sand: [ 'sand', 0.9, 'slide' ], deepsand: [ 'sand', 1, 'slide' ], gravel: [ 'grit', 0.7, 'gravel' ], rock: [ 'grit', 0.25, 'gravel' ], slope: [ 'earth', 0.6, 'gravel' ],
+    sand: [ 'sand', 0.9, 'slide' ], deepsand: [ 'sand', 1, 'slide' ], gravel: [ 'grit', 0.7, 'gravel' ], rock: [ 'grit', 0.25, 'gravel' ], slickrock: [ 'grit', 0.12, 'gravel' ], slope: [ 'earth', 0.6, 'gravel' ],
     dirt: [ 'earth', 0.55, 'gravel' ], leaves: [ 'leaf', 0.6, 'slide' ], roots: [ 'earth', 0.4, 'gravel' ], logs: [ 'earth', 0.3, 'gravel' ], wood: [ null, 0, null ]
 }
 const VOLUMES = { gravel: 0.42, mud: 0.6, water: 0.65, slide: 0.42 }
@@ -162,7 +162,7 @@ export class RoadFeel
             // The spring gives quickly: a knock in the frame, louder at the end of its travel
             if(wheel.length !== null)
             {
-                const rate = (wheel.length - tyre.length) / delta, isEnd = car.rest - tyre.length > 0.42, blow = clamp((rate - (isEnd ? 1.1 : 2.1)) / 4.5, 0, 1)
+                const rate = (wheel.length - tyre.length) / delta, isEnd = car.stand - tyre.length > 0.19, blow = clamp((rate - (isEnd ? 1.1 : 2.1)) / 4.5, 0, 1)
                 if(blow > 0.03 && wheel.rest <= 0)
                 {
                     wheel.rest = 0.16

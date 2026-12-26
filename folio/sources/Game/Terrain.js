@@ -16,8 +16,8 @@ export class Terrain
         this.center = { x: 120, z: 0 }
         this.rows = 321
         this.maxHeight = 6
-        // All of the map, with the Amazon and the Safari around the island. "near" is the part without the Safari
-        this.whole = { size: 1130, near: 840, radius: 540 }
+        // All of the map, with the lands around the island. "near" is the part up to the Amazon
+        this.whole = { size: 1830, near: 840, radius: 893 }
 
         if(this.game.debug.active)
         {
@@ -69,8 +69,10 @@ export class Terrain
         {
             if(radius < 420)
                 height = Math.max(height, worlds.getLand('amazon')?.getHeight(x, z) ?? height)
-            if(radius > 392)
+            if(radius > 392 && radius < 552)
                 height = Math.max(height, worlds.getLand('safari')?.getHeight(x, z) ?? height)
+            if(radius > 526)
+                height = Math.max(height, worlds.getLand('redrock')?.getHeight(x, z) ?? height)
         }
         return height
     }

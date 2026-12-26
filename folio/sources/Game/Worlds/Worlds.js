@@ -22,18 +22,19 @@ export const WORLDS = [
     { name: 'canyon', title: 'Ride as far as you can', project: 'Endless Canyon', colour: '#ff5a26', x: 92.5, z: 60.5, load: () => import('./Canyon.js') },
     { name: 'amazon', title: 'Amazon', project: null, x: 401, z: - 57, load: () => import('./Amazon.js') },
     { name: 'safari', title: 'Safari', project: null, x: 529, z: - 158, load: () => import('./Safari.js') },
+    { name: 'redrock', title: 'Red Rock', project: null, x: 794, z: 73, load: () => import('./RedRock.js') },
     // Which of the six tracks is known by Party/Moto.js
     { name: 'moto', title: 'Motocross', project: 'Championship', colour: '#ff5a26', x: 86.5, z: 57.5, load: null },
     ...TRACKS.map(({ name, title }) => ({ name: `moto-${name}`, title, project: null, load: () => import('./Motocross.js') }))
 ]
 
 // Lands around the island, on the same map: metres from its middle. A river lies between them
-export const RINGS = [ { name: 'amazon', inner: 246, outer: 400 }, { name: 'safari', inner: 404, outer: 540 } ]
+export const RINGS = [ { name: 'amazon', inner: 246, outer: 400 }, { name: 'safari', inner: 404, outer: 540 }, { name: 'redrock', inner: 541, outer: 893 } ]
 
 /**
  * Small worlds with one game each, far away from the island. Each is a file of its own that only loads close to its door.
  * While the rider is inside, the ground, the grass and the sea of the island are not drawn.
- * The Amazon and the Safari are not among them: they lie around the island, on the same map. See updateLands().
+ * The Amazon, the Safari and Red Rock are not among them: they lie around the island, on the same map. See updateLands().
  */
 export class Worlds
 {
@@ -299,7 +300,7 @@ export class Worlds
     getRing(x, z)
     {
         const radius = this.game.terrain.getRadius(x, z)
-        return radius > 402 ? 'safari' : radius > 246 ? 'amazon' : null
+        return radius > 541 ? 'redrock' : radius > 402 ? 'safari' : radius > 246 ? 'amazon' : null
     }
 
     // Called for a place that is about to be shown
@@ -350,7 +351,7 @@ export class Worlds
             {
                 // Not in the middle of a drive somewhere else: that one stays smooth
                 if(!run || run.map === name)
-                    this.fetchLand(name, Math.max(middle, radius) > inner - 96 && Math.min(middle, radius) < outer + 96, radius > inner && (radius < outer || name === 'safari'))
+                    this.fetchLand(name, Math.max(middle, radius) > inner - 96 && Math.min(middle, radius) < outer + 96, radius > inner && (radius < outer || name === RINGS.at(- 1).name))
                 continue
             }
             const isShown = Math.max(middle, radius) + fog.far.value > inner - 14 && Math.min(middle, radius) - fog.far.value < outer
@@ -364,7 +365,9 @@ export class Worlds
 
         // The ground of the island goes with the rider: not needed deep in the jungle, nor the sea far from a shore
         floor.mesh.visible = grass.mesh.visible = middle - reach < 246 && !plane.isShown
-        waterSurface.mesh.visible = middle - reach < 262 || middle + reach > 384 && middle - reach < 412 || middle + reach > 534 || plane.isShown
+        // Red Rock has a sea of its own
+        const redrock = this.getLand('redrock')
+        waterSurface.mesh.visible = plane.isShown || middle - reach < 262 || middle + reach > 384 && middle - reach < 412 || !redrock && middle + reach > 534
     }
 
     // Whoever drives a trail is in its land, whatever the ground says
@@ -373,7 +376,9 @@ export class Worlds
         const { terrain, world } = this.game, { current } = this, run = world.trail?.run
         if(run && current && run.map === current.item.name)
             return current
-        const amazon = this.getLand('amazon'), safari = this.getLand('safari')
+        const amazon = this.getLand('amazon'), safari = this.getLand('safari'), redrock = this.getLand('redrock')
+        if(redrock && radius > (current === redrock ? 539 : 543))
+            return redrock
         if(safari && radius > (current === safari ? 402 : 406))
             return safari
         const isIn = current === amazon

@@ -2,6 +2,7 @@ import * as THREE from 'three/webgpu'
 import { Game } from '../Game.js'
 import { clamp } from '../utilities/maths.js'
 import { jungle } from '../Worlds/jungle.js'
+import { props as red } from '../Worlds/redrocks.js'
 import { savanna } from '../Worlds/savanna.js'
 import { buildProp, props } from './Props.js'
 import { buildStone, getScanMaterial, getWoodMaterial, whenScans } from './Scans.js'
@@ -16,7 +17,8 @@ const WET = new Set([ 'water', 'swamp', 'wood', 'logs' ]), COLD = new Set([ 'sno
 const LANDS = {
     peak: { land: 'peak', list: [ [ 'alpine', 'leaf', 0.4, 0.7, 1.2 ], [ 'stump', 'wood', 0.1, 0.6, 0.95 ], [ 'fallen', 'wood', 0.08, 0.45, 0.7 ], [ 'stone5', 'stone', 0.42, 0.22, 0.75 ] ] },
     amazon: { land: 'jungle', list: [ [ 'fern', 'leaf', 0.44, 0.7, 1.35 ], [ 'heliconia', 'leaf', 0.18, 0.55, 0.9 ], [ 'mushroom', 'wood', 0.14, 0.6, 1.1 ], [ 'stone5', 'stone', 0.24, 0.2, 0.6 ] ] },
-    safari: { land: 'savanna', list: [ [ 'drygrass', 'leaf', 0.42, 0.7, 1.3 ], [ 'aloe', 'leaf', 0.16, 0.5, 0.95 ], [ 'mound', 'wood', 0.08, 0.3, 0.6 ], [ 'stone5', 'stone', 0.34, 0.2, 0.7 ] ] }
+    safari: { land: 'savanna', list: [ [ 'drygrass', 'leaf', 0.42, 0.7, 1.3 ], [ 'aloe', 'leaf', 0.16, 0.5, 0.95 ], [ 'mound', 'wood', 0.08, 0.3, 0.6 ], [ 'stone5', 'stone', 0.34, 0.2, 0.7 ] ] },
+    redrock: { land: 'redrock', list: [ [ 'drygrass', 'leaf', 0.16, 0.45, 0.9 ], [ 'stone5', 'stone', 0.4, 0.2, 0.75 ] ] }
 }
 const chance = (row, n) => { const v = Math.sin(row * 127.3 + n * 61.7) * 43758.5453; return v - Math.floor(v) }
 
@@ -39,13 +41,13 @@ export class Roadside
     {
         const { quality, scene } = this.game, most = MOST[quality.isMobile ? 0 : 1], { land, list } = LANDS[this.map]
         this.clear()
-        const kinds = { peak: props, amazon: jungle, safari: savanna }[this.map]
+        const kinds = { peak: props, amazon: jungle, safari: savanna, redrock: red }[this.map]
         this.meshes = list.map(([ name, kind ]) =>
         {
             const prop = kinds[name] ?? props[name], geometry = kind === 'stone' ? buildStone(name, land) : kind === 'leaf' ? prop.leaves() : buildProp(name, prop)
             const tint = new Float32Array(most * 3)
-            for(let i = 0; i < most; i++)
-                tint.fill(0.84 + chance(i, 9) * 0.3, i * 3, i * 3 + 3)
+            for(let i = 0; i < most * 3; i++)
+                tint[i] = (0.84 + chance(Math.floor(i / 3), 9) * 0.3) * (prop.tone?.[i % 3] ?? 1)
             geometry.setAttribute('tint', new THREE.InstancedBufferAttribute(tint, 3))
             const mesh = new THREE.InstancedMesh(geometry, kind === 'stone' ? getScanMaterial() : kind === 'leaf' ? getLeafMaterial() : getWoodMaterial(), most)
             mesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage)

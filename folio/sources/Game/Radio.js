@@ -38,7 +38,8 @@ export class Radio
         rooftop: { station: 4, open: 0.55, wait: 0 },
         sea: { station: 2, open: 0.2, wait: 0 },
         amazon: { station: 2, open: 0.3, wait: 0 },
-        safari: { station: 0, open: 0.35, wait: 0 }
+        safari: { station: 0, open: 0.35, wait: 0 },
+        redrock: { station: 1, open: 0.35, wait: 0 }
     }
 
     constructor()

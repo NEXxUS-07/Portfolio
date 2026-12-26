@@ -227,7 +227,7 @@ export class Climate
             this.wasAsked = true
             return
         }
-        const game = location.hash.match(/play=(moto|crown|drag|trail(?:-(?:peak|amazon|safari))?)\b/)?.[1]
+        const game = location.hash.match(/play=(moto|crown|drag|trail(?:-(?:peak|amazon|safari|redrock))?)\b/)?.[1]
         // Reloading doesn't ask again
         history.replaceState(null, '', location.pathname + location.search)
         const { Party } = await import('./Party/Party.js')

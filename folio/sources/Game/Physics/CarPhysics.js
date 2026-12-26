@@ -1,4 +1,5 @@
 import { CAR_GROUP } from '../Party/Bumpers.js'
+import { getForce, press, release, warm } from '../../data/brakes.js'
 import * as THREE from 'three/webgpu'
 import { clamp, lerp } from '../utilities/maths.js'
 
@@ -10,12 +11,14 @@ const WHEEL = 0.05                              // Weight of a turning wheel wit
 const RAYS = [ - 0.84, - 0.62, - 0.4, - 0.2, 0, 0.2, 0.4, 0.62, 0.84 ]   // Along the tyre, in parts of its radius
 const MIDDLE_RAY = 4
 const ABOVE = 0.45                              // The rays begin this far over the hub
-const SAG = 0.23                                // How far the springs give under the weight
+const SAG = 0.25                                // How far the springs give under the weight, if the car says nothing else
 const TRAVEL = { up: 0.36, down: 0.3 }          // From where it stands
 const CELL = 0.3, RUTS = 9000
 const SOLID = 0xffff << 16 | 0xffff & ~ CAR_GROUP          // For the rays of the wheels: no tyre climbs on the car of a friend
 const LANES = [ [ 2, 1 ], [ 6, - 1 ], [ 2, - 1 ], [ 6, 1 ] ], TREAD = 0.15     // Rays at the edges of the tread, for what stands between the lanes
-const STOP = SAG + TRAVEL.up * 0.7, FREE = SAG + TRAVEL.up * 0.4             // Springs this short are at the rubber. Shorter than "free" ends a strike
+const STOP = 0.25, FREE = 0.145                 // Up from where it stands: here it is at the rubber. Less than "free" ends a strike
+const FULL = 2.25                               // What a spring carries at the rubber, in parts of the weight on it: soft ones get harder on the way
+const TIRED = - 0.05                            // Twice the load on a tyre holds less than twice as much: 3 % less
 const STRIKE = 2.4                              // Metres per second at which the springs run out: slower ones cost nothing
 const WATER = 2.5 / 2.2                         // Weight of a cubic metre, in parts of a car of 2.2 tonnes
 const FLOOR = 0.42                              // The bottom of the car, below the middle of the physics
@@ -58,6 +61,7 @@ export class CarPhysics
         this.pulls = []             // Ropes to other cars, see World/Recovery/Pull.js
         this.pressed = new Map()    // Ruts of the last moment, for the others
         this.inertia = INERTIA
+        this.stand = 0.98           // Metres from the frame down to the hubs, see update()
         this.reset()
     }
 
@@ -67,26 +71,41 @@ export class CarPhysics
     {
         for(const wheel of this.items)
         {
-            Object.assign(wheel, { spin: 0, slip: 0, load: 0, rate: 0, sink: 0, rut: 0, hold: 0, shear: 1, wet: 0, length: 0.9, last: 0.9, inContact: false, isStruck: true, bottom: false, body: null, on: null, base: null, ground: null })
-            isClean && Object.assign(wheel, { clog: 0, damp: 0 })
+            Object.assign(wheel, { spin: 0, slip: 0, load: 0, rate: 0, sink: 0, rut: 0, hold: 0, shear: 1, wet: 0, length: 0.9, last: 0.9, ease: 1, inContact: false, isStruck: true, bottom: false, body: null, on: null, base: null, ground: null })
+            isClean && Object.assign(wheel, { clog: 0, damp: 0, hot: 0 })
         }
         this.strikes.length = 0
         this.water = null
         this.depth = 0
         this.steer = 0
         this.reference = 0          // Speed the driver asks of the wheels
+        this.pedal = 0              // Pressure of the foot brake
         this.force = 0              // At the wheels, in parts of the weight
         this.share = 0              // Of what the engine can give now
         this.slip = 0
         this.mean = 0
     }
 
-    // A heavier body to turn than the bike's
-    set(isOn, mass = 2.5)
+    /**
+     * A heavier body to turn than the bike's. Each car has its own springs, bars and balance: a soft crawler folds over a stone and keeps
+     * its four wheels down, a tall wagon leans, and a light one with stiff bars lifts a wheel
+     */
+    set(isOn, mass = 2.5, { front = 0.5, sag = [ SAG, SAG ], sway = [ 0.3, 0.3 ], lean = 1, tall = 0.68, damp = 1, spring = 1 } = {})
     {
+        const { x } = this.vehicle.wheels.settings.offset
+        this.items.forEach((wheel) =>
+        {
+            const end = wheel.isFront ? 0 : 1, part = isOn ? (end ? 1 - front : front) / 2 : 0.25
+            wheel.part = part                                   // Of the weight
+            wheel.sag = isOn ? sag[end] / spring : SAG
+            wheel.bar = isOn ? sway[end] * lean : 0.3
+            wheel.shock = isOn ? damp : 1
+            wheel.firm = Math.max(0, FULL - 1 - STOP / wheel.sag) / STOP ** 2
+        })
+        this.balance = { x: isOn ? (2 * front - 1) * x : 0, y: MIDDLE.y + (tall - 0.68) * 1.3, z: 0 }
         const { body } = this.vehicle.chassis.physical, k = mass / 2.5
         this.inertia = { x: INERTIA.x * k, y: INERTIA.y * k, z: INERTIA.z * k }
-        body.collider(0).setMassProperties(isOn ? mass : 2.5, isOn ? MIDDLE : { x: 0, y: - 0.5, z: 0 }, isOn ? this.inertia : { x: 1, y: 1, z: 1 }, { x: 0, y: 0, z: 0, w: 1 })
+        body.collider(0).setMassProperties(isOn ? mass : 2.5, isOn ? this.balance : { x: 0, y: - 0.5, z: 0 }, isOn ? this.inertia : { x: 1, y: 1, z: 1 }, { x: 0, y: 0, z: 0, w: 1 })
         body.recomputeMassPropertiesFromColliders()
         this.reset()
     }
@@ -191,7 +210,7 @@ export class CarPhysics
         ray.dir.x = - up.x
         ray.dir.y = - up.y
         ray.dir.z = - up.z
-        const reach = ABOVE + this.rest + radius + 0.1
+        const { rest } = wheel, reach = ABOVE + rest + radius + 0.1
         for(let i = 0; i < RAYS.length; i++)
         {
             const out = RAYS[i] * radius, high = Math.sqrt(radius * radius - out * out)
@@ -251,7 +270,7 @@ export class CarPhysics
                 at = i
             }
         }
-        wheel.inContact = best < this.rest
+        wheel.inContact = best < rest
         // The material, the slope and the stone that gives way are those of the ray that carries, never of one that was thrown out
         const { tilt = 0, rut: pressed = 0, on = null, body: loose = null } = wheel.inContact ? samples[at] : {}
         wheel.rut = pressed
@@ -259,7 +278,7 @@ export class CarPhysics
         wheel.body = loose
         if(!wheel.inContact)
         {
-            wheel.length += (this.rest - wheel.length) * 0.35
+            wheel.length += (rest - wheel.length) * 0.35
             return
         }
         // Soft tyres lie around an edge: the rays next to the lowest count too
@@ -272,7 +291,7 @@ export class CarPhysics
         }
         out = clamp(out / sum, - 0.8, 0.8)
         // The jump of one frame is not a jump of the spring
-        const now = Math.max(best, this.rest - SAG - TRAVEL.up - 0.1)
+        const now = Math.max(best, this.stand - TRAVEL.up - 0.1)
         wheel.length = was ? Math.max(now, wheel.length - 0.16) : now
         const down = Math.sqrt(1 - out * out), lean = clamp(tilt, - 0.6, 0.6)
         wheel.normal.copy(up).multiplyScalar(down).addScaledVector(ahead, - out).addScaledVector(sideward, lean).normalize()
@@ -306,7 +325,7 @@ export class CarPhysics
             if(!water)
                 continue
             // Tyres and springs below the floor, then the doors: they leak, so a part of it counts
-            const bottom = wheel.hub.y - Math.min(wheel.length, this.rest) - settings.radius, deep = water.y - bottom
+            const bottom = wheel.hub.y - Math.min(wheel.length, wheel.rest) - settings.radius, deep = water.y - bottom
             const box = clamp(water.y - (wheel.hub.y - FLOOR), 0, 0.8)
             this.depth = Math.max(this.depth, deep)
             wheel.wet = clamp(deep, 0, 1.4)
@@ -341,8 +360,8 @@ export class CarPhysics
     // The springs ran out: once for each blow, however long the wheel stays up there
     feelStrike(i, wheel, time)
     {
-        const squeeze = wheel.inContact ? this.rest - wheel.length : 0, speed = (wheel.last - wheel.length) / time
-        wheel.last = wheel.inContact ? wheel.length : this.rest
+        const squeeze = wheel.inContact ? this.stand - wheel.length : 0, speed = (wheel.last - wheel.length) / time
+        wheel.last = wheel.inContact ? wheel.length : wheel.rest
         wheel.bottom = squeeze > STOP
         if(squeeze < FREE)
             wheel.isStruck = false
@@ -377,7 +396,10 @@ export class CarPhysics
         this.speed.copy(body.linvel())
         this.turning.copy(body.angvel())
         this.middle.copy(body.worldCom())
-        this.rest = 0.9 + vehicle.rise * 0.6 + SAG
+        // Where the wheels are while it stands: the same for soft and hard springs
+        this.stand = 0.9 + vehicle.rise * 0.6
+        for(const wheel of items)
+            wheel.rest = this.stand + wheel.sag
 
         // The rack takes its time, both ways
         const wish = clamp(player.steering + (drive.pull ?? 0), - 1, 1) * vehicle.steeringAmplitude * Math.min(1, 17 / Math.max(1, vehicle.xzSpeed * vehicle.xzSpeed)) * drive.turn
@@ -407,11 +429,21 @@ export class CarPhysics
             wheel.inContact && inContact++
         })
 
-        const stiff = weight / 4 / SAG * (vehicle.spring ?? 1), critical = 2 * Math.sqrt(stiff * mass / 4)
-        const bar = stiff * 0.3, inner = mass * WHEEL
+        for(const wheel of items)
+        {
+            const carries = weight * wheel.part
+            wheel.stiff = carries / wheel.sag
+            wheel.critical = 2 * Math.sqrt(wheel.stiff * mass * wheel.part) * wheel.shock
+            wheel.harder = carries * wheel.firm
+            wheel.stop = wheel.stiff * 5
+            wheel.tie = weight / 4 / SAG * wheel.bar
+            wheel.hot = warm(wheel.hot ?? 0, 0, time)
+        }
+        const inner = mass * WHEEL
         // By the speed of the car over the ground, not by wheels that may stand while it slides
         const isHeld = drive.isHeld && Math.abs(this.speed.dot(forward)) < 0.6
         const { most, goal, gain, band, engineBrake } = drive
+        this.pedal = press(this.pedal, drive.brake, time)
         let slipping = 0, held = 0, given = 0
 
         for(const pull of this.pulls)
@@ -446,17 +478,17 @@ export class CarPhysics
                 }
                 const { move } = wheel, rate = wheel.rate = (this.getSpeed(wheel.arm, wheel.normal) - (wheel.body ? move.dot(wheel.normal) : 0)) * wheel.room
                 wheel.length += rate * h
-                const squeeze = this.rest - wheel.length
+                const squeeze = wheel.rest - wheel.length
                 if(squeeze <= 0)
                 {
                     wheel.load = 0
                     continue
                 }
-                const stop = Math.max(0, squeeze - STOP)
+                const more = Math.max(0, this.stand - wheel.length), stop = Math.max(0, more - STOP), { stiff } = wheel
                 // A bent arm sags and hardly damps: that corner rocks on
                 const worn = wheel.worn ?? 0
-                let spring = stiff * (1 - worn * 0.2) * squeeze + stiff * stop * 5 + bar * (other.length - wheel.length)
-                spring -= rate * critical * (1 - worn * 0.62) * (rate < 0 ? 0.24 : 0.36)
+                let spring = stiff * (1 - worn * 0.2) * squeeze + wheel.harder * Math.min(more, STOP) ** 2 + wheel.stop * stop + wheel.tie * (other.length - wheel.length)
+                spring -= rate * wheel.critical * (1 - worn * 0.62) * (rate < 0 ? 0.24 : 0.36)
                 spring = clamp(spring, 0, weight * 1.6)
                 // What the tyre pulls up at an edge, the spring doesn't carry
                 const lift = (wheel.hold ?? 0) * wheel.along.dot(up)
@@ -488,7 +520,8 @@ export class CarPhysics
             {
                 const wheel = items[i], { arm, along, across, ground } = wheel
                 let spin = wheel.spin + wanted * weight / 4 * h / inner
-                const brake = (drive.brake * (wheel.isFront ? 0.3 : 0.2) + (drive.handbrake && (!wheel.isFront || Math.abs(mean) < 0.5) ? 0.5 : 0) + (isHeld ? 0.5 : 0)) * weight * h
+                const foot = this.pedal * (wheel.isFront ? 0.3 : 0.2) * wheel.ease * getForce(wheel.hot, wheel.damp)
+                const brake = (foot + (drive.handbrake && (!wheel.isFront || Math.abs(mean) < 0.5) ? 0.5 : 0) + (isHeld ? 0.5 : 0)) * weight * h
                 if(!wheel.inContact || wheel.load <= 0)
                 {
                     wheel.hold = 0
@@ -500,7 +533,7 @@ export class CarPhysics
                 const sliding = Math.hypot(spin - vLong, vSide * 0.6)
                 // Tread blocks take hold of an edge: more than smooth rubber on a flat stone
                 const bite = 1 + ground.bite * clamp(Math.abs(wheel.normal.dot(wheel.ahead)) * 1.6, 0, 1) * clamp((0.84 - Math.abs(wheel.normal.dot(wheel.ahead))) * 5, 0, 1)
-                const limit = ground.grip * bite * (1 - ground.deep * 0.3 * (1 - wheel.shear)) * (1 - ground.fade * clamp((sliding - 0.25) / 2.2, 0, 1)) * wheel.load * h
+                const limit = ground.grip * bite * (1 - ground.deep * 0.3 * (1 - wheel.shear)) * (1 - ground.fade * clamp((sliding - 0.25) / 2.2, 0, 1)) * wheel.load * h * clamp(wheel.load / weight * 4, 0.35, 3) ** TIRED
                 const giveLong = this.getGive(arm, along), giveSide = this.getGive(arm, across)
                 // Rolling costs torque, but the bank of mud in front of the tyre pushes the car back: that takes grip
                 const stop = brake + ground.resist * 0.3 * wheel.load * h
@@ -533,6 +566,9 @@ export class CarPhysics
                     push *= k
                     side *= k
                 }
+                if(foot > 0)
+                    wheel.hot = warm(wheel.hot ?? 0, Math.min(foot * weight * h, Math.abs(need)) * Math.abs((spin + vLong) / 2) / mass, 0)
+                wheel.ease = release(wheel.ease, { spin: next, speed: vLong, pedal: this.pedal, time: h })
                 wheel.spin = next
                 wheel.hold = push / h
                 this.addImpulse(along.x * push + across.x * side, along.y * push + across.y * side, along.z * push + across.z * side, arm)

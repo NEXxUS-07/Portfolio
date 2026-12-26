@@ -4,9 +4,10 @@ import { Elephants } from './Elephants.js'
 import data from '../../data/safari.json'
 
 // Forward is +x, the feet at 0
+export const VULTURE = () => [ skin([ [ - 0.42, 0, 0, 0.03, 0.09 ], [ - 0.2, 0.02, 0, 0.09, 0.1 ], [ 0.1, 0.03, 0, 0.11 ], [ 0.26, 0.05, 0, 0.06 ] ], coat('#3a2a20', '#5e4836', { rough: 0.25 }), { sides: 8 }), lump(0.06, plain('#c9a08c'), [ 0.33, 0.05, 0 ], [ 1.2, 0.8, 0.8 ]), ...pair(s => wing(s, [ 0.18, 0.05, 0.36 ], [ 0.2, 0.52, 0.36 ], [ 0, 1.12 ], feathers('#6a5140', '#4a3628', '#241a14'))) ]
 const MODELS = {
     egret: () => [ skin([ [ - 0.24, 0, 0, 0.02 ], [ - 0.08, 0.02, 0, 0.08 ], [ 0.1, 0.03, 0, 0.075 ], [ 0.2, 0.08, 0, 0.04 ], [ 0.3, 0.07, 0, 0.035 ] ], plain('#f6f3ea', 0.05), { sides: 8 }), skin([ [ 0.3, 0.07, 0, 0.018 ], [ 0.46, 0.05, 0, 0.004 ] ], plain('#e8a83a'), { sides: 5, steps: 1 }), skin([ [ - 0.22, - 0.01, 0, 0.012 ], [ - 0.6, - 0.02, 0, 0.007 ] ], plain('#3a332c'), { sides: 4, steps: 1 }), ...pair(s => wing(s, [ 0.14, 0.04, 0.24 ], [ 0.14, 0.36, 0.24 ], [ - 0.06, 0.8 ], feathers('#fbf8f0', '#ffffff', '#efece2'))) ],
-    vulture: () => [ skin([ [ - 0.42, 0, 0, 0.03, 0.09 ], [ - 0.2, 0.02, 0, 0.09, 0.1 ], [ 0.1, 0.03, 0, 0.11 ], [ 0.26, 0.05, 0, 0.06 ] ], coat('#3a2a20', '#5e4836', { rough: 0.25 }), { sides: 8 }), lump(0.06, plain('#c9a08c'), [ 0.33, 0.05, 0 ], [ 1.2, 0.8, 0.8 ]), ...pair(s => wing(s, [ 0.18, 0.05, 0.36 ], [ 0.2, 0.52, 0.36 ], [ 0, 1.12 ], feathers('#6a5140', '#4a3628', '#241a14'))) ]
+    vulture: VULTURE
 }
 const MOST = { elephant: 6, giraffe: 5, zebra: 9, buffalo: 14, antelope: 12, oryx: 7, lion: 3, lioness: 5, cheetah: 2, hyena: 5, rhino: 3, warthog: 6, ostrich: 5, hippo: 5, crocodile: 5, meerkat: 8, flamingo: 12, egret: 10, vulture: 5, cobra: 3 }
 

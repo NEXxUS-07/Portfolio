@@ -12,7 +12,7 @@ const chance = (n, k) => { const v = Math.sin(n * 77.7 + k * 31.1) * 43758.5453;
 
 // What counts, when a stretch of it was driven without damage: [ text, points, metres ]
 const PARTS = {
-    rock: [ 'Clean crawl', 60, 9 ], logs: [ 'Over the logs', 60, 6 ], roots: [ 'Over the roots', 40, 7 ], mud: [ 'Through the mud', 50, 8 ], swamp: [ 'Through the swamp', 70, 8 ],
+    rock: [ 'Clean crawl', 60, 9 ], slickrock: [ 'Clean slickrock', 45, 11 ], logs: [ 'Over the logs', 60, 6 ], roots: [ 'Over the roots', 40, 7 ], mud: [ 'Through the mud', 50, 8 ], swamp: [ 'Through the swamp', 70, 8 ],
     water: [ 'Crossing', 60, 6 ], sand: [ 'Sand run', 40, 12 ], deepsand: [ 'Deep sand', 60, 10 ], ice: [ 'On ice', 60, 8 ], snow: [ 'Snow run', 40, 12 ], slope: [ 'Clean slope', 50, 10 ], leaves: [ 'Slippery leaves', 30, 12 ]
 }
 // One after the other, a little more each time around: [ what, amount, text ]
@@ -37,14 +37,14 @@ export class Flow
         {
             const { goal, best, gold } = JSON.parse(localStorage.getItem(STORAGE_KEY)) ?? {}
             this.saved.goal = clamp(Math.floor(Number(goal)) || 0, 0, 9999)
-            for(const map of [ 'peak', 'amazon', 'safari' ])
+            for(const map of [ 'peak', 'amazon', 'safari', 'redrock' ])
             {
                 this.saved.best[map] = clamp(Math.floor(Number(best?.[map])) || 0, 0, 1e7)
                 this.saved.gold[map] = Array.isArray(gold?.[map]) ? gold[map].filter(i => Number.isInteger(i) && i >= 0 && i < GOLD) : []
             }
         }
         catch(error) {}
-        for(const map of [ 'peak', 'amazon', 'safari' ])
+        for(const map of [ 'peak', 'amazon', 'safari', 'redrock' ])
             this.saved.gold[map] ??= []
 
         const element = this.element = document.createElement('div')

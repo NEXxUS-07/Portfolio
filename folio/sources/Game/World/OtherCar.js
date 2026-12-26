@@ -144,7 +144,12 @@ export class OtherCar
         this.lean += (clamp(this.speed * turn * 0.006, - 0.07, 0.07) - this.lean) * Math.min(1, delta * 6)
         this.dive += (clamp(push * 0.006, - 0.06, 0.06) - this.dive) * Math.min(1, delta * 5)
         const shake = Math.sin(this.game.ticker.elapsed * 50 + this.long * 9) * (0.0025 + Math.min(0.006, Math.abs(this.speed) * 0.0005))
-        body.position.y = - middle / SIZE - RADIUS + shake
+        // The body follows its wheels slowly: on a bump they go up into it
+        this.middle = isMoved || !this.middle ? middle : this.middle + (middle - this.middle) * Math.min(1, delta * 2.6)
+        body.position.y = - this.middle / SIZE - RADIUS + shake
+        // Both wheels of an axle lean together
+        for(let i = 0; i < 4; i += 2)
+            wheels[i].holder.rotation.x = wheels[i + 1].holder.rotation.x = Math.atan((wheels[i].length - wheels[i + 1].length) / 2 / wheels[i].z)
         body.rotation.set(this.lean, 0, this.dive)
 
         // Its engine: a puff of the exhaust now and then, dark ones when it pulls away

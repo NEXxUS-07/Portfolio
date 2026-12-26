@@ -18,6 +18,7 @@ const BEDS = {
     dirt: { stones: 0.2, size: [ 0.08, 0.27 ], high: 0.46, lumps: 0.032, waves: 0.017 },
     gravel: { stones: 0.74, size: [ 0.06, 0.17 ], high: 0.52, lumps: 0.018, waves: 0.026 },
     rock: { stones: 0.6, size: [ 0.15, 0.46 ], high: 0.46, lumps: 0.03, waves: 0 },
+    slickrock: { stones: 0.05, size: [ 0.08, 0.24 ], high: 0.46, lumps: 0.016, waves: 0 },
     slope: { stones: 0.38, size: [ 0.1, 0.34 ], high: 0.46, lumps: 0.034, waves: 0.014 },
     water: { stones: 0.6, size: [ 0.12, 0.36 ], high: 0.46, lumps: 0.04, waves: 0 },
     mud: { stones: 0.08, size: [ 0.12, 0.28 ], high: 0.44, lumps: 0.055, waves: 0 },
@@ -86,7 +87,7 @@ export class TrailBed
     {
         const { data, map, length } = this.trail, part = data.parts.find(([ , from, to ]) => metres >= from && metres <= to)
         this.isStepped = part?.[0] === 'Rock steps'
-        return part ? KINDS[part[0]] : map.isRound && metres > length * 0.94 ? 'snow' : 'dirt'
+        return part ? KINDS[part[0]] : map.isRound && metres > length * 0.94 ? 'snow' : map.ground ?? 'dirt'
     }
 
     // The bare ground, or nothing where a rock, a log or a bridge stands
@@ -261,7 +262,7 @@ export class TrailBed
     // Stones of two shapes and a root
     build()
     {
-        const { isMobile } = this.game.quality, most = MOST[isMobile ? 0 : 1], land = { peak: 'peak', amazon: 'jungle', safari: 'savanna' }[this.map]
+        const { isMobile } = this.game.quality, most = MOST[isMobile ? 0 : 1], land = { peak: 'peak', amazon: 'jungle', safari: 'savanna', redrock: 'redrock' }[this.map]
         this.meshes?.forEach(mesh => { mesh.removeFromParent(); mesh.geometry.dispose() })
         const add = (geometry, material, count) =>
         {

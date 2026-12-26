@@ -3,7 +3,7 @@ import { Game } from './Game.js'
 
 const KEY = 'ride-friends', NAME_KEY = 'ride-party'
 const PAUSE = 2, QUIET = 5        // Seconds between two looks, and when nobody touched the page for three minutes
-export const GAMES = { '': 'Just ride', moto: 'Motocross', crown: 'Crown Chase', drag: 'Drag race', trail: 'Off-road', 'trail-peak': 'NEXX Peak off-road', 'trail-amazon': 'Amazon off-road', 'trail-safari': 'Safari off-road' }
+export const GAMES = { '': 'Just ride', moto: 'Motocross', crown: 'Crown Chase', drag: 'Drag race', trail: 'Off-road', 'trail-peak': 'NEXX Peak off-road', 'trail-amazon': 'Amazon off-road', 'trail-safari': 'Safari off-road', 'trail-redrock': 'Red Rock off-road' }
 
 const post = async (op, body) =>
 {

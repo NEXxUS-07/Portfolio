@@ -1,93 +1,41 @@
 import * as THREE from 'three/webgpu'
-import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'
 import { ball, box, part, tube } from '../World/Props.js'
 import { OtherCar } from '../World/OtherCar.js'
-import { loadCars, RADIUS, SIZE } from '../World/Cars.js'
+import { loadCars } from '../World/Cars.js'
 import { person } from './people.js'
 import { SAMPLES, TUNNELS } from './Tunnels.js'
-import { withTint, Worlds } from './Worlds.js'
+import { Jobs } from './Jobs.js'
 import { clamp, lerp } from '../utilities/maths.js'
 import data from '../../data/safari.json'
 
 const KHAKI = '#b9a06a', GREEN = '#4d5a32', CAP = '#5a6a3a', WOOD = '#7b4e33', RED = '#d8402a', WHITE = '#f4ece0', ORANGE = '#ff7a2c'
-const NEAR = 9, STILL = 1.2, WAIT = 1.6          // How close, how slow, and how long until it starts by itself
 const ESCAPE = 48, LOST = 75                      // Seconds in the mine, and metres behind the convoy
-const PACE = 2.9                                  // Metres a second that the time for a mission is made from
 
 /**
  * What has to be done on the way through the reserve, in this order. "seconds" at a place that is reached in time.
  * The gate is the only one that nobody gets around
  */
 const JOBS = [
-    { name: 'gate', title: 'Enter the reserve', action: 'Show permit', doing: 'Checking permit', seconds: 1.8, done: 'Welcome to the reserve. Drive slowly near the animals!' },
+    { name: 'gate', title: 'Enter the reserve', isMust: true, action: 'Show permit', doing: 'Checking permit', seconds: 1.8, done: 'Welcome to the reserve. Drive slowly near the animals!' },
     { name: 'tyre', title: 'Help Arun with a flat tyre', action: 'Change tyre', doing: 'Changing tyre', seconds: 5.5, isTimed: true, late: 'Another ranger helped Arun', done: 'Arun gives you a can of fuel', gift: (trail, run) => { run.cans++; trail.showCans() } },
-    { name: 'photo', title: 'Photograph the elephants', action: 'Take the photo', doing: 'Hold still', seconds: 2, isTimed: true, late: 'The elephants have moved on', done: 'What a picture! One more tow for you', gift: (trail, run) => { run.tows++ } },
+    { name: 'photo', title: 'Photograph the elephants', isPhoto: true, action: 'Take the photo', doing: 'Hold still', seconds: 2, isTimed: true, late: 'The elephants have moved on', done: 'What a picture! One more tow for you', gift: (trail, run) => { run.tows++ } },
     { name: 'patrol', title: 'Find the missing patrol', action: 'Repair the car', doing: 'Repairing', seconds: 7, isTimed: true, late: 'The flare went out. The patrol was not found', done: 'Maya fixes your car and hands you medicine for the elders', gift: (trail) => { trail.damage = 0 } },
     { name: 'convoy', needs: 'patrol', title: 'Stay with the convoy', metres: 5080, late: 'You lost the convoy', done: 'Maya and Kavi thank you: full tank!', gift: (trail) => { trail.fuel = 1 } },
     { name: 'mine', title: 'Get to the old mine', inside: 'Escape the mine!', metres: TUNNELS.mine.to, late: 'Stones fell on your car', done: 'Out of the mine!', gift: (trail, run) => { run.kits++ } },
-    { name: 'crystals', title: 'Scan the crystals', action: 'Scan', doing: 'Scanning', seconds: 2.4, places: SAMPLES, metres: SAMPLES.at(- 1), late: 'A crystal was not scanned', done: 'All three samples! 150 coins', gift: (trail) => { trail.game.upgrades.earn(150) } },
+    { name: 'crystals', title: 'Scan the crystals', action: 'Scan', doing: 'Scanning', seconds: 2.4, places: SAMPLES, part: 'Sample', metres: SAMPLES.at(- 1), late: 'A crystal was not scanned', done: 'All three samples! 150 coins', gift: (trail) => { trail.game.upgrades.earn(150) } },
     { name: 'medicine', needs: 'patrol', title: 'Medicine for the elders', isTimed: true, late: 'The medicine came too late' }
 ]
 
-export class Errands
+export class Errands extends Jobs
 {
     constructor(land)
     {
-        this.land = land
-        this.game = land.game
-        this.run = null
+        super(land, 'safari', data.sites)
         this.open = 0
-        this.sites = Object.fromEntries(data.sites.map(site =>
-        {
-            const group = new THREE.Group()
-            group.position.set(site.x, site.y, site.z)
-            group.rotation.y = site.turn
-            land.group.add(group)
-            // Beside the trail, looks at it
-            const place = new THREE.Group(), middle = land.at(site.x, site.y, site.z)
-            group.add(place)
-            return [ site.name, { ...site, group, place, middle, matrix: new THREE.Matrix4().makeRotationY(site.turn).setPosition(site.x, site.y, site.z) } ]
-        }))
         this.setGate()
         this.setTyre()
         this.setPhoto()
         this.setPatrol()
-        this.setPanel()
-        this.game.inputs.events.on('interact', (action) => { action.active && this.press() })
-    }
-
-    // Ahead, up and beside the trail on the side of the place
-    toWorld(site, ahead, up, side)
-    {
-        const point = new THREE.Vector3(ahead, up, side * site.side).applyMatrix4(site.matrix)
-        return this.land.at(point.x, point.y, point.z)
-    }
-
-    add(site, pieces, [ ahead, side ] = [ 0, 0 ], turn = 0)
-    {
-        const mesh = new THREE.Mesh(withTint(mergeGeometries(pieces)), this.land.material)
-        mesh.position.set(ahead, site.ground, side * site.side)
-        mesh.rotation.y = turn
-        mesh.castShadow = mesh.receiveShadow = true
-        site.group.add(mesh)
-        return mesh
-    }
-
-    sign(site, width, height, draw, at, turn = 0)
-    {
-        const canvas = document.createElement('canvas')
-        canvas.width = 512
-        canvas.height = Math.round(512 * height / width)
-        const c = canvas.getContext('2d')
-        const paint = () => { c.fillStyle = '#3a2418'; c.fillRect(0, 0, canvas.width, canvas.height); c.strokeStyle = '#8a5f3e'; c.lineWidth = 12; c.strokeRect(6, 6, canvas.width - 12, canvas.height - 12); c.fillStyle = '#f6ead2'; c.textAlign = 'center'; c.textBaseline = 'middle'; draw(c, canvas.width, canvas.height) }
-        paint()
-        const map = new THREE.CanvasTexture(canvas)
-        map.colorSpace = THREE.SRGBColorSpace
-        document.fonts?.load?.('700 32px "Amatic SC"').then(() => { paint(); map.needsUpdate = true })
-        const mesh = new THREE.Mesh(new THREE.PlaneGeometry(width, height), Worlds.boardMaterial(map, 0.95))
-        mesh.position.set(...at)
-        mesh.rotation.y = turn
-        site.group.add(mesh)
     }
 
     // The house of the rangers with a barrier over the trail
@@ -119,26 +67,6 @@ export class Errands
         this.bar = this.game.objects.add(null, { type: 'fixed', position: middle, rotation: new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 1, 0), turn), friction: 0.3, colliders: [ { shape: 'cuboid', parameters: [ 0.12, 0.6, 5 ], category: 'object' } ] })
         const ranger = person({ uniform: [ KHAKI, GREEN ], hat: [ 'brim', '#5b5a34' ], skin: '#5f3521', hands: [ [ 0.34, 1.02, 0.1 ], [ 0.36, 1.05, - 0.16 ] ] })
         this.ranger = this.add(site, [ ...ranger, box(0.04, 0.34, 0.26, '#8a5a35', [ 0.42, 1.12, - 0.03 ], [ 0, 0, - 0.5 ]), box(0.03, 0.29, 0.21, '#fbf6ea', [ 0.4, 1.14, - 0.03 ], [ 0, 0, - 0.5 ]) ], [ 1, 4.3 ], s * Math.PI / 2 + 0.5)
-    }
-
-    // A car of the garage that stands here. Loaded when somebody comes
-    park(site, name, tint, [ ahead, side ], turn, flat = - 1)
-    {
-        loadCars(name).then(() =>
-        {
-            const car = new OtherCar(name, tint), { group } = car
-            group.removeFromParent()
-            site.group.add(group)
-            group.visible = true
-            car.body.position.y = - 0.92 / SIZE - RADIUS
-            group.rotation.set(flat < 0 ? 0 : flat % 2 ? - 0.03 : 0.03, turn, flat < 0 ? 0 : 0.02)
-            group.position.set(ahead, site.ground + 0.92 + RADIUS * SIZE, side * site.side)
-            // The one without a tyre is on the jack
-            if(flat >= 0)
-                car.wheels[flat].holder.visible = false
-            site.car = car
-        }).catch(() => {})
-        this.land.collide([ (() => { const p = new THREE.Vector3(ahead, 0.9, side * site.side).applyMatrix4(site.matrix); return [ p.x, p.y, p.z, 5, 1.8, 2.2, site.turn + turn ] })() ])
     }
 
     // Arun and a pickup without a wheel
@@ -182,90 +110,74 @@ export class Errands
         this.light = this.toWorld(site, - 2.95, site.ground + 2.3, 6.4)
     }
 
-    setPanel()
-    {
-        const { game } = this, find = (name) => game.domElement.querySelector(`.js-trail [data-quest="${name}"]`)
-        this.panel = Object.fromEntries([ 'box', 'step', 'title', 'far', 'left', 'aim', 'act', 'key', 'word', 'bar' ].map(name => [ name, find(name) ]))
-        this.panel.act.addEventListener('pointerdown', (event) => { event.preventDefault(); event.stopPropagation(); this.press() })
-        this.panel.act.addEventListener('touchstart', (event) => { event.stopPropagation() }, { passive: true })
-    }
-
     /**
      * Missions
      */
-    begin(run)
+    start(run)
     {
-        this.run = run
         this.isOpen = run.mode === 'race' || run.from > this.sites.gate.metres || (run.at ?? 0) > this.sites.gate.metres
         const from = Math.max(run.from, run.at ?? 0)
-        run.jobs = JOBS.map((job, i) => ({ ...job, metres: this.sites[job.name]?.metres ?? job.metres ?? data.length - 6, number: i + 1, state: 'open' })).filter(job => job.metres > from + 20 && job.metres <= run.to && !(job.name === 'gate' && this.isOpen) && !(job.name === 'convoy' && from > this.sites.patrol.metres))
         this.sites.tyre.car?.wheels.forEach(({ holder }, i) => { holder.visible = i !== this.flat })
-        this.job = null
-        this.next()
+        this.begin(run, JOBS.map(job => ({ ...job, metres: this.sites[job.name]?.metres ?? job.metres ?? data.length - 6 })).filter(job => job.metres > from + 20 && job.metres <= run.to && !(job.name === 'gate' && this.isOpen) && !(job.name === 'convoy' && from > this.sites.patrol.metres)))
     }
 
-    next()
+    // Without the patrol there is no convoy, and nobody has the medicine
+    onNext(job)
     {
-        const { run } = this, { trail } = this.game.world
-        // Without the patrol there is no convoy, and nobody has the medicine
-        for(const job of run.jobs)
-            if(job.needs && run.jobs.find(({ name }) => name === job.needs)?.state === 'missed')
-                job.state = 'missed'
-        this.job = run.jobs.find(({ state }) => state === 'open') ?? null
-        if(this.job?.places)
-            Object.assign(this.job, { index: 0, metres: this.job.places[0] })
-        this.job?.name === 'convoy' && this.setOff()
-        this.done = this.stood = 0
-        this.isBusy = false
-        if(this.job?.isTimed)
-            this.job.left = this.job.all = (this.job.metres - Math.max(trail.metres, run.from)) / PACE + 25
+        job.name === 'convoy' && this.setOff()
     }
 
-    end(isDone)
+    onDone(job)
     {
-        const { job, run } = this, { world, audio, haptics } = this.game
-        // One sample after the other
-        if(isDone && job.places && ++job.index < job.places.length)
+        if(job.name === 'tyre' && this.sites.tyre.car)
+            this.sites.tyre.car.wheels.forEach(({ holder }) => { holder.visible = true })
+        else if(job.name === 'gate')
+            this.isOpen = true
+    }
+
+    onStop()
+    {
+        this.isOpen = this.maya.visible = true
+        if(this.sites.patrol.car)
+            this.sites.patrol.car.group.visible = true
+    }
+
+    follow(job, ahead, delta)
+    {
+        const { trail } = this.game.world
+        if(job.name === 'convoy')
         {
-            job.metres = job.places[job.index]
-            this.done = this.stood = 0
-            this.isBusy = false
-            this.flash()
-            world.trail.warn(`Sample ${job.index}/${job.places.length}`, 'good')
-            return
+            this.behind = this.convoy[0].metres - trail.metres > LOST ? this.behind + delta : 0
+            if(ahead < 0 || this.behind > 8)
+                this.end(ahead < 0)
+            return true
         }
-        job.state = isDone ? 'done' : 'missed'
-        world.trail.warn(isDone ? job.done : job.late, isDone ? 'good' : 'gust')
-        if(isDone)
+        if(job.name !== 'mine')
+            return false
+        if(ahead < 0)
+            this.end(true)
+        else if(trail.metres > TUNNELS.mine.from)
         {
-            job.gift?.(world.trail, run)
-            audio.groups.get('fanfare')?.play()
-            haptics?.play('win')
-            if(job.name === 'photo' || job.places)
-                this.flash()
-            else if(job.name === 'tyre' && this.sites.tyre.car)
-                this.sites.tyre.car.wheels.forEach(({ holder }) => { holder.visible = true })
-            else if(job.name === 'gate')
-                this.isOpen = true
+            this.shake(job, delta)
+            if(job.left <= 0)
+            {
+                trail.hurt(0.35)
+                this.end(false)
+            }
         }
-        this.next()
+        return true
     }
 
-    flash()
+    getLook(job, ahead)
     {
-        const light = document.createElement('div')
-        light.className = 'quest-flash'
-        this.game.domElement.append(light)
-        setTimeout(() => { light.remove() }, 700)
-    }
-
-    press()
-    {
-        if(this.isThere && !this.isBusy)
+        const { metres } = this.game.world.trail
+        if(job.name === 'convoy')
         {
-            this.isBusy = true
-            this.game.audio.groups.get('click')?.play()
+            const far = this.convoy[0].metres - metres
+            return { ahead: far, isFar: far > LOST - 20 }
         }
+        const isInside = job.inside && metres > TUNNELS.mine.from
+        return isInside ? { title: job.inside, isTimed: true } : job.inside ? { ahead: ahead - TUNNELS.mine.to + TUNNELS.mine.from } : {}
     }
 
     /**
@@ -362,13 +274,6 @@ export class Errands
         }
     }
 
-    // For the card at the end
-    getResult(run)
-    {
-        const all = run?.jobs ?? []
-        return all.length ? `${all.filter(({ state }) => state === 'done').length}/${all.length}` : null
-    }
-
     // At the caves
     deliver()
     {
@@ -379,17 +284,8 @@ export class Errands
 
     update(delta)
     {
-        const { game, panel, sites } = this, { trail, effects } = game.world, { ticker, player, physicalVehicle: vehicle, view: { place: eye } } = game
-        const run = trail.run?.map === 'safari' && [ 'countdown', 'running', 'done' ].includes(trail.run.state) ? trail.run : null
-        if(run && run !== this.run)
-            this.begin(run)
-        else if(!run && this.run)
-        {
-            this.run = this.job = null
-            this.isOpen = this.maya.visible = true
-            if(sites.patrol.car)
-                sites.patrol.car.group.visible = true
-        }
+        const { game, sites } = this, { effects } = game.world, { ticker, view: { place: eye } } = game, run = this.getRun()
+        this.updateJobs(delta)
 
         // Without a run the way is free for everybody
         const goal = !run || this.isOpen ? 1 : 0
@@ -403,8 +299,6 @@ export class Errands
             this.bar.physical?.body.setEnabled(isShut)
         }
 
-        for(const site of Object.values(sites))
-            site.group.visible = site.middle.distanceToSquared(eye) < 28900
         const time = ticker.elapsed
         this.ranger.rotation.z = Math.sin(time * 1.3) * 0.01
         this.arun.rotation.z = - Math.abs(Math.sin(time * 2.4)) * 0.06
@@ -421,64 +315,6 @@ export class Errands
 
         if(this.isDriving)
             this.driveConvoy(delta, this.job?.name === 'convoy' && !!run)
-        const { job } = this, isShown = !!job && run?.state === 'running'
-        if(isShown !== this.wasShown)
-        {
-            this.wasShown = isShown
-            panel.box.hidden = panel.aim.hidden = !isShown
-        }
-        this.isThere = false
-        if(isShown)
-        {
-            const ahead = job.metres - trail.metres
-            this.isThere = !!job.action && Math.abs(ahead) < NEAR && trail.aside < 9 && vehicle.xzSpeed < STILL
-            if(job.isTimed)
-                job.left -= delta
-            if(this.isThere)
-            {
-                this.stood += delta
-                if(this.stood > WAIT)
-                    this.isBusy = true
-                if(this.isBusy)
-                    this.done += delta / job.seconds
-            }
-            else
-            {
-                this.stood = 0
-                this.isBusy = false
-                this.done = Math.max(0, this.done - delta * 0.5)
-            }
-            this.showJob(job, ahead)
-            if(this.done >= 1)
-                this.end(true)
-            else if(job.name === 'convoy')
-            {
-                this.behind = this.convoy[0].metres - trail.metres > LOST ? this.behind + delta : 0
-                if(ahead < 0 || this.behind > 8)
-                    this.end(ahead < 0)
-            }
-            else if(job.name === 'mine')
-            {
-                if(ahead < 0)
-                    this.end(true)
-                else if(trail.metres > TUNNELS.mine.from)
-                {
-                    this.shake(job, delta)
-                    if(job.left <= 0)
-                    {
-                        trail.hurt(0.35)
-                        this.end(false)
-                    }
-                }
-            }
-            else if(job.isTimed && job.left <= 0 || job.action && job.name !== 'gate' && ahead < (job.places ? - 22 : - 45))
-                this.end(false)
-        }
-        if(this.isThere !== this.wasThere)
-        {
-            this.wasThere = this.isThere
-            panel.act.classList.toggle('is-visible', this.isThere)
-        }
     }
 
     getAim(job)
@@ -489,37 +325,5 @@ export class Errands
         if(job.name === 'mine')
             return this.game.world.trail.metres > TUNNELS.mine.from - 5 ? mine.points.at(- 1) : mine.points[0]
         return job.places ? samples[job.index] : this.sites[job.name]?.middle ?? this.land.cave.position
-    }
-
-    showJob(job, ahead)
-    {
-        const { panel, game } = this, { physicalVehicle: { forward }, player } = game
-        // Where it is, on the compass above
-        const aim = this.getAim(job)
-        const turn = Math.atan2(aim.z - player.position.z, aim.x - player.position.x) - Math.atan2(forward.z, forward.x), way = Math.atan2(Math.sin(turn), Math.cos(turn)) / (Math.PI * 2)
-        panel.aim.style.translate = `${(clamp(way * 8, - 1.75, 1.75) * 26 - 4).toFixed(1)}px 0`
-        if(this.isThere)
-            panel.bar.style.transform = `scaleX(${clamp(this.done, 0, 1).toFixed(3)})`
-        this.tick = (this.tick ?? 0) - game.ticker.delta
-        if(this.tick > 0)
-            return
-        this.tick = 0.15
-        const write = (name, text) => { if(panel[name].textContent !== text) panel[name].textContent = text }
-        const jobs = this.run.jobs
-        write('step', `Mission ${jobs.findIndex(({ name }) => name === job.name) + 1}/${jobs.length}`)
-        const isInside = job.inside && this.game.world.trail.metres > TUNNELS.mine.from
-        write('title', isInside ? job.inside : job.places ? `${job.title} ${job.index}/${job.places.length}` : job.title)
-        if(job.name === 'convoy')
-            ahead = this.convoy[0].metres - this.game.world.trail.metres
-        else if(job.inside && !isInside)
-            ahead -= TUNNELS.mine.to - TUNNELS.mine.from
-        panel.far.classList.toggle('is-low', job.name === 'convoy' && ahead > LOST - 20)
-        write('far', Math.abs(ahead) < 1000 ? `${Math.max(0, Math.round(Math.abs(ahead)))} m` : `${(ahead / 1000).toFixed(1)} km`)
-        const left = Math.max(0, Math.ceil(job.left ?? 0))
-        write('left', job.isTimed || isInside ? `${Math.floor(left / 60)}:${String(left % 60).padStart(2, '0')}` : '')
-        panel.left.classList.toggle('is-low', job.isTimed ? job.left < 45 : isInside && left < 15)
-        if(this.isThere)
-            write('word', this.isBusy ? `${job.doing} ${Math.round(clamp(this.done, 0, 1) * 100)}%` : job.action)
-        panel.act.classList.toggle('is-busy', this.isBusy)
     }
 }

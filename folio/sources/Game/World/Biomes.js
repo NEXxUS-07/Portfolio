@@ -1,3 +1,4 @@
+import { lockCars } from '../../data/presets.js'
 import * as THREE from 'three/webgpu'
 import { attribute, float, texture, uv, vertexColor } from 'three/tsl'
 import { Game } from '../Game.js'
@@ -354,7 +355,9 @@ export class Biomes
             const response = await fetch('/api/studio?op=content', { cache: 'no-store' })
             if(!response.ok)
                 return
-            const items = (await response.json())?.content?.world
+            const content = (await response.json())?.content, items = content?.world
+            const wrong = lockCars(content?.cars)
+            wrong.length && console.warn('Cars: not used', wrong.join(', '))
             if(Array.isArray(items))
                 this.addItems(items.filter(item => item && Number.isFinite(item.x) && Number.isFinite(item.z) && typeof item.type === 'string' && (!item.link || /^(https:\/\/|mailto:|\/)/i.test(item.link))))
             this.nearCenter.x = Infinity

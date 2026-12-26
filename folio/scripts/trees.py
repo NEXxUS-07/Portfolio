@@ -300,8 +300,44 @@ def thorn(t):
     for e, n, s in (((0, 1.0, 0), 16, .72), ((.85, .66, .35), 13, .56), ((-.72, .68, -.5), 13, .58), ((-.25, .55, .8), 11, .5), ((.35, .6, -.8), 8, .45)): t.tuft(e, s, n, .72, BUSH, (0, .1, 0), .75, sway=.12)
     return dict(voxel=.02, relief=.03)
 
+# Red Rock, a file of its own: trees.py redrock
+JUNIPER = ['#5a4a3e', '#a8917a']; DUSTY = ['#5f7340', '#74854a', '#4f6338', '#889457']
+def juniper(t):
+    # Old, short and twisted, half of it dead
+    trunk = t.branch([[0, -.3, 0, .36], [.1, .35, .05, .26], [-.12, 1.05, .12, .21], [.12, 1.75, -.05, .15], [.1, 2.5, 0, .05]], 6, 5, JUNIPER, flare=roots(4, 4, .6))
+    ends = [(1.15, 2.1, .5), (-1.2, 1.95, .3), (.2, 2.35, -1.1), (-.35, 2.3, 1.05)]; tips = broad(t, trunk, ends, (.7, 1.7), JUNIPER, .12, 4, 3, 1) + [V(.1, 2.95, 0), V(.5, 2.7, .5), V(-.5, 2.65, -.4)]
+    t.branch([[.05, 1.2, 0, .08], [.8, 1.6, -.7, .05], [1.35, 2.35, -1.05, .01]], 3, 3, ['#8d8378', '#bdb3a6']); t.branch([[-.05, .9, 0, .07], [-.8, 1.1, -.75, .04], [-1.3, 1.65, -1.1, .01]], 3, 3, ['#8d8378', '#bdb3a6'])
+    for i, e in enumerate(tips): t.tuft(e, .62 if i % 2 else .72, 9, .82, DUSTY, (0, 1.5, 0), .72, sway=.12)
+    return dict(voxel=.035, relief=.09, bright=1.05)
+def pinyon(t):
+    trunk = t.branch([[0, -.3, 0, .28], [.04, .6, 0, .19], [-.06, 1.7, .06, .14], [.05, 3.1, 0, .03]], 6, 4, ['#4d3a2e', '#8a6c55'], flare=roots(4, 5, .4))
+    for i in range(11):
+        k = i / 10; a = i * 2.39996; y = .95 + k * 1.95; far = 1.35 * (1 - k * .62); e = V(np.cos(a) * far, y + .22, np.sin(a) * far); t.branch([[0, y - .15, 0, .055], [*(e * V(.55, 1, .55) + V(0, -.12, 0)), .035], [*e, .008]], 3, 2, ['#4d3a2e', '#8a6c55']); t.tuft(e, .52, 6, .78, ['#4f6a3a', '#62793f', '#435c35'], (0, 1.4, 0), .7, sway=.12)
+    t.tuft((0, 3.15, 0), .42, 6, .66, ['#4f6a3a', '#62793f'], (0, 1.4, 0), .9, sway=.12); return dict(voxel=.035, relief=.07)
+def sage(t):
+    for a, i in around(4, .4): t.branch([[0, -.08, 0, .035], [np.cos(a) * .3, .3, np.sin(a) * .3, .008]], 3, 1, ['#6b5d4e', '#9a8a76'])
+    for e, n, s in (((0, .42, 0), 11, .42), ((.36, .28, .2), 8, .33), ((-.32, .28, -.24), 8, .34), ((-.08, .25, .38), 6, .28)): t.tuft(e, s, n, .5, ['#8d9670', '#a3a981', '#7c8762', '#b0ad84'], (0, 0, 0), .8, sway=.1)
+    return dict(voxel=.02, relief=.02, bright=1.08)
+def yucca(t):
+    for i in range(22): k = i / 21; t.frond((0, .06, 0), i * 2.39996, .78 + t.r.uniform(-.1, .1), .16, .28 + k * 1.15, .25, ['#7f8f58', '#96a06a', '#6d7f4c', '#a89b62'][i % 4], 'palm', 1, .04, ribs=2)
+    t.branch([[0, 0, 0, .03], [.03, 1, 0, .025], [.05, 1.9, .02, .01]], 3, 2, ['#8a7a4c', '#b5a068'], 0)
+    for i in range(6): a = i * 2.4; t.branch([[.04, 1.2 + i * .1, 0, .015], [.04 + np.cos(a) * .1, 1.25 + i * .1, np.sin(a) * .1, .05], [.04 + np.cos(a) * .12, 1.16 + i * .1, np.sin(a) * .12, .02]], 3, 1, ['#d9cda0', '#efe6c4'], 0)
+    return dict(voxel=.02, relief=.02)
+def cactus(t):
+    # Prickly pear: flat pads on pads, red fruit
+    def pad(at, a, lean, size):
+        up = V(np.cos(a) * np.sin(lean), np.cos(lean), np.sin(a) * np.sin(lean)); t.branch([[*(at - up * .03), .03 * size], [*(at + up * .16 * size), .13 * size], [*(at + up * .32 * size), .15 * size], [*(at + up * .47 * size), .02]], 6, 3, ['#5f7f42', '#86a058'], 0); return at + up * .44 * size
+    for a, i in around(5, .3):
+        p = pad(V(np.cos(a) * .16, 0, np.sin(a) * .16), a, .35, 1.0)
+        for k in (-1, 1):
+            q = pad(p, a + k * 1.2, .55, .78)
+            if (i + k) % 2: e = q; t.branch([[*e, .02], [*(e + V(0, .06, 0)), .035], [*(e + V(0, .11, 0)), .01]], 4, 1, ['#b0305a', '#d8486a'], 0)
+    return dict(voxel=.02, relief=.015)
+RED = dict(juniper=430, pinyon=460, sage=110, yucca=130, cactus=700)
+
 # Triangles of the plants that stood there before: no more than those
 MOST = dict(fir=416, gum=192, pine=288, snag=128, kapok=1178, jungle=386, acai=1122, bamboo=684, bush=114, liana=956, baobab=1260, acacia=590, doum=946, euphorbia=592, deadtree=218, thorn=142)
+if 'redrock' in sys.argv: MOST, OUT = RED, OUT.replace('terrain/trees', 'redrock/plants')
 only = sys.argv[1:]; head, body = {}, b''; bpy.ops.wm.read_factory_settings(use_empty=True)
 def pack(a, kind):
     global body

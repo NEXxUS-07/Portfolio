@@ -5,6 +5,7 @@ import * as THREE from 'three/webgpu'
  * If they can not be loaded the shapes of Props.js, jungle.js and savanna.js stand there
  */
 let trees = null
+const more = {}
 const waiting = []
 
 export const loadTrees = async () =>
@@ -28,6 +29,16 @@ export const loadTrees = async () =>
         return
     }
     waiting.splice(0).forEach(callback => callback())
+}
+// Those of one land only, among the others
+export const addTrees = async (url) =>
+{
+    const response = await fetch(url)
+    if(!response.ok)
+        throw new Error('No plants')
+    const buffer = await response.arrayBuffer(), length = new DataView(buffer).getUint32(0, true)
+    for(const [ name, tree ] of Object.entries(JSON.parse(new TextDecoder().decode(new Uint8Array(buffer, 4, length)))))
+        more[name] = Object.fromEntries(Object.entries(tree).map(([ part, item ]) => [ part, { ...item, buffer, base: 4 + length } ]))
 }
 export const whenTrees = (callback) => { trees ? callback() : waiting.push(callback) }
 
@@ -58,6 +69,6 @@ const unpack = ({ buffer, base, count, triangles, scale, ...at }) =>
 // { wood, leaves } of a kind, null if there is none
 export const buildTree = (type) =>
 {
-    const tree = trees?.[type]
+    const tree = trees?.[type] ?? more[type]
     return tree ? { wood: unpack(tree.wood), leaves: tree.leaves ? unpack(tree.leaves) : null } : null
 }
