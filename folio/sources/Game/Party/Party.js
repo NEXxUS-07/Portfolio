@@ -19,6 +19,9 @@ import { clamp } from '../utilities/maths.js'
 import { Link } from './Link.js'
 import { FriendsList } from './FriendsList.js'
 import { getName, SCAN } from './names.js'
+import { Plates } from './Plates.js'
+import { getSeat, keepSeat } from './Seat.js'
+import { LONG } from '../World/Arrival.js'
 import { Watch } from './Watch.js'
 
 const COLOURS = [ '#ff5a3c', '#3aa0ff', '#ffc52e', '#b46bff', '#29c7a0', '#ff6fb1', '#f5f0e6', '#7bd13b' ]
@@ -29,6 +32,8 @@ const BYTES = 24
 const GUESS = 0.22                      // Seconds a rider goes on when the next position is missing
 const HEIGHT = 0.87                     // From the middle of the bike to the ground
 const COUNTDOWN = 5
+const GONE = 4.5                        // Seconds without a word on a direct line: disconnected
+const READY = LONG + 3.3                // Seconds from the last chosen car to the start: loading, then the drone flight
 const QUIET = 8                         // Seconds without a word: the rider has left, or is back under a new number
 const FLYING = 1
 const TRUCK = 2, NAMES = Object.keys(CARS)          // Which of the four cars is in the two bits after it
@@ -37,7 +42,6 @@ const PLACES = { scanner: 720, camera: 940, vault: 1160, rooftop: 1400, crown: 1
 
 const escape = (text) => String(text).replace(/[&<>"']/g, character => `&#${character.charCodeAt(0)};`)
 
-const FONT = '700 44px "Space Grotesk", Nunito, sans-serif'     // Of the names
 
 /**
  * Other visitors on the same island, at the same time. Loaded when somebody opens the panel.
@@ -84,8 +88,9 @@ export class Party
 
         this.link = new Link({
             change: () => { this.refresh() },
-            gone: (id) => { this.removeRider(id) },
-            lost: () => { this.tell('Connection lost', 'Open the riders panel to join again') },
+            gone: (id) => { this.miss(id); this.removeRider(id) },
+            lost: () => { this.alert('Disconnected', 'Open the riders panel to join again', 'lost', 8) },
+            trouble: (isLost) => { isLost ? this.alert('You are disconnected', 'Trying again…', 'lost', 6) : this.alert('Connected again', '', 'good') },
             state: (id, data) => { this.receive(id, data) },
             bulk: (id, view) => { this.game.convoy?.hearRuts(id, view) },
             message: (id, message, late) => { this.hear(id, message, late) },
@@ -96,6 +101,8 @@ export class Party
         this.drag = new Drag(this)
         this.moto = new Moto(this)
         this.voice = new Voice(this)
+        this.missing = new Map()        // Names of those who disconnected: they may come back
+        this.plates = new Plates()
         this.drives = new Set()         // Those a friend was asked about, or came along with
         this.setPanel()
         this.watch = new Watch(this)
@@ -331,6 +338,8 @@ export class Party
     leave()
     {
         this.stopRace()
+        this.missing.clear()
+        keepSeat(null)
         this.link.leave()
         this.toggleEmojis(false)
         this.refresh()
@@ -413,7 +422,8 @@ export class Party
             const place = !peer.isOpen && !rider?.isKnown ? link.isSlow(peer.id) ? 'Slow line' : 'Connecting' : rider?.isFlying ? 'In the plane' : this.getWorld(rider)?.title ?? (rider?.isKnown && this.game.terrain.getRadius(rider.position.x, rider.position.z) > 252 ? MAPS[this.game.worlds.getRing(rider.position.x, rider.position.z)].title : null) ?? (metres === null ? '' : `${metres} m away`)
             return [ peer, place, this.friendsList.getState(peer.id), this.voice.isMuted(peer.id), !!rider?.status?.drive, this.watch.canWatch(rider) ]
         })
-        const key = JSON.stringify(items.map(([ peer, ...rest ]) => [ peer.id, ...rest ]))
+        const missing = this.getMissing()
+        const key = JSON.stringify([ items.map(([ peer, ...rest ]) => [ peer.id, ...rest ]), missing.map(([ name ]) => name) ])
         if(key === this.listKey)
             return
         this.listKey = key
@@ -435,6 +445,11 @@ export class Party
             mute.setAttribute('aria-label', `${mute.textContent} ${peer.name}`)
             mute.addEventListener('click', () => { this.voice.mute(peer.id); this.refreshList() })
             row.lastChild.before(this.friendsList.getSave(peer, state), mute)
+            return row
+        }), ...missing.map(([ name, { colour, place } ]) =>
+        {
+            const row = this.getRow(name, colour, place ? `Disconnected in ${place}` : 'Disconnected')
+            row.className = 'is-lost'
             return row
         }))
     }
@@ -468,81 +483,127 @@ export class Party
             this.game.scene.add(sprite)
             return { canvas, texture, label: sprite }
         }
-        const rider = { id, name, tint: main, group, mesh, ...makeLabel(512, 96, 5), emoji: makeLabel(128, 128, 1.7), emojiTime: 0, samples: [], position: new THREE.Vector3(), quaternion: new THREE.Quaternion(), lean: 0, isKnown: false, isFlying: false, progress: null, finish: null }
-        this.drawName(rider, name)
+        const rider = { id, name, tint: main, group, mesh, plate: this.plates.add(name), emoji: makeLabel(128, 128, 1.7), emojiTime: 0, samples: [], position: new THREE.Vector3(), quaternion: new THREE.Quaternion(), lean: 0, isKnown: false, isFlying: false, progress: null, finish: null }
         this.game.scene.add(group)
         this.riders.set(id, rider)
-        new Warmup().draw([ mesh, rider.label, rider.emoji.label ])
-        mesh.visible = rider.label.visible = rider.emoji.label.visible = false
-        // Once for all who come at the same time
-        if(!isQuiet && !this.game.isPanelOpen && !this.element.classList.contains('is-open'))
-        {
-            this.arrived = [ ...this.arrived ?? [], name ]
-            clearTimeout(this.arrivalTimer)
-            this.arrivalTimer = setTimeout(() => { this.tell(this.arrived.length > 1 ? `${this.arrived.length} riders are here` : `${this.arrived[0]} is here`, 'You ride together now', 2.5); this.arrived = [] }, 1200)
-        }
+        new Warmup().draw([ mesh, rider.emoji.label ])
+        mesh.visible = rider.emoji.label.visible = false
+        isQuiet || this.greet(id, name)
     }
 
-    // A small number plate: black, a screw at each end, the name in pale letters. While they speak a red microphone sits where the
-    // right screw is, so the plate never changes its size
-    drawName(rider, title = rider.title)
+    // Who comes into the room, in the lobby and while riding. Once for all who come at the same time
+    greet(id, name)
     {
-        const { canvas, texture } = rider, context = canvas.getContext('2d'), name = title.toUpperCase()
-        rider.title = title
-        context.clearRect(0, 0, canvas.width, canvas.height)
-        context.font = FONT
-        context.textAlign = 'center'
-        context.textBaseline = 'middle'
-        const width = Math.min(500, context.measureText(name).width + 112), left = (512 - width) / 2
-        const face = context.createLinearGradient(0, 16, 0, 80)
-        face.addColorStop(0, '#232325')
-        face.addColorStop(0.5, '#121213')
-        face.addColorStop(1, '#0a0a0b')
-        context.beginPath()
-        context.roundRect(left, 16, width, 64, 11)
-        context.fillStyle = face
-        context.fill()
-        context.lineWidth = 2.5
-        context.strokeStyle = '#ffffff38'
-        context.stroke()
-        for(const x of rider.isTalking ? [ left + 27 ] : [ left + 27, left + width - 27 ])
+        // The same rider under a new number, after a reload or a moment without a network
+        const same = [ ...this.riders.values() ].find(rider => rider.id !== id && rider.name === name)
+        if(same && !same.isAway)
+            return
+        if(this.missing.delete(name))
+            return this.alert(`${name} is back`, 'Connected again', 'good')
+        const isNew = this.link.me?.members?.some(member => member.id === id)
+        this.arrived = [ ...this.arrived ?? [], name ]
+        clearTimeout(this.arrivalTimer)
+        this.arrivalTimer = setTimeout(() =>
         {
-            context.beginPath()
-            context.arc(x, 48, 5.5, 0, Math.PI * 2)
-            context.fillStyle = '#e9e9ea'
-            context.fill()
-        }
-        context.fillStyle = '#d3d3d5'
-        context.fillText(name, 256, 51, width - 114)
-        if(rider.isTalking)
-            this.drawMic(context, left + width - 28, rider.isLit ? '#ff2a1f' : '#ff2a1f66')
-        texture.needsUpdate = true
-        // The letters may still be on their way
-        if(!rider.hasFont && !document.fonts.check(FONT))
-        {
-            rider.hasFont = true
-            document.fonts.load(FONT).then(() => { this.riders.get(rider.id) === rider && this.drawName(rider) }).catch(() => {})
-        }
+            const { arrived } = this
+            this.arrived = []
+            this.alert(arrived.length > 1 ? `${arrived.slice(0, 2).join(', ')}${arrived.length > 2 ? ` and ${arrived.length - 2} more` : ''}` : arrived[0], isNew ? 'in the lobby' : 'came to the lobby', 'good')
+        }, 700)
     }
 
-    drawMic(context, x, colour)
+    // Not heard any more. Whoever left on purpose said so
+    miss(id)
     {
-        context.fillStyle = context.strokeStyle = colour
-        context.lineCap = 'round'
-        context.lineWidth = 4
-        context.beginPath()
-        context.roundRect(x - 6.5, 25, 13, 26, 6.5)
-        context.fill()
-        context.beginPath()
-        context.moveTo(x - 12.5, 39)
-        context.lineTo(x - 12.5, 44)
-        context.arc(x, 44, 12.5, Math.PI, 0, true)
-        context.lineTo(x + 12.5, 39)
-        context.moveTo(x, 57)
-        context.lineTo(x, 69)
-        context.moveTo(x - 7, 69)
-        context.lineTo(x + 7, 69)
-        context.stroke()
+        const rider = this.riders.get(id)
+        if(!rider || rider.isAway || rider.direct || !this.link.me || !this.link.peers.has(id) && rider.isGone)
+            return
+        const isBack = [ ...this.riders.values() ].some(other => other !== rider && other.name === rider.name && !other.isAway)
+        rider.isAway = true
+        if(isBack)
+            return
+        const map = this.getMap(rider)
+        this.missing.set(rider.name, { colour: this.link.peers.get(id)?.colour ?? 0, since: performance.now(), place: map?.title ?? '' })
+        this.alert(`${rider.name} disconnected`, map ? `Can rejoin ${map.title} at the same place` : 'Can come back to the lobby', 'lost', 5)
+        this.refreshList()
+    }
+
+    comeBack(rider)
+    {
+        rider.isAway = false
+        this.missing.delete(rider.name) && this.alert(`${rider.name} is back`, 'Connected again', 'good')
+    }
+
+    // Those who disconnected in the last minutes, for the lists
+    getMissing()
+    {
+        for(const [ name, { since } ] of this.missing)
+            if(performance.now() - since > 600000)
+                this.missing.delete(name)
+        return [ ...this.missing ]
+    }
+
+    // One line of glass: who, and what happened. "kind" is good, lost or wait
+    alert(title, text = '', kind = 'good', seconds = 3.4)
+    {
+        if(!this.alerts)
+        {
+            this.alerts = document.createElement('div')
+            this.alerts.className = 'alerts'
+            this.alerts.setAttribute('role', 'status')
+            document.body.append(this.alerts)
+        }
+        const item = document.createElement('div'), sub = document.createElement('span')
+        item.className = 'alert'
+        item.dataset.kind = kind
+        item.textContent = title
+        sub.textContent = text
+        text && item.append(sub)
+        while(this.alerts.children.length > 2)
+            this.alerts.firstChild.remove()
+        this.alerts.append(item)
+        kind !== 'good' && this.game.audio.groups.get('click')?.play()
+        setTimeout(() => { item.classList.add('is-leaving') }, seconds * 1000)
+        setTimeout(() => { item.remove() }, seconds * 1000 + 350)
+    }
+
+    /**
+     * Back to where one was, after the connection or the page was gone
+     */
+    // Every two seconds: the room, and the place on the trail
+    keepPlace()
+    {
+        const { me } = this.link, { trail } = this.game.world, { run } = trail
+        // At the start of a drive the last place still counts
+        if(!me || run?.isTogether && run.state !== 'running')
+            return
+        const drive = run?.isTogether && run.state === 'running' && { map: run.map, stage: run.stage, mode: run.mode, isNight: run.isNight, seed: run.seed, at: Math.round(Math.max(run.keep, trail.metres)), time: Math.round(run.time), fuel: +trail.fuel.toFixed(2), car: trail.records.choice.car }
+        keepSeat({ room: me.room, name: me.name, drive: drive || null })
+    }
+
+    // Asks once after the page was opened again
+    offerSeat()
+    {
+        const seat = getSeat()
+        if(!seat || this.isOn)
+            return
+        const map = seat.drive && MAPS[seat.drive.map]
+        this.invite(map ? `You were disconnected in ${map.title}, ${(seat.drive.at / 1000).toFixed(1)} km` : `You were disconnected from room ${seat.room}`, 'Rejoin', () => { this.rejoin(seat) }, 30, () => { keepSeat(null) })
+        this.element.querySelector('.invite')?.classList.add('is-lost')
+    }
+
+    async rejoin({ room, name, drive })
+    {
+        this.ui.name.value ||= name
+        await this.join({ room })
+        if(!this.isOn)
+            return this.alert('Not connected', this.ui.error.textContent, 'lost', 5)
+        const { trail } = this.game.world
+        if(!drive || !MAPS[drive.map] || trail.run)
+            return
+        const { map, stage, mode, isNight, seed, car } = drive, last = MAPS[map].stages.at(- 1).to, at = clamp(+ drive.at || 0, 9, last - 30)
+        if(!trail.start({ map, stage, mode, isNight, seed, at, wait: READY, isTogether: true, time: Math.max(0, + drive.time || 0), fuel: clamp(+ drive.fuel || 0.5, 0.25, 1), ...CARS[car] && { car } }))
+            return
+        this.link.say({ e: 'trail-join', r: seed })
     }
 
     removeRider(id)
@@ -556,12 +617,10 @@ export class Party
         rider.mesh.geometry.dispose()
         rider.car?.dispose()
         this.voice.remove(id)
-        for(const item of [ rider, rider.emoji ])
-        {
-            item.label.removeFromParent()
-            item.label.material.dispose()
-            item.texture.dispose()
-        }
+        rider.plate.element.remove()
+        rider.emoji.label.removeFromParent()
+        rider.emoji.label.material.dispose()
+        rider.emoji.texture.dispose()
     }
 
     // The off-road map a friend drives just now
@@ -597,7 +656,7 @@ export class Party
             this.drives.add(`${id} ${drive.seed}`)
             // Where the friend is now, not where it was before the garage
             const share = this.riders.get(id)?.progress ?? 0, at = clamp(from + share * (to - from) - 9, Math.max(9, from), to - 30)
-            trail.start({ map: drive.map, stage: drive.stage, isNight: drive.isNight, mode: drive.mode, isTogether: true, wait: 4.5, seed: drive.seed, at }) && this.link.say({ e: 'trail-join', r: drive.seed })
+            trail.start({ map: drive.map, stage: drive.stage, isNight: drive.isNight, mode: drive.mode, isTogether: true, wait: READY, seed: drive.seed, at }) && this.link.say({ e: 'trail-join', r: drive.seed })
         }, performance.now() + 60000, () => {})
     }
 
@@ -649,6 +708,7 @@ export class Party
             return
         const last = rider.samples.at(- 1)
         rider.heard = performance.now()
+        rider.isAway && this.comeBack(rider)
         // Somebody who came back has a new number: the old one still stands where they were
         for(const other of this.riders.values())
             if(other !== rider && other.isKnown && other.name === rider.name && rider.heard - other.heard > 2500)
@@ -667,7 +727,8 @@ export class Party
     {
         rider.isKnown = false
         rider.samples.length = 0
-        rider.mesh.visible = rider.label.visible = rider.emoji.label.visible = false
+        rider.mesh.visible = rider.emoji.label.visible = false
+        this.plates.hide(rider.plate)
         rider.car?.setVisible(false)
     }
 
@@ -726,10 +787,13 @@ export class Party
 
     updateRider(rider, delta)
     {
-        const { samples, mesh, group, label, emoji } = rider
+        const { samples, mesh, group, emoji } = rider
         if(!rider.isKnown)
             return
-        if(!rider.direct && performance.now() - rider.heard > QUIET * 1000)
+        const quiet = rider.direct ? 0 : (performance.now() - rider.heard) / 1000
+        if(quiet > GONE && !rider.isAway && !this.link.isSlow(rider.id) || quiet > QUIET)
+            this.miss(rider.id)
+        if(quiet > QUIET)
             return this.lose(rider)
         // Was moved here a moment ago, its first message is still on the way
         if(!rider.direct && !samples.length)
@@ -742,7 +806,7 @@ export class Party
         }
         else
         {
-            const time = performance.now() / 1000 - rider.late
+            const time = this.now - rider.late
             let index = samples.length - 1
             while(index > 0 && samples[index].time > time)
                 index--
@@ -796,7 +860,6 @@ export class Party
             rider.car.setVisible(isNear && !rider.isFlying, away < 55)
         }
         const top = rider.car ? rider.car.position.y + 0.5 : position.y
-        label.visible = isNamed
         group.position.copy(position)
         group.quaternion.copy(quaternion)
         group.translateY(- HEIGHT)
@@ -809,17 +872,11 @@ export class Party
         if(!rider.isTruck)
             group.rotateX(rider.lean)
 
-        label.position.set(position.x, top + (rider.hasCrown ? 3.1 : 2.1), position.z)
         const size = 3 * clamp(away / 14, 0.9, 3)
-        // Soft blinking for three seconds when somebody comes into sight, then it stays, a little clearer
-        rider.seen = isNamed ? (rider.seen ?? 0) + delta : 0
-        label.material.opacity = rider.seen < 3 ? 0.72 + 0.28 * Math.cos(rider.seen / 0.75 * Math.PI * 2) : 0.86
-        label.scale.set(size, size * 96 / 512, 1)
-        if(rider.isTalking && rider.isLit !== (performance.now() % 700 < 420))
-        {
-            rider.isLit = !rider.isLit
-            isNamed && this.drawName(rider)
-        }
+        if(isNamed)
+            this.plates.set(rider.plate, position, top + (rider.hasCrown ? 2.7 : 1.7), away, rider.isTalking, rider.isTruck && this.game.world.trail.run ? 20 : 0)
+        else
+            this.plates.hide(rider.plate)
         rider.emojiTime -= delta
         emoji.label.visible = isNamed && rider.emojiTime > 0
         if(emoji.label.visible)
@@ -920,6 +977,8 @@ export class Party
         }
         else if(message.e === 'trail-invite' && this.game.world.trail.run)
             this.link.say({ e: 'trail-no', r: message.r })
+        else if(message.e === 'trail-here')
+            this.game.world.trail.holdStart(message.r, late)
         else if(message.e === 'trail-join')
         {
             // Only the drive that was meant: others in the room go on alone
@@ -944,6 +1003,13 @@ export class Party
         {
             rider.trailTime = message.t
             this.tell(`${peer.name} is at the finish`, `${Math.floor(message.t / 60)}:${(message.t % 60).toFixed(1).padStart(4, '0')}`, 3)
+        }
+        else if(message.e === 'bye')
+        {
+            rider.isGone = rider.isAway = true
+            this.missing.delete(rider.name)
+            this.alert(rider.name, 'left the lobby', 'wait')
+            this.lose(rider)
         }
         else if(message.e === 'friend')
             this.game.friends.look()
@@ -1032,8 +1098,9 @@ export class Party
         const { run } = this.game.world.trail
         if(!run?.isTogether || run.state === 'running' || this.getLate())
             return
-        run.end = Math.min(run.end, performance.now() + 4500)
-        run.left = Math.min(run.left, 4.5)
+        // Long enough for the drone flight of the last one to choose
+        run.end = Math.min(run.end, performance.now() + READY * 1000)
+        run.left = Math.min(run.left, READY)
     }
 
     enterGame(name, isWaiting = false)
@@ -1220,6 +1287,15 @@ export class Party
     {
         const { ticker } = this.game
         const delta = Math.min(0.1, ticker.delta)
+        // The time this image stands for, not the moment it is calculated: the bikes and cars move by the same clock
+        this.now = ticker.last - ticker.owed
+        // This device slept for a while: nobody else was silent
+        const now_ = performance.now()
+        if(now_ - (this.lastUpdate ?? now_) > 1200)
+            for(const rider of this.riders.values())
+                rider.heard = Math.max(rider.heard ?? 0, now_ - 500)
+        this.lastUpdate = now_
+        this.riders.size && this.plates.begin()
         if(this.race)
             this.updateRace(delta)
         for(const rider of this.riders.values())
@@ -1238,8 +1314,13 @@ export class Party
             quaternion.toArray().forEach((value, i) => { buffer.setInt16(12 + i * 2, Math.round(clamp(value, - 1, 1) * 32767)) })
             buffer.setUint8(20, flags)
             buffer.setUint8(21, progress)
-            buffer.setUint16(22, Math.round(performance.now()) & 65535)
+            buffer.setUint16(22, Math.round(this.now * 1000) & 65535)
             this.link.sendState(buffer.buffer)
+        }
+        if(now - (this.lastPlace ?? 0) > 2)
+        {
+            this.lastPlace = now
+            this.keepPlace()
         }
         if(now - (this.lastTravel ?? 0) > 2.5)
         {

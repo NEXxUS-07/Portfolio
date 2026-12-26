@@ -39,6 +39,9 @@ export class PhysicsVehicle
         this.direction = this.forward.clone()
         this.speed = 0
         this.xzSpeed = 0
+        this.forwardSpeed = 0       // Read before the first step of the physics: without a number the wheels would be gone for good
+        this.forwardRatio = 0
+        this.goingForward = false
         this.suspensionsHeights = {
             low: 0.88,
             mid: 1.23,
@@ -677,8 +680,9 @@ export class PhysicsVehicle
         this.quaternion.copy(this.chassis.physical.body.rotation())
         this.setDirections()
         // this.speed = this.controller.currentVehicleSpeed()
-        this.speed = this.velocity.length() / this.game.ticker.deltaScaled
-        this.xzSpeed = Math.hypot(this.velocity.x, this.velocity.z) / this.game.ticker.deltaScaled
+        const time = Math.max(this.game.ticker.deltaScaled, 0.001)
+        this.speed = this.velocity.length() / time
+        this.xzSpeed = Math.hypot(this.velocity.x, this.velocity.z) / time
         this.forwardRatio = this.direction.dot(this.forward)
         this.goingForward = this.forwardRatio > 0.5
         this.forwardSpeed = this.speed * this.forwardRatio

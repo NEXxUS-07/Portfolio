@@ -31,6 +31,8 @@ export class Link
         this.online = 0
         this.mail = []
         addEventListener('pagehide', () => { this.sayGoodbye() })
+        addEventListener('offline', () => { this.setTrouble(true) })
+        addEventListener('online', () => { if(this.me) this.beat() })
         document.addEventListener('visibilitychange', () => { if(!document.hidden && this.me) this.beat() })
     }
 
@@ -69,10 +71,30 @@ export class Link
             post('leave', { id: this.me.id, key: this.me.key }, { keepalive: true, signal: undefined }).catch(() => {})
     }
 
+    // On purpose: the others hear it, before the lines are cut
     leave()
     {
+        const lines = [ ...this.peers.values() ].filter(({ isOpen }) => isOpen)
+        for(const peer of lines)
+        {
+            const { connection, safe } = peer
+            if(safe.readyState !== 'open')
+                continue
+            safe.send('{"e":"bye"}')
+            peer.connection = null
+            setTimeout(() => { connection.close() }, 400)
+        }
         this.sayGoodbye()
         this.close()
+    }
+
+    // One's own way to the server
+    setTrouble(isLost)
+    {
+        if(!this.me || !!this.isLost === isLost)
+            return
+        this.isLost = isLost
+        this.on.trouble?.(isLost)
     }
 
     close()
@@ -119,6 +141,7 @@ export class Link
             if(this.me !== me)
                 return
             this.misses = 0
+            this.setTrouble(false)
             this.update(answer.members, answer.online)
             for(const { from, data } of answer.mail)
                 this.receive(from, data).catch(error => console.warn('Party', error.message))
@@ -137,6 +160,7 @@ export class Link
             {
                 this.mail.unshift(...mail)
                 this.misses = (this.misses ?? 0) + 1
+                this.misses > 1 && this.setTrouble(true)
             }
         }
         finally

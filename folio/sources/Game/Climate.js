@@ -214,7 +214,13 @@ export class Climate
         this.wantsParty = false
         const room = location.hash.match(/join=([1-9]\d{4})(?!\d)/)?.[1]
         if(!room)
+        {
+            // The connection or the page was gone in the middle of a ride with friends
+            if(!this.wasAsked && (await import('./Party/Seat.js')).getSeat())
+                (await import('./Party/Party.js')).Party.get().offerSeat()
+            this.wasAsked = true
             return
+        }
         const game = location.hash.match(/play=(moto|crown|drag|trail)\b/)?.[1]
         // Reloading doesn't ask again
         history.replaceState(null, '', location.pathname + location.search)

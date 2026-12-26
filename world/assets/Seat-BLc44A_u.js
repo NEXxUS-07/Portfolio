@@ -1,0 +1,1 @@
+var e=`ride-seat`;function t(){try{let t=JSON.parse(localStorage.getItem(e));return t&&Date.now()-t.date<9e5&&/^[1-9]\d{4}$/.test(t.room)?t:null}catch{return null}}function n(t){try{t?localStorage.setItem(e,JSON.stringify({...t,date:Date.now()})):localStorage.removeItem(e)}catch{}}export{n,t};

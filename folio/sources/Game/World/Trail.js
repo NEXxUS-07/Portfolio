@@ -1234,7 +1234,7 @@ export class Trail
     }
 
     // "wait" is in seconds, the same for everybody in the room. "stage" 4 is the whole trail
-    start({ map = 'peak', stage = 4, vehicle = 'truck', car = this.records.choice.car, paint = this.records.choice.paint, lane = 0, isNight = this.records.choice.isNight, mode = this.records.choice.mode, isTogether = false, wait = 9, seed = Math.floor(Math.random() * 1e9), at = null } = {})
+    start({ map = 'peak', stage = 4, vehicle = 'truck', car = this.records.choice.car, paint = this.records.choice.paint, lane = 0, isNight = this.records.choice.isNight, mode = this.records.choice.mode, isTogether = false, wait = 9, seed = Math.floor(Math.random() * 1e9), at = null, time = 0, fuel = 1 } = {})
     {
         const { worlds, story, party, player } = this.game
         this.run && this.stop()
@@ -1247,10 +1247,11 @@ export class Trail
         Object.assign(this.records.choice, { map, stage, car, paint, isNight, mode })
         this.save()
         const end_ = MAPS[map].stages.at(- 1).to, { from, to } = { ...MAPS[map].stages[stage] ?? { from: 0, to: end_ }, ...mode === 'explore' && { to: end_ } }
-        const run = this.run = { state: 'waiting', map, stage, mode, tests: [], used: 0, repairs: 0, touch: null, hasRivals: mode === 'race' && !isTogether, whole: end_, vehicle, settings: { ...VEHICLES[vehicle], ...vehicle === 'truck' && CARS[car] }, isTogether, left: isTogether ? Math.max(4.5, wait) : 4.5, end: 0, lane, from, to, at, isNight, seed, keep: Math.max(9, from, at ?? 0), tows: getTows({ mode, stage }), cans: CANS, kits: 1, patches: 2, pour: 0, towed: 0, hurt: 0, winches: 0, saved: [], calm: 2, over: 0, dry: 0, time: 0, lost: 0, place: 1, bots: [] }
+        const run = this.run = { state: 'waiting', map, stage, mode, tests: [], used: 0, repairs: 0, touch: null, hasRivals: mode === 'race' && !isTogether, whole: end_, vehicle, settings: { ...VEHICLES[vehicle], ...vehicle === 'truck' && CARS[car] }, isTogether, left: isTogether ? Math.max(4.5, wait) : 4.5, end: 0, lane, from, to, at, isNight, seed, keep: Math.max(9, from, at ?? 0), tows: getTows({ mode, stage }), cans: CANS, kits: 1, patches: 2, pour: 0, towed: 0, hurt: 0, winches: 0, saved: [], calm: 2, over: 0, dry: 0, time, lost: 0, place: 1, bots: [] }
         run.settings.hurt *= SOFT * (MAPS[map].hard ?? 1)
         run.end = performance.now() + run.left * 1000
-        this.fuel = this.winch.charge = this.other.charge = 1
+        this.winch.charge = this.other.charge = 1
+        this.fuel = fuel
         this.damage = this.gas = 0
         this.setTyres()
         this.psi = this.goal = 21
@@ -1272,7 +1273,12 @@ export class Trail
             this.setMap(map)
             this.hazards.reset(seed)
             this.hazards.skipTo(at === null ? run.from : at + 14)
-            run.left = isTogether ? Math.max(3.2, (run.end - performance.now()) / 1000) : 3.6 + this.arrival.length
+            // Whoever joins later waits for nobody. In a common start the last one to have loaded sets the clock of all, so everybody
+            // sees the whole flight and leaves together
+            const alone = 3.6 + this.arrival.length
+            run.left = isTogether && at === null ? Math.max(alone, (run.end - performance.now()) / 1000) : alone
+            run.end = performance.now() + run.left * 1000
+            isTogether && at === null && this.game.party?.link.say({ e: 'trail-here', r: seed })
             vehicle === 'truck' && this.truck.setLook(this.records.choice.car, this.records.choice.paint)
             this.choice.end()
             this.gates.build(map)
@@ -1674,6 +1680,17 @@ export class Trail
         }
         this.updateBots(delta)
         run.isTogether && this.pressOthers(delta)
+    }
+
+    // A friend has only just loaded the map: the start waits for the flight there
+    holdStart(seed, late = 0)
+    {
+        const { run } = this
+        if(run?.seed !== seed || run.state === 'running' || run.state === 'done')
+            return
+        const left = 3.6 + this.arrival.length - Math.min(late, 3)
+        run.left = Math.max(run.left, left)
+        run.end = Math.max(run.end, performance.now() + left * 1000)
     }
 
     // A friend comes into a drive that began alone: the rivals make room

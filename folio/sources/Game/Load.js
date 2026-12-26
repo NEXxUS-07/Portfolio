@@ -65,7 +65,7 @@ export class Load
 
     get step()
     {
-        return STEPS[this.level]
+        return STEPS[this.game.quality.show ? Math.min(1, this.level) : this.level]
     }
 
     // What holds the images up: the calculation, or the graphics chip
@@ -82,7 +82,7 @@ export class Load
         if(this.test || !gap)
             return
         // Loading, another tab, or nobody rides
-        if(gap > 0.4 || reveal?.step !== 2 || warmup && !warmup.isReady || quality.isIdle || quality.isHeld || view?.chase?.film)
+        if(gap > 0.4 || reveal?.step !== 2 || warmup && !warmup.isReady || quality.show || quality.isIdle || quality.isHeld || view?.chase?.film)
         {
             this.gaps.length = 0
             this.time = 0

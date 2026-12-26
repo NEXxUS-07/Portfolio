@@ -5,11 +5,14 @@ import { clamp } from '../utilities/maths.js'
 
 const RADIUS = 66       // Pixels
 const DEAD = 7
+const HALF = { radius: 58, dead: 4, back: 40, rest: 26, hold: 90 }        // Half of the screen: pixels, and milliseconds before a tap is a ride
 
 /**
  * Touch controls behind the bike.
  * The slider and the stick work alike: hold to ride, left or right to turn.
  * The slider has its place on the screen, with a button to go back below it: the thumb can slide from one to the other.
+ * It also listens to its whole half of the screen: the thumb is the middle wherever it comes down, pulled down it goes back.
+ * The other half turns the camera.
  * The stick appears under the thumb, pulled down it brakes and goes back.
  */
 export class Stick
@@ -76,6 +79,7 @@ export class Stick
             const isBack = touch.clientY > edge
             this.identifier = touch.identifier
             this.active = this.isOn = true
+            this.isHalf = false
             this.startTime = - Infinity
             this.backTop = edge
             this.throttle = isBack ? - 1 : 1
@@ -87,10 +91,14 @@ export class Stick
 
         element.addEventListener('touchstart', (event) =>
         {
-            // With a slider or buttons a finger on the picture turns the camera, see Chase.js
-            if(this.active || !this.isUsable || this.game.controls.isButtons || this.game.controls.isSlider)
+            // With buttons, and beside the half of the slider, a finger on the picture turns the camera, see Chase.js
+            if(this.active || !this.isUsable || this.game.controls.isButtons)
                 return
-            const touch = event.changedTouches[0]
+            const { isSlider } = this.game.controls
+            const touch = isSlider ? [ ...event.changedTouches ].find(({ clientX }) => this.isMine(clientX)) : event.changedTouches[0]
+            if(!touch)
+                return
+            this.isHalf = isSlider
             this.identifier = touch.identifier
             this.scale = 1
             this.backTop = null
@@ -115,7 +123,7 @@ export class Stick
                 return
             const isTap = event.type === 'touchend' && !this.isOn && performance.now() - this.startTime < 260
             this.release()
-            if(isTap)
+            if(isTap && !this.isHalf)
                 this.events.trigger('tap')
         }
         for(const target of [ element, this.slider ])
@@ -127,8 +135,32 @@ export class Stick
         addEventListener('blur', () => { this.release(); this.setHeld(null, false) })
     }
 
-    move({ clientX, clientY })
+    // The half of the screen where the slider stands
+    isMine(x)
     {
+        const { left, width } = this.slider.getBoundingClientRect(), half = innerWidth / 2
+        return (x < half) === (left + width / 2 < half)
+    }
+
+    // Anywhere on that half. The middle follows the thumb, so the other way and back out of reverse are always near
+    moveHalf({ clientX, clientY })
+    {
+        const { origin } = this, { radius, dead, back, rest } = HALF
+        origin.x = clamp(origin.x, clientX - radius, clientX + radius)
+        origin.y = clamp(origin.y, clientY - back * 1.5, clientY + 8)
+        const x = clientX - origin.x, y = clientY - origin.y
+        if(Math.hypot(x, y) > DEAD)
+            this.isOn = true
+        this.steering = - Math.sign(x) * this.game.controls.shape(clamp((Math.abs(x) - dead) / (radius - dead), 0, 1), 0.35)
+        this.throttle = !this.isOn ? 0 : y > (this.throttle < 0 ? rest : back) ? - 1 : 1
+        this.offset = { x: x / radius * RADIUS, y: 0 }
+    }
+
+    move(touch)
+    {
+        if(this.isHalf)
+            return this.moveHalf(touch)
+        const { clientX, clientY } = touch
         const radius = RADIUS * this.scale      // The slider can be made larger
         let x = clientX - this.origin.x
         const y = clientY - this.origin.y
@@ -232,6 +264,12 @@ export class Stick
 
     update()
     {
+        // Held still: rides straight on
+        if(this.active && this.isHalf && !this.isOn && performance.now() - this.startTime > HALF.hold)
+        {
+            this.isOn = true
+            this.throttle = 1
+        }
         const isUsable = this.isUsable
         if(isUsable !== this.wasUsable)
         {
@@ -263,7 +301,7 @@ export class Stick
         }
         if(this.active && this.game.controls.isSlider)
         {
-            this.sliderKnob.style.transform = `translate3d(${this.offset.x / this.scale}px, 0, 0)`
+            this.sliderKnob.style.transform = `translate3d(${this.offset.x / (this.isHalf ? 1 : this.scale)}px, 0, 0)`
             return
         }
         if(this.active)

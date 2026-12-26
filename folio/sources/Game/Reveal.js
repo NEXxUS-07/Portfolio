@@ -191,7 +191,7 @@ export class Reveal
                 this.distance,
                 {
                     value: 30,
-                    ease: 'back.in(1.3)',
+                    ease: 'power2.in',
                     duration: 2 / speedMultiplier,
                     overwrite: true,
                     onComplete: () =>
@@ -202,6 +202,7 @@ export class Reveal
             )
 
             this.game.tour.leaveIntro()
+            isQuick || this.game.view.flight.start()
             gsap.to(this.game.view, { drift: 0, duration: 1.4 / speedMultiplier, ease: 'power2.inOut', overwrite: true })
             const title = this.game.domElement.querySelector('.js-start-title')
             title.classList.add('is-leaving')
@@ -224,8 +225,8 @@ export class Reveal
                 {
                     baseRatio: 0,
                     // smoothedRatio: 0,
-                    ease: 'back.in(1.5)',
-                    duration: 1.75 / speedMultiplier,
+                    ease: 'power2.inOut',
+                    duration: 3.2 / speedMultiplier,
                     overwrite: true,
                     onComplete: () =>
                     {

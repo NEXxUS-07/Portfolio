@@ -183,6 +183,7 @@ html.is-mode-touch .trail .flow
         bottom 14vh
         border-left 5px solid #ff8a1e
         padding-left 16px
+        transition opacity 0.25s, transform 0.25s
 
         b
             display block
@@ -194,6 +195,10 @@ html.is-mode-touch .trail .flow
             font-weight 800
             font-size unquote('clamp(13px, 2.4vh, 20px)')
             color #ffd9b0
+
+    &.is-changing .name
+        opacity 0
+        transform translateX(-14px)
 
     small
         position absolute
@@ -208,6 +213,11 @@ html.is-mending
     .cockpit,
     .car-kit,
     .minimap,
+    .stick,
+    .ride-buttons,
+    .ride-slider,
+    .map-trigger,
+    .party-trigger,
     .trail > :not(.warn)
         opacity 0
         pointer-events none

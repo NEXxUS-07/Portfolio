@@ -17,7 +17,7 @@
 - **Off-road:** drive one of four cars with real grip, tyre pressure, low gear, diff lock, fuel, damage and a winch. Three maps, four stages each, every stage steeper and muddier than the one before. Camps give half a tank, and damage counts by part: a bent steering pulls to its side, a worn wheel rocks and slides, a hit engine loses power.
   - **Three ways to drive:** a race against rivals and the clock, an expedition without either, and a technical trail with points for clean driving.
   - **Physics:** each wheel has its own load, grip, slip and ruts. The differentials lock in steps, soft tyres flatten and can puncture, and the ruts stay for everyone behind. The road itself is a bed of stones, roots and ripples, and each tyre climbs over the very ones you see.
-  - **Like a real car:** choose solo or together, the map and the car, then the engine starts. Handbrake, horn, fog lights and high beam, night drives, music, a view over the bonnet, and a camera that turns all the way around.
+  - **Like a real car:** choose solo or together, the map and the car, then a drone flies over the trail to your car and the engine starts. Handbrake, horn, fog lights and high beam, night drives, music, a view over the bonnet, and a camera that turns all the way around.
   - **Sights and sounds:** scanned rocks, trunks and bark, exhaust puffs in the rhythm of the engine, flames on the overrun, spray, dust and clods for each kind of ground, and recordings of gravel, mud, water, springs, planks and tyre valves. Trees and animals are modelled in Blender, and each map has its own birds, insects and calls by day and by night.
   - **Ropes:** a winch at each end hooks on to trees, rocks and the ground, both at once if needed, and a post at the first start teaches it. Two spare fuel cans are offered when the tank is nearly empty.
   - **Rescue friends:** ask another player for a tow rope, a kinetic strap or the winch (`O`). They have 15 seconds to accept. Both cars stay on their own wheels, the rope only pulls, tears when it is too much, and turns a car on its side back on its wheels. The same panel has 18 short phrases, fuel cans and repair kits to give away, marks on the trail, who may ask for a rope, and a training car.
@@ -28,6 +28,7 @@
   - **Amazon (3.29 km):** a jungle all around the island, on the same map: swamps, rivers and ruins between falling trunks, an anaconda, jaguars, monkeys, macaws and river dolphins.
   - **Safari (7 km):** the hardest one, a ring of African savanna and desert around the jungle, on the same map. 20 kinds of animals live there, from elephants to meerkats, and there are stampedes, a charging rhino, elephants that roll a car that comes too close and sandstorms. Eight missions on the way: the gate of the reserve, a flat tyre, a photo of the elephants, a missing patrol, a convoy through the sand, a collapsing mine, a crystal cave and medicine for the elders. It ends at old caves with drawings of the visitors, a fire and a piece of meat.
 - **Play together:** up to 8 riders in a room, with live voice chat, invites, a friends list and a scanner for the room code of a friend. Friends show on the map: join their drive, or go along in the ghost view. Off-road, motocross, drag race, Crown Chase, canyon race or free ride.
+  The room says who came, who disconnected and who is back. After a lost connection or a reload, `Rejoin` puts you back in the same room, map and place.
   Cars are solid to each other, wear the paint their driver chose, and are drawn where they are now, not where the last message saw them.
 - **More games:** Motocross Championship, Endless Canyon, train heist, story mode with a boss, daily challenge and missions.
 - **Portfolio:** career road, projects as small playable worlds, skills, certificates, a 60-second tour and a Visitor Wall to sign.
@@ -50,7 +51,7 @@
 
 Cars have a real gearbox. `A` is automatic, up to 66 km/h on a trail. `L+`, `L` and `L-` are low range, up to about 38, 23 and 9 km/h: more pull, and the engine holds the car downhill. `N` rolls freely, `R` goes back. The door icon leaves a trail for the landing or the lighthouse, or brings the car back to the last camp for one tow.
 
-Phones have a slider, buttons, tilt or a thumb stick, and gamepads work too. Frame rate (Auto 60, Medium 70, High 90) and graphics are under Menu → Options. Add [`#check`](https://kaushiknexx.vercel.app/#check) to the address for a speed check.
+Phones have a slider that listens to its whole half of the screen (the other half turns the camera), buttons, tilt or a thumb stick, and gamepads work too. Frame rate (Auto 60, Medium 70, High 90) and graphics are under Menu → Options. Add [`#check`](https://kaushiknexx.vercel.app/#check) to the address for a speed check.
 
 ## Run it
 

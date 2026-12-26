@@ -95,29 +95,32 @@ export class Chase
 
         element.addEventListener('touchstart', (event) =>
         {
-            // The first finger may be the one that steers
-            const { stick, controls } = this.game, isStick = !controls.isButtons && !controls.isSlider
-            const touch = [ ...event.changedTouches ].find(({ identifier }) => !isStick || stick.active && stick.identifier !== identifier)
-            if(this.active && touch && !look.touch && !this.isSteady())
-                look.touch = { id: touch.identifier, x: touch.clientX, y: touch.clientY }
+            // The first finger may be the one that steers, with the slider the one on its half of the screen
+            const { stick, controls } = this.game
+            const touch = [ ...event.changedTouches ].find(({ identifier, clientX }) => controls.isButtons || (stick.active ? stick.identifier !== identifier : controls.isSlider && (!stick.isUsable || !stick.isMine(clientX))))
+            if(this.active && touch && !look.touch)
+                look.touch = { id: touch.identifier, x: touch.clientX, y: touch.clientY, isOn: false }
         }, { passive: true })
         element.addEventListener('touchmove', (event) =>
         {
             const touch = look.touch && [ ...event.changedTouches ].find(({ identifier }) => identifier === look.touch.id)
             if(!touch)
                 return
-            if(this.isSteady())
-                return void (look.touch = null)
-            turn(touch.clientX - look.touch.x, touch.clientY - look.touch.y)
+            // A thumb that only rests, or slips off a pedal, doesn't turn the picture
+            if(!look.touch.isOn && Math.hypot(touch.clientX - look.touch.x, touch.clientY - look.touch.y) < 12)
+                return
+            if(look.touch.isOn)
+                turn(touch.clientX - look.touch.x, (touch.clientY - look.touch.y) * (this.isSteady() ? 0.6 : 1))
+            look.touch.isOn = true
             look.touch.x = touch.clientX
             look.touch.y = touch.clientY
         }, { passive: true })
         for(const type of [ 'touchend', 'touchcancel' ])
             element.addEventListener(type, (event) => { if([ ...event.changedTouches ].some(({ identifier }) => identifier === look.touch?.id)) look.touch = null })
         this.turnLook = turn
-        // On a phone the picture stands still while the thumbs drive: only the camera button turns it. To pick a tree for the winch it is free
+        // On a phone in a car: a wider picture. It stands still until a thumb is drawn over it, all the way around to both sides
         this.isSteady = () => !!this.game.physicalVehicle?.isTruck && document.documentElement.classList.contains('is-mode-touch') && !!this.game.world?.trail?.run && !this.game.world.trail.kit.cockpit.isPicking
-        this.isDragging = () => !!mouse?.isOn || !!look.touch
+        this.isDragging = () => !!mouse?.isOn || !!look.touch?.isOn
     }
 
     // Goes back behind the rider while riding on, stays while standing

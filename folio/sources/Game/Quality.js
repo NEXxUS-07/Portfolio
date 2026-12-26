@@ -35,6 +35,7 @@ export class Quality
     constructor()
     {
         this.showroomScale = 1
+        this.setShown()
         this.game = Game.getInstance()
 
         this.events = new Events()
@@ -133,7 +134,67 @@ export class Quality
         // In the garage only one thing is drawn: up to 4K, and the showroom takes some of it back where that is too much
         if(this.isShowroom)
             return Math.max(max * this.scale, Math.min(Math.max(window.devicePixelRatio, 2), 3, Math.sqrt((this.isMobile ? 3.7e6 : 8.3e6) / Math.max(1, width * height))) * this.showroomScale)
-        return Math.max(0.45, max * this.scale)
+        const usual = Math.max(0.45, max * this.scale)
+        if(!this.show)
+            return usual
+        // As sharp as the screen, up to 4K. Less where the graphics chip is slow, never less than while riding
+        const most = (this.isMobile ? this.game.load?.isWeak ? 1.5e6 : 3.5e6 : 8.3e6) * (this.show === 'film' ? 0.8 : 1)
+        return Math.max(usual, Math.min(window.devicePixelRatio, 3, Math.sqrt(most / Math.max(1, width * height))) * this.showScale)
+    }
+
+    /**
+     * The first picture and the drone flights are for looking at: they get as many pixels as the screen has. While riding, smoothness
+     * counts more, and the usual sharpness comes back
+     */
+    setShown()
+    {
+        this.show = 'landing'
+        this.showScale = 1
+        this.showGaps = []
+        this.showWait = 1
+        try { this.showScale = clamp(parseFloat(localStorage.getItem('ride-show')) || 1, 0.3, 1) } catch(error) {}
+    }
+
+    setShow(name)
+    {
+        if(this.show === name)
+            return
+        this.show = name
+        this.showGaps.length = 0
+        this.showWait = 0.4
+        if(this.state)
+        {
+            this.state.deltas.length = 0
+            this.state.wait = 0.8
+        }
+        this.game.world?.grass?.setDensity()
+        this.game.viewport.refresh()
+    }
+
+    // Slow for once: fewer pixels at once, remembered for the next visit
+    watchShow(delta)
+    {
+        const { reveal, physicalVehicle, world, player } = this.game
+        if(this.show === 'landing' && (world?.trail?.run || reveal?.step === 2 && (physicalVehicle?.xzSpeed > 1 || Math.abs(player?.accelerating) > 0.3)))
+            return this.setShow(null)
+        if(this.isIdle || delta > 2 || (this.showWait -= delta) > 0)
+            return
+        // Fourteen images, or fewer where they take long
+        const gaps = this.showGaps
+        gaps.push(delta)
+        if(gaps.length < 14 && (gaps.length < 3 || gaps.reduce((sum, value) => sum + value, 0) < 0.8))
+            return
+        const middle = gaps.sort((a, b) => a - b)[Math.floor(gaps.length * 0.6)]
+        gaps.length = 0
+        if(middle < Math.max(1 / 48, (this.rhythm || this.period || 1 / 60) * 1.25))
+            return
+        // Nothing left to give: as while riding
+        if(this.showScale <= 0.3)
+            return this.setShow(null)
+        this.showScale = Math.max(0.3, this.showScale * (middle > 1 / 28 ? 0.66 : 0.82))
+        this.showWait = 0.4
+        try { localStorage.setItem('ride-show', this.showScale.toFixed(2)) } catch(error) {}
+        this.game.viewport.refresh()
     }
 
     choose(tier)
@@ -387,6 +448,8 @@ export class Quality
     {
         if(this.isHeld)
             return
+        if(this.show)
+            return this.watchShow(delta)
         this.applyLater()
         // Nobody rides: slower on purpose
         if(this.isIdle)

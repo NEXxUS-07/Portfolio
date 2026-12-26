@@ -19,8 +19,8 @@ export class Guide
 
         const { stick } = this.game
         this.steps = [
-            { title: 'Hold to ride', text: 'Slide your thumb left or right to turn.', get: () => [ stick.slider ], seconds: 1.6, isDoing: () => stick.active && stick.throttle > 0 },
-            { title: 'Go back', text: 'Hold Back, or slide down to it.', get: () => [ stick.back ], seconds: 0.6, isDoing: () => stick.throttle < 0 },
+            { title: 'Hold to ride', text: 'Anywhere on this half of the screen. Slide left or right to turn.', get: () => [ stick.slider ], seconds: 1.6, isDoing: () => stick.active && stick.throttle > 0 },
+            { title: 'Go back', text: 'Pull your thumb down, or hold Back.', get: () => [ stick.back ], seconds: 0.6, isDoing: () => stick.throttle < 0 },
             { title: 'Nitro', text: 'Hold the red button and fly.', get: () => [ stick.held.boost ], seconds: 0.5, isDoing: () => stick.boost },
         ]
         this.isActive = true

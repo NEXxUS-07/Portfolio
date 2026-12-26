@@ -355,9 +355,9 @@ export class VisualVehicle
         const locked = this.game.inputs.actions.get('brake').active && !this.game.inputs.actions.get('forward').active && !this.game.inputs.actions.get('backward').active
         if(!locked)
         {
-            const spin = physicalVehicle.forwardSpeed / WHEEL_RADIUS * delta
+            const spin = (physicalVehicle.forwardSpeed || 0) / WHEEL_RADIUS * delta
             bike.frontWheel.rotation.z -= spin
-            bike.rearWheel.rotation.z -= spin + physicalVehicle.spin * delta * 16 + (this.game.player.boosting && this.game.player.accelerating > 0 ? delta * 6 : 0)
+            bike.rearWheel.rotation.z -= spin + (physicalVehicle.spin || 0) * delta * 16 + (this.game.player.boosting && this.game.player.accelerating > 0 ? delta * 6 : 0)
         }
 
         // Lean into the corner

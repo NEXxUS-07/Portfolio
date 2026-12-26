@@ -1,5 +1,6 @@
 import * as THREE from 'three/webgpu'
 import CameraControls from 'camera-controls'
+import { Flight } from './Flight.js'
 import { Game } from './Game.js'
 import { clamp, lerp, remap, smoothstep } from './utilities/maths.js'
 import { mix, vec4, Fn, positionGeometry, attribute } from 'three/tsl'
@@ -366,6 +367,7 @@ export class View
     setRoll()
     {
         this.drift = 0
+        this.flight = new Flight()
         this.roll = {}
         this.roll.value = 0
         this.roll.velocity = 0
@@ -757,6 +759,7 @@ export class View
             this.defaultCamera.position.lerp(this.cinematic.dummy.position, this.cinematic.progress)
             this.defaultCamera.quaternion.slerp(this.cinematic.dummy.quaternion, this.cinematic.progress)
         }
+        this.flight.apply(this.defaultCamera, this.focusPoint.smoothedPosition)
         this.game.studio?.apply(this.defaultCamera)
         this.game.tour?.apply(this.defaultCamera)
         this.game.plane?.apply(this.defaultCamera)

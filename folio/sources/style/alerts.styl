@@ -1,0 +1,160 @@
+// Names over friends. Part of the page: as sharp as the screen
+.plates
+    position absolute
+    inset 0
+    overflow hidden
+    pointer-events none
+    contain strict
+
+.plate
+    position absolute
+    left 0
+    top 0
+    display flex
+    align-items center
+    gap 6px
+    height 22px
+    padding 0 7px
+    box-sizing border-box
+    border-radius 5px
+    background linear-gradient(180deg, #2a2a2ce0, #0b0b0ce0)
+    box-shadow inset 0 0 0 1px #ffffff45, 0 2px 8px #00000059
+    font-family 'Space Grotesk', 'Nunito', sans-serif
+    font-size 13px
+    font-weight 700
+    letter-spacing 0.5px
+    line-height 22px
+    color #ffffff
+    text-transform uppercase
+    white-space nowrap
+    visibility hidden
+
+    i
+        flex none
+        width 4px
+        height 4px
+        border-radius 50%
+        background #dcdcde
+
+    svg
+        display none
+        flex none
+        width 9px
+        height 13px
+        color #ff3b2f
+        animation plate-talk 0.7s steps(1) infinite
+
+    &.is-on
+        visibility visible
+        animation plate-new 3s linear
+
+    &.is-far
+        height 18px
+        gap 5px
+        padding 0 5px
+        font-size 11px
+        line-height 18px
+
+    &.is-talking
+        .last
+            display none
+
+        svg
+            display block
+
+html.is-arriving .plates
+    opacity 0
+
+@keyframes plate-talk
+    60%
+        opacity 0.3
+
+@keyframes plate-new
+    0%, 33%, 66%, 100%
+        opacity 1
+
+    16%, 50%, 83%
+        opacity 0.45
+
+// Who came, who is gone, and one's own connection. Above everything, also above the panels
+.alerts
+    position fixed
+    z-index 70
+    left 50%
+    top calc(112px + env(safe-area-inset-top))
+    display flex
+    flex-direction column
+    align-items center
+    gap 6px
+    width max-content
+    max-width 88vw
+    transform translateX(-50%)
+    pointer-events none
+
+.alert
+    --kind #8fd45c
+    display flex
+    align-items center
+    gap 8px
+    max-width 100%
+    box-sizing border-box
+    padding 6px 13px 7px 11px
+    border-radius 11px
+    background linear-gradient(180deg, #ffffff1f, #ffffff0a), #14100ce0
+    box-shadow inset 0 0 0 1px var(--kind), 0 3px 14px #0000002e
+    font-family 'Space Grotesk', 'Nunito', sans-serif
+    font-size 13px
+    font-weight 700
+    line-height 1.2
+    color #ffffff
+    text-shadow 0 1px 2px #000000cc
+    animation alert-in 0.25s ease-out, plate-new 3s linear
+
+    &::before
+        content ''
+        flex none
+        width 7px
+        height 7px
+        border-radius 50%
+        background var(--kind)
+
+    span
+        color #ffe3c4
+        font-size 12px
+
+    &[data-kind="lost"]
+        --kind #ff5a3c
+
+    &[data-kind="wait"]
+        --kind #ffb45e
+
+    &.is-leaving
+        opacity 0
+        transition opacity 0.3s
+
+@keyframes alert-in
+    from
+        transform translateY(-10px)
+
+@media (max-height: 500px)
+    .alerts
+        top calc(104px + env(safe-area-inset-top))
+
+    .alert
+        font-size 12px
+
+        span
+            font-size 11px
+
+@media (prefers-reduced-motion: reduce)
+    .plate.is-on,
+    .plate svg,
+    .alert
+        animation none
+
+// Those who disconnected, and the way back
+.party li.is-lost
+    opacity 0.62
+
+.party .invite.is-lost
+    box-shadow inset 0 0 0 2px #ff5a3c, 0 6px 24px #00000059

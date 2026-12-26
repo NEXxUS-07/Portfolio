@@ -331,7 +331,7 @@ export class OffroadPanel
             return item
         }
         const { link } = party, peers = [ ...link.peers.values() ], here = new Set(peers.map(({ id }) => id))
-        const list = [ [ 'You', 'Ready' ], ...peers.map(({ id, name, isOpen }) => [ name, isOpen ? 'Ready' : link.isSlow(id) ? 'Ready, slow line' : 'Connecting' ]), ...friends.list.filter(({ player }) => !here.has(player)).map(({ n, isOnline, id }) => [ n, isOnline ? 'Online' : 'Away', id ]) ]
+        const list = [ [ 'You', 'Ready' ], ...peers.map(({ id, name, isOpen }) => [ name, isOpen ? 'Ready' : link.isSlow(id) ? 'Ready, slow line' : 'Connecting' ]), ...party.getMissing().map(([ name ]) => [ name, 'Disconnected, can come back' ]), ...friends.list.filter(({ player }) => !here.has(player)).map(({ n, isOnline, id }) => [ n, isOnline ? 'Online' : 'Away', id ]) ]
         const key = JSON.stringify([ list, [ ...this.invited ?? [] ].map(([ id, time ]) => [ id, performance.now() - time < 20000 ]) ])
         if(key !== this.lobbyKey)
         {

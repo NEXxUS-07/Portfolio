@@ -148,11 +148,7 @@ export class Voice
                 sound.heard = now
             sound.stamp = source?.timestamp
             const isTalking = sound.heard > now - 900 && !this.isMuted(id)
-            if(isTalking !== !!rider.isTalking)
-            {
-                rider.isTalking = isTalking
-                this.party.drawName(rider, rider.name || this.party.link.peers.get(id)?.name || '')
-            }
+            rider.isTalking = isTalking
         }
     }
 }
