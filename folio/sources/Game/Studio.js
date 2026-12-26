@@ -194,7 +194,7 @@ export class Studio
         this.share = this.element.querySelector('.js-photo-share')
         this.share.addEventListener('click', () =>
         {
-            navigator.share({ files: [ this.file ], title: 'NEXXUS29', url: 'https://kaushiknexx.vercel.app' }).catch(() => {})
+            navigator.share({ files: [ this.file ], title: 'NEXXUS29', url: 'https://nexxus-expedition.vercel.app' }).catch(() => {})
         })
     }
 
@@ -444,7 +444,7 @@ export class Studio
         context.font = `700 ${unit * 6}px "Amatic SC", sans-serif`
         context.fillText('NEXXUS29', unit * 3, height - unit * 6)
         context.font = `700 ${unit * 2.4}px Nunito, sans-serif`
-        context.fillText('kaushiknexx.vercel.app', unit * 3, height - unit * 3)
+        context.fillText('nexxus-expedition.vercel.app', unit * 3, height - unit * 3)
 
         canvas.toBlob((blob) =>
         {

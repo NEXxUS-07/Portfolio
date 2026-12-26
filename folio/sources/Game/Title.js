@@ -85,7 +85,7 @@ export class Title
             }
 
             
-            document.title = 'Kaushik' + title.join('')
+            document.title = 'NEXXUS' + title.join('')
         }
     }
 }

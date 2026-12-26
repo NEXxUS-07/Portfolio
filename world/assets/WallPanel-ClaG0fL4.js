@@ -1,4 +1,4 @@
-import{F as e,I as t,L as n,R as r,St as i,t as a,z as o}from"./Game-BB1QSuzS.js";var s=`ride-party`,c=400,l=24,u=class{constructor(e){this.game=a.getInstance(),this.wall=e,this.kind=`sign`,this.colour=0,this.sticker=`star`,this.strokes=[],this.setElement(),this.setDrawing(),this.pick(`sign`)}setElement(){let r=this.element=document.createElement(`div`);r.className=`wall-panel`,r.innerHTML=`
+import{F as e,I as t,L as n,R as r,St as i,t as a,z as o}from"./Game-CW6zqT2a.js";var s=`ride-party`,c=400,l=24,u=class{constructor(e){this.game=a.getInstance(),this.wall=e,this.kind=`sign`,this.colour=0,this.sticker=`star`,this.strokes=[],this.setElement(),this.setDrawing(),this.pick(`sign`)}setElement(){let r=this.element=document.createElement(`div`);r.className=`wall-panel`,r.innerHTML=`
             <div class="sheet" role="dialog" aria-label="Visitor Wall">
                 <button class="close" aria-label="Close"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" aria-hidden="true"><path d="M5 5l14 14M19 5L5 19"/></svg></button>
                 <h2>Visitor Wall</h2>

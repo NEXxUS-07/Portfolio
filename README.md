@@ -1,14 +1,16 @@
 <div align="center">
 
+# NEXXUS Offroad Expedition
+
 **A portfolio you ride through on a dirt bike.**
 
-[![One film of everything: the island, three off-road maps, the games and the portfolio](docs/preview.webp)](https://kaushiknexx.vercel.app)
+[![One film of everything: the island, three off-road maps, the games and the portfolio](docs/preview.webp)](https://nexxus-expedition.vercel.app)
 
 [Watch it in HD](docs/preview.mp4)
 
-### [▶ Ride it live: kaushiknexx.vercel.app](https://kaushiknexx.vercel.app)
+### [▶ Ride it live: nexxus-expedition.vercel.app](https://nexxus-expedition.vercel.app)
 
-[Quick read](https://kaushiknexx.vercel.app/reading.html) · [Resume](https://kaushiknexx.vercel.app/assets/Kaushik-DB.pdf) · [LinkedIn](https://linkedin.com/in/kaushikdb) · [Email](mailto:kaushikdb2004@gmail.com)
+[Quick read](https://nexxus-expedition.vercel.app/reading.html) · [Resume](https://nexxus-expedition.vercel.app/assets/Kaushik-DB.pdf) · [LinkedIn](https://linkedin.com/in/kaushikdb) · [Email](mailto:kaushikdb2004@gmail.com)
 
 </div>
 
@@ -54,7 +56,7 @@
 
 Cars have a real gearbox. `A` is automatic, up to 66 km/h on a trail. `L+`, `L` and `L-` are low range, up to about 38, 23 and 9 km/h: more pull, and the engine holds the car downhill. `N` rolls freely. `S` only brakes: to go back, stop, put in `R` and press the gas. Reverse and low range go in when the car almost stands. Hill hold (up to 8°) and roll help can be switched off under Menu → Options. The door icon leaves a trail for the landing or the lighthouse, or brings the car back to the last camp for one tow.
 
-Phones have a slider that listens to its whole half of the screen (the other half turns the camera), buttons, tilt or a thumb stick, and gamepads work too. Frame rate (Auto 60, Medium 70, High 90) and graphics are under Menu → Options. Add [`#check`](https://kaushiknexx.vercel.app/#check) to the address for a speed check.
+Phones have a slider that listens to its whole half of the screen (the other half turns the camera), buttons, tilt or a thumb stick, and gamepads work too. Frame rate (Auto 60, Medium 70, High 90) and graphics are under Menu → Options. Add [`#check`](https://nexxus-expedition.vercel.app/#check) to the address for a speed check.
 
 ## Run it
 

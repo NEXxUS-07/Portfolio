@@ -103,7 +103,7 @@ Nothing is hidden: the first of each kind is written to the console, all are on 
 
 ## F3
 
-Press `F3`, on a phone open [`#dashboard`](https://kaushiknexx.vercel.app/#dashboard). Images per second with the lowest 1 %, times of each part, graphics chip, steps, solid and sleeping things, memory, worker, wheels, slip, engine, errors. **Export** saves it all as a file. The parts and the graphics chip are only measured while it is open. Not every browser tells the time of its graphics chip.
+Press `F3`, on a phone open [`#dashboard`](https://nexxus-expedition.vercel.app/#dashboard). Images per second with the lowest 1 %, times of each part, graphics chip, steps, solid and sleeping things, memory, worker, wheels, slip, engine, errors. **Export** saves it all as a file. The parts and the graphics chip are only measured while it is open. Not every browser tells the time of its graphics chip.
 
 ## Graphics
 
