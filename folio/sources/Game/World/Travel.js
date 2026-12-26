@@ -43,10 +43,13 @@ export class Travel
         clearInterval(this.timer)
         this.timer = setInterval(tick, 120)
         // Whatever happens, nobody stays behind the picture
+        cancelAnimationFrame(this.leaving)
         clearTimeout(this.last)
         this.last = setTimeout(() => { this.hide() }, 60000)
     }
 
+    // The drawing begins again now, but the picture stays until there is something behind it: the first image of a new place takes
+    // a phone up to a few seconds, and the screen was empty for that time
     hide()
     {
         if(!this.isOn)
@@ -55,6 +58,16 @@ export class Travel
         clearInterval(this.timer)
         clearTimeout(this.last)
         this.ui.bar.style.transform = 'scaleX(1)'
-        this.element.classList.remove('is-on')
+        const { rendering } = this.game, from = rendering.drawn ?? 0, start = performance.now()
+        let last = start, even = 0
+        const look = (now) =>
+        {
+            even = rendering.drawn - from > 2 && now - last < 120 ? even + 1 : 0
+            last = now
+            if(even > 2 || now - start > 6000)
+                return this.element.classList.remove('is-on')
+            this.leaving = requestAnimationFrame(look)
+        }
+        this.leaving = requestAnimationFrame(look)
     }
 }

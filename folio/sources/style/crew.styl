@@ -433,8 +433,6 @@ html.is-mode-touch
                 color #ffd9b0
 
         .line-out
-            width 212px
-            margin-left -106px
             padding 5px 8px 7px
             font-size 10.5px
 
@@ -479,9 +477,14 @@ html.is-mode-touch
     min-height 104px
 
     @media (max-height: 560px)
-        left calc(284px + env(safe-area-inset-left))
         top calc(12px + env(safe-area-inset-top))
-        max-height calc(100% - 24px)
+        max-height calc(100% - 180px)
+
+// Low windows of a computer: it stands where the panel of the car was
+html:not(.is-mode-touch):has(.crew .board:not([hidden])) .trail .panel,
+html:not(.is-mode-touch):has(.crew .board:not([hidden])) .trail .flow
+    @media (max-height: 560px)
+        visibility hidden
 
 // On phones it takes the place of the panel of the car, below the map
 html.is-mode-touch .crew .board

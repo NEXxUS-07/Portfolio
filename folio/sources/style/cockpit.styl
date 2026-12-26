@@ -1602,21 +1602,72 @@ html:not(.is-mode-touch) .trail.is-car .panel
 .trail .tyre
     color #ff9a3c
 
-// A narrow window with a mouse: the winch above the dials, not on them
-@media (max-width: 1080px)
-    html:not(.is-mode-touch) .cockpit .line-out
-        left auto
-        right calc(12px + env(safe-area-inset-right))
-        bottom calc(var(--u) * 200 + 24px)
-        margin-left 0
+// The winch stands at the left like the ropes, below the panel of the car: nothing of it lies over the road or the task
+.cockpit .ask,
+.cockpit .line-out
+    left calc(16px + env(safe-area-inset-left))
+    right auto
+    top calc(186px + env(safe-area-inset-top))
+    bottom auto
+    width 232px
+    margin 0
+    box-sizing border-box
+    transform none
+    white-space normal
 
-// Below the winch at work
-html.is-mode-touch:has(.cockpit.is-out) .trail .warn
-    top calc(182px + env(safe-area-inset-top))
+    @media (max-height: 560px)
+        top calc(164px + env(safe-area-inset-top))
 
-@media (orientation: portrait)
-    html.is-mode-touch:has(.cockpit.is-out) .trail .warn
-        top calc(382px + env(safe-area-inset-top))
+.cockpit .ask
+    flex-direction column
+    align-items stretch
+    gap 8px
+    padding 10px 12px
+
+    b
+        display block
+        font-size 14px
+        line-height 1.2
+
+    p
+        flex-wrap wrap
+        gap 5px 10px
+        margin-top 6px
+        font-size 12px
+
+    button
+        min-height 34px
+        font-size 12px
+
+// With the ropes open too, beside them
+html:not(.is-mode-touch):has(.crew .board:not([hidden])) .cockpit
+    .ask, .line-out
+        left calc(272px + env(safe-area-inset-left))
+
+// One thing at a time: the first lesson waits while a point is chosen
+html:has(.cockpit.is-picking) .trail .trail-lesson
+    display none
+
+html.is-mode-touch .cockpit
+    .ask,
+    .line-out
+        left calc(12px + env(safe-area-inset-left))
+        right auto
+        top calc(106px + env(safe-area-inset-top))
+        width 196px
+        margin 0
+
+    .ask
+        gap 6px
+        padding 7px 9px
+
+html.is-mode-touch:has(.cockpit.is-picking) .trail .panel,
+html.is-mode-touch:has(.cockpit.is-out) .trail .panel
+    visibility hidden
+
+html.is-mode-touch:has(.crew .board:not([hidden])) .cockpit
+    .ask, .line-out
+        left calc(224px + env(safe-area-inset-left))
 
 // The radio, with a small red dot on its edge for the next station
 .radio
@@ -1670,24 +1721,31 @@ html.is-mode-touch:has(.cockpit.is-out) .trail .warn
 
 // Phones: right hand from below to above: gas and brake, then the gears over the gas and the tools over the brake. In the middle below
 // the switches, the left hand has the slider alone
+// The lever stands on its own: the panel around it has no box that could cut it off, wherever it is moved
 html.is-mode-touch .cockpit .cluster
     --u 1.2px
-    display block
-    overflow visible
-    right calc(12px + env(safe-area-inset-right))
-    bottom calc(144px + env(safe-area-inset-bottom))
-    padding 0
-    background none
-    box-shadow none
-    border none
-    backdrop-filter none
+    display contents
+    pointer-events none
 
     .shifter > small, .shifter > .state
         display none
 
     .shifter
+        position absolute
+        z-index 1
+        right calc(12px + env(safe-area-inset-right))
+        bottom calc(144px + env(safe-area-inset-bottom))
+        width max-content
         padding 0
         border none
+        pointer-events auto
+
+        @media (max-height: 350px)
+            --u 1px
+            bottom calc(118px + env(safe-area-inset-bottom))
+
+        @media (orientation: portrait)
+            bottom calc(20vh + 142px + env(safe-area-inset-bottom))
 
     .gate
         margin 0
@@ -1697,13 +1755,6 @@ html.is-mode-touch .cockpit .cluster
 
         b
             text-shadow 0 1px 2px #000000
-
-    @media (max-height: 350px)
-        --u 1px
-        bottom calc(118px + env(safe-area-inset-bottom))
-
-    @media (orientation: portrait)
-        bottom calc(20vh + 142px + env(safe-area-inset-bottom))
 
 html.is-mode-touch .trail .tools
     right calc(176px + env(safe-area-inset-right))

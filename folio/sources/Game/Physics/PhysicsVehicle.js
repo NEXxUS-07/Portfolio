@@ -468,6 +468,7 @@ export class PhysicsVehicle
         this.chassis.physical.body.setAngvel({ x: 0, y: 0, z: 0 })
 
         this.position.copy(position)
+        this.isTruck && this.game.world?.trail?.settle(false)
     }
 
     updatePrePhysics()

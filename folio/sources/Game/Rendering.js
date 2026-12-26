@@ -1,4 +1,5 @@
 import { Rescue } from './Rescue.js'
+import { Resume } from './Resume.js'
 import * as THREE from 'three/webgpu'
 import { pass, mrt, output, emissive, renderOutput, vec4, Fn, vec3, mix, select } from 'three/tsl'
 import { bloom } from 'three/addons/tsl/display/BloomNode.js'
@@ -109,7 +110,7 @@ export class Rendering
             .init()
             .then(() =>
             {
-                Rescue.watch(this.renderer)
+                Rescue.watch(this.renderer, () => { Resume.keep() })
                 this.setUploads()
                 this.refresh = new Refresh(this.renderer)
                 this.shaders = new Shaders(this.renderer)
@@ -398,6 +399,7 @@ export class Rendering
         if(batches)
             batches.isListed = true
         this.postProcessing.render()
+        this.drawn = (this.drawn ?? 0) + 1
         if(batches)
             batches.isListed = false
 

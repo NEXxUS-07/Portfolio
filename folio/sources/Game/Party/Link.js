@@ -1,8 +1,10 @@
 const SERVERS = [ { urls: [ 'stun:stun.l.google.com:19302', 'stun:stun.cloudflare.com:3478' ] } ]
 const PATIENCE = 8              // Seconds to connect directly, then the slow way
 const AWAY = 6, SLOW = 3        // Seconds between two messages to the server: in the background, all connected
-const FAST = 1.2, FIRST = 0.7   // Over the server, and while two get to know each other
+const FAST = 0.55, FIRST = 0.55 // Over the server, and while two get to know each other
 const FRESH = 180, NEW = 1.5    // Alone in a new room: somebody will come any moment
+const HIDDEN = 12000             // Milliseconds of silence: who is that quiet is a page that was closed, not a rider
+const TAB = crypto.randomUUID()  // Of this page: when the answer to "join" gets lost, the server knows who asks again
 const GAP = 2.5                 // Seconds without a line until a new one is made
 const SESSION = 'ride-session'  // Of this tab: after a reload the old one leaves at once
 
@@ -46,11 +48,13 @@ export class Link
 
     async join(options)
     {
-        const me = await post('join', { ...options, old: this.getOld() })
+        const me = await post('join', { ...options, tab: TAB, keep: !!this.me, old: this.getOld() })
         // The same room again: nobody has left, the microphone stays on
         this.isRenewing = this.me?.room === me.room
-        this.close()
+        if(!this.isRenewing || this.me.id !== me.id)
+            this.close()
         this.me = me
+        this.got = 0
         this.isRenewing = false
         try { sessionStorage.setItem(SESSION, JSON.stringify({ id: me.id, key: me.key })) } catch(error) {}
         this.joined = performance.now()
@@ -137,14 +141,20 @@ export class Link
         this.lastBeat = performance.now()
         try
         {
-            const answer = await post('beat', { id: me.id, key: me.key, state: this.getState(), mail })
+            const answer = await post('beat', { id: me.id, key: me.key, state: this.getState(), mail, got: this.got })
             if(this.me !== me)
                 return
             this.misses = 0
             this.setTrouble(false)
             this.update(answer.members, answer.online)
-            for(const { from, data } of answer.mail)
+            for(const { from, data, k = Infinity } of answer.mail)
+            {
+                if(k <= this.got)
+                    continue
+                if(k < Infinity)
+                    this.got = k
                 this.receive(from, data).catch(error => console.warn('Party', error.message))
+            }
         }
         catch(error)
         {
@@ -160,14 +170,16 @@ export class Link
             {
                 this.mail.unshift(...mail)
                 this.misses = (this.misses ?? 0) + 1
-                this.misses > 1 && this.setTrouble(true)
+                // Who talks directly to the others does not need the server
+                if(this.misses > 2 && ![ ...this.peers.values() ].some(({ isOpen }) => isOpen) || navigator.onLine === false)
+                    this.setTrouble(true)
             }
         }
         finally
         {
             this.isBeating = false
             if(this.me)
-                this.plan(this.misses ? Math.min(20, 2 ** this.misses) : null)
+                this.plan(this.misses ? Math.min(6, 2 ** (this.misses - 1)) : null)
         }
     }
 
@@ -176,11 +188,14 @@ export class Link
         const { me } = this
         this.online = online
         const now = performance.now()
-        for(const { id, n, c, j, s } of members)
+        for(const { id, n, c, j, s, q = 0, o } of members)
         {
             if(id === me.id)
                 continue
             let peer = this.peers.get(id)
+            // Its page was closed without a word: the server forgets it soon
+            if(!peer && q > HIDDEN)
+                continue
             if(!peer)
             {
                 peer = { id, name: String(n).slice(0, 14), colour: c | 0, number: j, since: now, first: now, next: Infinity, isOpen: false, tries: 0, letters: [] }
@@ -190,15 +205,16 @@ export class Link
                 if(me.number > j)
                     this.call(peer).catch(() => {})
             }
-            peer.seen = now
+            peer.isMine = !!o
+            peer.seen = now - q
             if(!peer.isOpen && s)
                 this.on.state(id, s)
             // Again from time to time: a phone changes from one network to the other
-            if(!peer.isOpen && me.number > j && now > peer.next && peer.tries < 9)
+            if(!peer.isOpen && me.number > j && now > peer.next)
                 this.call(peer).catch(() => {})
         }
         for(const [ id, peer ] of this.peers)
-            if(!members.some(member => member.id === id) && (!peer.isOpen || now - peer.seen > 20000))
+            if(!members.some(member => member.id === id) && (!peer.isOpen || now - Math.max(peer.seen, peer.heard ?? 0) > 20000))
                 this.remove(id)
     }
 
@@ -220,7 +236,7 @@ export class Link
         peer.bulk.binaryType = 'arraybuffer'
         peer.bulk.onmessage = ({ data }) => { if(data instanceof ArrayBuffer && data.byteLength <= 1200) this.on.bulk?.(peer.id, new DataView(data)) }
         peer.fast.binaryType = 'arraybuffer'
-        peer.fast.onmessage = ({ data }) => { if(data instanceof ArrayBuffer && data.byteLength <= 40) this.on.state(peer.id, new DataView(data)) }
+        peer.fast.onmessage = ({ data }) => { if(data instanceof ArrayBuffer && data.byteLength <= 40) { peer.heard = performance.now(); this.on.state(peer.id, new DataView(data)) } }
         peer.safe.onmessage = ({ data }) =>
         {
             if(typeof data !== 'string' || data.length > 400)
@@ -287,7 +303,7 @@ export class Link
         {
             const letters = peer.letters.splice(0).filter(({ time }) => now - time < 15000)
             if(letters.length)
-                this.mail.push({ to: peer.id, data: JSON.stringify({ type: 'words', words: letters.map(({ time, text }) => [ Math.round(now - time), text ]) }) })
+                this.mail.push({ to: peer.id, data: JSON.stringify({ type: 'words', k: this.letter = (this.letter ?? 0) + 1, words: letters.map(({ time, text }) => [ Math.round(now - time), text ]) }) })
         }
     }
 
@@ -321,6 +337,8 @@ export class Link
             await new Promise((resolve) =>
             {
                 const timer = setTimeout(resolve, 1500)
+                // All the addresses that matter come first: with one from outside the letter can go
+                connection.addEventListener('icecandidate', ({ candidate }) => { if(candidate && (this.me?.relay ? candidate.type === 'relay' : candidate.type === 'srflx')) setTimeout(() => { clearTimeout(timer); resolve() }, 120) })
                 connection.addEventListener('icegatheringstatechange', () => { if(connection.iceGatheringState === 'complete') { clearTimeout(timer); resolve() } })
             })
         const { type, sdp } = connection.localDescription
@@ -330,7 +348,7 @@ export class Link
     async call(peer)
     {
         peer.tries++
-        peer.next = performance.now() + (peer.tries < 3 ? PATIENCE : Math.min(60, peer.tries * 12)) * 1000
+        peer.next = performance.now() + (peer.tries < 3 ? PATIENCE : Math.min(40, peer.tries * 10)) * 1000
         const connection = this.open(peer)
         this.setVoice(peer, connection.addTransceiver('audio', { direction: 'sendrecv' }))
         const data = await this.describe(connection)
@@ -342,8 +360,18 @@ export class Link
 
     async receive(from, text)
     {
-        const { type, sdp, words } = JSON.parse(text)
+        const { type, sdp, words, k } = JSON.parse(text)
         const peer = this.peers.get(from)
+        // Sent twice, as the first answer got lost
+        const mark = type === 'words' ? k : sdp
+        if(peer && mark !== undefined)
+        {
+            peer.marks ??= []
+            if(peer.marks.includes(mark))
+                return
+            peer.marks.push(mark)
+            peer.marks.length > 30 && peer.marks.shift()
+        }
         if(peer && type === 'words' && Array.isArray(words))
         {
             // It lay on the server for half a turn

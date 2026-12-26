@@ -27,7 +27,7 @@ import { Watch } from './Watch.js'
 const COLOURS = [ '#ff5a3c', '#3aa0ff', '#ffc52e', '#b46bff', '#29c7a0', '#ff6fb1', '#f5f0e6', '#7bd13b' ]
 const EMOJIS = [ '👋', '😂', '🔥', '❤️', '👍', '😎', '🏁', '😮' ]
 const STORAGE_KEY = 'ride-party'
-const LATE = 0.14, LATE_SLOW = 1.5      // Seconds behind, so that there is always a next position. LATE follows the network
+const LATE = 0.14, LATE_SLOW = 0.95      // Seconds behind, so that there is always a next position. LATE follows the network
 const BYTES = 24
 const GUESS = 0.22                      // Seconds a rider goes on when the next position is missing
 const HEIGHT = 0.87                     // From the middle of the bike to the ground
@@ -420,17 +420,17 @@ export class Party
         {
             const rider = this.riders.get(peer.id)
             const metres = rider?.isKnown ? Math.round(Math.hypot(rider.position.x - position.x, rider.position.z - position.z)) : null
-            const place = !peer.isOpen && !rider?.isKnown ? link.isSlow(peer.id) ? 'Slow line' : 'Connecting' : rider?.isFlying ? 'In the plane' : this.getWorld(rider)?.title ?? (rider?.isKnown && this.game.terrain.getRadius(rider.position.x, rider.position.z) > 252 ? MAPS[this.game.worlds.getRing(rider.position.x, rider.position.z)].title : null) ?? (metres === null ? '' : `${metres} m away`)
-            return [ peer, place, this.friendsList.getState(peer.id), this.voice.isMuted(peer.id), !!rider?.status?.drive, this.watch.canWatch(rider) ]
+            const place = !peer.isOpen && !rider?.isKnown ? link.isSlow(peer.id) ? 'Over the server' : 'Connecting' : rider?.isFlying ? 'In the plane' : this.getWorld(rider)?.title ?? (rider?.isKnown && this.game.terrain.getRadius(rider.position.x, rider.position.z) > 252 ? MAPS[this.game.worlds.getRing(rider.position.x, rider.position.z)].title : null) ?? (metres === null ? '' : `${metres} m away`)
+            return [ peer, place, this.friendsList.getState(peer.id), this.voice.isMuted(peer.id), !!rider?.status?.drive, this.watch.canWatch(rider), peer.isMine ]
         })
         const missing = this.getMissing()
         const key = JSON.stringify([ items.map(([ peer, ...rest ]) => [ peer.id, ...rest ]), missing.map(([ name ]) => name) ])
         if(key === this.listKey)
             return
         this.listKey = key
-        ui.members.replaceChildren(this.getRow(`${link.me.name} (you)`, link.me.colour, ''), ...items.map(([ peer, place, state, isMuted, drive, canWatch ]) =>
+        ui.members.replaceChildren(this.getRow(`${link.me.name} (you)`, link.me.colour, ''), ...items.map(([ peer, place, state, isMuted, drive, canWatch, isMine ]) =>
         {
-            const row = this.getRow(peer.name, peer.colour, place, drive ? 'Join' : 'Ride to', () => { this.joinRider(peer.id) })
+            const row = this.getRow(isMine ? `${peer.name} (your other screen)` : peer.name, peer.colour, place, drive ? 'Join' : 'Ride to', () => { this.joinRider(peer.id) })
             if(canWatch)
             {
                 const watch = document.createElement('button')
@@ -445,7 +445,8 @@ export class Party
             mute.textContent = isMuted ? 'Unmute' : 'Mute'
             mute.setAttribute('aria-label', `${mute.textContent} ${peer.name}`)
             mute.addEventListener('click', () => { this.voice.mute(peer.id); this.refreshList() })
-            row.lastChild.before(this.friendsList.getSave(peer, state), mute)
+            // Nobody is asked to be friends with themselves
+            row.lastChild.before(...isMine ? [] : [ this.friendsList.getSave(peer, state) ], mute)
             return row
         }), ...missing.map(([ name, { colour, place } ]) =>
         {

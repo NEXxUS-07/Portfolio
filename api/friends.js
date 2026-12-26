@@ -26,7 +26,7 @@ local friends,asks,calls={},{},{}
 if ARGV[5]~='1' then
  me.t=now if ARGV[4]~='' then me.n=ARGV[4] end redis.call('ZADD',KEYS[2],now,id)
  local riding={} local raw=redis.call('HGETALL',KEYS[3])
- for i=1,#raw,2 do local p=cjson.decode(raw[i+1]) if p.f and p.f~='' and now-p.t<=25000 then p.id=raw[i] riding[p.f]=p end end
+ for i=1,#raw,2 do local p=cjson.decode(raw[i+1]) if p.f and p.f~='' and now-p.t<=40000 then p.id=raw[i] riding[p.f]=p end end
  for other in pairs(me.f) do local user=get(other)
   if user and user.f[id] then local p=riding[other] friends[#friends+1]={id=other,n=user.n,t=user.t,player=p and p.id,room=p and p.p=='0' and p.r or nil}
   else me.f[other]=nil end end

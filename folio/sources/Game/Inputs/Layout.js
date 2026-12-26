@@ -105,7 +105,9 @@ export class Layout
     // On the screen, with the button to go back that belongs to the slider
     getBox(name)
     {
-        const rects = [ this.items[name], ...name === 'slider' ? [ this.game.stick.back ] : [] ].map(item => item.getBoundingClientRect())
+        const { back } = this.game.stick
+        // A car has no button to go back: what is hidden measures as the corner of the screen
+        const rects = [ this.items[name], ...name === 'slider' && back.offsetWidth ? [ back ] : [] ].map(item => item.getBoundingClientRect())
         const left = Math.min(...rects.map(rect => rect.left)), top = Math.min(...rects.map(rect => rect.top))
         return { left, top, width: Math.max(...rects.map(rect => rect.right)) - left, height: Math.max(...rects.map(rect => rect.bottom)) - top }
     }
@@ -165,6 +167,7 @@ export class Layout
         if(this.isOpen)
             return
         this.isOpen = true
+        document.documentElement.classList.add('is-moving-buttons')
         this.picked = null
         this.game.stick.release()
         const element = this.element = document.createElement('div')
@@ -270,6 +273,7 @@ export class Layout
     {
         this.save()
         this.isOpen = false
+        document.documentElement.classList.remove('is-moving-buttons')
         this.element.remove()
     }
 }

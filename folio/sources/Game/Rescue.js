@@ -12,12 +12,12 @@ export class Rescue
         try { return Date.now() - Number(localStorage.getItem(SAFE) ?? 0) < LONG } catch(error) { return false }
     }
 
-    static watch(renderer)
+    static watch(renderer, keep)
     {
         let isLeaving = false
         addEventListener('pagehide', () => { isLeaving = true })
         addEventListener('pageshow', () => { isLeaving = false })
-        const lost = (text) => { isLeaving || Rescue.start(text) }
+        const lost = (text) => { if(!isLeaving) { try { keep?.() } catch(error) {} Rescue.start(text) } }
         const { device } = renderer.backend
         if(device)
             return device.lost.then(({ message }) => { lost(message) })

@@ -22,6 +22,7 @@ import { Culling } from './Culling.js'
 import { Fog } from './Fog.js'
 import { DayCycles } from './Cycles/DayCycles.js'
 import { Weather } from './Weather.js'
+import { Resume } from './Resume.js'
 import { Climate } from './Climate.js'
 import { Noises } from './Noises.js'
 import { Wind } from './Wind.js'
@@ -302,6 +303,7 @@ export class Game
         this.worlds = new Worlds()
         await breathe()
         this.climate = new Climate()
+        this.resume = new Resume()
         await breathe()
 
         // Pre-render if quality high

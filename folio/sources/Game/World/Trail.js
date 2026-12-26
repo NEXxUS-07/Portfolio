@@ -25,6 +25,8 @@ import { RoadFeel } from './RoadFeel.js'
 import { RutMarks } from './RutMarks.js'
 import { CARS, GROUNDS, KINDS, MAPS, MODES, PRESSURES, VEHICLES } from '../../data/offroad.js'
 import { Gearbox } from './Gearbox.js'
+import { Pedals } from './Pedals.js'
+import { Slope } from './Slope.js'
 import { Leave } from './Leave.js'
 import { Lesson } from './Lesson.js'
 import { Truck } from './Truck.js'
@@ -88,7 +90,8 @@ export class Trail
         this.damage = 0
         this.isDark = false       // Chosen: with the lamps on
         this.dark = 0
-        this.gas = 0
+        this.pedals = new Pedals()
+        this.slope = new Slope()
         // The one the buttons turn, and the one at the other end of the car. Both can be hooked on at the same time
         this.winch = this.first = new Winch(this)
         this.other = this.second = new Winch(this)
@@ -404,6 +407,11 @@ export class Trail
         this.gear = isLow ? 'L' : 'A'
     }
 
+    get gas()
+    {
+        return this.pedals.gas
+    }
+
     get reach()
     {
         return REACH
@@ -676,10 +684,8 @@ export class Trail
         const { pump = 1, drive: locker = 1.12, thirst = 1 } = settings
         this.shift()
 
-        // Down in a quarter of a second, up a bit faster
-        const wanted = run && this.fuel <= 0 ? 0 : player.accelerating
-        const rate = Math.abs(wanted) < Math.abs(this.gas) || wanted * this.gas < 0 ? 7 : 4
-        this.gas += clamp(wanted - this.gas, - rate * delta, rate * delta)
+        this.pedals.update(delta, { gas: run && this.fuel <= 0 ? 0 : player.accelerating, brake: player.braking })
+        player.braking = this.pedals.brake
         this.psi += clamp(this.goal - this.psi, - 3.6 * delta * pump, 2.6 * delta * pump)
 
         const { points, index } = this, a = points[Math.max(0, index - 1)], b = points[Math.min(points.length - 1, index + 1)]
@@ -687,7 +693,7 @@ export class Trail
         const weakness = this.weakness
         this.now = { weakness, level: run ? this.getLevel() : 0, run, way, settings, delta, rain: this.hazards.rain, isOn: isOn || !!run }
         const weak = weakness.power, resist = isOn ? surface.hold : 0.014
-        box.update(delta, { gas: this.gas, wheel: car.mean, load: resist + forward.y * (Math.sign(this.gas) || 1), settings, weak, slope: this.getSlope(delta), isFree: !run, isRunning: this.kit.isRunning && !(run && this.fuel <= 0), share: car.share })
+        box.update(delta, { gas: this.gas, wheel: car.mean, load: resist + forward.y * (Math.sign(this.gas) || 1), settings, weak, slope: this.getSlope(delta), support: this.support, isFree: !run, isRunning: this.kit.isRunning && !(run && this.fuel <= 0), share: car.share })
 
         // In a gear and without gas the car stands, also on a slope. Not on a rope, and not on the face of a rock
         const isPulled = this.winch.isOn && this.winch.load > 0.02 || this.other.isOn && this.other.load > 0.02 || !!this.kit.rope.partner
@@ -725,18 +731,28 @@ export class Trail
         }
     }
 
+    // Another place: nothing of the feet, the slope and the brake of the last one stays
+    settle(isClean = true)
+    {
+        this.pedals.reset()
+        this.slope.reset()
+        this.box.isHeld = this.box.isTooSteep = this.box.wasBraking = false
+        this.box.isParked = true
+        this.box.idle = 0
+        this.game.physicalVehicle.car.reset(isClean)
+    }
+
     // How steep the ground is along the car, 1 is upright. A stone under one wheel lifts the nose and not the hill: on the ground of the map
     // that counts, on a bridge or a ramp the four tyres
     getSlope(delta)
     {
-        const { physicalVehicle: vehicle, terrain } = this.game, { forward, position, car } = vehicle, { items } = car
-        if(vehicle.xzSpeed > 2)
-            return this.slope = forward.y
+        const { physicalVehicle: vehicle, terrain } = this.game, { forward, position, car } = vehicle, { items } = car, weight = (car.mass || 2.5) * 9.81
+        const support = this.support = items.reduce((sum, wheel) => sum + (wheel.inContact ? wheel.load : 0), 0) / weight, wheels = items.filter(wheel => wheel.inContact && wheel.load > weight * 0.04).length
         let now = forward.y
         const height = (at) => terrain.getHeight(position.x + forward.x * at, position.z + forward.z * at)
         if(items.filter(wheel => wheel.inContact && Math.abs(wheel.point.y - terrain.getHeight(wheel.point.x, wheel.point.z)) < 0.5).length > 2)
             now = Math.sin(Math.atan2(height(2.4) - height(- 2.4), 4.8 * Math.max(0.3, Math.hypot(forward.x, forward.z))))
-        return this.slope = (this.slope ?? now) + (now - (this.slope ?? now)) * Math.min(1, delta * 5)
+        return this.slope.update(delta, { pitch: forward.y, support, wheels, measured: now })
     }
 
     // The car stays on the track. No wall: the closer to the edge, the slower it gets there, and the nose turns along the way
@@ -1249,7 +1265,6 @@ export class Trail
         if(run.isAgain)
             this.winch.charge = this.other.charge = 1
         run.isAgain = false
-        this.gas = 0
         this.setTyres()
         this.game.physicalVehicle.car.reset(false)
         this.isLocked = false
@@ -1335,7 +1350,7 @@ export class Trail
         run.end = performance.now() + run.left * 1000
         this.winch.charge = this.other.charge = 1
         this.fuel = fuel
-        this.damage = this.gas = 0
+        this.damage = 0
         this.setTyres()
         this.psi = this.goal = 21
         this.gear = 'A'
@@ -1347,7 +1362,7 @@ export class Trail
         {
             if(this.run !== run)
                 return
-            this.game.physicalVehicle.car.reset()
+            this.settle()
             // Ruts stay for the next drive on the same trail
             if(this.rutted !== map)
             {
@@ -1515,7 +1530,7 @@ export class Trail
         this.hazards.clear()
         this.release(true)
         this.hook.visible = this.ring.visible = this.isTowing = false
-        this.gas = this.damage = 0
+        this.damage = 0
         this.truck.isOn ? this.choice.free() : this.truck.set(false)
         this.element.classList.remove('is-visible')
         document.documentElement.classList.remove('is-on-trail')

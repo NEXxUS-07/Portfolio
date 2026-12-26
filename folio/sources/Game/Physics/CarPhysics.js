@@ -428,6 +428,9 @@ export class CarPhysics
             // The foot asks for a speed, and the engine pushes as hard as it can and needs to
             this.reference += clamp(goal - this.reference, - drive.ease * h, gain * GRAVITY * h)
             this.reference = clamp(this.reference, mean - band, mean + band)
+            // The brake ends the push at once, also what is left of it: only the engine still holds back
+            if(drive.brake > 0)
+                this.reference = clamp(this.reference, Math.min(0, mean), Math.max(0, mean))
             const over = (this.reference - mean) / band, isPushed = Math.abs(this.reference) > Math.abs(mean) || this.reference * mean < 0
             const wanted = this.force = drive.isDriven ? over * (isPushed ? most : engineBrake) : 0
             given += Math.abs(wanted)
