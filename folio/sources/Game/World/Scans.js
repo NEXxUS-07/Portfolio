@@ -1,6 +1,6 @@
 import * as THREE from 'three/webgpu'
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'
-import { attribute, float, Fn, mix, normalWorldGeometry, positionWorld, smoothstep, texture, varying, vec3, vertexColor } from 'three/tsl'
+import { attribute, float, Fn, mix, normalWorldGeometry, positionWorld, smoothstep, texture, varying, vec2, vec3, vertexColor } from 'three/tsl'
 import { Game } from '../Game.js'
 import { MeshDefaultMaterial } from '../Materials/MeshDefaultMaterial.js'
 import { pictures } from './Wild.js'
@@ -129,7 +129,7 @@ export const getScanMaterial = () =>
             const top = n.y.add(near.r.sub(0.5).mul(0.9)).add(light.sub(0.12))
             result.assign(mix(result, vec3(0.07, 0.115, 0.028).mul(near.r.mul(1.5).add(0.55)), smoothstep(0.42, 0.95, top).mul(scan.z)))
             // Snow lies on what looks up, high on NEXX Peak
-            const high = smoothstep(25, 30, p.y).mul(smoothstep(- 36, - 44, p.z)).mul(smoothstep(330, 322, p.x)).mul(smoothstep(104, 112, p.x))
+            const high = smoothstep(25, 30, p.y).mul(smoothstep(112, 126, p.xz.sub(vec2(214, - 128)).length()).oneMinus())
             result.assign(mix(result, vec3(0.84, 0.89, 0.97).mul(near.g.mul(0.1).add(0.92)), smoothstep(0.5, 0.72, n.y.add(near.g.sub(0.5).mul(0.35))).mul(high)))
             return result
         })(),
