@@ -58,10 +58,10 @@
     <link rel="preload" href="/world/palette.ktx" as="fetch" crossorigin>
     
     <link rel="canonical" href="https://nexxus-expedition.vercel.app/">
-  <script type="module" crossorigin src="./assets/index-Cd_-Pxwj.js"></script>
+  <script type="module" crossorigin src="./assets/index-4-cFzDsd.js"></script>
   <link rel="modulepreload" crossorigin href="./assets/rolldown-runtime-BWaJ3C7D.js">
   <link rel="modulepreload" crossorigin href="./assets/dist-_V75V5mz.js">
-  <link rel="modulepreload" crossorigin href="./assets/Game-B_Ef1k2L.js">
+  <link rel="modulepreload" crossorigin href="./assets/Game-DwNlJQOl.js">
   <link rel="stylesheet" crossorigin href="./assets/index-B0L_juiv.css">
 </head>
 <body>
@@ -1384,6 +1384,17 @@
         {
             var root = document.documentElement, box = document.querySelector('.stuck'), quiet = 0
             window.showStuck = function(text) { box.hidden = false; if(text) box.querySelector('small').textContent = String(text).slice(0, 160) }
+            // The last version that ran well, when this one doesn't start: see /sw.js
+            window.goBack = function(then)
+            {
+                var worker = navigator.serviceWorker && navigator.serviceWorker.controller, script = document.querySelector('script[type=module][src*="assets/index-"]'), isDone = false
+                var end = function(isKept) { if(!isDone) { isDone = true; then(isKept === true) } }
+                if(!worker || !script) return end(false)
+                var channel = new MessageChannel()
+                channel.port1.onmessage = function(event) { end(event.data) }
+                setTimeout(end, 3000)
+                worker.postMessage({ type: 'back', version: script.src.match(/(index-[\w-]+)\.js/)[1] }, [ channel.port2 ])
+            }
             // Settings that could be damaged are set aside. Records, coins, friends and names stay
             window.repairRide = function(isAll)
             {
@@ -1416,8 +1427,9 @@
                 // Once by itself, when the game is there but its files never come
                 if(quiet === 25 && root.classList.contains('is-started'))
                 {
-                    try { if(sessionStorage.getItem('ride-repaired')) return; sessionStorage.setItem('ride-repaired', '1') } catch(error) { return }
-                    repairRide()
+                    var times
+                    try { times = Number(sessionStorage.getItem('ride-repaired')); if(times > 1) return; sessionStorage.setItem('ride-repaired', String(times + 1)) } catch(error) { return }
+                    times ? goBack(function(isKept) { if(isKept) location.reload() }) : repairRide()
                 }
             }, 1000)
         })()
