@@ -101,7 +101,7 @@ npm install --force
 npm run dev
 ```
 
-`npm test` checks the numbers, `npm run test:game` plays the real game. `npm run build` writes `index.html` and `world/assets/`. Commit both: Vercel has no build step.
+`npm test` checks the numbers, `npm run test:game` plays the real game, also with two players on this computer (that needs `redis-server`). `npm run build` writes `index.html` and `world/assets/`. Commit both: Vercel has no build step. The build also writes `world/lock.json`, a number for every file, and `npm run lock` tells whether something was changed since. GitHub Actions runs all of it on every push.
 
 | Path | What it is |
 | --- | --- |

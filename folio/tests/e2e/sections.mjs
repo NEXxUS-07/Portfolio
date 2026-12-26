@@ -1,5 +1,8 @@
 import assert from 'node:assert/strict'
 import { open } from './kit.mjs'
+import { friends } from './friends.mjs'
+import { bank, contacts, grades } from './ground.mjs'
+import { lock } from './lock.mjs'
 
 const MAPS = [ 'peak', 'amazon', 'safari', 'redrock' ]
 
@@ -322,11 +325,20 @@ const manoeuvres = async (cars) =>
             {
                 test.floor(0)
                 gear('A')
-                test.go(0.5, null, rate)
-                const from = vehicle.position.x
+                test.go(1, null, rate)
+                // As many steps of the physics, not as many seconds: one step more or less is a hundredth of the way
+                const { car } = vehicle, { body } = vehicle.chassis.physical, from = body.translation().x
+                let steps = 0, to = 0
+                car.update = function(drive)
+                {
+                    if(++steps === 240)
+                        to = body.translation().x
+                    return Object.getPrototypeOf(this).update.call(this, drive)
+                }
                 test.pads = { go: 1 }
-                test.go(4, null, rate)
-                return vehicle.position.x - from
+                test.go(8, () => steps < 240, rate)
+                delete car.update
+                return to - from
             })
             // The same foot on hard ground, up a hill and in mud: the load decides, not the pedal
             o.foot = [ [ 0, 0.9, 0.014 ], [ 17, 0.9, 0.014 ], [ 9, 0.3, 0.2 ] ].map(([ pitch, grip, resist ], i) =>
@@ -401,7 +413,7 @@ const manoeuvres = async (cars) =>
         assert.ok(o.crawl < 16 && o.held < 45 && o.free > o.held * 2, `${car} is held by its engine: ${JSON.stringify(o)}`)
         assert.ok(o.climb > 1.5 && o.again > 1.5, `${car} climbs: ${JSON.stringify(o)}`)
         assert.ok(o.twist >= 3 && o.lean < 12, `${car} twists: ${JSON.stringify(o)}`)
-        assert.ok([ [ o.rates, 0.03 ], [ o.braking, 0.02 ], [ o.rolls, 0.02 ] ].every(([ [ a, b, c ], most ]) => Math.abs(a / b - 1) < most && Math.abs(c / b - 1) < most), `${car} is the same at 30, 60 and 120 images: ${o.rates} | ${o.braking} | ${o.rolls}`)
+        assert.ok([ [ o.rates, 0.02 ], [ o.braking, 0.02 ], [ o.rolls, 0.02 ] ].every(([ [ a, b, c ], most ]) => Math.abs(a / b - 1) < most && Math.abs(c / b - 1) < most), `${car} is the same at 30, 60 and 120 images: ${o.rates} | ${o.braking} | ${o.rolls}`)
         const [ level, hill, mud ] = o.foot
         assert.ok(level[0] > 5 && hill[0] < level[0] - 1 && mud[1] > mud[0] + 5, `${car} feels its load: ${JSON.stringify(o.foot)}`)
         assert.ok(o.ramp[0] < - 8 && o.ramp[1] < - 8 && o.ramp[2] > o.ramp[0] + 2 && o.recovers > 5 && o.jump < 2, `${car} on a hill: ${JSON.stringify([ o.ramp, o.recovers, o.jump ])}`)
@@ -667,6 +679,37 @@ const recovery = async () =>
     return kit
 }
 
+// Every button of the panel of the convoy is pressed once, and the repair kit repairs
+const convoyPanel = async () =>
+{
+    const kit = await open(), { page, run } = kit
+    await kit.trail('peak')
+    await run(() => { game.world.trail.damage = 0.6 })
+    await page.waitForFunction(() => game.physicalVehicle.xzSpeed < 0.3)
+    const before = await run(() => { const { trail } = game.world; trail.kit.rope.panel.open('give'); return trail.run.kits })
+    await page.waitForFunction(() => document.querySelector('[data-do="repair"]:not(:disabled)'))
+    await run(() => { document.querySelector('[data-do="repair"]').click() })
+    const after = await run(() => ({ kits: game.world.trail.run.kits, damage: game.world.trail.damage }))
+    assert.ok(before > 0 && after.kits === before - 1 && Math.abs(after.damage - 0.25) < 0.01, JSON.stringify([ before, after ]))
+    const pressed = []
+    for(const tab of [ 'team', 'talk', 'mark', 'give', 'tow' ])
+    {
+        await run((tab) => { game.world.trail.kit.rope.panel.open(tab) }, tab)
+        await page.waitForTimeout(400)
+        const names = await run(() => [ ...document.querySelectorAll('[data-do]:not(:disabled)') ].filter(({ offsetParent }) => offsetParent).map(({ dataset }) => [ dataset.do, dataset.value ]).filter(([ name ]) => ![ 'tab', 'close', 'invite' ].includes(name)))
+        for(const [ name, value ] of names)
+        {
+            await run(([ tab, name, value ]) => { game.world.trail.kit.rope.panel.open(tab); game.world.trail.kit.rope.panel.press(name, value) }, [ tab, name, value ])
+            await page.waitForTimeout(60)
+            pressed.push(name)
+        }
+    }
+    assert.ok(pressed.length > 25 && [ 'say', 'mark', 'unmark', 'allow', 'train' ].every(name => pressed.includes(name)), `${pressed}`)
+    assert.ok(await run(() => test.isFine() && !game.core.errors.list.length), await run(() => JSON.stringify(game.core.errors.list)))
+    kit.note = `${pressed.length} buttons, a kit takes 35 % of the damage away`
+    return kit
+}
+
 // Without the worker the ground is made here, and is the same
 const worker = async () =>
 {
@@ -824,5 +867,7 @@ export const SECTIONS = {
     'cars 1': () => manoeuvres([ 'ridge' ]), 'cars 2': () => manoeuvres([ 's70' ]), 'cars 3': () => manoeuvres([ 'runner' ]), 'cars 4': () => manoeuvres([ 's79' ]),
     'extreme rules': extremeRules, 'extreme lost': extremeLost, 'extreme others': extremeOthers, 'full laptop': () => full(false), 'full phone': () => full(true), 'extreme peak': () => extremeEnd('peak'), 'extreme amazon': () => extremeEnd('amazon'), 'extreme redrock': () => extremeEnd('redrock'),
     'result laptop': () => result(false), 'result phone': () => result(true), steady, boxes,
-    winch, recovery, worker, dashboard, memory
+    ...Object.fromEntries([ 'ridge', 's70', 'runner', 's79' ].flatMap(car => [ [ `grades ${car}`, () => grades(car) ], [ `contacts ${car}`, () => contacts(car) ], [ `bank ${car}`, () => bank(car, { lines: [ - 1.15, 0 ], seeds: [ 1, 2 ] }) ] ])),
+    lock, winch, recovery, 'convoy panel': convoyPanel, worker, dashboard, memory,
+    'friends direct': () => friends({ hasThird: true }), 'friends 100 ms': () => friends({ trip: 100, shake: 30, loss: 0.02 }), 'friends 250 ms': () => friends({ trip: 250, shake: 60, loss: 0.02 }), 'friends relay': () => friends({ isSlow: true })
 }

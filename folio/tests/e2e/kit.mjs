@@ -5,16 +5,31 @@ import { createRequire } from 'node:module'
 import { execSync } from 'node:child_process'
 import { getPage } from '../../scripts/page.mjs'
 
-const FOLIO = path.join(path.dirname(new URL(import.meta.url).pathname), '../..'), SITE = path.join(FOLIO, '..'), BUILD = process.env.BUILD ?? path.join(FOLIO, 'dist-test')     // BUILD: another version, to compare
+export const FOLIO = path.join(path.dirname(new URL(import.meta.url).pathname), '../..'), SITE = path.join(FOLIO, '..'), BUILD = process.env.BUILD ?? path.join(FOLIO, 'dist-test')     // BUILD: another version, to compare
 const TYPES = { html: 'text/html', js: 'text/javascript', css: 'text/css', json: 'application/json', webp: 'image/webp', png: 'image/png', svg: 'image/svg+xml', wasm: 'application/wasm', woff2: 'font/woff2', mp3: 'audio/mpeg' }
-const getPlaywright = async () =>
+export const getPlaywright = async () =>
 {
     try { return await import('playwright') }
     // Installed for the whole machine
     catch { return createRequire(path.join(execSync('npm root -g').toString().trim(), 'x.js'))('playwright') }
 }
 
-const getFile = (name) =>
+// TRACE=failures: what a section did is kept in folio/failures when it fails, for "npx playwright show-trace"
+const traced = []
+export const trace = async (context) =>
+{
+    if(!process.env.TRACE)
+        return
+    await context.tracing.start({ snapshots: false, screenshots: true, sources: true })
+    traced.push(context)
+}
+export const saveTraces = async (name) =>
+{
+    for(const [ i, context ] of traced.entries())
+        await context.tracing.stop({ path: path.join(FOLIO, 'failures', `${name.replace(/\W+/g, '-')}-${i}.zip`) }).catch(error => console.log(`No trace: ${error.message}`))
+}
+
+export const getFile = (name) =>
 {
     if(name === '/')
         return { body: getPage(fs.readFileSync(path.join(BUILD, 'index.html'), 'utf8')), contentType: 'text/html' }
@@ -31,7 +46,9 @@ export const open = async ({ isPhone = false, width = 640, height = 360, address
 {
     const { chromium, devices } = await getPlaywright()
     const browser = await chromium.launch({ args: [ '--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist', '--autoplay-policy=no-user-gesture-required', '--js-flags=--expose-gc', '--enable-precise-memory-info' ] })
-    const context = await browser.newContext(isPhone ? { ...devices['Pixel 7 landscape'], deviceScaleFactor: 1 } : { viewport: { width, height } }), page = await context.newPage(), problems = []
+    const context = await browser.newContext({ serviceWorkers: 'block', ...isPhone ? { ...devices['Pixel 7 landscape'], deviceScaleFactor: 1 } : { viewport: { width, height } } })
+    await trace(context)
+    const page = await context.newPage(), problems = []
     page.setDefaultTimeout(60000)
     page.on('pageerror', (error) => { problems.push(`page: ${error.message}`) })
     page.on('console', (message) =>

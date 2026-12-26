@@ -114,7 +114,7 @@ Settings → Quality: Automatic, Ultra low, Low, Balanced, High, Ultra, Custom (
 ```bash
 cd folio
 npm test                      # the numbers, seconds
-npm run test:game             # the real game in a browser, about 11 minutes
+npm run test:game             # the real game in a browser, about 20 minutes
 npm run test:game -- map car  # only sections with these words
 npm run bench -- redrock 10   # ten minutes of driving
 ```
@@ -132,7 +132,18 @@ npm run bench -- redrock 10   # ten minutes of driving
 - Images per second, heat, battery and vibration of a **real phone** can't be measured on the server that built this. Ride ten minutes, open `#dashboard` and look at the lowest 1 %.
 - The first visit to a map still has short waits behind the curtain while the graphics chip prepares its materials. That can't be done in a worker.
 - Maps that were visited stay in memory, so that going back is instant. It doesn't grow after that.
-- Two friends in one room are tested with other scripts, not by `test:game`: they need the server of the rooms.
+- `npm run test:game -- friends` plays two and three players on one computer, with delay, loss and without a direct way. Real phones and mobile networks are not in it.
+
+## The lock
+
+What keeps the finished version running by itself:
+
+- **Fixed packages.** Exact versions in `package-lock.json`, and the site itself is a finished build: nothing is fetched or built again on the way.
+- **A number for every file.** The build writes `world/lock.json`. `npm run lock` and GitHub Actions compare all files of the site with it.
+- **A kept copy.** After 45 seconds without an error the browser keeps the files this version used, each compared with the lock, or none. The server is still asked first every time. The copy steps in when the server or a file is gone, and when a later version doesn't start three times. The next version that is different is taken at once. See `sw.js` and `Core/Keep.js`. F3 shows whether there is a copy.
+- **In the game.** A callback that fails doesn't stop the others, a car whose place is no number goes back to the last good one, a broken physics or graphics device starts the page again where you were. See `Core/Guard.js` and `Rescue.js`.
+
+It can't mend a wrong idea in the code, and without the server there are no friends, records or visitor wall.
 
 ## Publishing and going back
 

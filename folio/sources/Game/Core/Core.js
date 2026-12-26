@@ -1,6 +1,7 @@
 import { Game } from '../Game.js'
 import { Errors } from './Errors.js'
 import { Guard } from './Guard.js'
+import { Keep } from './Keep.js'
 import { Monitor } from './Monitor.js'
 import { Workers } from './Workers.js'
 
@@ -41,6 +42,7 @@ export class Core
         const { device } = renderer.backend
         device?.addEventListener('uncapturederror', ({ error }) => { this.errors.add('graphics', error, '', true) })
         this.isStarted = true
+        this.keep = new Keep(this)
         this.isAsked && this.toggle()
     }
 

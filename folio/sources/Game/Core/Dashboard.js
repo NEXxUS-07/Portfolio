@@ -155,7 +155,7 @@ export class Dashboard
             rows.append(head, dl)
         }
         const head = document.createElement('h4')
-        head.textContent = `Errors · ${errors.length} kinds · repaired: ${recovered.places} places, ${recovered.callbacks} updates`
+        head.textContent = `Errors · ${errors.length} kinds · repaired: ${recovered.places} places, ${recovered.callbacks} updates · copy of this version: ${this.core.keep?.state ?? 'no'}`
         rows.append(head)
         for(const { kind, text, count } of errors.slice(0, 8))
         {

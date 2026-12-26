@@ -1,0 +1,52 @@
+# Checks every push and pull request. Puts nothing online, needs no keys and sends nothing to the live site
+name: Tests
+on:
+  push:
+  pull_request:
+permissions:
+  contents: read
+concurrency:
+  group: tests-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  unit:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    defaults: { run: { working-directory: folio } }
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22, cache: npm, cache-dependency-path: folio/package-lock.json }
+      - run: npm ci
+        env: { PLAYWRIGHT_SKIP_BROWSER_DOWNLOAD: '1' }
+      # Generated cases print their seed and the smallest example when they fail
+      - run: npm test 2>&1 | tee unit.txt
+        shell: bash
+      - name: The files of the site are as they were locked
+        run: npm run lock
+      - uses: actions/upload-artifact@v4
+        if: failure()
+        with: { name: unit, path: folio/unit.txt, if-no-files-found: ignore }
+  game:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    strategy:
+      fail-fast: false
+      matrix:
+        words: [ 'landing documents menu map places result boxes full lock', 'worlds games recovery convoy worker dashboard memory winch steady', 'peak amazon safari redrock', 'extreme bank', 'cars contacts grades', 'friends' ]
+    defaults: { run: { working-directory: folio } }
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22, cache: npm, cache-dependency-path: folio/package-lock.json }
+      - run: npm ci
+        env: { PLAYWRIGHT_SKIP_BROWSER_DOWNLOAD: '1' }
+      - run: npx playwright install --with-deps chromium
+      # Rooms for two players, on this machine only
+      - run: sudo apt-get install -y redis-server
+      - run: npm run test:game -- ${{ matrix.words }} 2>&1 | tee game.txt
+        shell: bash
+        env: { TRACE: failures }
+      - uses: actions/upload-artifact@v4
+        if: failure()
+        with: { name: 'game ${{ strategy.job-index }}', path: "folio/game.txt\nfolio/failures", if-no-files-found: ignore }

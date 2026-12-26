@@ -38,6 +38,12 @@ export class Rescue
             // Lost in the middle of a ride: the same way again, the first time
             if(!isReady || tries > 0)
                 localStorage.setItem(SAFE, String(Date.now()))
+            // Three times the same. The last version that ran well gets a turn, then only a message is left
+            if(tries === 3 && !isReady && window.goBack)
+            {
+                sessionStorage.setItem(TRIES, '4')
+                return window.goBack((isKept) => { isKept ? location.reload() : window.showStuck?.(text) })
+            }
             if(tries >= 3)
                 return window.showStuck?.(text)
             sessionStorage.setItem(TRIES, String(tries + 1))
