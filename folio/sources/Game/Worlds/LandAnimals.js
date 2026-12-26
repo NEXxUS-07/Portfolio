@@ -1,5 +1,6 @@
 import { loft, orb, plain, sheet } from './skins.js'
 import * as THREE from 'three/webgpu'
+import { bodies } from './bodies.js'
 import { clamp } from '../utilities/maths.js'
 
 const FAR = 85, NEAR = 24          // Metres: up to the first they are drawn, up to the second with all corners
@@ -12,24 +13,6 @@ export const lighter = (make) => { isLight = true; try { return make() } finally
 export const skin = (rings, paint, { sides = 8, steps = 3, ...options } = {}) => loft(rings, paint, { joint: NONE, sides: isLight ? Math.max(4, Math.round(sides * 0.55)) : sides, steps: isLight ? Math.max(1, Math.round(steps * 0.4)) : steps, ...options })
 export const lump = (r, paint, at, scale, { detail = 1, ...options } = {}) => orb(r, paint, at, scale, { joint: NONE, detail: isLight ? Math.max(0, detail - 2) : detail, ...options })
 
-// Hip or shoulder, then every joint down to the hoof or paw: in front the elbow and a straight knee, behind the thigh and the
-// hock that bends back. They swing in the shader: the weight is two and more, see World/Animals.js
-const FRONT = [ [ - 0.02, 1.04, 0.5, 2, 1.1 ], [ 0.012, 0.74, 0.92, 1.42, 1.1 ], [ 0.02, 0.5, 1, 0.84, 0.84 ], [ 0.024, 0.44, 1, 0.86, 0.84 ], [ 0.006, 0.36, 1, 0.58, 0.6 ], [ 0.006, 0.15, 1, 0.55, 0.58 ], [ 0.012, 0.09, 1, 0.7, 0.68 ] ]
-const BACK = [ [ 0, 1.06, 0.5, 2.5, 1.2 ], [ 0.07, 0.76, 0.93, 1.8, 1.22 ], [ - 0.02, 0.56, 1, 0.98, 0.9 ], [ - 0.12, 0.44, 1, 0.76, 0.74 ], [ - 0.095, 0.34, 1, 0.56, 0.58 ], [ - 0.05, 0.15, 1, 0.52, 0.56 ], [ - 0.035, 0.09, 1, 0.68, 0.66 ] ]
-export const legs = (front, back, z, height, r, paint, foot, hoof = null) => [ [ front, z, 1 ], [ front, - z, - 1 ], [ back, z, - 1 ], [ back, - z, 1 ] ].map(([ x, side, way ], i) =>
-{
-    // Heavy animals stand on pillars
-    const heavy = clamp((r / height - 0.105) / 0.06, 0, 1), shape = i < 2 ? FRONT : BACK, dark = hoof && new THREE.Color(hoof)
-    const rings = shape.map(([ ahead, up, out, long, wide ]) => [ x + ahead * height * (1 - heavy * 0.65), up * height, side * out, r * (long + Math.max(0, 1.02 - long) * heavy * 0.95), r * (wide + Math.max(0, 1.02 - wide) * heavy * 0.95) ]), end = rings.at(- 1)
-    rings.push([ end[0] + foot * 0.55, Math.min(0.045, height * 0.05), side, r * (hoof ? 0.8 : 0.72 + foot * 1.6) * (1 + heavy * 0.35), r * (0.86 + heavy * 0.2) ])
-    const leg = skin(rings, hoof ? (colour, p, n, along, corner) => { paint(colour, p, n, along, corner); p.y < height * 0.075 && colour.copy(dark) } : paint, { sides: heavy > 0.5 ? 14 : 10, steps: 3 }), { position, joint } = leg.attributes
-    for(let k = 0; k < position.count; k++)
-        joint.setW(k, way * (2 + Math.max(0, height * 0.92 - position.getY(k)) * 0.5))
-    return leg
-})
-
-export const bands = (count, share) => (p, n, along) => (along * count % 1) < share ? 1 : 0
-
 // Arm of the wing, middle and tip: the tip moves the most
 export const wing = (s, root, middle, tip, paint) => sheet([ [ root[0], root[1], s * 0.05 ], [ root[0] - root[2], root[1], s * 0.05 ], [ middle[0], root[1] + 0.02, s * middle[1] ], [ middle[0] - middle[2], root[1], s * middle[1] ], [ tip[0], root[1], s * tip[1] ] ], [ [ 0, 1, 2 ], [ 1, 3, 2 ], [ 2, 3, 4 ] ], paint, [ NONE, NONE, [ 0, 0, 0, 0.45 ], [ 0, 0, 0, 0.45 ], [ 0, 0, 0, 1.05 ] ])
 // Colours across the wing: from the body to the tip
@@ -41,7 +24,8 @@ export const feathers = (...colours) =>
 
 /**
  * Everything that lives in a land beyond the island. Each kind is one draw for those close by and one, much lighter, for the
- * others, only while there are any, and moves in the shader of the birds of the island. "models" give the shapes, "most" how
+ * others, only while there are any, and moves in the shader of the birds of the island. "models" give the shapes of those
+ * that are not in bodies.js, "most" how
  * many there can be at once, "free" the names of those that are always around the rider
  */
 export class LandAnimals
@@ -50,7 +34,7 @@ export class LandAnimals
     {
         Object.assign(this, { world, game: world.game, most, free, time: 0 })
         const { animals } = this.game.world
-        this.kinds = Object.fromEntries(Object.keys(models).map(name => [ name, { high: animals.makeFlying(models[name](), most[name], patterns[name] ?? 'fur'), low: plain.includes(name) ? null : animals.makeFlying(lighter(models[name]), most[name], patterns[name] ?? 'fur'), spots: [], near: [] } ]))
+        this.kinds = Object.fromEntries(Object.keys(most).map(name => [ name, { high: animals.makeFlying(models[name]?.() ?? [ bodies[name].high ], most[name], patterns[name] ?? 'fur'), low: plain.includes(name) ? null : animals.makeFlying(models[name] ? lighter(models[name]) : [ bodies[name].low ], most[name], patterns[name] ?? 'fur'), spots: [], near: [] } ]))
         for(const { low } of Object.values(this.kinds))
             low && (low.mesh.castShadow = this.game.quality.level === 0)
         this.meshes = Object.values(this.kinds).flatMap(({ high, low }) => low ? [ high.mesh, low.mesh ] : [ high.mesh ])

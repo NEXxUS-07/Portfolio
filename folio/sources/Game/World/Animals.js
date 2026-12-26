@@ -83,7 +83,13 @@ export class Animals
             const colour = attribute('color', 'vec3').toVar()
             // Not on the eyes, the nose and the hoofs
             const isFur = colour.g.smoothstep(0.1, 0.18)
-            if(pattern === 'spots')
+            // Open rings with a darker middle
+            if(pattern === 'rosettes')
+            {
+                const away = mx_worley_noise_float(p.mul(vec3(7.5, 8.5, 8.5)), 0.75), ring = away.smoothstep(0.2, 0.28).mul(away.smoothstep(0.36, 0.46).oneMinus())
+                colour.assign(mix(colour.mul(away.smoothstep(0.2, 0.4).mul(0.35).add(0.65)), vec3(0.022, 0.014, 0.01), ring.mul(texture(perlin, vec2(p.x.mul(1.7), p.y.mul(1.9).add(p.z))).r.smoothstep(0.34, 0.48)).mul(isFur).mul(0.95)))
+            }
+            else if(pattern === 'spots')
                 colour.assign(mix(colour, vec3(0.022, 0.014, 0.01), mx_worley_noise_float(p.mul(vec3(9, 11, 11)), 0.8).smoothstep(0.3, 0.42).oneMinus().mul(isFur).mul(0.95)))
             else if(pattern === 'patches')
             {
@@ -91,7 +97,7 @@ export class Animals
                 colour.assign(mix(colour, vec3(0.27, 0.085, 0.025), cells.y.sub(cells.x).smoothstep(0.09, 0.15).mul(isFur).mul(p.y.smoothstep(0.7, 1.3)).mul(normalGeometry.y.smoothstep(- 0.95, - 0.6))))
             }
             else if(pattern === 'stripes')
-                colour.assign(mix(colour, vec3(0.015, 0.012, 0.01), sin(p.y.mul(52).add(p.x.mul(7)).add(fine.mul(2.5))).smoothstep(- 0.1, 0.25).mul(isLeg).mul(isFur).mul(p.y.smoothstep(0.12, 0.2)).mul(0.95)))
+                colour.assign(mix(colour, vec3(0.015, 0.012, 0.01), sin(attribute('mark', 'float').add(fine.mul(1.6))).smoothstep(- 0.15, 0.2).mul(isFur).mul(normalGeometry.y.smoothstep(- 0.95, - 0.7)).mul(0.95)))
             // Darker below the belly and between the legs
             return colour.mul(lines.add(1)).mul(normalGeometry.y.smoothstep(- 1, 0.2).mul(0.3).add(0.72))
         })()

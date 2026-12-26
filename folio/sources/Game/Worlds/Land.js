@@ -4,6 +4,7 @@ import { World } from './World.js'
 import { buildProp, props } from '../World/Props.js'
 import { MeshDefaultMaterial } from '../Materials/MeshDefaultMaterial.js'
 import { getExtras, withExtras } from '../World/Obstacles.js'
+import { loadBodies } from './bodies.js'
 import { getLeafMaterial, getRockMaterial, loadPictures, pictures, wildGround } from '../World/Wild.js'
 import { buildScan, getScanMaterial, getWoodMaterial, isScanned } from '../World/Scans.js'
 import { loadCars } from '../World/Cars.js'
@@ -34,7 +35,7 @@ export class Land extends World
         const { rows: R, half: HALF, origin: ORIGIN, data, files } = this.spec, { name } = this.item
         const response = await fetch(files.heights)
         const packed = new Uint16Array(await response.arrayBuffer())
-        await Promise.all([ loadPictures(), loadCars(this.game.world.trail?.records.choice.car ?? 'ridge') ])
+        await Promise.all([ loadPictures(), loadBodies(name), loadCars(this.game.world.trail?.records.choice.car ?? 'ridge') ])
         const { trailTexture } = await this.game.resourcesLoader.load([ [ 'trailTexture', files.trail, 'texture', (resource) => { resource.flipY = false; resource.generateMipmaps = false; resource.minFilter = THREE.LinearFilter } ] ])
         this.trailTexture = trailTexture
         this.heights = Float32Array.from(packed, value => value / 500 - 10)
