@@ -352,6 +352,23 @@ export class Link
                 fast.send(buffer)
     }
 
+    // How long a message is on its way to each of them, in seconds: half of there and back
+    async measure()
+    {
+        for(const peer of this.peers.values())
+        {
+            if(!peer.isOpen)
+                continue
+            try
+            {
+                for(const item of (await peer.connection.getStats()).values())
+                    if(item.type === 'candidate-pair' && item.nominated && item.currentRoundTripTime !== undefined)
+                        peer.travel = Math.min(0.2, item.currentRoundTripTime / 2)
+            }
+            catch(error) {}
+        }
+    }
+
     // To one rider: the rope between two cars
     sendTo(id, buffer)
     {

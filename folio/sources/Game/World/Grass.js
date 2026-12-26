@@ -106,7 +106,7 @@ export class Grass
     setDensity()
     {
         const { isMobile, scale } = this.game.quality
-        const density = isMobile && scale < 0.65 ? 0.5 : 1
+        const density = Math.min(isMobile && scale < 0.65 ? 0.5 : 1, this.game.load.step.grass)
         this.geometry.setDrawRange(0, Math.floor(this.count * density) * 3)
         if(this.bladeWidth)
             this.bladeWidth.value = 0.1 * (1 + this.surfaceOverflow * 0.4) / Math.sqrt(density)

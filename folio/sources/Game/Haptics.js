@@ -31,6 +31,9 @@ const GROUNDS = {
     train: [ 0, 0.7, 0 ]
 }
 
+// The same for the car, all the time: how much each ground trembles
+const TREMBLE = { rock: 0.95, logs: 0.85, roots: 0.7, gravel: 0.6, slope: 0.45, dirt: 0.34, wood: 0.5, leaves: 0.26, mud: 0.3, swamp: 0.26, sand: 0.2, deepsand: 0.24, snow: 0.18, ice: 0.08, water: 0.36 }
+
 /**
  * What happens on the ride, in the hand: the ground, bumps, landings, the engine at full power, explosions nearby.
  * Android phones, and controllers with motors. Browsers on the iPhone can't do it.
@@ -50,6 +53,8 @@ export class Haptics
         this.fall = this.way = this.speedY = this.pulse = 0
         this.next = 1
         this.wasInAir = this.wasBoosting = false
+        this.hum = 0
+        this.nextHum = 0
 
         this.game.ticker.events.on('tick', () => { this.update() }, 9)
         this.game.explosions?.events.on('explode', (position) => { this.boom(position) })
@@ -113,6 +118,49 @@ export class Haptics
         }
         catch(error) {}
         return true
+    }
+
+    /**
+     * A soft, steady trembling below everything else. Phones only know on and off: very short pulses, close together, keep the motor
+     * turning slowly, and the share of "on" is how strong it feels. "force" from 0 to 1
+     */
+    tremble(force)
+    {
+        const now = performance.now(), wanted = clamp(force, 0, 1), { pad } = this
+        this.hum += (wanted - this.hum) * 0.25
+        // Something bigger is felt just now
+        if(now < this.until || now < this.nextHum || this.hum < 0.03 || document.hidden || !pad && navigator.userActivation?.hasBeenActive === false)
+            return
+        const share = this.hum * (this.level === 2 ? 1 : 0.6)
+        try
+        {
+            if(pad)
+            {
+                this.nextHum = now + 180
+                return void pad.playEffect('dual-rumble', { duration: 240, strongMagnitude: share * 0.16, weakMagnitude: 0.05 + share * 0.3 })?.catch?.(() => {})
+            }
+            const on = Math.round(7 + share * 15), off = Math.round(34 - share * 18), times = []
+            let length = 0
+            while(length < 460)
+            {
+                times.push(on, off)
+                length += on + off
+            }
+            this.nextHum = now + length - 25
+            navigator.vibrate(times)
+        }
+        catch(error) {}
+    }
+
+    // What an off-road car gives to the hand: the engine, the ground below the tyres, wheels that slip, a winch at work
+    drive(vehicle)
+    {
+        const { trail } = this.game.world, { kit, run, winch } = trail, { engine } = this.game.player, speed = Math.min(1, vehicle.xzSpeed / 9)
+        if(!run || run.state === 'waiting')
+            return
+        const rough = TREMBLE[trail.kind] ?? 0.25
+        const motor = kit.isRunning ? 0.05 + clamp(engine.load ?? 0, 0, 1) * 0.12 : kit.starting > 0 ? 0.5 : 0
+        this.tremble(vehicle.wheels.inContactCount ? motor + rough * Math.sqrt(speed) * 0.75 + clamp(vehicle.car.slip ?? 0, 0, 1) * 0.22 * Math.min(1, vehicle.spin + speed) + (winch.isOn ? winch.load * 0.3 : 0) : motor)
     }
 
     crash(force)
@@ -197,6 +245,8 @@ export class Haptics
             this.play('boost')
         this.wasBoosting = isBoosting
 
+        if(vehicle.isTruck && world.trail?.run && !isBoosting)
+            return this.drive(vehicle)
         this.pulse -= delta
         if(this.pulse > 0)
             return

@@ -28,6 +28,8 @@ export class Chase
         this.turn = 0           // From the usual angle to the one behind the bike, never jumps by a full turn
         this.phi = Math.PI * 0.425
         this.fov = { base: 25, landscape: 50, portrait: 64 }
+        this.wide = 0           // On the phone, in a car
+        this.film = null        // Somebody else holds the camera: (eye, aim) => how much, 0 ends it
         this.target = new THREE.Vector3()
         this.offset = new THREE.Vector3()
         this.lowOffset = new THREE.Vector3()
@@ -96,7 +98,7 @@ export class Chase
             // The first finger may be the one that steers
             const { stick, controls } = this.game, isStick = !controls.isButtons && !controls.isSlider
             const touch = [ ...event.changedTouches ].find(({ identifier }) => !isStick || stick.active && stick.identifier !== identifier)
-            if(this.active && touch && !look.touch)
+            if(this.active && touch && !look.touch && !this.isSteady())
                 look.touch = { id: touch.identifier, x: touch.clientX, y: touch.clientY }
         }, { passive: true })
         element.addEventListener('touchmove', (event) =>
@@ -104,6 +106,8 @@ export class Chase
             const touch = look.touch && [ ...event.changedTouches ].find(({ identifier }) => identifier === look.touch.id)
             if(!touch)
                 return
+            if(this.isSteady())
+                return void (look.touch = null)
             turn(touch.clientX - look.touch.x, touch.clientY - look.touch.y)
             look.touch.x = touch.clientX
             look.touch.y = touch.clientY
@@ -111,6 +115,8 @@ export class Chase
         for(const type of [ 'touchend', 'touchcancel' ])
             element.addEventListener(type, (event) => { if([ ...event.changedTouches ].some(({ identifier }) => identifier === look.touch?.id)) look.touch = null })
         this.turnLook = turn
+        // On a phone the picture stands still while the thumbs drive: only the camera button turns it. To pick a tree for the winch it is free
+        this.isSteady = () => !!this.game.physicalVehicle?.isTruck && document.documentElement.classList.contains('is-mode-touch') && !!this.game.world?.trail?.run && !this.game.world.trail.kit.cockpit.isPicking
         this.isDragging = () => !!mouse?.isOn || !!look.touch
     }
 
@@ -306,7 +312,10 @@ export class Chase
         // The close-ups of projects, career... are framed for the usual camera
         const p = this.amount = this.progress * (1 - (this.game.view?.cinematic?.progress ?? 0))
         const isPortrait = camera.aspect < 1
-        const fov = lerp(this.fov.base, (isPortrait ? this.fov.portrait : this.fov.landscape) + this.far * 6 + this.getPush() * 9, p)
+        this.wide += ((vehicle?.isTruck && this.isSteady() ? 1 : 0) - this.wide) * Math.min(1, this.game.ticker.delta * 2)
+        if(this.wide < 0.002)
+            this.wide = 0
+        const fov = lerp(this.fov.base, (isPortrait ? this.fov.portrait : this.fov.landscape) + this.wide * 7 + this.far * 6 + this.getPush() * 9, p)
         if(camera.fov !== fov)
         {
             for(const item of [ camera, this.game.view.camera ])
@@ -384,6 +393,17 @@ export class Chase
         camera.rotation.set(0, 0, 0)
         camera.lookAt(this.target)
         this.applyFront(camera, vehicle, delta)
+        if(this.film)
+        {
+            const eye = this.eye ??= new THREE.Vector3(), aim = this.aim ??= new THREE.Vector3(), k = this.film(eye, aim, delta)
+            if(!(k > 0))
+                return void (this.film = null)
+            const from = (this.filmTurn ??= new THREE.Quaternion()).copy(camera.quaternion)
+            camera.position.lerp(eye, k)
+            camera.lookAt(aim)
+            camera.quaternion.slerpQuaternions(from, (this.filmGoal ??= new THREE.Quaternion()).copy(camera.quaternion), k)
+            camera.updateMatrixWorld()
+        }
     }
 
     // A seat over the bonnet: the car rolls and pitches below, and the head follows softly

@@ -73,7 +73,7 @@ export class Quality
         this.tier = this.isAuto ? (isTier(saved.learned) ? saved.learned : this.guess()) : saved.choice
         // Phones start light and get sharper. The last bit is hard to see on their small pixels, but it makes them hot
         this.most = this.isMobile ? 0.74 : 1
-        this.scale = saved.scale >= 0.45 && saved.scale <= 1 ? Math.min(saved.scale, this.most) : this.isMobile ? 0.7 : 1
+        this.scale = saved.scale >= 0.45 && saved.scale <= 1 ? Math.min(saved.scale, this.most) : this.isMobile ? (this.isWeak() ? 0.55 : 0.7) : 1
         // Fast screens: all the images, or every second, third or fourth one when the device can't follow. Tried again after a few days
         const isRecent = saved.version === 9 && Date.now() - saved.date < RETRY
         this.divider = isRecent && saved.divider >= 1 && saved.divider <= 4 ? saved.divider : 1
@@ -92,6 +92,12 @@ export class Quality
 
         // Smooth edges are chosen once: changing them rebuilds every shader
         this.samples = this.tier === 1 && !this.isMobile && window.devicePixelRatio < 1.5 ? 4 : 0
+    }
+
+    // Little memory or few cores: it starts with fewer pixels and gets sharper, instead of the other way
+    isWeak()
+    {
+        return (navigator.deviceMemory ?? 8) <= 3 || (navigator.hardwareConcurrency ?? 8) <= 4
     }
 
     get settings()

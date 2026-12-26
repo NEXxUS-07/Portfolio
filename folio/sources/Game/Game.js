@@ -45,6 +45,7 @@ import { Reveal } from './Reveal.js'
 import { KonamiCode } from './KonamiCode.js'
 import { Achievements } from './Achievements.js'
 import { Notifications } from './Notifications.js'
+import { Load } from './Load.js'
 import { Quality } from './Quality.js'
 import { Batches } from './Batches.js'
 import { Readout } from './Readout.js'
@@ -125,6 +126,7 @@ export class Game
         this.quality = new Quality()
         this.server = new Server()
         this.ticker = new Ticker()
+        this.load = new Load()
         this.time = new Time()
         this.dayCycles = new DayCycles()
         this.yearCycles = new YearCycles()

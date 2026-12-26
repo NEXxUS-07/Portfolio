@@ -1,5 +1,6 @@
 import { coat, plain } from './skins.js'
 import { feathers, LandAnimals, lump, pair, skin, wing } from './LandAnimals.js'
+import { Elephants } from './Elephants.js'
 import data from '../../data/safari.json'
 
 // Forward is +x, the feet at 0
@@ -77,7 +78,19 @@ export class SafariAnimals extends LandAnimals
         return { x: spot.x, y: terrain.getHeight(spot.x, spot.z), z: spot.z, yaw: spot.yaw + Math.sin(time * 0.3) * 0.1, pitch: Math.sin(time * 0.8) * 0.02 - 0.03, beat: Math.sin(time * 0.6 + spot.phase) * 0.12 }
     }
 
-    elephant(...p) { return this.graze(...p, { pace: 0.75, path: 9, shy: 9, run: 3, step: 2.6 }) }
+    elephant(spot, time, delta, terrain, index)
+    {
+        const angry = this.elephants ??= new Elephants(this), state = angry.move(spot, time, delta, terrain) ?? this.graze(spot, time, delta, terrain, { pace: 0.75, path: 9, shy: 6, run: 3, step: 2.6 })
+        spot.lastX = state.x
+        spot.lastZ = state.z
+        return state
+    }
+
+    update(delta)
+    {
+        this.elephants?.update(delta)
+        super.update(delta)
+    }
 
     giraffe(...p) { return this.graze(...p, { pace: 0.8, path: 8, shy: 11, run: 6, step: 3 }) }
 

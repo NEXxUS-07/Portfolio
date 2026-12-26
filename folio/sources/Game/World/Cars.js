@@ -69,9 +69,9 @@ const painted = (geometry, paint) =>
 }
 
 // For the others: the body and two kinds of wheels, see OtherCar.js
-export const buildParts = (paint = PAINTS[0], name = 'ridge') =>
+export const buildParts = (paint = PAINTS[0], name = 'ridge', isFine = false) =>
 {
-    const car = getCar(name, '-far')
+    const car = isFine && getCar(name) || getCar(name, '-far')
     if(!car)
         return { body: getEmpty(), wheel: getEmpty(), mirrored: getEmpty() }
     return { body: painted(mergeGeometries([ car.body, ...LOOSE.map(part => car[part]) ]), paint), wheel: painted(car.wheel.clone(), paint), mirrored: painted(car.mirrored.clone(), paint) }

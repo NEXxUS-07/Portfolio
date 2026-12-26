@@ -192,7 +192,7 @@ export class Effects
 
     burst(kind, position, count, speed, lift, scale = 1)
     {
-        for(let i = 0; i < count * this.amount; i++)
+        for(let i = 0; i < count * this.amount * this.game.load.step.dust; i++)
         {
             const angle = random(0, Math.PI * 2), power = random(0.3, 1) * speed
             this.emit(kind, position.x + Math.cos(angle) * 0.4, position.y + 0.3, position.z + Math.sin(angle) * 0.4, Math.cos(angle) * power, random(0.4, 1) * lift, Math.sin(angle) * power, scale)

@@ -1,4 +1,5 @@
 import * as THREE from 'three/webgpu'
+import { KN } from './Recovery/Line.js'
 import gsap from 'gsap'
 import { Game } from '../Game.js'
 import { clamp } from '../utilities/maths.js'
@@ -161,9 +162,9 @@ export class Cockpit
         }
         this.set('side', winch.isRear ? 'Rear winch' : 'Front winch')
         this.set('pair', `${this.trail.other.isOn ? '' : '+ '}${winch.isRear ? 'Front' : 'Rear'}`)
-        this.set('out', `${winch.length.toFixed(1)} m out`)
-        this.set('pull', winch.charge === 0 ? 'Hot' : lit === 0 ? 'Slack' : lit > LOADS - 2 ? 'Max' : winch.isIn ? 'Pulling' : 'Holding')
-        ui.pull.classList.toggle('is-red', winch.charge === 0 || lit > LOADS - 2)
+        this.set('out', `${winch.length.toFixed(1)} m · ${Math.round(winch.tension * KN)} kN`)
+        this.set('pull', winch.state)
+        ui.pull.classList.toggle('is-red', winch.isHot || lit > LOADS - 2)
         ui.reelIn.classList.toggle('is-on', !!winch.isIn)
         ui.reelOut.classList.toggle('is-on', winch.reel < 0)
     }

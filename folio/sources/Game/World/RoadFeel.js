@@ -48,9 +48,9 @@ export class RoadFeel
         }))
         this.loops.push(audio.register({ path: path('winch'), preload: false, loop: true, volume: 0, onPlaying: (item) =>
         {
-            const { winch } = this.trail, isPulling = !!(winch?.isOn && winch.load > 0.01 && this.isOn)
+            const { winch } = this.trail, isPulling = !!(winch?.isOn && Math.abs(winch.speed) > 0.04 && this.isOn)
             item.volume += ((isPulling ? 0.3 : 0) - item.volume) * 0.2
-            item.rate = 1.1 - clamp(winch?.load ?? 0, 0, 1) * 0.3
+            item.rate = 0.72 + clamp(Math.abs(winch?.speed ?? 0) / 5, 0, 1) * 0.6 - clamp(winch?.load ?? 0, 0, 1) * 0.12
         } }))
         // Air out of four valves, or the compressor. Both change their voice with the pressure
         const { trail } = this, air = (name, way, loud) => audio.register({ path: path(name), preload: false, loop: true, volume: 0, onPlaying: (item) =>

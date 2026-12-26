@@ -30,7 +30,8 @@ export class Readout
             const { backend } = rendering.renderer
             element.textContent = [
                 `${Math.round(gaps.length * 1000 / (now - start))} fps  worst ${Math.max(...gaps).toFixed(0)} ms  script ${(work / gaps.length).toFixed(1)} ms  freezes ${freezes}`,
-                `${quality.settings.name} ${quality.scale.toFixed(2)}  screen ${quality.hertz} Hz, wants ${quality.isSteady ? 30 : quality.rate}  ${Math.round(viewport.width * viewport.pixelRatio)}x${Math.round(viewport.height * viewport.pixelRatio)}  ${backend.isWebGPUBackend ? 'WebGPU' : 'WebGL'}  ${navigator.hardwareConcurrency} cores`
+                `${quality.settings.name} ${quality.scale.toFixed(2)}  screen ${quality.hertz} Hz, wants ${quality.isSteady ? 30 : quality.rate}  ${Math.round(viewport.width * viewport.pixelRatio)}x${Math.round(viewport.height * viewport.pixelRatio)}  ${backend.isWebGPUBackend ? 'WebGPU' : 'WebGL'}  ${navigator.hardwareConcurrency} cores`,
+                `load ${this.game.load.level} of 4${this.game.load.isWeak ? ' (small device)' : ''}  limit ${this.game.load.limit}  late ${Math.round((this.game.load.late ?? 0) * 100)} %`
             ].join('\n')
             start = now
             gaps = []

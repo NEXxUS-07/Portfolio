@@ -1,0 +1,224 @@
+// The chain, the next small goal, and the first look at a map
+
+.trail .flow
+    display none
+    position absolute
+    left calc(18px + env(safe-area-inset-left))
+    top calc(18px + env(safe-area-inset-top) + var(--u) * 176)
+    flex-direction column
+    align-items flex-start
+    gap calc(var(--u) * 5)
+    pointer-events none
+    font-family 'Space Grotesk', 'Nunito', sans-serif
+    font-weight 700
+    color #ffffff
+    text-shadow 0 1px 2px #000000b3
+    white-space nowrap
+
+    &.is-on:not(.is-hidden)
+        display flex
+
+    .goal
+        display flex
+        gap calc(var(--u) * 8)
+        padding calc(var(--u) * 4) calc(var(--u) * 12)
+        border-radius 99px
+        background #0d0a088a
+        box-shadow inset 0 0 0 1px #ff9a3c4d
+        font-size calc(var(--u) * 12)
+        color #ffe3c2
+
+        b
+            color #ff9a3c
+
+    .chain
+        display none
+        position relative
+        align-items center
+        gap calc(var(--u) * 9)
+        padding calc(var(--u) * 5) calc(var(--u) * 14) calc(var(--u) * 8)
+        border-radius calc(var(--u) * 13)
+        overflow hidden
+        background radial-gradient(130% 110% at 0 0, #ff9a3c52, transparent 62%), #0d0a08ad
+        box-shadow inset 0 0 0 1px #ff9a3c6b
+        font-size calc(var(--u) * 20)
+
+        b
+            color #ff9a3c
+
+        i
+            position absolute
+            left 0
+            right 0
+            bottom 0
+            height calc(var(--u) * 3)
+            background #ffffff24
+
+        em
+            display block
+            height 100%
+            background linear-gradient(90deg, #ff7a2c, #ffb866)
+            transform-origin 0 50%
+            transition transform 0.12s linear
+
+    &.is-chained .chain
+        display flex
+
+    &.is-chained .goal
+        opacity 0.75
+
+    .feat
+        opacity 0
+        font-size calc(var(--u) * 17)
+        color #ffc27a
+
+        &.is-new
+            animation flow-feat 1.7s ease-out
+
+    &.is-hit .chain
+        animation flow-hit 0.45s ease-out
+
+    &.is-done .goal
+        animation flow-done 1.1s ease-out
+
+@keyframes flow-feat
+    0%
+        opacity 0
+        transform translateY(12px) scale(0.8)
+    14%
+        opacity 1
+        transform translateY(0) scale(1.12)
+    26%
+        transform scale(1)
+    75%
+        opacity 1
+    100%
+        opacity 0
+        transform translateY(-12px)
+
+@keyframes flow-hit
+    0%, 60%
+        background-color #d8321fcc
+        transform translateX(-5px)
+    30%
+        transform translateX(5px)
+    100%
+        transform none
+
+@keyframes flow-done
+    0%, 60%
+        background #ff8a1ee6
+        color #ffffff
+        transform scale(1.12)
+    100%
+        transform none
+
+// Below the message, and out of the way of the winch
+html.is-picking-winch .trail .flow,
+html:has(.cockpit.is-out) .trail .flow
+    opacity 0
+
+// On the phone the left is taken: below the gauges on the right
+html.is-mode-touch .trail .flow
+    left auto
+    right calc(12px + env(safe-area-inset-right))
+    top calc(58px + env(safe-area-inset-top))
+    align-items flex-end
+
+    .goal
+        font-size 10px
+
+    .chain
+        font-size 14px
+
+    .feat
+        font-size 12px
+
+.trail .tools .is-patch
+    svg
+        color #ffb45e
+
+.arrival
+    position fixed
+    inset 0
+    z-index 6
+    pointer-events none
+    opacity 0
+    visibility hidden
+    transition opacity 0.6s, visibility 0s 0.6s
+    font-family "Nunito", sans-serif
+    color #ffffff
+    text-shadow 0 2px 14px #000000a6
+
+    &.is-on
+        opacity 1
+        visibility visible
+        transition opacity 0.6s
+
+    &::before,
+    &::after
+        content ''
+        position absolute
+        left 0
+        right 0
+        height 9vh
+        background #0b0806
+        transition transform 0.7s ease-in-out
+        transform translateY(-100%)
+
+    &::before
+        top 0
+
+    &::after
+        bottom 0
+        transform translateY(100%)
+
+    &.is-on::before,
+    &.is-on::after
+        transform none
+
+    .name
+        position absolute
+        left calc(5vw + env(safe-area-inset-left))
+        bottom 14vh
+        border-left 5px solid #ff8a1e
+        padding-left 16px
+
+        b
+            display block
+            font-family "Amatic SC", cursive
+            font-size unquote('clamp(44px, 9vh, 92px)')
+            line-height 0.95
+
+        span
+            font-weight 800
+            font-size unquote('clamp(13px, 2.4vh, 20px)')
+            color #ffd9b0
+
+    small
+        position absolute
+        right calc(5vw + env(safe-area-inset-right))
+        bottom 11.5vh
+        font-weight 800
+        font-size 13px
+        color #ffffffbf
+
+html.is-arriving,
+html.is-mending
+    .cockpit,
+    .car-kit,
+    .minimap,
+    .trail > :not(.warn)
+        opacity 0
+        pointer-events none
+
+    .trail,
+    .cockpit
+        *
+            transition opacity 0.3s
+
+// On the phone the engine has its place above the row, clear of the pedals
+html.is-mode-touch .car-kit .is-engine
+    position absolute
+    right 0
+    bottom calc(100% + 8px)

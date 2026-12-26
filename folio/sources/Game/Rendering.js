@@ -237,6 +237,11 @@ export class Rendering
         const scenePassColor = scenePass.getTextureNode('output')
 
         this.bloomPass = bloom(scenePassColor)
+        // The glow is a dozen passes over the picture: on a device at its limit it is made for every second image. Phones have
+        // their own rule for it below
+        const glow = this.bloomPass.updateBefore.bind(this.bloomPass)
+        let turn = 0
+        this.bloomPass.updateBefore = (frame) => { if(this.game.quality.level === 1 || this.game.load.level < 2 || (turn = 1 - turn)) glow(frame) }
         this.bloomPass._nMips = this.game.quality.level === 0 ? 5 : 2
         // The glow is soft: every second image is enough on phones
         if(this.game.quality.level === 1)

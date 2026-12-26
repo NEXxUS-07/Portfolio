@@ -6,12 +6,14 @@ import { WORLDS } from '../Worlds/Worlds.js'
 import { Crown } from './Crown.js'
 import { Drag } from './Drag.js'
 import { Moto } from './Moto.js'
+import { Lead } from './Lead.js'
 import { Voice } from './Voice.js'
 import { MOTO_PLACES } from '../Worlds/places.js'
 import { WORLD_NAMES } from '../../data/championship.js'
 import { buildRival } from '../World/Props.js'
 import { getCar, loadCars } from '../World/Cars.js'
 import { OtherCar } from '../World/OtherCar.js'
+import { PAINTS } from '../World/Cars.js'
 import { CARS, MAPS } from '../../data/offroad.js'
 import { clamp } from '../utilities/maths.js'
 import { Link } from './Link.js'
@@ -34,6 +36,8 @@ const WAIT = { peak: 40, amazon: 45, safari: 50 }      // Seconds until the star
 const PLACES = { scanner: 720, camera: 940, vault: 1160, rooftop: 1400, crown: 1640, drag: 1900, sea: 1770, canyon: 3300, ...Object.fromEntries(WORLD_NAMES.map((name, i) => [ name, MOTO_PLACES[i][2] ])) }      // Small worlds, from their origin
 
 const escape = (text) => String(text).replace(/[&<>"']/g, character => `&#${character.charCodeAt(0)};`)
+
+const FONT = '700 44px "Space Grotesk", Nunito, sans-serif'     // Of the names
 
 /**
  * Other visitors on the same island, at the same time. Loaded when somebody opens the panel.
@@ -479,24 +483,66 @@ export class Party
         }
     }
 
-    // Dark and square like the panels, with the colour of the bike
-    drawName(rider, title)
+    // A small number plate: black, a screw at each end, the name in pale letters. While they speak a red microphone sits where the
+    // right screw is, so the plate never changes its size
+    drawName(rider, title = rider.title)
     {
-        const { canvas, texture, tint } = rider
-        const context = canvas.getContext('2d')
-        const name = rider.isTalking ? `🎤 ${title}` : title
+        const { canvas, texture } = rider, context = canvas.getContext('2d'), name = title.toUpperCase()
+        rider.title = title
         context.clearRect(0, 0, canvas.width, canvas.height)
-        context.font = '800 54px Nunito, sans-serif'
-        const width = Math.min(508, context.measureText(name).width + 48), left = (512 - width) / 2
-        context.fillStyle = '#1d1721e6'
-        context.fillRect(left, 6, width, 80)
-        context.fillStyle = tint
-        context.fillRect(left, 82, width, 8)
-        context.fillStyle = '#ffffff'
+        context.font = FONT
         context.textAlign = 'center'
         context.textBaseline = 'middle'
-        context.fillText(name, 256, 47, 464)
+        const width = Math.min(500, context.measureText(name).width + 112), left = (512 - width) / 2
+        const face = context.createLinearGradient(0, 16, 0, 80)
+        face.addColorStop(0, '#232325')
+        face.addColorStop(0.5, '#121213')
+        face.addColorStop(1, '#0a0a0b')
+        context.beginPath()
+        context.roundRect(left, 16, width, 64, 11)
+        context.fillStyle = face
+        context.fill()
+        context.lineWidth = 2.5
+        context.strokeStyle = '#ffffff38'
+        context.stroke()
+        for(const x of rider.isTalking ? [ left + 27 ] : [ left + 27, left + width - 27 ])
+        {
+            context.beginPath()
+            context.arc(x, 48, 5.5, 0, Math.PI * 2)
+            context.fillStyle = '#e9e9ea'
+            context.fill()
+        }
+        context.fillStyle = '#d3d3d5'
+        context.fillText(name, 256, 51, width - 114)
+        if(rider.isTalking)
+            this.drawMic(context, left + width - 28, rider.isLit ? '#ff2a1f' : '#ff2a1f66')
         texture.needsUpdate = true
+        // The letters may still be on their way
+        if(!rider.hasFont && !document.fonts.check(FONT))
+        {
+            rider.hasFont = true
+            document.fonts.load(FONT).then(() => { this.riders.get(rider.id) === rider && this.drawName(rider) }).catch(() => {})
+        }
+    }
+
+    drawMic(context, x, colour)
+    {
+        context.fillStyle = context.strokeStyle = colour
+        context.lineCap = 'round'
+        context.lineWidth = 4
+        context.beginPath()
+        context.roundRect(x - 6.5, 25, 13, 26, 6.5)
+        context.fill()
+        context.beginPath()
+        context.moveTo(x - 12.5, 39)
+        context.lineTo(x - 12.5, 44)
+        context.arc(x, 44, 12.5, Math.PI, 0, true)
+        context.lineTo(x + 12.5, 39)
+        context.moveTo(x, 57)
+        context.lineTo(x, 69)
+        context.moveTo(x - 7, 69)
+        context.lineTo(x + 7, 69)
+        context.stroke()
     }
 
     removeRider(id)
@@ -574,7 +620,7 @@ export class Party
     {
         const { plane, player, physicalVehicle } = this.game
         const isFlying = plane.isActive
-        return { position: isFlying ? plane.position : player.position, quaternion: physicalVehicle.quaternion, flags: (isFlying ? FLYING : 0) | (this.game.world.trail?.truck.isOn ? TRUCK | NAMES.indexOf(this.game.world.trail.truck.name) << 2 : 0), progress: this.game.world.trail?.run ? this.game.world.trail.getProgress() : this.race?.state === 'running' ? Math.round(this.race.progress / this.race.length * 250) : this.race?.state === 'done' ? 251 : this.moto.world ? this.moto.getProgress() : 255 }
+        return { position: isFlying ? plane.position : player.position, quaternion: physicalVehicle.quaternion, flags: (isFlying ? FLYING : 0) | (this.game.world.trail?.truck.isOn ? TRUCK | NAMES.indexOf(this.game.world.trail.truck.name) << 2 | (this.game.world.trail.kit.lights & 3) << 4 | (this.game.world.trail.kit.isBraking ? 64 : 0) : 0), progress: this.game.world.trail?.run ? this.game.world.trail.getProgress() : this.race?.state === 'running' ? Math.round(this.race.progress / this.race.length * 250) : this.race?.state === 'done' ? 251 : this.moto.world ? this.moto.getProgress() : 255 }
     }
 
     getSlowState()
@@ -611,6 +657,7 @@ export class Party
             return
         this.addSample(rider, position, quaternion.normalize(), isSlow ? LATE_SLOW : null, isSlow ? null : data.getUint16(22))
         rider.isFlying = !!(values[7] & FLYING)
+        rider.lights = values[7]
         this.setTruck(rider, values[7] & TRUCK ? NAMES[values[7] >> 2 & 3] : null)
         rider.progress = values[8] <= 251 ? Math.min(1, values[8] / 250) : null
     }
@@ -627,13 +674,15 @@ export class Party
     // Drives one of the cars, in the same colour as the bike. Null is the bike
     setTruck(rider, name)
     {
-        if(name === (rider.isTruck ?? null))
+        // The paint comes with the other news of the car, a moment later
+        if(name === (rider.isTruck ?? null) && (!name || (rider.paint ?? null) === rider.look))
             return
         rider.isTruck = name
+        rider.look = rider.paint ?? null
         rider.car?.dispose()
         rider.car = null
         if(name)
-            loadCars(name).catch(() => {}).then(() => { if(rider.isTruck === name && !rider.car && getCar(name, '-far') && this.riders.get(rider.id) === rider) rider.car = new OtherCar(name, rider.tint) })
+            loadCars(name).catch(() => {}).then(() => { if(rider.isTruck === name && !rider.car && getCar(name, '-far') && this.riders.get(rider.id) === rider) rider.car = new OtherCar(name, PAINTS[rider.look] ?? rider.tint, !this.game.quality.isMobile) })
     }
 
     // By the clock of the sender: the network delivers unevenly, but the drive was even. In seconds of this device, null when it
@@ -725,7 +774,12 @@ export class Party
                 }
                 turn.slerpQuaternions(a.quaternion, b.quaternion, k)
             }
-            const ease = position.distanceTo(goal) > 6 ? 1 : 1 - Math.exp(- delta * 28)
+            // Cars are heavy enough to know where they are by now. A bike in the air is not
+            if(rider.isTruck)
+                (rider.lead ??= new Lead()).apply(goal, turn, rider.late + (this.link.peers.get(rider.id)?.travel ?? 0.03), delta)
+            else
+                rider.lead?.reset()
+            const ease = position.distanceTo(goal) > 6 ? 1 : 1 - Math.exp(- delta * (rider.isTruck ? 45 : 28))
             position.lerp(goal, ease)
             quaternion.slerp(turn, ease)
         }
@@ -737,6 +791,7 @@ export class Party
         const isNamed = isNear && away > 1.5
         if(rider.car)
         {
+            rider.car.setLights(rider.lights >> 4 & 3, !!(rider.lights & 64), delta)
             rider.car.update(delta, position, quaternion, away)
             rider.car.setVisible(isNear && !rider.isFlying, away < 55)
         }
@@ -755,8 +810,16 @@ export class Party
             group.rotateX(rider.lean)
 
         label.position.set(position.x, top + (rider.hasCrown ? 3.1 : 2.1), position.z)
-        const size = 3.8 * clamp(away / 14, 0.9, 3)
+        const size = 3 * clamp(away / 14, 0.9, 3)
+        // Soft blinking for three seconds when somebody comes into sight, then it stays, a little clearer
+        rider.seen = isNamed ? (rider.seen ?? 0) + delta : 0
+        label.material.opacity = rider.seen < 3 ? 0.72 + 0.28 * Math.cos(rider.seen / 0.75 * Math.PI * 2) : 0.86
         label.scale.set(size, size * 96 / 512, 1)
+        if(rider.isTalking && rider.isLit !== (performance.now() % 700 < 420))
+        {
+            rider.isLit = !rider.isLit
+            isNamed && this.drawName(rider)
+        }
         rider.emojiTime -= delta
         emoji.label.visible = isNamed && rider.emojiTime > 0
         if(emoji.label.visible)
@@ -1177,6 +1240,11 @@ export class Party
             buffer.setUint8(21, progress)
             buffer.setUint16(22, Math.round(performance.now()) & 65535)
             this.link.sendState(buffer.buffer)
+        }
+        if(now - (this.lastTravel ?? 0) > 2.5)
+        {
+            this.lastTravel = now
+            this.link.measure()
         }
         if(this.element.classList.contains('is-open') && now - (this.lastList ?? 0) > 1)
         {

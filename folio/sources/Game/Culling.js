@@ -48,6 +48,7 @@ export class Culling
         this.matrix.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse)
         this.frustum.setFromProjectionMatrix(this.matrix, this.game.rendering.renderer.coordinateSystem)
         const far = this.game.fog.far.value
+        this.small = Math.max(this.minSize, this.game.load.step.small)
         this.time = (this.time ?? 0) + this.game.ticker.delta
 
         const place = this.game.worlds?.current?.item.name ?? null
@@ -106,7 +107,7 @@ export class Culling
         this.sphere.radius = radii[i] + room
         const distance = center.distanceTo(camera.position)
         const isNear = distance < far + this.sphere.radius || Math.hypot(center.x - focusPoint.position.x, center.z - focusPoint.position.z) < optimalArea.radius
-        return isNear && (this.minSize === 0 || radii[i] > this.minSize * distance) && this.frustum.intersectsSphere(this.sphere)
+        return isNear && (this.small === 0 || radii[i] > this.small * distance) && this.frustum.intersectsSphere(this.sphere)
     }
 
     // Only the ones in use

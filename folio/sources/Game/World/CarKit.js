@@ -1,3 +1,4 @@
+import { Beams } from './Lamps.js'
 import * as THREE from 'three/webgpu'
 import { positionLocal, uniform, vec4 } from 'three/tsl'
 import { Howler } from 'howler'
@@ -60,6 +61,9 @@ export class CarKit
         }
         this.front = make('#fff0c8', Math.PI / 2)
         this.back = make('#ff2a18', - Math.PI / 2)
+        this.low = make('#ffb43a', Math.PI / 2)          // The fog lamps in the bumper
+        this.roof = make('#fff4d8', Math.PI / 2)
+        this.beams = new Beams(this.truck.body)
     }
 
     // Where the lamps are on this car
@@ -69,10 +73,11 @@ export class CarKit
         geometry.boundingBox ?? geometry.computeBoundingBox()
         const { min, max } = geometry.boundingBox
         this.nose = max.x
-        for(const [ list, x, size ] of [ [ this.front, max.x + 0.02, 0.26 ], [ this.back, min.x - 0.02, 0.17 ] ])
+        this.beams.mesh.position.set(max.x, 0.98, 0)
+        for(const [ list, x, size ] of [ [ this.front, max.x - 0.03, 0.2 ], [ this.back, min.x - 0.02, 0.17 ], [ this.low, max.x + 0.02, 0.12 ], [ this.roof, max.x * 0.2, 0.17 ] ])
             for(const holder of list)
             {
-                holder.position.set(x, 0.98, holder.userData.side * max.z * 0.68)
+                holder.position.set(x, list === this.low ? 0.72 : list === this.roof ? max.y + 0.05 : 0.98, holder.userData.side * max.z * (list === this.roof ? 0.38 : 0.68))
                 holder.scale.setScalar(size)
             }
     }
@@ -90,6 +95,7 @@ export class CarKit
         inputs.events.on('towRope', ({ active }) => { if(active && this.isOn) this.rope.toggle() })
 
         const press = {
+            start: () => { this.turnKey() },
             brake: () => { this.park(!this.isParked) },
             lights: () => { this.changeLights() },
             view: () => { view.chase.toggle() },
@@ -200,11 +206,20 @@ export class CarKit
         if(this.starting > 0)
             return
         if(!this.isRunning)
-            return this.ignite()
-        this.isRunning = false
-        this.game.player.engine.isOff = true
+            return this.trail.run?.drowned > 0 ? this.trail.warn('The engine is under water: winch out first', 'hit') : this.ignite()
+        this.stall()
+        this.isCut = true
+        this.trail.run && this.trail.warn('Engine off', 'gust')
         this.game.audio.groups.get('click')?.play()
-        this.game.haptics?.play('road', 1)
+        this.game.haptics?.play('tap')
+    }
+
+    // It dies by itself, and gas starts it again
+    stall()
+    {
+        this.isRunning = false
+        this.isCut = false
+        this.game.player.engine.isOff = true
     }
 
     // The key: the starter turns the engine, it catches, shakes, blows some smoke
@@ -212,7 +227,7 @@ export class CarKit
     {
         const { player } = this.game
         this.starting = CRANK
-        this.isRunning = false
+        this.isRunning = this.isCut = false
         player.engine.isOff = false
         this.isParked = true
         this.fit()
@@ -232,8 +247,9 @@ export class CarKit
         document.documentElement.classList.toggle('is-in-car', isOn)
         const { player, view, physicalVehicle: vehicle } = this.game
         player.engine.sitIn(isOn)
-        for(const holder of [ ...this.front, ...this.back ])
+        for(const holder of [ ...this.front, ...this.back, ...this.low, ...this.roof ])
             holder.visible = isOn
+        this.beams.mesh.visible = false
         if(isOn)
             return this.fit()
         vehicle.handbrake = 0
@@ -292,13 +308,22 @@ export class CarKit
         const isRoof = this.lights === 3, night = Math.max(0.3, this.trail.dark, this.trail.cover ?? 0)
         lighting.lampPower.value = this.power < 0.01 ? 0 : this.power * (isRoof ? 1.9 : isHigh ? 1.5 : 1) * night
         this.front[0].userData.power.value = this.power * (isHigh ? 1 : 0.7)
-        this.back[0].userData.power.value = clamp((player.braking || vehicle.handbrake || player.accelerating < 0 ? 1 : 0) + this.power * 0.35, 0, 1)
+        this.isBraking = !!(player.braking || vehicle.handbrake || player.accelerating < 0)
+        this.back[0].userData.power.value = clamp((this.isBraking ? 1 : 0) + this.power * 0.35, 0, 1)
+        this.low[0].userData.power.value = this.power * (isHigh && !isRoof ? 0 : 1)
+        this.roof[0].userData.power.value = this.power * (isRoof ? 1 : 0)
+        // Mist, rain and the dark make the light itself visible
+        const thick = Math.max(this.trail.dark * 0.55, this.trail.cover ? this.trail.cover * 0.5 : 0, Math.min(1, this.trail.hazards?.rain ?? 0) * 0.6, 0.05), beam = this.power * thick * (isRoof ? 0.34 : 0.24)
+        this.beams.power.value = beam
+        this.beams.mesh.visible = beam > 0.01 && !view.chase.isFront
 
-        const state = [ vehicle.handbrake, this.lights, view.chase.isFront, !!this.rope.partner, !!this.rope.near ].join()
+        const state = [ this.isRunning, this.starting > 0, vehicle.handbrake, this.lights, view.chase.isFront, !!this.rope.partner, !!this.rope.near ].join()
         if(state !== this.state)
         {
             this.state = state
-            const { brake, lights, view: camera, tow } = this.buttons
+            const { start, brake, lights, view: camera, tow } = this.buttons
+            start.classList.toggle('is-on', this.isRunning)
+            start.classList.toggle('is-needed', !this.isRunning && !(this.starting > 0))
             brake.classList.toggle('is-on', !!vehicle.handbrake)
             lights.classList.toggle('is-on', this.lights > 0)
             lights.classList.toggle('is-high', isHigh)

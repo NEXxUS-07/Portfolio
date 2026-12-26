@@ -373,7 +373,7 @@ export class Batches
             const { reach } = batch
             batch.visible = reach.center.distanceTo(position) - reach.radius < far && (batch.castShadow || this.frustum.intersectsSphere(reach))
         }
-        this.minSize = this.sizes[this.game.quality.light] ?? this.sizes[0]
+        this.minSize = this.sizes[Math.max(this.game.quality.light, this.game.load.step.light)] ?? this.sizes[0]
         for(const item of this.lone)
         {
             const { mesh } = item

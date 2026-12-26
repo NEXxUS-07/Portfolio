@@ -1,5 +1,6 @@
 import * as THREE from 'three/webgpu'
 import { Game } from '../Game.js'
+import { getGlow, getGlowMaterial } from './Lamps.js'
 import { buildParts, getCarMaterial, getWheels, RADIUS, SIZE } from './Cars.js'
 import { clamp } from '../utilities/maths.js'
 
@@ -12,11 +13,11 @@ const R = RADIUS * SIZE
  */
 export class OtherCar
 {
-    constructor(name, tint)
+    constructor(name, tint, isFine = false)
     {
         this.game = Game.getInstance()
         this.name = name
-        const parts = this.parts = buildParts(tint, name), material = getCarMaterial(), places = getWheels(name)
+        const parts = this.parts = buildParts(tint, name, isFine), material = getCarMaterial(), places = getWheels(name)
         const add = (geometry, parent) => { const mesh = new THREE.Mesh(geometry, material); mesh.castShadow = mesh.receiveShadow = true; parent.add(mesh); return mesh }
         this.group = new THREE.Group()
         this.group.scale.setScalar(SIZE)
@@ -40,6 +41,35 @@ export class OtherCar
         this.euler = new THREE.Euler()
         this.speed = this.yaw = this.steer = this.lean = this.dive = this.lift = this.roll = 0
         this.game.scene.add(this.group)
+        this.setLamps()
+    }
+
+    // Two in front, two behind and the bar on the roof, each pair in one piece. The same for all cars
+    setLamps()
+    {
+        const { geometry } = this.body
+        geometry.computeBoundingBox()
+        const { min, max } = geometry.boundingBox, wide = max.z * 0.68
+        this.lamps = [ [ 'fog', max.x + 0.03, 0.72, wide * 0.92, 0.2, 1 ], [ 'head', max.x + 0.03, 0.98, wide, 0.27, 1 ], [ 'roof', max.x * 0.2, max.y + 0.06, wide * 0.6, 0.2, 1 ], [ 'tail', min.x - 0.03, 0.98, wide, 0.17, - 1 ] ].map(([ kind, x, y, z, size, way ]) =>
+        {
+            const mesh = new THREE.Mesh(getGlow(way, size, z), getGlowMaterial(kind))
+            mesh.position.set(x, y, 0)
+            mesh.visible = false
+            this.body.add(mesh)
+            return mesh
+        })
+        this.lights = 0
+    }
+
+    // Off, fog, high beam, all. The lamps behind are brighter on the brake
+    setLights(mode, isBraking)
+    {
+        const [ fog, head, roof, tail ] = this.lamps
+        fog.visible = mode > 0
+        head.visible = mode > 0
+        roof.visible = mode === 3
+        tail.visible = mode > 0 || isBraking
+        tail.scale.set(1, isBraking ? 1.5 : 1, isBraking ? 1.12 : 1)
     }
 
     // Metres below a point: bridges, logs and rocks near the player are in the physics, the rest is the terrain

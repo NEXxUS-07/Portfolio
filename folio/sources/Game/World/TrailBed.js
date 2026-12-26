@@ -368,7 +368,7 @@ export class TrailBed
         const { trail, game } = this, { run } = trail
         if(!run || !trail.isHere || trail.aside > 12 || run.map && run.map !== trail.map.name)
             return void (this.isOn && this.hide())
-        const { x, z } = game.player.position, { isMobile, tier } = game.quality, far = FAR[isMobile || !tier ? 0 : 1]
+        const { x, z } = game.player.position, { isMobile, tier } = game.quality, far = FAR[isMobile || !tier ? 0 : 1] * game.load.step.bed
         if(this.map !== trail.map.name)
         {
             this.map = trail.map.name
