@@ -237,7 +237,7 @@ export class CarKit
         if(isOn)
             return this.fit()
         vehicle.handbrake = 0
-        this.trail.release()
+        this.trail.release(true)
         view.chase.leaveCar()
         this.honk(false)
         this.rope.release()

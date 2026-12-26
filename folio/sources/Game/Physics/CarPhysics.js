@@ -3,13 +3,13 @@ import { clamp, lerp } from '../utilities/maths.js'
 
 const GRAVITY = 9.81
 const SUBSTEP = 1 / 260
-const INERTIA = { x: 1, y: 2.2, z: 2 }          // Of a body that is longer than wide
+const INERTIA = { x: 1.45, y: 2.4, z: 2.6 }          // Of a body that is longer than wide
 const MIDDLE = { x: 0, y: - 0.64, z: 0 }
 const WHEEL = 0.05                              // Weight of a turning wheel with its shafts, in parts of the car
 const RAYS = [ - 0.84, - 0.62, - 0.4, - 0.2, 0, 0.2, 0.4, 0.62, 0.84 ]   // Along the tyre, in parts of its radius
 const MIDDLE_RAY = 4
 const ABOVE = 0.45                              // The rays begin this far over the hub
-const SAG = 0.17                                // How far the springs give under the weight
+const SAG = 0.23                                // How far the springs give under the weight
 const TRAVEL = { up: 0.36, down: 0.3 }          // From where it stands
 const CELL = 0.3, RUTS = 9000
 
@@ -158,13 +158,15 @@ export class CarPhysics
             }
             const rut = wheel.ground.deep > 0.05 ? this.getRut(x, z) : 0
             // The stones and roots of the track itself, see World/TrailBed.js
-            drops[i] = hit.timeOfImpact - ABOVE + rut - (bed?.isOn && hit.normal.y > 0.6 ? bed.getBump(x, z, wheel.ground.kind, rut) : 0)
+            const bump = bed?.isOn && hit.normal.y > 0.6 ? bed.getBump(x, z, wheel.ground.kind, rut) : 0
+            drops[i] = hit.timeOfImpact - ABOVE + rut - bump
             lengths[i] = drops[i] - high
             if(lengths[i] < best)
             {
                 best = lengths[i]
                 tilt = hit.normal.x * sideward.x + hit.normal.y * sideward.y + hit.normal.z * sideward.z
                 wheel.rut = rut
+                wheel.isOnLog = bump > 0 && bed.isLog
             }
         }
         const was = wheel.inContact
@@ -298,7 +300,7 @@ export class CarPhysics
                 }
                 const stop = Math.max(0, squeeze - SAG - TRAVEL.up * 0.7)
                 let spring = stiff * squeeze + stiff * stop * 5 + bar * (other.length - wheel.length)
-                spring -= rate * critical * (rate < 0 ? 0.34 : 0.55)
+                spring -= rate * critical * (drive.damp ?? 1) * (rate < 0 ? 0.24 : 0.36)
                 spring = clamp(spring, 0, weight * 1.6)
                 // What the tyre pulls up at an edge, the spring doesn't carry
                 const lift = (wheel.hold ?? 0) * wheel.along.dot(up)

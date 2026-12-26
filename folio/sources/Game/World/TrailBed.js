@@ -31,6 +31,17 @@ const BEDS = {
     ice: { stones: 0, lumps: 0.004, waves: 0 },
     wood: { stones: 0, lumps: 0.003, waves: 0 }
 }
+// What the whole car has to climb. "every" so many metres there may be one, "chance" whether there is. "ledge": how many of the boulders are
+// steps from side to side, the others stand in the way of one wheel. "logs": timber across the track, the one thing that holds in mud
+const BIG = {
+    rock: { every: 1.5, chance: 0.72, ledge: 0.3, high: [ 0.2, 0.36 ] },
+    slope: { every: 2.3, chance: 0.55, ledge: 0.3, high: [ 0.14, 0.28 ] },
+    water: { every: 2.4, chance: 0.45, ledge: 0, high: [ 0.14, 0.26 ] },
+    dirt: { every: 7, chance: 0.3, ledge: 0.15, high: [ 0.12, 0.22 ] },
+    mud: { every: 1.15, chance: 0.42, logs: true, high: [ 0.13, 0.2 ] },
+    swamp: { every: 1.15, chance: 0.36, logs: true, high: [ 0.13, 0.2 ] },
+    logs: { every: 1.25, chance: 0.5, logs: true, high: [ 0.15, 0.26 ] }
+}
 
 /**
  * The road itself. Between the big obstacles lie stones and roots, half in the ground, and every tyre climbs over the very ones to be
@@ -74,6 +85,7 @@ export class TrailBed
     getKind(metres)
     {
         const { data, map, length } = this.trail, part = data.parts.find(([ , from, to ]) => metres >= from && metres <= to)
+        this.isStepped = part?.[0] === 'Rock steps'
         return part ? KINDS[part[0]] : map.isRound && metres > length * 0.94 ? 'snow' : 'dirt'
     }
 
@@ -94,6 +106,66 @@ export class TrailBed
         list ? list.push(item) : this.cells.set(at, [ item ])
     }
 
+    // Longer or wider than a square: in the list of each one it touches
+    spread(item, half, dx, dz)
+    {
+        // "getBump" looks one square further
+        const seen = new Set(), wide = item.r + TREAD, least = (at) => Math.min(Math.floor(at / CELL), Math.floor((at - wide) / CELL) + 1), most = (at) => Math.max(Math.floor(at / CELL), Math.floor((at + wide) / CELL) - 1)
+        for(let s = - half; s <= half + 0.001; s += CELL * 0.4)
+        {
+            const x = item.x + dx * s, z = item.z + dz * s
+            for(let u = least(x); u <= most(x); u++)
+                for(let w = least(z); w <= most(z); w++)
+                {
+                    const at = key(u, w)
+                    seen.has(at) || this.put(u, w, item)
+                    seen.add(at)
+                }
+        }
+    }
+
+    addBoulder(metres, side, r, h, n)
+    {
+        const place = this.trail.getPlace(metres, side), ground = this.getGround(place.x, place.z, place.y ?? 0)
+        if(!ground)
+            return
+        this.spread({ x: place.x, z: place.z, y: ground.y, normal: ground.normal, r, h, turn: chance(n, 9, 6) * 6.28, isBoulder: true, shade: 0.82 + chance(n, 9, 7) * 0.3 }, 0, 0, 0)
+    }
+
+    // The big ones. The same row is the same for everybody
+    makeRow(metres, kind, level)
+    {
+        // Rock steps have their ledges in the ground already
+        const big = this.isStepped ? { ...BIG.rock, ledge: 0, high: [ 0.1, 0.19 ] } : BIG[kind], row = Math.floor(metres / big.every), at = `${kind}${row}`
+        if(this.lines.has(at))
+            return
+        const middle = this.trail.getPlace((row + 0.5) * big.every, 0)
+        this.lines.set(at, [ middle.x, middle.z ])
+        const luck = (n) => chance(row, 31, n)
+        if(luck(1) > big.chance * (0.85 + level * 0.3) || row * big.every < 12)
+            return
+        const at2 = (row + 0.3 + luck(2) * 0.4) * big.every, rise = Math.abs((this.trail.getPlace(at2 + 1.5, 0).y ?? 0) - (this.trail.getPlace(at2 - 1.5, 0).y ?? 0)) / 3
+        // The steeper it is, the less the tyres have left for a step
+        const high = lerp(...big.high, luck(3)) * (0.88 + level * 0.24) * (big.logs ? 1 : clamp(1.45 - rise * 1.9, 0.35, 1))
+        if(big.logs)
+        {
+            const ahead = this.trail.getPlace(at2 + 0.5, 0), here = this.trail.getPlace(at2, 0), angle = Math.atan2(ahead.z - here.z, ahead.x - here.x) + Math.PI / 2 + (luck(4) - 0.5) * 0.35
+            const dx = Math.cos(angle), dz = Math.sin(angle), half = 1.75 + luck(5) * 0.6
+            const [ a, b, c ] = [ - half, half, 0 ].map(s => this.getGround(here.x + dx * s, here.z + dz * s, here.y ?? 0))
+            if(!a || !b || !c || Math.abs((a.y + b.y) / 2 - c.y) > 0.2)
+                return
+            const r = high * 0.8
+            return this.spread({ x: here.x, z: here.z, y: c.y, low: a.y, top: b.y, dx, dz, half, r, h: high, isRoot: true, isLog: true, shade: 0.8 + luck(6) * 0.35 }, half, dx, dz)
+        }
+        if(luck(4) < big.ledge)
+            // A step, broken like rock is
+            for(const [ n, side ] of [ - 1.6, - 0.55, 0.55, 1.6 ].entries())
+                this.addBoulder(at2 + (luck(10 + n) - 0.5) * 0.5, side + (luck(14 + n) - 0.5) * 0.25, 0.6 + luck(18 + n) * 0.16, high * (0.75 + luck(22 + n) * 0.3), row * 8 + n)
+        else
+            // One wheel up, then the other
+            this.addBoulder(at2, (row % 2 ? 0.78 : - 0.78) + (luck(5) - 0.5) * 0.7, 0.42 + luck(6) * 0.34, high * 1.08, row * 8 + 5)
+    }
+
     make(i, k)
     {
         this.made.set(key(i, k), [ i * CELL, k * CELL ])
@@ -109,6 +181,7 @@ export class TrailBed
             const [ least, most ] = bed.size, r = lerp(least, most, chance(i, k, 4) ** 1.7) * (1 - track * 0.15), ground = this.getGround(x, z, y)
             ground && this.put(i, k, { x, z, y: ground.y, normal: ground.normal, r, h: r * bed.high * (0.75 + chance(i, k, 5) * 0.5), turn: chance(i, k, 6) * 6.28, shape: chance(i, k, 7) < 0.5 ? 0 : 1, shade: 0.8 + chance(i, k, 8) * 0.35 })
         }
+        BIG[kind] && this.makeRow(metres, kind, level)
         // Roots grow across the track
         const row = Math.floor(metres / 0.8)
         if(!bed.roots || this.lines.has(row))
@@ -140,6 +213,7 @@ export class TrailBed
             return 0
         const bed = BEDS[kind] ?? BEDS.dirt, i = Math.floor(x / CELL), k = Math.floor(z / CELL)
         let high = 0
+        this.isLog = false
         for(let u = i - 1; u <= i + 1; u++)
             for(let w = k - 1; w <= k + 1; w++)
             {
@@ -156,8 +230,12 @@ export class TrailBed
                         dz -= item.dz * along
                     }
                     const near = 1 - (dx * dx + dz * dz) / ((item.r + TREAD) ** 2)
-                    if(near > 0)
-                        high = Math.max(high, item.h * Math.sqrt(near))
+                    const top = near > 0 ? item.h * Math.sqrt(near) : 0
+                    if(top > high)
+                    {
+                        high = top
+                        this.isLog = !!item.isLog
+                    }
                 }
             }
         const flat = Math.max(0, 1 - rut * 6)
@@ -186,7 +264,25 @@ export class TrailBed
             this.game.scene.add(mesh)
             return mesh
         }
-        this.meshes = [ add(buildStone('chip3', land), getScanMaterial(), most), add(buildStone('stone5', land), getScanMaterial(), most), add(this.buildRoot(), getWoodMaterial(), ROOTS) ]
+        this.meshes = [ add(buildStone('chip3', land), getScanMaterial(), most), add(buildStone('stone5', land), getScanMaterial(), most), add(this.buildRoot(), getWoodMaterial(), ROOTS), add(buildStone('pale', land), getScanMaterial(), 90), add(this.buildLog(), getWoodMaterial(), 50) ]
+        // The big ones stand out: they need a shadow, where there is power for it
+        this.meshes[3].castShadow = this.meshes[4].castShadow = !isMobile
+    }
+
+    // A metre to each end, a metre thick to each side. Not quite round, with cut ends
+    buildLog()
+    {
+        const tube = new THREE.CylinderGeometry(1, 0.94, 2, 11, 7).rotateZ(Math.PI / 2).toNonIndexed(), { position, normal } = tube.attributes, colour = new Float32Array(position.count * 3)
+        for(let i = 0; i < position.count; i++)
+        {
+            const x = position.getX(i), y = position.getY(i), z = position.getZ(i), isEnd = Math.abs(normal.getX(i)) > 0.7, bent = Math.sin(x * 2.1) * 0.09, thick = 1 + Math.sin(x * 5 + Math.atan2(y, z) * 2) * 0.045
+            position.setXYZ(i, x, y * thick, z * thick + bent)
+            const shade = 0.72 + 0.28 * clamp(normal.getY(i) + 0.4, 0, 1)
+            colour.set((isEnd ? [ 0.62, 0.45, 0.28 ] : [ 0.36, 0.25, 0.17 ]).map(value => value * shade), i * 3)
+        }
+        tube.deleteAttribute('uv')
+        tube.setAttribute('color', new THREE.BufferAttribute(colour, 3))
+        return addGrain(tube, 1)
     }
 
     buildRoot()
@@ -215,19 +311,19 @@ export class TrailBed
 
     draw(px, pz, far)
     {
-        const { meshes, object, cells } = this, counts = [ 0, 0, 0 ], seen = new Set(), up = this.up ??= new THREE.Vector3(), Y = this.straight ??= new THREE.Vector3(0, 1, 0), spin = this.spin ??= new THREE.Quaternion()
+        const { meshes, object, cells } = this, counts = [ 0, 0, 0, 0, 0 ], seen = new Set(), up = this.up ??= new THREE.Vector3(), Y = this.straight ??= new THREE.Vector3(0, 1, 0), spin = this.spin ??= new THREE.Quaternion()
         for(const list of cells.values())
             for(const item of list)
             {
-                const which = item.isRoot ? 2 : item.shape, mesh = meshes[which], n = counts[which]
-                if(n >= mesh.instanceMatrix.count || Math.hypot(item.x - px, item.z - pz) > far || item.isRoot && seen.has(item))
+                const which = item.isLog ? 4 : item.isRoot ? 2 : item.isBoulder ? 3 : item.shape, mesh = meshes[which], n = counts[which]
+                if(n >= mesh.instanceMatrix.count || Math.hypot(item.x - px, item.z - pz) > far || (item.isRoot || item.isBoulder) && seen.has(item))
                     continue
+                seen.add(item)
                 if(item.isRoot)
                 {
-                    seen.add(item)
-                    object.position.set(item.x, item.y + item.h - 0.075, item.z)
+                    object.position.set(item.x, item.isLog ? item.y + item.h - item.r : item.y + item.h - 0.075, item.z)
                     object.rotation.set(0, Math.atan2(- item.dz, item.dx), Math.atan2(item.top - item.low, item.half * 2), 'YZX')
-                    object.scale.set(item.half, item.r * 10, item.r * 10)
+                    item.isLog ? object.scale.set(item.half, item.r, item.r) : object.scale.set(item.half, item.r * 10, item.r * 10)
                 }
                 else
                 {

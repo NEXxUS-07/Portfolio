@@ -93,6 +93,33 @@ pane()
             small
                 font-size u(9)
 
+    // The parts that were hit, beside the bar
+    .tanks > div
+        position relative
+
+        svg
+            display none
+            position absolute
+            right u(1)
+            top u(24)
+            width u(13)
+            height u(13)
+            color #ffd9b0
+
+            &[data-state='worn'],
+            &[data-state='bent'],
+            &[data-state='gone']
+                display block
+
+            &[data-state='bent']
+                color #ff9a3c
+
+            &[data-state='gone']
+                color #ff4d3d
+
+        svg + svg
+            top u(44)
+
     .tube
         display block
         box-sizing border-box
@@ -468,8 +495,8 @@ pane()
         position absolute
         left 50%
         bottom calc(18px + env(safe-area-inset-bottom))
-        width u(330)
-        margin-left u(-165)
+        width u(400)
+        margin-left u(-200)
         box-sizing border-box
         padding u(11) u(14) u(13)
         border-radius u(16)
@@ -523,8 +550,8 @@ pane()
 
     .reel
         display grid
-        grid-template-columns 1fr 1fr 1.25fr
-        gap u(7)
+        grid-template-columns 1fr 1fr 1.35fr 1.1fr
+        gap u(6)
 
         button
             display flex
@@ -576,6 +603,9 @@ pane()
         display block
 
     &.is-picking
+        .line-out
+            display none
+
         .ask
             display flex
 

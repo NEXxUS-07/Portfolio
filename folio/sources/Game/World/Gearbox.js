@@ -119,7 +119,7 @@ export class Gearbox
         this.rpm += (Math.min(turns, LIMIT) - this.rpm) * Math.min(1, delta * (this.shifting > 0 ? 14 : 8))
 
         // Diesel, in litres an hour: an idling engine sips, a working one drinks by its turns and by how hard it pushes
-        this.flow = isRunning ? 0.9 + this.rpm / FULL * (1 + (isGeared ? foot > 0.02 ? share * 17 : 0 : pedal * 3)) : 0
+        this.flow = isRunning ? 0.9 + this.rpm / FULL * (1 + (isGeared ? foot > 0.02 ? share * (this.place === 'L+' ? 25 : 17) : 0 : pedal * 3)) : 0
     }
 
     change(way)

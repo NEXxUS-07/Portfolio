@@ -112,7 +112,7 @@ export class Cockpit
     // The line is out: in, out, or off the hook
     setLine()
     {
-        const { load, reelIn, reelOut, unhook } = this.ui, { trail } = this
+        const { load, reelIn, reelOut, unhook, pairKey } = this.ui, { trail } = this
         load.innerHTML = '<i></i>'.repeat(LOADS)
         this.loads = [ ...load.children ]
         const hold = (button, way) =>
@@ -124,11 +124,12 @@ export class Cockpit
         hold(reelIn, 1)
         hold(reelOut, - 1)
         unhook.addEventListener('click', () => { unhook.blur(); trail.release() })
+        pairKey.addEventListener('click', () => { pairKey.blur(); this.pair() })
         // Before the keys of the game: X is the lock otherwise, and C the camera
         const ways = { KeyZ: 1, KeyX: - 1 }
         addEventListener('keydown', (event) =>
         {
-            if(!trail.winch.isOn || !(event.code in ways) && event.code !== 'KeyC')
+            if(!trail.winch.isOn || this.isPicking || !(event.code in ways) && event.code !== 'KeyC' && event.code !== 'KeyG')
                 return
             event.preventDefault()
             event.stopImmediatePropagation()
@@ -136,6 +137,8 @@ export class Cockpit
                 return
             if(event.code === 'KeyC')
                 return trail.release()
+            if(event.code === 'KeyG')
+                return this.pair()
             this.held = event.code
             trail.reel(ways[event.code])
         }, true)
@@ -157,6 +160,7 @@ export class Cockpit
             this.loads.forEach((item, i) => { item.className = i < lit ? i > LOADS - 4 ? 'is-red' : 'is-lit' : '' })
         }
         this.set('side', winch.isRear ? 'Rear winch' : 'Front winch')
+        this.set('pair', `${this.trail.other.isOn ? '' : '+ '}${winch.isRear ? 'Front' : 'Rear'}`)
         this.set('out', `${winch.length.toFixed(1)} m out`)
         this.set('pull', winch.charge === 0 ? 'Hot' : lit === 0 ? 'Slack' : lit > LOADS - 2 ? 'Max' : winch.isIn ? 'Pulling' : 'Holding')
         ui.pull.classList.toggle('is-red', winch.charge === 0 || lit > LOADS - 2)
@@ -249,23 +253,35 @@ export class Cockpit
      */
     toggle()
     {
-        const { winch } = this.trail
-        if(winch.isOn)
-            return this.trail.release()
         if(this.isPicking)
             return this.hook(this.at)
+        if(this.trail.winch.isOn)
+            return this.trail.release()
         this.start()
     }
 
-    start()
+    // A rope in front and one behind, both at the same time: aims the second one, then changes between them
+    pair()
+    {
+        const { trail } = this
+        if(this.isPicking || !trail.winch.isOn)
+            return
+        if(!trail.other.isOn)
+            return this.start(!trail.winch.isRear)
+        trail.swap()
+        this.game.audio.groups.get('click')?.play()
+    }
+
+    start(isRear = false)
     {
         const { trail, kit } = this
         if(!kit.isOn || (trail.run && trail.run.state !== 'running'))
             return
-        if(trail.winch.charge < 0.08)
+        if((trail.winch.isOn ? trail.other : trail.winch).charge < 0.08)
             return trail.warn('The winch is hot. Let it rest', 'gust')
         this.isPicking = true
-        this.isRear = false
+        this.isRear = isRear
+        isRear && this.turnHead(true)
         this.moved = null
         this.element.classList.add('is-picking')
         document.documentElement.classList.add('is-picking-winch')
@@ -277,18 +293,22 @@ export class Cockpit
     {
         if(!this.isPicking)
             return
+        const { rope } = this.trail
         this.isPicking = false
         this.element.classList.remove('is-picking')
         document.documentElement.classList.remove('is-picking-winch')
         for(const dot of this.dots)
             dot.hidden = true
         this.ui.mark.hidden = true
-        this.trail.rope.visible = this.trail.winch.isOn
+        rope.visible = false
         this.isRear && this.turnHead(false)
     }
 
     setSide(isRear)
     {
+        // That end has its rope already
+        if(this.trail.winch.isOn && this.trail.winch.isRear === isRear)
+            return
         this.isRear = isRear
         this.moved = null
         this.turnHead(isRear)
@@ -469,6 +489,12 @@ export class Cockpit
         const whole = 1 - trail.damage
         ui.hurt.style.transform = `scaleY(${whole.toFixed(2)})`
         ui.hurt.classList.toggle('is-low', whole < 0.4)
+        for(const [ name, value ] of Object.entries(trail.parts))
+        {
+            const state = value < 0.08 ? '' : value < 0.3 ? 'worn' : value < 0.65 ? 'bent' : 'gone'
+            if(name !== 'engine' && ui[name].dataset.state !== state)
+                ui[name].dataset.state = state
+        }
         this.set('whole', `${Math.round(whole * 100)}%`)
 
         const gear = GEARS[trail.gear], shown = trail.gear === 'A' && player.accelerating < 0 && vehicle.forwardSpeed < 0.3 ? 'Reversing' : gear.name

@@ -339,7 +339,7 @@ export class Chase
         this.far += ((isCar && this.carView === 'far' ? 1 : 0) - this.far) * Math.min(1, delta * 3)
         // Low and close below a roof
         const roof = isCar ? this.game.world?.trail?.roof ?? 0 : 0
-        const radius = lerp(lerp(lerp(lerp(12, 7, zoom) * (isCar ? 1.14 : 1), lerp(16, 8.5, zoom), this.far), lerp(9.5, 6.5, zoom), roof), lerp(22, 14, zoom) + Math.sin(this.time * 0.8) * 0.5, this.drone)
+        const radius = lerp(lerp(lerp(lerp(12, 7, zoom) * (isCar ? 1.14 : 1), lerp(14.6, 8.5, zoom), this.far), lerp(9.5, 6.5, zoom), roof), lerp(22, 14, zoom) + Math.sin(this.time * 0.8) * 0.5, this.drone)
         const ahead = lerp(lerp(2.5, 3.4, this.far), 4, this.drone) * p * (isCar && vehicle.forwardSpeed < - 0.6 ? 0.3 : 1)
         const phi = clamp(lerp(lerp(lerp(this.phi, Math.PI * 0.35, this.far), Math.PI * 0.425, roof), Math.PI * 0.21, this.drone) + look.pitch, 0.35, 1.62)
         this.target.copy(focus)
