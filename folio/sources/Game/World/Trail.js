@@ -40,6 +40,7 @@ import { RideChoice } from './RideChoice.js'
 import { withTint } from '../Worlds/Worlds.js'
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'
 import { clamp, lerp, smoothstep } from '../utilities/maths.js'
+import { pack, PSI, unpack } from '../../data/seat.js'
 
 const ASSISTS_KEY = 'ride-assists'
 const STORAGE_KEY = 'ride-trail-2'      // The first trail was much easier, its times don't count here
@@ -59,7 +60,7 @@ const ROUGH = { axle: 0.75, steer: 0.25 }, HIT = { steer: 0.5, engine: 0.3, axle
 const SAME = 0.35                       // Seconds in which the springs and the body tell of the same blow
 const FLOW = 1.5                        // Of the river, metres per second of the physics
 const REACH = 22                        // Metres of rope
-const LOW = 7, HIGH = 36                // Tyre pressure
+const { low: LOW, high: HIGH } = PSI      // Tyre pressure
 const DIRECTIONS = [ 'E', 'SE', 'S', 'SW', 'W', 'NW', 'N', 'NE' ]
 const LOCKS = [ 'Open differentials', 'Centre lock', 'Centre and rear lock', 'All locked. It turns wider' ]
 const WHEELS = [ 'front left', 'front right', 'rear left', 'rear right' ]
@@ -87,8 +88,9 @@ export class Trail
         this.kind = 'dirt'
         this.part = ''
         this.run = null
-        this.psi = this.goal = 21
+        this.psi = this.goal = PSI.start
         this.gear = 'A'
+        this.chance = Math.random       // Of a puncture. A test puts its own row of numbers here
         this.locks = 0          // Differentials: none, the centre, the rear axle too, all
         this.fuel = 1
         this.damage = 0
@@ -534,7 +536,7 @@ export class Trail
     }
 
     // A third of the damage, once per kit
-    repair()
+    useKit()
     {
         const { run } = this
         if(run?.state !== 'running' || !(run.kits > 0) || this.damage < 0.1)
@@ -759,30 +761,14 @@ export class Trail
      */
     getStore()
     {
-        const { run, taken, corners, box: { train } } = this, round = (value) => Math.round(value * 1000) / 1000
-        return { damage: round(this.damage), taken: [ taken.steer, taken.axle, taken.engine ].map(round), corners: corners.map(round), psi: Math.round(this.goal), kits: run.kits, patches: run.patches, cans: run.cans, repairs: run.repairs, heat: train ? [ Math.round(train.coolant), Math.round(train.fluid) ] : null, flat: this.repair.flat }
+        return pack(this)
     }
 
-    // Nothing is better than at a new start: whoever comes back has no new kit, no cool engine and no whole car. It comes from the
-    // storage of the browser, so every number is looked at
     takeBack(was)
     {
-        const { run, box: { train } } = this, get = (value, least, most, other) => Number.isFinite(value) ? clamp(value, least, most) : other
-        this.damage = get(was.damage, 0, 0.95, 0)
-        const parts = Array.isArray(was.taken) ? was.taken : [], corners = Array.isArray(was.corners) ? was.corners : []
-        this.taken = { steer: get(parts[0], 0, 9, 0), axle: get(parts[1], 0, 9, 0), engine: get(parts[2], 0, 9, 0) }
-        this.corners = this.corners.map((_, i) => get(corners[i], 0, 9, 0))
-        for(const name of [ 'kits', 'patches', 'cans' ])
-            run[name] = Math.floor(get(was[name], 0, run[name], run[name]))
-        run.repairs = Math.floor(get(was.repairs, 0, 99, 0))
-        this.psi = this.goal = get(was.psi, 6, 30, 21)
-        const flat = this.game.physicalVehicle.car.items[Math.floor(get(was.flat, - 1, 3, - 1))]
-        flat && (flat.isFlat = true)
-        if(train && Array.isArray(was.heat))
-        {
-            train.coolant = get(was.heat[0], train.coolant, 118, train.coolant)
-            train.fluid = get(was.heat[1], train.fluid, 145, train.fluid)
-        }
+        const { items } = this.game.physicalVehicle.car
+        for(const i of unpack(this, was))
+            items[i].isFlat = true
     }
 
     // Too hot is told before anything happens. Then the engine gives less, and it comes back by itself
@@ -887,7 +873,7 @@ export class Trail
         const { wheel: i, speed } = hard, over = Math.min(5, speed - least), blow = Math.min(0.13, 0.008 + over * over * 0.0105)
         this.hurt(blow, `Hard landing, ${WHEELS[i]}: ${Math.max(1, Math.round(blow * settings.hurt * 100))}% damage. Slower`, ROUGH, i)
         // Soft walls between a stone and the rim, or a very hard blow on a hard tyre
-        if(GROUNDS[this.kind].rough > 0.25 && !car.items[i].isFlat && Math.random() < (this.psi < 12 ? over > 1.4 ? 0.34 : 0 : over > 2.2 ? this.psi > 24 ? 0.3 : 0.16 : 0))
+        if(GROUNDS[this.kind].rough > 0.25 && !car.items[i].isFlat && this.chance() < (this.psi < 12 ? over > 1.4 ? 0.34 : 0 : over > 2.2 ? this.psi > 24 ? 0.3 : 0.16 : 0))
             this.repair.burst(i)
         haptics?.play('crash', 0.4)
         world.effects.burst('spark', { x: player.position.x + vehicle.forward.x * 0.6, y: player.position.y - 0.8, z: player.position.z + vehicle.forward.z * 0.6 }, 6, 4, 2)
@@ -1473,7 +1459,7 @@ export class Trail
         this.fuel = fuel
         this.damage = 0
         this.setTyres()
-        this.psi = this.goal = 21
+        this.psi = this.goal = PSI.start
         this.gear = 'A'
         this.box.reset()
         this.box.train?.cool(MAPS[map].air)

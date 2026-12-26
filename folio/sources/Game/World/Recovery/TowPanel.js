@@ -134,7 +134,7 @@ export class TowPanel
             off: () => { const line = tow.lines.get(Number(value)); line?.pull && tow.end(line) },
             say: () => { convoy.speak(Number(value)) },
             give: () => { convoy.give(value, other) },
-            repair: () => { tow.kit.trail.repair() },
+            repair: () => { tow.kit.trail.useKit() },
             mark: () => { convoy.mark(Number(value)) },
             unmark: () => { convoy.unmark() },
             allow: () => { tow.setAllowed(value) },

@@ -581,7 +581,7 @@ export class Party
         // At the start of a drive the last place still counts
         if(!me || run?.isTogether && run.state !== 'running')
             return
-        const drive = run?.isTogether && run.state === 'running' && { map: run.map, stage: run.stage, mode: run.mode, isNight: run.isNight, seed: run.seed, at: Math.round(Math.max(run.keep, trail.metres)), time: Math.round(run.time), fuel: +trail.fuel.toFixed(2), car: trail.records.choice.car, was: trail.getStore() }
+        const drive = run?.isTogether && run.state === 'running' && { map: run.map, stage: run.stage, mode: run.mode, isNight: run.isNight, seed: run.seed, at: Math.round(Math.max(run.keep, trail.metres)), time: Math.round(run.time), fuel: +trail.fuel.toFixed(3), car: trail.records.choice.car, was: trail.getStore() }
         keepSeat({ room: me.room, name: me.name, drive: drive || null })
     }
 
@@ -606,7 +606,7 @@ export class Party
         if(!drive || !MAPS[drive.map] || trail.run)
             return
         const { map, stage, mode, isNight, seed, car, was } = drive, last = MAPS[map].stages.at(- 1).to, at = clamp(+ drive.at || 0, 9, last - 30)
-        if(!trail.start({ map, stage, mode, isNight, seed, at, wait: READY, isTogether: true, time: Math.max(0, + drive.time || 0), fuel: clamp(+ drive.fuel || 0.5, 0.25, 1), was: was && typeof was === 'object' ? was : null, ...CARS[car] && { car } }))
+        if(!trail.start({ map, stage, mode, isNight, seed, at, wait: READY, isTogether: true, time: Math.max(0, + drive.time || 0), fuel: Number.isFinite(drive.fuel) ? clamp(drive.fuel, 0, 1) : 0.5, was: was && typeof was === 'object' ? was : null, ...CARS[car] && { car } }))
             return
         this.link.say({ e: 'trail-join', r: seed })
     }

@@ -1,4 +1,5 @@
 import { clamp, lerp } from '../utilities/maths.js'
+import { HOTTEST } from '../../data/seat.js'
 
 /**
  * Engine, torque converter and shafts of a car, in real units: N·m, turns in a minute, seconds, kilograms. The foot gives fuel and not a
@@ -213,8 +214,8 @@ export class Drivetrain
         this.isFan = this.gear.isRunning && this.coolant > (this.isFan ? 89 : coolant.fan)
         this.coolant += (heat + (this.gear.isRunning ? 2500 : 0) - (this.coolant - this.air) * (28 + open * (140 + wind * 22 + (this.isFan ? 560 : 0)))) / 52000 * delta
         this.fluid += (sum.loss / delta + (this.gear.isRunning ? 700 : 0) - (this.fluid - this.air) * (9 + wind * 1.6 + clamp((this.fluid - 75) / 15, 0, 1) * (90 + (this.isFan ? 60 : 0)))) / 17000 * delta
-        this.coolant = clamp(this.coolant, this.air, 135)
-        this.fluid = clamp(this.fluid, this.air, 170)
+        this.coolant = clamp(this.coolant, this.air, HOTTEST.coolant)
+        this.fluid = clamp(this.fluid, this.air, HOTTEST.fluid)
         this.share = sum.count ? clamp(sum.force / sum.count / Math.max(0.001, this.gear.most * this.gear.lever), 0, 1) : 0
         this.load = sum.count ? clamp(sum.load / sum.count, 0, 1) : 0
         this.sum = { force: 0, work: 0, loss: 0, load: 0, count: 0 }

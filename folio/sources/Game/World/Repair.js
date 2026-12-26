@@ -52,6 +52,11 @@ export class Repair
         return this.trail.truck.isOn ? this.game.physicalVehicle.car.items.findIndex(({ isFlat }) => isFlat) : - 1
     }
 
+    get flats()
+    {
+        return this.trail.truck.isOn ? this.game.physicalVehicle.car.items.flatMap(({ isFlat }, i) => isFlat ? [ i ] : []) : []
+    }
+
     setDriver()
     {
         const rider = this.game.world.visualVehicle?.model?.userData.rider
