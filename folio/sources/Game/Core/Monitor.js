@@ -130,6 +130,7 @@ export class Monitor
                 speed: round(Math.abs(vehicle.forwardSpeed) * 7.2), gear: trail.gear, rpm: Math.round(trail.box?.rpm ?? 0), throttle: round(game.player.accelerating, 2), engine: round(car.force, 3), share: round(car.share, 2), slip: round(car.slip, 2),
                 wheels: car.items.map(wheel => ({ inContact: wheel.inContact, slip: round(wheel.slip, 2), load: round(wheel.load, 2), length: round(wheel.length, 3), rest: round(wheel.rest, 3), spin: round(wheel.spin), on: wheel.inContact ? wheel.on ?? trail.kind ?? null : null }))
             } : null,
+            drivetrain: vehicle?.isTruck && trail.box?.train ? trail.box.train.getNumbers(car.slip) : null,
             recovered: { ...core.guard.numbers },
             errors: core.errors.list.map(({ first, last, ...item }) => ({ ...item, last: new Date(last).toISOString() })),
             device: { cores: navigator.hardwareConcurrency, memory: navigator.deviceMemory ?? null, chip: load.chip ?? null, isMobile: quality.isMobile, pixels: devicePixelRatio, isIsolated: !!globalThis.crossOriginIsolated }

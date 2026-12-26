@@ -1,5 +1,6 @@
 import { CAR_GROUP } from '../Party/Bumpers.js'
 import { getForce, press, release, warm } from '../../data/brakes.js'
+import { Soil } from '../../data/soil.js'
 import * as THREE from 'three/webgpu'
 import { clamp, lerp } from '../utilities/maths.js'
 
@@ -50,6 +51,7 @@ export class CarPhysics
         this.back = new THREE.Quaternion()
         this.middle = vector()
         this.ruts = new Map()
+        this.soil = new Soil()
         this.lengths = RAYS.map(() => 0)
         this.drops = RAYS.map(() => 0)
         this.weights = RAYS.map(() => 0)
@@ -78,6 +80,7 @@ export class CarPhysics
         this.water = null
         this.depth = 0
         this.steer = 0
+        this.shaft = 0              // Speed of the shafts at the tyres, see World/Drivetrain.js
         this.reference = 0          // Speed the driver asks of the wheels
         this.pedal = 0              // Pressure of the foot brake
         this.force = 0              // At the wheels, in parts of the weight
@@ -137,6 +140,18 @@ export class CarPhysics
                 }
             }
         this.wash()
+    }
+
+    getCell({ x, z })
+    {
+        return Math.round(x / CELL) * 65536 + Math.round(z / CELL)
+    }
+
+    // Another trail
+    clearGround()
+    {
+        this.ruts.clear()
+        this.soil.clear()
     }
 
     // The oldest are washed out
@@ -401,6 +416,7 @@ export class CarPhysics
         for(const wheel of items)
             wheel.rest = this.stand + wheel.sag
 
+        this.soil.time += time / 2
         // The rack takes its time, both ways
         const wish = clamp(player.steering + (drive.pull ?? 0), - 1, 1) * vehicle.steeringAmplitude * Math.min(1, 17 / Math.max(1, vehicle.xzSpeed * vehicle.xzSpeed)) * drive.turn
         this.steer += (wish - this.steer) * (1 - Math.exp(- time / (Math.abs(wish) < Math.abs(this.steer) ? 0.13 : 0.17)))
@@ -426,6 +442,13 @@ export class CarPhysics
             wheel.base = drive.getBase(wheel, vehicle.wheels.items[i].basePosition.x)
             this.feel(wheel, radius, soft)
             wheel.ground = drive.getGround(wheel)
+            // What was driven here before
+            const soil = wheel.inContact && wheel.ground.deep > 0.05 ? this.soil.feel(this.getCell(wheel.point), drive.rain ?? 0) : null
+            if(soil)
+            {
+                wheel.ground.grip *= soil.grip
+                wheel.ground.resist *= soil.resist
+            }
             wheel.inContact && inContact++
         })
 
@@ -442,7 +465,7 @@ export class CarPhysics
         const inner = mass * WHEEL
         // By the speed of the car over the ground, not by wheels that may stand while it slides
         const isHeld = drive.isHeld && Math.abs(this.speed.dot(forward)) < 0.6
-        const { most, goal, gain, band, engineBrake } = drive
+        const { most, goal, gain, band, engineBrake, train = null } = drive
         this.pedal = press(this.pedal, drive.brake, time)
         let slipping = 0, held = 0, given = 0
 
@@ -457,15 +480,34 @@ export class CarPhysics
                 pull.step(h, this)
             const mean = this.mean = (items[0].spin + items[1].spin + items[2].spin + items[3].spin) / 4
 
-            // The foot asks for a speed, and the engine pushes as hard as it can and needs to
+            // Of the model before: the foot asks for a speed, and the engine pushes as hard as it can and needs to
             this.reference += clamp(goal - this.reference, - drive.ease * h, gain * GRAVITY * h)
             this.reference = clamp(this.reference, mean - band, mean + band)
             // The brake ends the push at once, also what is left of it: only the engine still holds back
             if(drive.brake > 0)
                 this.reference = clamp(this.reference, Math.min(0, mean), Math.max(0, mean))
             const over = (this.reference - mean) / band, isPushed = Math.abs(this.reference) > Math.abs(mean) || this.reference * mean < 0
-            const wanted = this.force = drive.isDriven ? over * (isPushed ? most : engineBrake) : 0
+            const wanted = train ? 0 : this.force = drive.isDriven ? over * (isPushed ? most : engineBrake) : 0
             given += Math.abs(wanted)
+            // The engine turns the shafts, and they the wheels through the differential in the middle. What the wheels do comes back the same way
+            if(train)
+            {
+                const { inertia } = train, wheels = inner * 4
+                if(inertia > 0)
+                {
+                    this.force = train.step(h / 2, this.shaft)
+                    this.shaft += this.force * weight * h / inertia
+                    const pass = (this.shaft - mean) / (1 / inertia + 1 / wheels) * (1 - Math.exp(- h * 320))
+                    this.shaft -= pass / inertia
+                    for(const wheel of items)
+                        wheel.spin += pass / wheels
+                }
+                else
+                {
+                    this.force = train.step(h / 2, 0)
+                    this.shaft = mean
+                }
+            }
 
             // Springs, dampers and the bars between left and right
             for(let i = 0; i < 4; i++)
@@ -610,10 +652,14 @@ export class CarPhysics
             const load = wheel.load / weight * 4, pressed = ground.deep * lerp(0.05, 0.13, clamp((drive.psi - 8) / 20, 0, 1)) * Math.min(1.6, load)
             wheel.sink = wheel.rut
             if(ground.deep > 0.05)
+                this.isMoving && this.soil.roll(this.getCell(point), time / 2, { load, slip: wheel.slip, speed: Math.abs(wheel.spin) * 2, deep: ground.deep, rain: drive.rain ?? 0 })
+            if(ground.deep > 0.05)
                 this.press(point.x, point.z, (Math.max(0, pressed - wheel.rut) * 3 + ground.deep * wheel.slip * Math.min(1.5, load) * 0.22) * time, ground.deep * 0.34)
         }
         this.slip = slipping / 4
         this.share = most > 0 ? Math.min(1, given / steps / most) : 0
+        if(train)
+            this.share = train.gear.isCoupled ? clamp(train.sum.force / steps / Math.max(0.001, train.gear.most * train.gear.lever), 0, 1) : 0
 
         // Mud in front of the tyres and water have to be moved away: harder the faster
         if(held)

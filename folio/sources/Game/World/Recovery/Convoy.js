@@ -3,7 +3,7 @@ import { CARS, MAPS } from '../../../data/offroad.js'
 import { clamp } from '../../utilities/maths.js'
 
 const STORAGE_KEY = 'ride-convoy'
-const MAP_NAMES = Object.keys(MAPS), MODE_NAMES = [ 'race', 'explore', 'skill' ]
+const MAP_NAMES = Object.keys(MAPS), MODE_NAMES = [ 'race', 'explore', 'skill', 'extreme' ]
 const CHUNK = 230                           // Ruts in one message of 5 bytes each
 const QUEUE = 9000                          // Most that wait for one friend
 const QUIET = 1.4                           // Seconds between two phrases
@@ -228,7 +228,7 @@ export class Convoy
     {
         if(!Array.isArray(list) || list.length !== 5 || !list.every(Number.isInteger) || !MAP_NAMES[list[0]] || !(list[1] >= 0 && list[1] <= 4) || !MODE_NAMES[list[2]])
             return null
-        return { map: MAP_NAMES[list[0]], stage: list[1], mode: MODE_NAMES[list[2]] === 'explore' ? 'explore' : 'race', isNight: list[3] === 1, seed: list[4] }
+        return { map: MAP_NAMES[list[0]], stage: list[1], mode: MODE_NAMES[list[2]] === 'skill' ? 'race' : MODE_NAMES[list[2]], isNight: list[3] === 1, seed: list[4] }
     }
 
     // One is enough to answer: who was in the room first, of those on this map

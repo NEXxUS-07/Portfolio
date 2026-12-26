@@ -81,7 +81,8 @@ export class Legend extends Jobs
         const from = Math.max(run.from, run.at ?? 0)
         this.begin(run, JOBS.map(job => ({ ...job, metres: this.sites[job.name]?.metres ?? job.metres })).map(job => job.name === 'camp' ? { ...job, metres: data.length - 6 } : job)
             // The ones without a place of their own begin where the last one was
-            .filter(job => (job.places?.[0] ?? job.metres) > from + 14 && job.metres <= run.to && !(job.name === 'log' && run.mode === 'race')))
+            // An attempt has no story: nothing that takes time is asked for
+            .filter(job => run.mode !== 'extreme' && (job.places?.[0] ?? job.metres) > from + 14 && job.metres <= run.to && !(job.name === 'log' && run.mode === 'race')))
     }
 
     // Heard over the radio, when nothing else is said

@@ -1,5 +1,6 @@
 import { Game } from '../Game.js'
 import { CARS, MAPS, MODES } from '../../data/offroad.js'
+import { COURSES, getRules, isExtreme } from '../../data/extreme.js'
 import { getTime } from './Trail.js'
 import { loadStudioCar, PAINTS } from './Cars.js'
 import { getName, SCAN } from '../Party/names.js'
@@ -79,11 +80,11 @@ export class OffroadPanel
                     <div class="stages"></div>
                     <p class="route"></p>
                     <p class="note" role="status"></p>
-                    <div class="row"><button class="night" data-night aria-pressed="false">${icon('<path d="M20 14.500A8.500 8.500 0 0 1 9.500 4a8.500 8.500 0 1 0 10.500 10.500z"/>')}<span>Night</span></button><button class="car" data-garage>${ARROW}<span>Garage</span></button><button class="go" data-start>Start</button></div>
+                    <div class="row"><button class="night" data-night aria-pressed="false">${icon('<path d="M20 14.500A8.500 8.500 0 0 1 9.500 4a8.500 8.500 0 1 0 10.500 10.500z"/>')}<span>Night</span></button><button class="night" data-practice aria-pressed="false">${icon('<path d="M4 12a8 8 0 1 0 2.500-5.800M4 4v4.500h4.500"/>')}<span>Practice</span></button><button class="car" data-garage>${ARROW}<span>Garage</span></button><button class="go" data-start>Start</button></div>
                 </div>
             </div>`
         this.game.domElement.append(element)
-        this.ui = { maps: [ ...element.querySelectorAll('[data-map]') ], modes: [ ...element.querySelectorAll('[data-mode]') ], stages: element.querySelector('.stages'), note: element.querySelector('.note'), route: element.querySelector('.route'), night: element.querySelector('.night'), form: element.querySelector('.enter'), number: element.querySelector('.code strong'), people: element.querySelector('.people'), error: element.querySelector('.error'), share: element.querySelector('[data-share]'), start: element.querySelector('[data-start]'), qr: element.querySelector('.qr'), plan: element.querySelector('.plan') }
+        this.ui = { maps: [ ...element.querySelectorAll('[data-map]') ], modes: [ ...element.querySelectorAll('[data-mode]') ], stages: element.querySelector('.stages'), note: element.querySelector('.note'), route: element.querySelector('.route'), night: element.querySelector('[data-night]'), practice: element.querySelector('[data-practice]'), form: element.querySelector('.enter'), number: element.querySelector('.code strong'), people: element.querySelector('.people'), error: element.querySelector('.error'), share: element.querySelector('[data-share]'), start: element.querySelector('[data-start]'), qr: element.querySelector('.qr'), plan: element.querySelector('.plan') }
         this.ui.form.addEventListener('submit', (event) => { event.preventDefault(); this.enter() })
 
         for(const type of [ 'pointerdown', 'touchstart', 'wheel' ])
@@ -113,6 +114,8 @@ export class OffroadPanel
                 return this.go()
             if('night' in rest)
                 this.choice.isNight = !this.choice.isNight
+            else if('practice' in rest)
+                this.choice.isPractice = !this.choice.isPractice
             else if('garage' in rest)
                 return this.openGarage()
             else if(map)
@@ -152,7 +155,7 @@ export class OffroadPanel
     setMap(map)
     {
         if(MAPS[map] && map !== this.choice.map)
-            Object.assign(this.choice, { map, stage: this.getNext(map) })
+            Object.assign(this.choice, { map, stage: this.getNext(map), mode: this.choice.mode === 'extreme' && !isExtreme(map) ? 'race' : this.choice.mode })
     }
 
     show(map)
@@ -485,7 +488,9 @@ export class OffroadPanel
         // Points are for one driver
         if(this.isTogether && choice.mode === 'skill')
             choice.mode = 'race'
-        const { map, stage, mode } = choice, isRace = mode === 'race'
+        if(choice.mode === 'extreme')
+            isExtreme(choice.map) ? choice.stage = 4 : choice.mode = 'race'
+        const { map, stage, mode } = choice, isHardest = mode === 'extreme', isRace = mode === 'race'
         this.element.style.setProperty('--place', `url(/world/ui/map/intro-${map}.webp)`)
         this.element.classList.toggle('is-waiting', !!this.isWaiting)
         this.isWatching && this.tellPlan()
@@ -500,14 +505,18 @@ export class OffroadPanel
         {
             button.setAttribute('aria-pressed', button.dataset.mode === mode)
             button.disabled = this.isTogether && button.dataset.mode === 'skill'
+            button.hidden = button.dataset.mode === 'extreme' && !isExtreme(map)
         }
         for(const button of ui.maps)
             button.setAttribute('aria-pressed', button.dataset.map === map)
+        ui.practice.hidden = !isHardest
+        ui.practice.setAttribute('aria-pressed', !!choice.isPractice)
+        this.element.classList.toggle('is-extreme', isHardest)
         const list = [ ...stages, { name: 'Whole trail', from: 0, to: stages.at(- 1).to } ]
-        ui.stages.innerHTML = list.map(({ name, from, to }, i) => `<button data-stage="${i}" aria-pressed="${i === stage}" ${trail.isOpen(map, i, mode) ? '' : 'disabled'}><b>${i === 4 ? '★' : i + 1}</b><span>${name}<small>${i === 4 ? '' : `${Math.round((to - from) / 10) * 10} m`}${isRace && times[i] ? `${i === 4 ? '' : ' · '}${getTime(times[i])}` : i === 4 ? `${(to / 1000).toFixed(2)} km` : ''}</small></span>${!trail.isOpen(map, i, mode) ? '<em>Locked</em>' : isRace ? STAR(stars[i]) : mode === 'skill' ? `<em>${skill[i] ? `${skill[i]}%` : 'New'}</em>` : '<em>Start</em>'}</button>`).join('')
+        ui.stages.innerHTML = list.map(({ name, from, to }, i) => `<button data-stage="${i}" aria-pressed="${i === stage}" ${trail.isOpen(map, i, mode) ? '' : 'disabled'}><b>${i === 4 ? '★' : i + 1}</b><span>${name}<small>${i === 4 ? '' : `${Math.round((to - from) / 10) * 10} m`}${isRace && times[i] ? `${i === 4 ? '' : ' · '}${getTime(times[i])}` : i === 4 ? `${(to / 1000).toFixed(2)} km` : ''}</small></span>${!trail.isOpen(map, i, mode) ? '<em>Locked</em>' : isRace ? STAR(stars[i]) : mode === 'skill' ? `<em>${skill[i] ? `${skill[i]}%` : 'New'}</em>` : '<em>Start</em>'}</button>`).filter((_, i) => !isHardest || i === 4).join('')
         const part = list[stage], minutes = Math.max(1, Math.round((part.to - part.from) / MAPS[map].pace / 60 * 1.35)), grounds = MAPS[map].grounds[stage] ?? [ ...new Set(MAPS[map].grounds.flat()) ].slice(0, 4)
-        ui.route.textContent = `${grounds.join(' · ')} · about ${minutes} min`
-        ui.note.textContent = this.isLate ? 'Finish the other race first.' : mode === 'explore' ? 'From here to the end of the trail. Recover to the last checkpoint as often as you like.' : mode === 'skill' ? 'Each hard part: no damage, no wheelspin, one go. After 2 tows from the last checkpoint.' : `${stage === 4 ? '3 tows' : '1 tow'}, then again from the last checkpoint. Third star below ${getTime(trail.getPar(map, stage)).replace(/\.\d$/, '')}.`
+        ui.route.textContent = isHardest ? `${COURSES[map].name}: ${COURSES[map].words} · ${trail.extreme.getRecord(map)}` : `${grounds.join(' · ')} · about ${minutes} min`
+        ui.note.textContent = this.isLate ? 'Finish the other race first.' : isHardest ? getRules(map, choice.isPractice) : mode === 'explore' ? 'From here to the end of the trail. Recover to the last checkpoint as often as you like.' : mode === 'skill' ? 'Each hard part: no damage, no wheelspin, one go. After 2 tows from the last checkpoint.' : `${stage === 4 ? '3 tows' : '1 tow'}, then again from the last checkpoint. Third star below ${getTime(trail.getPar(map, stage)).replace(/\.\d$/, '')}.`
         this.isLate = false
     }
 

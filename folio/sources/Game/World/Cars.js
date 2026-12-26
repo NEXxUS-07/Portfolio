@@ -1,6 +1,6 @@
 import * as THREE from 'three/webgpu'
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'
-import { attribute, cameraPosition, color, mix, normalWorld, positionLocal, positionWorld, reflect, smoothstep, texture, uniform, vec3 } from 'three/tsl'
+import { attribute, cameraPosition, color, Fn, mix, normalWorld, positionLocal, positionWorld, reflect, smoothstep, texture, uniform, vec2, vec3 } from 'three/tsl'
 import { Game } from '../Game.js'
 import { MeshDefaultMaterial } from '../Materials/MeshDefaultMaterial.js'
 import { pictures } from './Wild.js'
@@ -86,6 +86,27 @@ export const buildTruck = (paint = PAINTS[0], name = 'ridge', height = 0) =>
     const geometry = mergeGeometries([ car.body, ...LOOSE.map(part => car[part]), ...getWheels(name).map(([ x, z ]) => (z > 0 ? car.wheel : car.mirrored).clone().translate(x, RADIUS, z)) ])
     return painted(geometry, paint).scale(SIZE, SIZE, SIZE).translate(0, height, 0)
 }
+
+/**
+ * A tyre under load. Metal doesn't bend: only the rubber between the rim and the ground gives way, on the side where it stands, and
+ * bulges there. "flat" is how far it is pressed in, "roll" how far the wheel has turned, "foot" the way to the ground
+ */
+const RIM = 0.6
+const each = (read) => uniform(0).onObjectUpdate(({ object }) => read(object.userData) ?? 0)
+export const getTyrePosition = () => Fn(() =>
+{
+    const flat = each(({ flat }) => flat), roll = each(({ roll }) => roll), foot = each(({ foot }) => foot)
+    const p = positionLocal.toVar(), rim = RADIUS * RIM
+    // Down, as the wheel itself sees it while it turns
+    const angle = foot.sub(roll).sub(Math.PI / 2).toVar(), down = vec2(angle.cos(), angle.sin()).toVar(), side = vec2(down.y.negate(), down.x).toVar()
+    const high = p.xy.dot(down).toVar(), wide = p.xy.dot(side).toVar()
+    const edge = wide.mul(wide).oneMinus().add(RADIUS * RADIUS - 1).max(rim * rim).sqrt().toVar(), ground = flat.oneMinus().mul(RADIUS)
+    const k = high.sub(rim).div(edge.sub(rim).max(0.001)).clamp(0, 1).toVar(), pressed = edge.sub(ground).max(0).toVar()
+    const isRubber = p.xy.length().greaterThan(rim).and(high.greaterThan(rim))
+    const give = isRubber.select(k.mul(pressed), 0)
+    const bulge = isRubber.select(k.mul(k.oneMinus()).mul(4).mul(pressed).mul(1.1), 0)
+    return vec3(p.xy.sub(down.mul(give)), p.z.add(p.z.sign().mul(bulge)))
+})()
 
 export const dirt = uniform(0.08)
 export const paint = uniform(new THREE.Color(PAINTS[0]))

@@ -300,6 +300,60 @@ const manoeuvres = async (cars) =>
                 test.go(4, null, rate)
                 return vehicle.position.x - from
             })
+            // The same foot on hard ground, up a hill and in mud: the load decides, not the pedal
+            o.foot = [ [ 0, 0.9, 0.014 ], [ 17, 0.9, 0.014 ], [ 9, 0.3, 0.2 ] ].map(([ pitch, grip, resist ], i) =>
+            {
+                test.floor(pitch, grip, resist)
+                gear('L')
+                test.pads = { go: i === 2 ? 0.8 : 0.35 }
+                test.go(5)
+                return [ test.kmh(), car.mean * 7.2 ]
+            })
+            // Nose up 12 degrees, nothing on the pedals. In N the engine may turn as it likes, in D it pushes against the hill
+            o.ramp = [ [ 'N', 0 ], [ 'N', 1 ], [ 'A', 0 ] ].map(([ name, go ]) =>
+            {
+                test.floor(12)
+                gear(name)
+                test.pads = { go }
+                test.go(1.5)
+                return test.kmh()
+            })
+            o.revs = trail.box.rpm
+            test.pads = { go: 1 }
+            let last = vehicle.forwardSpeed, jump = 0
+            test.go(3, () => { jump = Math.max(jump, Math.abs(vehicle.forwardSpeed - last)); last = vehicle.forwardSpeed })
+            o.recovers = test.kmh()
+            o.jump = jump * 7.2
+            // Down the same hill from the same speed, and the way to stand still at each image rate
+            o.down = [ 'N', 'A', 'L-' ].map((name) =>
+            {
+                test.floor(- 10)
+                gear(name)
+                trail.game.physicalVehicle.chassis.physical.body.setLinvel({ x: 0.8, y: - 0.14, z: 0 }, true)
+                test.go(3)
+                return test.kmh()
+            })
+            o.braking = [ 30, 60, 120 ].map((rate) =>
+            {
+                test.floor(0)
+                gear('A')
+                test.go(0.5, null, rate)
+                vehicle.chassis.physical.body.setLinvel({ x: 6, y: 0, z: 0 }, true)
+                car.items.forEach(wheel => wheel.spin = 6)
+                car.shaft = 6
+                const from = vehicle.position.x
+                test.pads = { brake: 1 }
+                test.go(3, null, rate)
+                return vehicle.position.x - from
+            })
+            o.rolls = [ 30, 60, 120 ].map((rate) =>
+            {
+                test.floor(12)
+                gear('A')
+                const from = vehicle.position.x
+                test.go(3, null, rate)
+                return vehicle.position.x - from
+            })
             for(const name of [ 'getBase', 'getGround', 'getWater' ])
                 delete trail[name]
             delete trail.keep
@@ -319,8 +373,12 @@ const manoeuvres = async (cars) =>
         assert.ok(o.crawl < 16 && o.held < 45 && o.free > o.held * 2, `${car} is held by its engine: ${JSON.stringify(o)}`)
         assert.ok(o.climb > 1.5 && o.again > 1.5, `${car} climbs: ${JSON.stringify(o)}`)
         assert.ok(o.twist >= 3 && o.lean < 12, `${car} twists: ${JSON.stringify(o)}`)
-        assert.ok(Math.abs(o.rates[0] - o.rates[1]) < o.rates[1] * 0.06 && Math.abs(o.rates[2] - o.rates[1]) < o.rates[1] * 0.06, `${car} is the same at 30, 60 and 120 images: ${o.rates}`)
-        notes.push(`${car} ${Object.entries(o).map(([ name, value ]) => `${name} ${[ value ].flat().map(item => + item.toFixed(2)).join('/')}`).join(', ')}`)
+        assert.ok([ [ o.rates, 0.03 ], [ o.braking, 0.02 ], [ o.rolls, 0.02 ] ].every(([ [ a, b, c ], most ]) => Math.abs(a / b - 1) < most && Math.abs(c / b - 1) < most), `${car} is the same at 30, 60 and 120 images: ${o.rates} | ${o.braking} | ${o.rolls}`)
+        const [ level, hill, mud ] = o.foot
+        assert.ok(level[0] > 5 && hill[0] < level[0] - 1 && mud[1] > mud[0] + 5, `${car} feels its load: ${JSON.stringify(o.foot)}`)
+        assert.ok(o.ramp[0] < - 8 && o.ramp[1] < - 8 && o.ramp[2] > o.ramp[0] + 2 && o.recovers > 5 && o.jump < 2, `${car} on a hill: ${JSON.stringify([ o.ramp, o.recovers, o.jump ])}`)
+        assert.ok(o.down[0] > o.down[1] && o.down[1] > o.down[2] + 2 && o.down[2] > 0.5, `${car} is held by its gears: ${o.down}`)
+        notes.push(`${car} ${Object.entries(o).map(([ name, value ]) => `${name} ${[ value ].flat(2).map(item => + item.toFixed(2)).join('/')}`).join(', ')}`)
     }
     kit.note = notes.join('\n      ')
     return kit
@@ -362,6 +420,180 @@ const winch = async () =>
     })
     assert.ok(o.hooked && o.held < 1 && o.isFine && o.pulled > 1.5 && o.after < - 3, JSON.stringify(o))
     kit.note = `pulled ${o.pulled.toFixed(1)} m uphill, and rolls back without the rope`
+    return kit
+}
+
+/**
+ * Extreme Expedition: one attempt, and its last section
+ */
+const begin = (kit, options) => kit.trail('peak', { mode: 'extreme', isPractice: false, ...options })
+const over = ({ page }) => page.waitForFunction(() => !game.world.trail.run)
+const extremeRules = async () =>
+{
+    const kit = await open(), { run } = kit
+    await begin(kit)
+    const first = await run(() =>
+    {
+        const { trail } = game.world, r = trail.run, at = (metres) => { trail.metres = metres; trail.index = Math.floor(metres / 3); trail.aside = 0; trail.updateCache(); trail.extreme.update() }
+        trail.hazards.update = () => {}
+        const out = { stuff: [ r.tows, r.kits, r.patches, r.cans, r.stage ], strict: trail.extreme.isStrict, rows: trail.bed.rows?.length, label: trail.hud.root?.textContent ?? '', counted: !!r.isCounted }
+        at(30)
+        out.countedLater = r.isCounted
+        // The third gate first: it doesn't count
+        const { checks } = trail.map
+        at(checks[2] + 4)
+        out.wrongOrder = r.saved.length
+        trail.fuel = 0.1
+        trail.damage = 0.3
+        checks.forEach(metres => at(metres + 4))
+        out.gates = r.saved.length
+        out.damage = trail.damage
+        out.fuel = trail.fuel
+        r.over = 5
+        game.physicalVehicle.upward.y = - 1
+        trail.checkHits(0)
+        out.afterRoof = r.state
+        out.over = r.over
+        game.physicalVehicle.upward.y = 1
+        r.over = 0
+        // By hand it asks first
+        trail.tow()
+        out.asked = r.state
+        trail.finish()
+        out.verdict = r.verdict
+        return out
+    })
+    assert.deepEqual(first.stuff, [ 0, 1, 2, 1, 4 ])
+    assert.ok(first.strict && first.rows > 0 && !first.counted && first.countedLater && first.wrongOrder === 0 && first.gates === 5, JSON.stringify(first))
+    assert.ok(first.damage === 0.3 && first.fuel > 0.1 && first.over === 5 && first.afterRoof === 'running' && first.asked === 'running' && first.verdict.result === 'won', JSON.stringify(first))
+    // Practice goes back to the gate and is not counted
+    await run(() => { game.world.trail.stop() })
+    await over(kit)
+    await begin(kit, { isPractice: true })
+    const rest = await run(() => { const { trail } = game.world, before = trail.extreme.records.peak.tries; trail.metres = 60; trail.extreme.update(); trail.tow(); const r = trail.run; return { towed: r.towed, state: r.state, tows: r.tows, same: trail.extreme.records.peak.tries === before, tries: before, won: trail.extreme.records.peak.won } })
+    assert.deepEqual(rest, { towed: 1, state: 'running', tows: 99, same: true, tries: 1, won: 1 })
+    kit.note = 'gates in order, a win counted once, practice not counted'
+    return kit
+}
+
+const extremeLost = async () =>
+{
+    const kit = await open(), { run } = kit
+    // Lost: a reset, the roof, no fuel, wrecked, left
+    const lost = {}
+    for(const how of [ 'reset', 'rolled', 'fuel', 'wrecked', 'left' ])
+    {
+        await begin(kit)
+        lost[how] = await run((how) =>
+        {
+            const { trail } = game.world, r = trail.run
+            trail.hazards.update = () => {}
+            trail.metres = 60
+            trail.extreme.update()
+            if(how === 'reset')
+                trail.tow(), trail.tow()
+            else if(how === 'left')
+                trail.stop()
+            else
+            {
+                how === 'rolled' ? (r.over = 41, game.physicalVehicle.upward.y = - 1) : how === 'fuel' ? (r.dry = 31, r.cans = 0, trail.fuel = 0) : trail.damage = 1
+                trail.checkHits(0)
+            }
+            return r.verdict
+        }, how)
+        assert.deepEqual(lost[how], { result: 'lost', reason: how })
+        await over(kit)
+    }
+    kit.note = 'lost in five ways'
+    return kit
+}
+
+// Other modes and Safari stay as they are
+const extremeOthers = async () =>
+{
+    const kit = await open(), { run } = kit
+    await kit.trail('safari', { mode: 'extreme' })
+    const safari = await run(() => { const { trail } = game.world; return { mode: trail.run.mode, rows: trail.bed.rows, items: trail.extreme.items.length } })
+    assert.deepEqual(safari, { mode: 'explore', rows: null, items: 0 })
+    await run(() => { game.world.trail.stop() })
+    await over(kit)
+    await kit.trail('peak', { mode: 'race' })
+    const race = await run(() => { const { trail } = game.world; return { rows: trail.bed.rows, items: trail.extreme.items.length, tows: trail.run.tows, same: trail.data === trail.map.data, cans: trail.run.cans } })
+    assert.ok(race.rows === null && race.items === 0 && race.tows > 0 && race.tows < 99 && race.same && race.cans === 2, JSON.stringify(race))
+    kit.note = 'Safari and the race as before'
+    return kit
+}
+
+// The car the course is made for gets through, with nothing but gas, steering, low range and softer tyres
+const extremeEnd = async (map) =>
+{
+    const { COURSES } = await import('../../sources/data/extreme.js'), { car, final } = COURSES[map], kit = await open({ width: 200, height: 120 })
+    await kit.trail(map, { car, mode: 'extreme', isPractice: true })
+    const o = await kit.run(([ from, to, isBank ]) =>
+    {
+        const { trail } = game.world, vehicle = game.physicalVehicle, { position } = game.player
+        trail.hazards.update = () => {}
+        trail.index = Math.floor(from / 3)
+        trail.metres = trail.run.keep = from
+        test.hold()
+        trail.put(trail.getPlace(from))
+        trail.goal = trail.psi = isBank ? 14 : 12
+        trail.setGear('L')
+        trail.isLocked = true
+        const { firm } = trail.extreme.course.mud?.[0] ?? {}
+        let back = 0, last = from, since = 0, time = 0, tries = 0, line = 0
+        test.go(120, () =>
+        {
+            if(trail.metres >= to)
+                return false
+            time += 1 / 60
+            back -= 1 / 60
+            const ahead = trail.getPlace(trail.metres + 5, firm && trail.metres > 3170 ? firm.side + line * 0.4 : line), wanted = Math.atan2(position.z - ahead.z, ahead.x - position.x), now = Math.atan2(- vehicle.forward.z, vehicle.forward.x), turn = Math.atan2(Math.sin(wanted - now), Math.cos(wanted - now)), gear = back > 0 ? 'R' : 'L'
+            trail.gear !== gear && trail.setGear(gear)
+            test.pads = { steer: Math.max(- 1, Math.min(1, turn * 2.2)) * (back > 0 ? - 1 : 1), go: back > 0 ? 0.7 : vehicle.forwardSpeed > 3 ? 0.1 : 1 }
+            if(trail.metres > last + 1.5)
+                last = trail.metres, since = time
+            else if(time - since > 5)
+                tries++, back = 1.6, since = time + 1.6, line = [ - 0.5, 0.5, 0 ][tries % 3]
+        })
+        return { metres: trail.metres, time, tries, towed: trail.run.towed, damage: trail.damage, isFine: test.isFine() }
+    }, [ final[0], final[1], map === 'amazon' ])
+    assert.ok(o.isFine && o.metres >= final[1] && o.towed === 0, JSON.stringify(o))
+    kit.note = `${car} drove ${final[1] - final[0]} m in ${o.time.toFixed(0)} s, ${o.tries} new tries, damage ${Math.round(o.damage * 100)} %`
+    return kit
+}
+
+/**
+ * The first click or touch fills the screen, and leaving it is respected
+ */
+const full = async (isPhone) =>
+{
+    const kit = await open({ isPhone }), { page, run } = kit, isFull = () => run(() => !!document.fullscreenElement)
+    assert.equal(await isFull(), false)
+    const touch = () => isPhone ? page.touchscreen.tap(330, 150) : page.mouse.click(330, 150)
+    await touch()
+    await page.waitForFunction(() => document.fullscreenElement)
+    if(isPhone)
+    {
+        const hint = await run(async () =>
+        {
+            const { turnPhone } = game, wait = (ms) => new Promise(resolve => setTimeout(resolve, ms)), isOn = () => turnPhone.element.classList.contains('is-visible')
+            turnPhone.sideways = { matches: false }
+            turnPhone.ask()
+            const seen = [ isOn() ]
+            await wait(1500)
+            seen.push(isOn())
+            await wait(900)
+            return [ ...seen, isOn() ]
+        })
+        assert.deepEqual(hint, [ true, true, false ])
+    }
+    await run(() => { game.turnPhone.leave() })
+    await page.waitForFunction(() => !document.fullscreenElement)
+    await touch()
+    await page.waitForTimeout(600)
+    assert.equal(await isFull(), false)
+    kit.note = `full after the first ${isPhone ? 'touch, the notice stays two seconds' : 'click'}`
     return kit
 }
 
@@ -479,5 +711,6 @@ export const SECTIONS = {
     'worlds 1': () => worlds([ 'scanner', 'camera', 'vault' ]), 'worlds 2': () => worlds([ 'sea', 'rooftop' ]), 'games 1': () => games([ 'canyon', 'crown' ]), 'games 2': () => games([ 'moto' ]),
     ...Object.fromEntries(MAPS.flatMap(name => [ [ `${name} day`, () => offroad(name, false) ], [ `${name} night`, () => offroad(name, true) ] ])),
     'cars 1': () => manoeuvres([ 'ridge' ]), 'cars 2': () => manoeuvres([ 's70' ]), 'cars 3': () => manoeuvres([ 'runner' ]), 'cars 4': () => manoeuvres([ 's79' ]),
+    'extreme rules': extremeRules, 'extreme lost': extremeLost, 'extreme others': extremeOthers, 'full laptop': () => full(false), 'full phone': () => full(true), 'extreme peak': () => extremeEnd('peak'), 'extreme amazon': () => extremeEnd('amazon'), 'extreme redrock': () => extremeEnd('redrock'),
     winch, recovery, worker, dashboard, memory
 }

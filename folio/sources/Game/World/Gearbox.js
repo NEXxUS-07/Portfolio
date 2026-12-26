@@ -1,4 +1,6 @@
 import { clamp, lerp } from '../utilities/maths.js'
+import { getModel } from '../../data/engine.js'
+import { Drivetrain } from './Drivetrain.js'
 
 // Of a diesel off-roader. Speeds in km/h at full revs: 31, 57 and 94, divided by 2.49 in low range
 const RATIOS = [ 4.53, 2.46, 1.49, 1 ]
@@ -27,6 +29,7 @@ export class Gearbox
     constructor(trail)
     {
         this.trail = trail
+        this.train = getModel() === 'torque' ? new Drivetrain() : null
         this.reset()
     }
 
@@ -47,6 +50,7 @@ export class Gearbox
         this.isParked = true        // Just placed here: it closes with the first good stand, without waiting
         this.isCoupled = this.isTooSteep = false
         this.idle = 0
+        this.train?.reset()
     }
 
     /**
@@ -129,7 +133,7 @@ export class Gearbox
      * needs: the speed the foot asks for ("goal"), how fast it gets there ("gain"), and the most the engine pushes or holds back, both
      * in parts of the weight
      */
-    update(delta, { gas, wheel, load, settings, isFree = false, isRunning = true, weak = 1, share = 0, slope = 0, support = 1 })
+    update(delta, { gas, wheel, load, settings, isFree = false, isOpen = false, isRunning = true, weak = 1, share = 0, slope = 0, support = 1, mass = 2.5 })
     {
         const { physicalVehicle: vehicle, player } = this.trail.game
         this.settings = settings
@@ -156,7 +160,7 @@ export class Gearbox
             const { gear } = this
             // Later with the foot down. Not when the next gear would be too weak for this hill, and not because a wheel spins
             const next = strength * RATIOS[gear + 1] / RATIOS[0]
-            if(gear < count - 1 && turnsAt(gear, kmh) > lerp(2000, 3600, foot) && (foot < 0.1 || next > load + 0.04))
+            if(gear < count - 1 && turnsAt(gear, kmh) > lerp(this.train ? 1900 : 2000, 3600, foot) && (foot < 0.1 || next > load + 0.04))
                 this.change(1)
             else if(gear > 0 && (turnsAt(gear, kmh) < lerp(950, 1500, foot) || foot > 0.7 && this.gained < - 0.01 && turnsAt(gear - 1, kmh) < 3400))
                 this.change(- 1)
@@ -199,6 +203,15 @@ export class Gearbox
         // The other way round: the wheels turn the engine, and a low gear makes that heavy
         this.back = isGeared ? ENGINE * ratio / RATIOS[0] / AXLE * lerp(0.55, 1, clamp(locked / FULL, 0, 1)) + (isLow ? 0 : isFree ? 0.03 : 0.05) : 0
 
+        if(this.train)
+        {
+            this.train.set({
+                foot: isGeared ? foot : isRunning ? Math.max(0, this.raw ?? 0) : 0, ratio, way, isCoupled: isGeared && !isOpen, isRunning, mass, weak, isTurbo: !!settings.turbo, isBraking,
+                pull: strength * (isBack ? REVERSE : RATIOS[this.gear]) / RATIOS[0], isShifting: this.shifting > 0, isStill: isWanted && this.idle > 4 && kmh < 8, end: isGeared ? top : Infinity, extra: isLow ? 0 : isFree ? 0.03 : 0.05
+            })
+            return
+        }
+
         // The converter slips below its own speed. In the air or in mud the wheels run away, and the engine with them
         const pedal = this.pedal = isGeared ? foot : isRunning ? Math.max(0, this.raw ?? 0) : 0
         const turns = !isRunning ? 0 : isGeared ? Math.max(IDLE, locked, IDLE + pedal * (player.braking ? 400 : 700 + share * 900)) : IDLE + pedal * 3300
@@ -206,6 +219,18 @@ export class Gearbox
 
         // Diesel, in litres an hour: an idling engine sips, a working one drinks by its turns and by how hard it pushes
         this.flow = isRunning ? 0.9 + this.rpm / FULL * (1 + (isGeared ? foot > 0.02 ? share * (this.place === 'L+' ? 25 : 17) : 0 : pedal * 3)) : 0
+    }
+
+    // After the small steps of the physics: what the engine really did, for the dials, the sound and the tank
+    settle(delta, wind)
+    {
+        const { train } = this
+        if(!train)
+            return
+        train.warm(delta, wind)
+        this.rpm = train.rpm
+        this.pedal = train.gear.foot
+        this.flow = train.gear.isRunning ? 0.9 + train.rpm / FULL * (1 + (this.isCoupled ? this.pedal > 0.02 ? train.fuel * (this.place === 'L+' ? 16 : 11) : 0 : this.pedal * 3)) : 0
     }
 
     change(way)

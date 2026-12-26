@@ -88,7 +88,7 @@ export const open = async ({ isPhone = false, width = 640, height = 360, address
         test.kmh = () => game.physicalVehicle.forwardSpeed * 7.2
         test.isFine = () => { const { position: p, quaternion: q } = game.physicalVehicle; return [ p.x, p.y, p.z, q.x, q.y, q.z, q.w ].every(Number.isFinite) }
         // A wide floor in the sky, all of one ground. "pitch": degrees up the hill
-        test.floor = (pitch = 0, grip = 0.9) =>
+        test.floor = (pitch = 0, grip = 0.9, resist = 0.014) =>
         {
             const { trail } = game.world, { RAPIER } = game, { world } = game.physics, vehicle = game.physicalVehicle, { car } = vehicle, { body } = vehicle.chassis.physical, a = pitch * Math.PI / 180
             test.hold()
@@ -96,7 +96,7 @@ export const open = async ({ isPhone = false, width = 640, height = 360, address
             trail.keep = () => {}
             // Far above the ground: nobody comes to fetch it
             trail.tow = () => {}
-            const base = { ...trail.getBase(car.items[0], 0), deep: 0, kind: 'rock' }, ground = { ...trail.getGround(car.items[0]), grip, resist: 0.014, bite: 0, deep: 0, fade: 0.1, drag: 0 }
+            const base = { ...trail.getBase(car.items[0], 0), deep: 0, kind: 'rock' }, ground = { ...trail.getGround(car.items[0]), grip, resist, bite: 0, deep: 0, fade: 0.1, drag: 0 }
             trail.getBase = () => base
             trail.getGround = () => ({ ...ground })
             trail.getWater = () => null
@@ -110,9 +110,11 @@ export const open = async ({ isPhone = false, width = 640, height = 360, address
             world.step()
             body.setTranslation({ x: at.x - Math.sin(a) * 1.9, y: at.y + 90 + Math.cos(a) * 1.9, z: at.z }, true)
             body.setRotation(turn, true)
+            // As moveTo() does: else the jump itself would be a speed
+            vehicle.position.copy(body.translation())
             body.setLinvel({ x: 0, y: 0, z: 0 }, true)
             body.setAngvel({ x: 0, y: 0, z: 0 }, true)
-            car.reset()
+            trail.settle()
             trail.box.reset()
             Object.assign(trail, { damage: 0, fuel: 1 })
             trail.kit.isParked = false

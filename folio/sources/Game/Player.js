@@ -365,6 +365,10 @@ export class Player
                 if(vehicle.upsideDown.active && vehicle.isTruck && convoy?.isHelped(this.game.world.trail.run?.over ?? Infinity))
                     return waitAndTest()
 
+                // In an attempt nobody turns it over but a winch
+                if(vehicle.upsideDown.active && this.game.world.trail?.extreme?.isStrict)
+                    return waitAndTest()
+
                 // Still upside down => Flip back
                 if(this.game.physicalVehicle.upsideDown.active)
                 {

@@ -1,6 +1,6 @@
 import * as THREE from 'three/webgpu'
 import { Game } from '../Game.js'
-import { dirt, getCar, getCarMaterial, getEmpty, getWheels, LOOSE, paint as paintColor, PAINTS, RADIUS, SIZE } from './Cars.js'
+import { dirt, getCar, getCarMaterial, getEmpty, getTyrePosition, getWheels, LOOSE, paint as paintColor, PAINTS, RADIUS, SIZE } from './Cars.js'
 import { CARS } from '../../data/offroad.js'
 import { CarBody, getAxlePosition } from './CarBody.js'
 import { clamp } from '../utilities/maths.js'
@@ -36,6 +36,9 @@ export class Truck
         this.name = 'ridge'
         this.wheels = getWheels(this.name).map(([ x, z ]) => { const holder = new THREE.Group(), mesh = add(holder); holder.position.set(x, GROUND + RADIUS, z); this.group.add(holder); return mesh })
         this.meshes = [ this.body, ...this.wheels, ...this.loose.map(({ mesh }) => mesh) ]
+        // The rims stay round, only the rubber on the ground gives way
+        const rubber = getCarMaterial(getTyrePosition())
+        this.wheels.forEach(mesh => { mesh.material = rubber; Object.assign(mesh.userData, { flat: 0, roll: 0, foot: 0 }) })
         this.group.scale.setScalar(SIZE)
         this.group.visible = false
         this.game.scene.add(this.group)
@@ -201,11 +204,12 @@ export class Truck
             const soft = tyre.isFlat ? 0.24 : clamp((30 - (this.game.world.trail?.psi ?? 21)) / 23, 0, 1) * 0.12, { parent } = mesh
             const flat = tyre.inContact ? clamp(tyre.load / weight * 4, 0, 1.6) * soft : 0
             mesh.userData.flat = (mesh.userData.flat ?? 0) + (flat - (mesh.userData.flat ?? 0)) * Math.min(1, delta * 12)
-            const low = mesh.userData.flat
+            // Never as far as the rim. On the edge of a stone it is pressed in from the front
+            const low = mesh.userData.flat = Math.min(0.34, mesh.userData.flat), ahead = tyre.inContact ? clamp(- tyre.normal.dot(vehicle.forward), - 0.7, 0.7) : 0
+            mesh.userData.foot += (Math.asin(ahead) - mesh.userData.foot) * Math.min(1, delta * 14)
             parent.position.y += (y / SIZE - low * RADIUS - parent.position.y) * Math.min(1, delta * 22)
             parent.rotation.y = tyre.turn
             this.heights[i] = parent.position.y
-            parent.scale.set(1 + low * 0.3, 1 - low, 1 + low * 0.5)
             mesh.rotation.z = mesh.userData.roll
         })
         // The body follows the middle of its wheels, with the springs in between

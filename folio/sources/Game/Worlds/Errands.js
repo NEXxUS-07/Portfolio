@@ -115,7 +115,7 @@ export class Errands extends Jobs
      */
     start(run)
     {
-        this.isOpen = run.mode === 'race' || run.from > this.sites.gate.metres || (run.at ?? 0) > this.sites.gate.metres
+        this.isOpen = run.mode === 'race' || run.mode === 'extreme' || run.from > this.sites.gate.metres || (run.at ?? 0) > this.sites.gate.metres
         const from = Math.max(run.from, run.at ?? 0)
         this.sites.tyre.car?.wheels.forEach(({ holder }, i) => { holder.visible = i !== this.flat })
         this.begin(run, JOBS.map(job => ({ ...job, metres: this.sites[job.name]?.metres ?? job.metres ?? data.length - 6 })).filter(job => job.metres > from + 20 && job.metres <= run.to && !(job.name === 'gate' && this.isOpen) && !(job.name === 'convoy' && from > this.sites.patrol.metres)))

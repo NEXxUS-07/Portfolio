@@ -129,9 +129,10 @@ export class Engine
         this.wobble += delta * (6 + Math.random() * 5)
         this.turns = box.rpm * (1 + Math.sin(this.wobble) * (box.rpm < 900 ? 0.02 : 0.007))
         // Fuel makes the noise: the more goes in, the harder every combustion knocks. Without gas a rolling engine only hums
-        const work = clamp(pedal * 0.45 + (box.flow - 1) / 18, 0, 1) * (isShifting ? 0.35 : 1)
+        const { train } = box
+        const work = train ? train.load * (isShifting ? 0.6 : 1) : clamp(pedal * 0.45 + (box.flow - 1) / 18, 0, 1) * (isShifting ? 0.35 : 1)
         this.load += (work - this.load) * Math.min(1, delta * (work > this.load ? 9 : 6))
-        const boost = clamp((box.rpm - 1300) / 2200, 0, 1) * clamp(this.load * 1.6, 0, 1)
+        const boost = train ? train.boost : clamp((box.rpm - 1300) / 2200, 0, 1) * clamp(this.load * 1.6, 0, 1)
         if(this.boost > 0.45 && pedal < 0.15 && !this.isReleased)
             this.once.release.play()
         this.isReleased = pedal < 0.15

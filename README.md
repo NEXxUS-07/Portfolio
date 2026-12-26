@@ -15,6 +15,7 @@
 ## What's inside
 
 - **Off-road:** drive one of four cars with real grip, tyre pressure, low gear, diff lock, fuel, damage and a winch. Four maps, four stages each, every stage steeper and muddier than the one before. Camps give half a tank, and damage counts by part: a bent steering pulls to its side, a worn wheel rocks and slides, a hit engine loses power.
+  - **Extreme Expedition** on NEXX Peak, the Amazon and Red Rock: the whole trail in one attempt, gates in order, no tow truck. Winch and friends are allowed, and there is a practice without a limit.
   - **Three ways to drive:** a race against rivals and the clock, an expedition without either, and a technical trail with points for clean driving.
   - **Physics:** each wheel has its own load, grip, slip and ruts. The differentials lock in steps, soft tyres flatten and can puncture, and the ruts stay for everyone behind. Every car has its own springs, sway bars, balance and centre of gravity: the crawler folds over a stone, the tall wagon leans, the light one lifts a wheel. Axles tilt with their wheels, hits dent the metal where they land, and a repair beats it out. The road itself is a bed of stones, roots and ripples, and each tyre climbs over the very ones you see.
   - **Like a real car:** choose solo or together, the map and the car, then a drone flies over the trail to your car and the engine starts. Handbrake, horn, fog lights and high beam, night drives, live radio from free stations (the red dot is the next one), a view over the bonnet, and a camera that turns all the way around.

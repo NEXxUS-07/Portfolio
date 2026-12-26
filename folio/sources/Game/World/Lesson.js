@@ -32,7 +32,7 @@ export class Lesson
     {
         this.stop()
         const { trail } = this, { run } = trail
-        if(this.isDone || run.isTogether || run.vehicle !== 'truck' || run.mode === 'skill' || run.at !== null)
+        if(this.isDone || run.isTogether || run.vehicle !== 'truck' || run.mode === 'skill' || run.mode === 'extreme' || run.at !== null)
             return
         this.at = run.from + PLACE
         // On the side that is higher: a post stands on a bank, not in a creek

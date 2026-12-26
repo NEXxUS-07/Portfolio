@@ -86,7 +86,7 @@ export class Dashboard
 
     show()
     {
-        const state = this.core.monitor.getState(), { frames, time_ms: time, picture, graphics, physics, worker, memory, longTasks, place, car, recovered, errors, device } = state, wanted = 1000 / (frames.wanted || 60), or = (value, unit = '') => value === null || value === undefined ? 'not available' : `${value}${unit}`
+        const state = this.core.monitor.getState(), { frames, time_ms: time, picture, graphics, physics, worker, memory, longTasks, place, car, drivetrain: drive, recovered, errors, device } = state, wanted = 1000 / (frames.wanted || 60), or = (value, unit = '') => value === null || value === undefined ? 'not available' : `${value}${unit}`
         this.draw(wanted)
         this.legend.textContent = `Bars: one image each. Bright: calculation. Line: ${wanted.toFixed(1)} ms`
         const groups = [
@@ -128,6 +128,17 @@ export class Dashboard
                 [ 'Speed and gear', `${car.speed} km/h · ${car.gear} · ${car.rpm} rpm` ],
                 [ 'Engine at the wheels', `${car.engine} of the weight · ${Math.round(car.share * 100)} % used` ],
                 ...car.wheels.map((wheel, i) => [ [ 'Front left', 'Front right', 'Rear left', 'Rear right' ][i], wheel.inContact ? `on the ground · slip ${wheel.slip} · spring ${(wheel.rest - wheel.length).toFixed(2)} m` : 'in the air' ])
+            ] ])
+        if(drive)
+            groups.push([ 'Engine and gearbox', [
+                [ 'Engine', `${drive.engine} rpm · ${drive.torque} N·m${drive.boost === null ? '' : ` · turbo ${Math.round(drive.boost * 100)} %`}` ],
+                [ 'Behind the converter', `${drive.turbine} rpm · ${drive.delivered} N·m` ],
+                [ 'Converter', drive.isLocked ? 'locked' : `slips ${Math.round(drive.slip * 100)} %` ],
+                [ 'Ratio', drive.ratio ? `${drive.ratio} : 1` : 'nothing is in' ],
+                [ 'Wheels slip', `${Math.round(drive.wheelSlip * 100)} %` ],
+                [ 'Coolant', `${drive.coolant} °C${drive.isFan ? ' · fan on' : ''}` ],
+                [ 'Gearbox oil', `${drive.fluid} °C` ],
+                [ 'Power left', `${Math.round(drive.power * 100)} %` ]
             ] ])
         const rows = document.createDocumentFragment()
         for(const [ title, list ] of groups)

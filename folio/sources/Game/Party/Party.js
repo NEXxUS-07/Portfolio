@@ -1026,12 +1026,12 @@ export class Party
             const { trail } = this.game.world
             this.start = { seed, here: new Set([ peer.id ]) }
             const end = since + (WAIT[map] - 5) * 1000, refuse = () => { this.link.say({ e: 'trail-no', r: seed }) }
-            const join = () => { this.link.say({ e: 'trail-ready', r: seed }); trail.start({ map, stage, lane: 1 + [ ...this.link.peers.keys() ].indexOf(peer.id) % 6, isNight: message.n === 1, mode: message.x === 1 ? 'explore' : 'race', isTogether: true, wait: WAIT[map] - (performance.now() - since) / 1000, seed }); this.checkStart() }
+            const join = () => { this.link.say({ e: 'trail-ready', r: seed }); trail.start({ map, stage, lane: 1 + [ ...this.link.peers.keys() ].indexOf(peer.id) % 6, isNight: message.n === 1, mode: [ 'race', 'explore', 'extreme', 'extreme' ][message.x] ?? 'race', isPractice: message.x === 3, isTogether: true, wait: WAIT[map] - (performance.now() - since) / 1000, seed }); this.checkStart() }
             // In front of the same questions: comes along as soon as the car is chosen
             if(this.onTrail?.(join, end, refuse))
                 return
             const choose = () => import('../World/OffroadPanel.js').then(({ OffroadPanel }) => { OffroadPanel.join(join, end, refuse) })
-            this.invite(`${peer.name}: ${MAPS[map].title}, ${MAPS[map].stages[stage]?.name ?? 'whole trail'}`, 'Choose car', choose, 15, refuse)
+            this.invite(`${peer.name}: ${MAPS[map].title}, ${message.x === 2 ? 'Extreme. One attempt, no tow truck' : message.x === 3 ? 'Extreme, practice' : MAPS[map].stages[stage]?.name ?? 'whole trail'}`, 'Choose car', choose, 15, refuse)
         }
         else if(message.e === 'trail-done' && Number.isFinite(message.t) && message.t > 5 && message.t < 36000)
         {
@@ -1107,15 +1107,15 @@ export class Party
     }
 
     // The off-road game, see World/OffroadPanel.js. Who is in the room is asked to come
-    startTrail({ map, stage, isNight, mode = 'race' })
+    startTrail({ map, stage, isNight, mode = 'race', isPractice = false })
     {
         const isTogether = this.link.peers.size > 0
         const seed = Math.floor(Math.random() * 1e9)
-        if(!this.game.world.trail.start({ map, stage, isNight, mode, isTogether, wait: WAIT[map], seed }))
+        if(!this.game.world.trail.start({ map, stage, isNight, mode, isPractice, isTogether, wait: WAIT[map], seed }))
             return false
         this.start = { seed, here: new Set() }
         if(isTogether)
-            this.link.say({ e: 'trail-invite', r: seed, m: map, s: stage, n: isNight ? 1 : 0, x: mode === 'explore' ? 1 : 0 })
+            this.link.say({ e: 'trail-invite', r: seed, m: map, s: stage, n: isNight ? 1 : 0, x: mode === 'explore' ? 1 : mode === 'extreme' ? isPractice ? 3 : 2 : 0 })
         return true
     }
 

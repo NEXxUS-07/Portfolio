@@ -71,6 +71,24 @@ function drawStats(){
  const more=node(card,'details');node(more,'summary','All days');const table=node(more,'table')
  for(const row of [['Date (UTC)','3D world','Reading page'],...[...days].reverse()]){const tr=node(table,'tr');row.forEach(v=>node(tr,'td',v))}
  node(card,'p','Repeat visits count separately.').className='hint'
+ drawExtreme(node(editor,'section'))
+}
+// How attempts at the Extreme Expedition end, for each version of a course
+async function drawExtreme(box){
+ box.className='box';node(box,'h2','Extreme Expedition')
+ const note=node(box,'p','Loading…');note.className='hint'
+ try{
+ const response=await fetch('/api/extreme',{cache:'no-store'}),{courses,least,band,error}=await response.json()
+ if(!response.ok)throw Error(error)
+ note.textContent=courses.length?'Won by one driver alone. The aim is '+band.map(v=>v*100).join(' to ')+' %, looked at after '+least.toLocaleString()+' attempts. Then change one obstacle in data/extreme.js and raise its version.':'No attempts yet.'
+ if(!courses.length)return
+ const table=node(box,'table'),row=(tag,list)=>{const tr=node(table,'tr');list.forEach(v=>node(tr,tag,v))}
+ row('td',['Map','Attempts','Won','First tries','With friends','Lost most at','Left out'])
+ for(const c of courses){
+ const share=({won,lost})=>won+lost?won+' of '+(won+lost):'0',worst=Object.entries(c.gates).sort((a,b)=>b[1]-a[1])[0]
+ row('td',[c.map+' v'+c.version,c.count,c.share===null?'0':Math.round(c.share*100)+' % ('+c.review+')',share(c.solo.first),share(c.convoy),worst?'after gate '+worst[0]:'nowhere',Object.values(c.out).reduce((n,v)=>n+v,0)])
+ }
+ }catch(e){note.textContent='The numbers are not there: '+e.message}
 }
 function setWaiting(n){waiting=n;for(const mark of document.querySelectorAll('[data-tab=wall] .mark')){mark.textContent=n||'';mark.hidden=!n}}
 function icon(parent,name){

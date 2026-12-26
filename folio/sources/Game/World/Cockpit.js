@@ -499,7 +499,7 @@ export class Cockpit
         this.set('whole', `${Math.round(whole * 100)}%`)
 
         const gear = GEARS[trail.gear]
-        this.set('state', kit.starting > 0 ? 'Starting' : isOff ? 'Off' : vehicle.handbrake ? 'Parked' : box.waits ? 'Stop first' : trail.gear === 'N' ? gear.name : trail.gear === 'R' ? trail.isLow ? 'Reverse low' : gear.name : `${trail.isLow ? 'Low' : 'Auto'} · ${box.gear + 1}`)
+        this.set('state', kit.starting > 0 ? 'Starting' : isOff ? 'Off' : trail.heat === 'weak' ? 'Overheated' : trail.heat ? 'Hot' : vehicle.handbrake ? 'Parked' : box.waits ? 'Stop first' : trail.gear === 'N' ? gear.name : trail.gear === 'R' ? trail.isLow ? 'Reverse low' : gear.name : `${trail.isLow ? 'Low' : 'Auto'} · ${box.gear + 1}`)
         // Blinks until it is really in
         ui.gate.classList.toggle('is-waiting', !!box.waits)
         if(this.gear !== trail.gear)
@@ -515,7 +515,7 @@ export class Cockpit
         this.set('camera', chase.isDrone ? 'Drone' : { far: 'Trail', close: 'Close', low: 'Low', spot: 'Above', wheel: 'Wheels', front: 'Bonnet' }[chase.carView])
         this.set('key', isOff ? 'Start' : 'Engine')
         const { run } = trail
-        this.set('tows', run ? run.mode === 'explore' ? 'Expedition' : `Tows ${run.tows}` : 'Free ride')
+        this.set('tows', run ? run.mode === 'explore' ? 'Expedition' : run.mode === 'extreme' ? run.tows ? 'Practice' : 'Extreme' : `Tows ${run.tows}` : 'Free ride')
         const states = { start: !isOff, brake: !!vehicle.handbrake, winch: trail.winch.isOn || this.isPicking, view: chase.isFront || chase.isDrone, lights: kit.lights > 0, lock: trail.isLocked, tow: !!kit.rope.partner, radio: !!this.game.radio?.live.isOn }
         for(const name in states)
             acts[name].classList.toggle('is-on', !!states[name])

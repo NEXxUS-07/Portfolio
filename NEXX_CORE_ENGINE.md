@@ -50,6 +50,29 @@ These are times of the processor on a server **without a graphics chip**. They s
 - **No worker for the physics.** The rule was: only if it is the bottleneck. Its steps were about 40 % of 2.8 ms, out of 16.7 ms that one image has, and are about 25 % of 2 ms now. A worker would add up to one image of delay to the steering, and copying for every wheel.
 - **No SharedArrayBuffer.** It needs the headers `Cross-Origin-Opener-Policy` and `Cross-Origin-Embedder-Policy`, and with them radio streams and other files from strangers, which don't send the matching header, can be blocked. Handing arrays over is fast enough: one map needs it once.
 
+## Engine and gearbox of the cars
+
+`World/Drivetrain.js` works in real units: the foot gives fuel, the fuel gives torque, and a torque converter (slip, multiplication, lock-up, also backwards) brings it to the wheels, whose turning is felt by the engine. Nothing aims at a speed, so a car can roll back in Drive on a steep hill with little gas. The turbo gives torque only in the three cars that have one. Coolant and gearbox oil have their own temperature: a warning first, then less power, and it comes back by itself once cool. The sound follows the load of the crank. Everything is on the page behind `F3`.
+
+The older model is still there: open the page with `#engine=classic`, or set `MODEL` in `data/engine.js`.
+
+| Simple driver, same stretch | Older model | Now |
+|---|---|---|
+| Ridge, NEXX Peak 0 to 900 m | 170 s, 0.69 tank | 171 s, 0.68 tank |
+| S70, Safari 0 to 900 m | 135 s, 0.32 tank | 137 s, 0.31 tank |
+| Runner, Amazon 1500 to 2400 m | 153 s, 0.85 tank | 175 s, 0.90 tank |
+
+At 30, 60 and 120 steps a second braking distance and rolling back differ by less than 2 %.
+
+Tyres: the rim stays round, only the rubber on the ground is pressed in. `data/soil.js` remembers where was driven: rolling packs the ground, spinning churns it, rain fills it and it drains, for as long as the drive lasts.
+
+## Extreme Expedition
+
+`data/extreme.js` is the only place to change it: the maps, and for each course its fuel, obstacles and `version`. The aim is that 15 of 100 attempts of one driver alone are won. That is a guess until there are 1,000 attempts on a map: then change **one** obstacle and raise the version. Nothing in the physics knows about results, there are no hidden cuts of power or grip.
+
+- **Won:** all gates in order and the finish, without a reset. **Lost:** given up, reset, wrecked, 40 s on the roof, 30 s without fuel or 14 s off the trail. **Left out:** practice, who came later into a drive, pages that closed on the way. Drives with friends are counted on their own.
+- `api/extreme.js` keeps counters only: no name, no address, no id. The admin page shows them, with the gate after which most are lost.
+
 ## The worker
 
 One, for the ground of the maps. It starts with the first map, has 20 seconds for a map, and ends 20 seconds after its last work, so its memory goes back. When it fails, or the browser has none, the same code (`data/ground.js`) does the work in small steps on the main thread. After two failures it isn't tried again. A test compares both ways: the ground is the same to the last number.

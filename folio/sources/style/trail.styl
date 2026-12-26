@@ -1435,6 +1435,15 @@ html.is-cheering
     &:not(.is-in-room) .lobby [data-garage]
         display none
 
+    &.is-extreme .row
+        grid-template-columns auto auto auto minmax(0, 1fr)
+        gap 6px
+
+        .night
+        .car
+            padding 0 11px 0 8px
+            font-size 12px
+
     .row
         display grid
         grid-template-columns auto auto 1fr
@@ -1456,7 +1465,7 @@ html.is-cheering
 
     .modes
         display grid
-        grid-template-columns repeat(3, 1fr)
+        grid-template-columns repeat(auto-fit, minmax(74px, 1fr))
         gap 5px
 
         @media (orientation: landscape)
@@ -1472,7 +1481,7 @@ html.is-cheering
             display block
 
         strong
-            font-size 14px
+            font-size 13px
             font-weight 900
 
         span
