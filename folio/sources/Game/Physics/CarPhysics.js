@@ -16,7 +16,7 @@ const SAG = 0.25                                // How far the springs give unde
 const TRAVEL = { up: 0.36, down: 0.3 }          // From where it stands
 const CELL = 0.3, RUTS = 9000
 const SOLID = 0xffff << 16 | 0xffff & ~ CAR_GROUP          // For the rays of the wheels: no tyre climbs on the car of a friend
-const LANES = [ [ 2, 1 ], [ 6, - 1 ], [ 2, - 1 ], [ 6, 1 ] ], TREAD = 0.15     // Rays at the edges of the tread, for what stands between the lanes
+const LANES = [ [ 2, 1 ], [ 6, - 1 ], [ 2, - 1 ], [ 6, 1 ], [ 4, 1, true ], [ 4, - 1, true ] ], TREAD = 0.15     // Rays at the edges of the tread, for what stands between the lanes
 const STOP = 0.25, FREE = 0.145                 // Up from where it stands: here it is at the rubber. Less than "free" ends a strike
 const FULL = 2.25                               // What a spring carries at the rubber, in parts of the weight on it: soft ones get harder on the way
 const TIRED = - 0.05                            // Twice the load on a tyre holds less than twice as much: 3 % less
@@ -111,6 +111,7 @@ export class CarPhysics
         this.inertia = { x: INERTIA.x * k, y: INERTIA.y * k, z: INERTIA.z * k }
         body.collider(0).setMassProperties(isOn ? mass : 2.5, isOn ? this.balance : { x: 0, y: - 0.5, z: 0 }, isOn ? this.inertia : { x: 1, y: 1, z: 1 }, { x: 0, y: 0, z: 0, w: 1 })
         body.recomputeMassPropertiesFromColliders()
+        isOn || body.setGravityScale(1, true)
         this.reset()
     }
 
@@ -252,17 +253,19 @@ export class CarPhysics
             sample.on = bump > 0 ? bed.on : null
             sample.body = isLoose ? solid : null
         }
-        // A narrow stone between the lanes: only what stands out of the ground beside it counts, not the slope
-        for(const [ i, side ] of LANES)
+        // A narrow stone between the lanes: only what stands out of the ground beside it counts, not the slope. Where the middle of the
+        // tread is over a gap its shoulders may still stand on a log or a ledge
+        const isOpen = drops[MIDDLE_RAY] === Infinity
+        for(const [ i, side, isGap ] of LANES)
         {
-            if(drops[i] === Infinity)
+            if(isGap && !isOpen)
                 continue
             const out = RAYS[i] * radius, wide = side * TREAD
             ray.origin.x = hub.x + ahead.x * out + sideward.x * wide + up.x * ABOVE
             ray.origin.y = hub.y + ahead.y * out + sideward.y * wide + up.y * ABOVE
             ray.origin.z = hub.z + ahead.z * out + sideward.z * wide + up.z * ABOVE
             const hit = world.castRay(ray, reach, true, 8, SOLID, undefined, body), drop = hit ? hit.timeOfImpact - ABOVE : Infinity
-            if(drop > drops[i] - 0.11)
+            if(!hit || drop > drops[i] - 0.11)
                 continue
             drops[i] = drop
             lengths[i] = drop - Math.sqrt(radius * radius - out * out)
@@ -684,8 +687,9 @@ export class CarPhysics
         for(const pull of this.pulls)
             pull.end(this, time)
 
-        // The world adds the gravity itself
-        this.speed.y += GRAVITY * time
+        // The gravity is in the speed already. The world doesn't add it a second time, and it must not be handed back to the world either:
+        // that spreads it over its own steps and moved a car that stood on a hill up the hill, 4 cm a second at 12 degrees
+        body.gravityScale() && body.setGravityScale(0, true)
         body.setLinvel(this.speed, true)
         body.setAngvel(this.turning, true)
     }

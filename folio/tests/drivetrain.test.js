@@ -211,3 +211,41 @@ test('a heavier car has no stronger engine: the same torque, less push for its w
     for(const name in CARS)
         assert.equal(CARS[name].engine, CARS[name].mass, name)
 })
+test('soil: two friends end with the same ground, in whatever order they roll and hear', async () =>
+{
+    const fc = await import('fast-check'), { BYTES, Soil } = await import('../sources/data/soil.js')
+    const cell = fc.integer({ min: 0, max: 3 }), step = fc.record({ who: fc.integer({ min: 0, max: 1 }), cell, slip: fc.double({ min: 0, max: 1, noNaN: true }), rain: fc.constantFrom(0, 0.5, 1), count: fc.integer({ min: 1, max: 40 }), isSent: fc.boolean() })
+    fc.assert(fc.property(fc.array(step, { maxLength: 24 }), (steps) =>
+    {
+        const soils = [ new Soil(), new Soil() ], view = new DataView(new ArrayBuffer(BYTES))
+        const send = (from, key, rain) => { soils[from].write(view, 0, key, rain); soils[1 - from].read(view, 0, key) }
+        for(const { who, cell, slip, rain, count, isSent } of steps)
+        {
+            for(let i = 0; i < count; i++)
+            {
+                soils.forEach((soil) => { soil.time += 1 / 60 })
+                soils[who].roll(cell, 1 / 60, { load: 1, slip, speed: 3, deep: 0.8, rain })
+            }
+            isSent && send(who, cell, rain)
+        }
+        for(let key = 0; key < 4; key++)
+        {
+            for(let i = 0; i < 2; i++)
+                send(0, key, 0), send(1, key, 0)
+            const [ a, b ] = soils.map(soil => soil.feel(key, 0))
+            assert.equal(!a, !b)
+            a && assert.ok(Math.abs(a.grip - b.grip) < 0.0015 && Math.abs(a.resist - b.resist) < 0.004, `${JSON.stringify([ a, b ])}`)
+        }
+    }), { numRuns: 500 })
+})
+test('any road: no gear goes up while the car rolls back, and N never drives', async () =>
+{
+    const fc = await import('fast-check')
+    fc.assert(fc.property(fc.constantFrom(...Object.keys(CARS)), fc.constantFrom('N', 'L-', 'L', 'L+'), fc.integer({ min: - 30, max: 30 }), fc.double({ min: 0, max: 1, noNaN: true }), fc.constantFrom(30, 60, 120), fc.constantFrom(0.42, 0.9), (name, gear, slope, foot, rate, grip) =>
+    {
+        let last = 0
+        const car = ride(name, gear, { slope, rate, grip }).go(2, { foot }, (car) => { assert.ok(!(car.kmh < - 0.1 && car.box.gear > last)); last = car.box.gear })
+        assert.ok(Number.isFinite(car.kmh))
+        gear === 'N' && assert.ok(Math.abs(car.kmh - ride(name, gear, { slope, rate, grip }).go(2, { foot: 0 }).kmh) < 0.05, `${name} ${slope} ${foot}`)
+    }), { numRuns: 250 })
+})
