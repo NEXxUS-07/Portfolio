@@ -36,7 +36,7 @@ export const getGlow = (way, size, side) =>
 const shine = (colour, power) =>
 {
     const material = new THREE.MeshBasicNodeMaterial({ transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide })
-    const near = attribute('near', 'float').pow(2.2).mul(power)
+    const near = attribute('near', 'float').max(0).pow(2.2).mul(power)
     material.outputNode = vec4(near.mul(colour[0]), near.mul(colour[1]), near.mul(colour[2]), 1)
     return material
 }
@@ -76,7 +76,8 @@ export class Beams
         const material = new THREE.MeshBasicNodeMaterial({ transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide })
         // No hard edge: thin where it is seen from the side
         const facing = normalWorld.dot(cameraPosition.sub(positionWorld).normalize()).abs().pow(1.8)
-        const amount = attribute('near', 'float').pow(1.5).mul(facing).mul(this.power)
+        // Between the corners a chip can come out a hair below 0, and that has no power: one such pixel made the whole picture black
+        const amount = attribute('near', 'float').max(0).pow(1.5).mul(facing).mul(this.power)
         material.outputNode = vec4(amount.mul(1.0), amount.mul(0.82), amount.mul(0.55), 1)
         this.mesh = new THREE.Mesh(geometry, material)
         this.mesh.visible = false

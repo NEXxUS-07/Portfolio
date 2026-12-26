@@ -89,7 +89,7 @@ export const buildTruck = (paint = PAINTS[0], name = 'ridge', height = 0) =>
 
 export const dirt = uniform(0.08)
 export const paint = uniform(new THREE.Color(PAINTS[0]))
-export const getInk = () => { const ink = attribute('ink', 'vec4'); return mix(ink.rgb.pow(2.2), paint, ink.a.step(0.5)) }
+export const getInk = () => { const ink = attribute('ink', 'vec4'); return mix(ink.rgb.max(0).pow(2.2), paint, ink.a.step(0.5)) }
 
 let material = null
 export const getCarMaterial = () =>

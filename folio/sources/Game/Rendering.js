@@ -1,6 +1,6 @@
 import { Rescue } from './Rescue.js'
 import * as THREE from 'three/webgpu'
-import { pass, mrt, output, emissive, renderOutput, vec4, Fn, vec3, mix } from 'three/tsl'
+import { pass, mrt, output, emissive, renderOutput, vec4, Fn, vec3, mix, select } from 'three/tsl'
 import { bloom } from 'three/addons/tsl/display/BloomNode.js'
 import { Game } from './Game.js'
 import { Menu } from './Menu.js'
@@ -18,6 +18,13 @@ const grade = (node) => Fn(() =>
     const deep = colour.rgb.max(0).div(0.55).pow(CONTRAST).mul(0.55).toVar()
     const grey = deep.dot(vec3(0.3, 0.55, 0.15))
     return vec4(mix(vec3(grey), deep, SATURATION).max(0), colour.a)
+})()
+
+// A pixel without a number stays one dark pixel. The glow would carry it over the whole picture
+const whole = (node) => Fn(() =>
+{
+    const colour = node.toVar(), sum = colour.r.add(colour.g).add(colour.b).add(colour.a)
+    return select(sum.greaterThanEqual(0).and(sum.lessThan(200000)), colour, vec4(0))
 })()
 
 export class Rendering
@@ -237,6 +244,8 @@ export class Rendering
         const scenePassColor = scenePass.getTextureNode('output')
 
         this.bloomPass = bloom(scenePassColor)
+        const pick = this.bloomPass.highPassFn
+        this.bloomPass.highPassFn = ({ input, ...rest }) => pick({ input: whole(input), ...rest })
         // The glow is a dozen passes over the picture: on a device at its limit it is made for every second image. Phones have
         // their own rule for it below
         const glow = this.bloomPass.updateBefore.bind(this.bloomPass)
