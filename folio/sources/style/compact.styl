@@ -53,6 +53,33 @@
         right calc(108px + env(safe-area-inset-right))
         top calc(60px + env(safe-area-inset-top))
 
+// Full screen, on phones: next to the menu, upright below the map
+.screen-trigger, .screen-trigger.is-active
+    right calc(60px + env(safe-area-inset-right))
+    top calc(12px + env(safe-area-inset-top))
+    width 40px
+    height 40px
+    border-radius 50%
+    background #1d1721b8
+    box-shadow inset 0 0 0 1px #ffffff2e
+
+    &::after
+        display none
+
+    svg
+        width 18px
+        height 18px
+
+    @media (orientation: portrait)
+        top calc(60px + env(safe-area-inset-top))
+
+        html.is-mode-touch &
+            right calc(12px + env(safe-area-inset-right))
+            top calc(108px + env(safe-area-inset-top))
+
+    html.is-on-trail &
+        visibility hidden
+
 // Goal
 .mission
     padding 6px 14px 7px 10px
