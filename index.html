@@ -55,11 +55,11 @@
     <link rel="preload" href="/world/palette.ktx" as="fetch" crossorigin>
     
     <link rel="canonical" href="https://kaushiknexx.vercel.app/">
-  <script type="module" crossorigin src="./assets/index-BYM0pB1f.js"></script>
+  <script type="module" crossorigin src="./assets/index-DUP_s2TQ.js"></script>
   <link rel="modulepreload" crossorigin href="./assets/rolldown-runtime-BWaJ3C7D.js">
   <link rel="modulepreload" crossorigin href="./assets/dist-_V75V5mz.js">
-  <link rel="modulepreload" crossorigin href="./assets/Game-CcYvHS8B.js">
-  <link rel="stylesheet" crossorigin href="./assets/index-CtcTOwoa.css">
+  <link rel="modulepreload" crossorigin href="./assets/Game-D86hawrC.js">
+  <link rel="stylesheet" crossorigin href="./assets/index-C4n0d4Yq.css">
 </head>
 <body>
 
@@ -294,7 +294,7 @@
         <!-- The dashboard of a car and the points for its winch: see World/Cockpit.js -->
         <div class="js-cockpit cockpit">
             <div class="cluster" role="group" aria-label="Dashboard">
-                <div class="tanks"><div><small>Fuel</small><span class="tube"><i data-dash="fuel"></i></span><b><span data-dash="flow">0.0</span> <small>L/h</small></b></div><div><small>Car</small><span class="tube is-car"><i data-dash="hurt"></i></span><b data-dash="whole">100%</b></div></div>
+                <div class="tanks"><div><small>Fuel</small><span class="tube"><i data-dash="fuel"></i></span><b><span data-dash="flow">0.0</span> <small>L/h</small></b></div><div><small>Car</small><span class="tube is-car"><i data-dash="hurt"></i></span><svg data-dash="steer" viewBox="0 0 24 24" fill="currentColor" role="img" aria-label="Steering"><path d="M12 2a10 10 0 1 0 0 20 10 10 0 0 0 0-20zm0 2.500a7.500 7.500 0 0 1 7.200 5.500H4.800A7.500 7.500 0 0 1 12 4.500zM4.600 13H8a4 4 0 0 1 2.700 3.200v3.200A7.500 7.500 0 0 1 4.600 13zm8.700 6.400v-3.200A4 4 0 0 1 16 13h3.400a7.500 7.500 0 0 1-6.100 6.400z"/></svg><svg data-dash="axle" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.400" stroke-linecap="round" role="img" aria-label="Suspension"><path d="M7 2h10M7 22h10M7 6l10 3L7 12l10 3-10 3"/></svg><b data-dash="whole">100%</b></div></div>
                 <div class="speedo"><small>Speed</small><svg data-dash="dial" viewBox="-50 -50 100 88" aria-hidden="true"></svg><p><b data-dash="speed">0</b><small>km/h</small></p><span class="tows" data-dash="tows">Tows 3</span></div>
                 <div class="shifter"><small>Gear<b>Shift + wheel</b></small><div class="gate" data-dash="gate" role="slider" tabindex="0" aria-label="Gear" aria-valuetext="Automatic" title="Click or drag. Shift + wheel or mouse buttons: next gear. U: low range"><u></u><u></u><u></u><b data-gear="L+" class="at-lt">L+</b><b data-gear="L" class="at-lm">L</b><b data-gear="L-" class="at-lb">L−</b><b data-gear="A" class="at-rt">A</b><b data-gear="N" class="at-rm">N</b><b data-gear="R" class="at-rb">R</b><span class="track"><i data-dash="ball"></i></span></div><span class="state" data-dash="state">Off</span></div>
                 <div class="main">
@@ -312,7 +312,7 @@
                 </div>
             </div>
             <div class="ask" role="status"><div><b data-dash="ask">Pick a tree, rock or car</b><p class="on-keys"><span>Click it to hook on</span><span><kbd>G</kbd> next point</span><span><kbd>Z</kbd> hook on</span><span><kbd>F</kbd> front, rear</span><span><kbd>C</kbd> stop</span></p><p class="on-touch">Tap a point to hook on</p></div><button data-dash="stop">Cancel</button></div>
-            <div class="line-out" role="group" aria-label="Winch"><p><b data-dash="side">Front winch</b><span data-dash="out">0.0 m out</span></p><div class="load"><small>Load</small><span data-dash="load"></span><b data-dash="pull">Slack</b></div><div class="reel"><button data-dash="reelIn" title="Hold to pull (Z)"><kbd>Z</kbd>In</button><button data-dash="reelOut" title="Hold to let out (X)"><kbd>X</kbd>Out</button><button data-dash="unhook" title="Off the hook (C)"><kbd>C</kbd>Unhook</button></div></div>
+            <div class="line-out" role="group" aria-label="Winch"><p><b data-dash="side">Front winch</b><span data-dash="out">0.0 m out</span></p><div class="load"><small>Load</small><span data-dash="load"></span><b data-dash="pull">Slack</b></div><div class="reel"><button data-dash="reelIn" title="Hold to pull (Z)"><kbd>Z</kbd>In</button><button data-dash="reelOut" title="Hold to let out (X)"><kbd>X</kbd>Out</button><button data-dash="unhook" title="Off the hook (C)"><kbd>C</kbd>Unhook</button><button data-dash="pairKey" title="The other winch (G)"><kbd>G</kbd><span data-dash="pair">+ Rear</span></button></div></div>
             <div class="points" data-dash="dots"></div>
             <div class="points"><span class="tag" data-dash="mark" hidden><i data-dash="tag"></i></span></div>
             <div class="points"><button class="end" data-dash="front">Front winch</button><button class="end" data-dash="rear">Rear winch</button></div>
