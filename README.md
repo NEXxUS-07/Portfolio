@@ -2,7 +2,7 @@
 
 # NEXXUS Offroad Expedition
 
-**A portfolio you ride through on a dirt bike.**
+**A portfolio that grew into a multiplayer off-road game, right in the browser.**
 
 [![One film of everything: the island, three off-road maps, the games and the portfolio](docs/preview.webp)](https://nexxus-expedition.vercel.app)
 
@@ -14,7 +14,33 @@
 
 </div>
 
+## The story
+
+<div align="center">
+
+![A 4x4 drives along the story: web page, 3D museum, dirt bike, friends, 4x4s with three maps, Red Rock](docs/story.svg)
+
+</div>
+
+It started on 19 December 2026 as a **normal portfolio page**. Three days later it was a 3D museum, and the next day a **dirt bike** could ride through it all: an island built on Bruno Simon's open source folio-2025, with the projects, career and certificates as places on the way.
+
+Then **friends** could join by scanning a code, and riding alone turned into races, chases and voice chat. The first mountain, NEXX Peak, was made for the bike. Four **4x4s** followed, with real gears, soft tyres, winches and tow ropes, and every new map got longer: the Amazon, the Safari, Red Rock.
+
+Eight days and more than 100 updates after the first page, the portfolio had become **NEXXUS Offroad Expedition**. The portfolio is still inside: ride up to it.
+
 ## What's inside
+
+| | |
+| --- | --- |
+| 🏔️ **Four trails** | NEXX Peak 2 km · Amazon 3.29 km · Safari 7 km · Red Rock 9 km |
+| 🚙 **Four 4x4s** | Tyre pressure, low range, diff lock, damage by part, fuel, two winches |
+| 🤝 **Up to 8 friends** | Rooms, voice, invites, tow ropes, rejoin after a lost connection |
+| 🔥 **Extreme Expedition** | The whole trail in one attempt, no tow truck |
+| 🏍️ **The island** | Motocross, canyon, train heist, story mode, stunts, plane, drone |
+| 💼 **The portfolio** | Projects as small worlds, career road, 60-second tour, Visitor Wall |
+
+<details>
+<summary><b>Everything in detail</b></summary>
 
 - **Off-road:** drive one of four cars with real grip, tyre pressure, low gear, diff lock, fuel, damage and a winch. Four maps, four stages each, every stage steeper and muddier than the one before. Camps give half a tank, and damage counts by part: a bent steering pulls to its side, a worn wheel rocks and slides, a hit engine loses power.
   - **Extreme Expedition** on NEXX Peak, the Amazon and Red Rock: the whole trail in one attempt, gates in order, no tow truck. Winch and friends are allowed, and there is a practice without a limit.
@@ -39,7 +65,10 @@
 - **Portfolio:** career road, projects as small playable worlds, skills, certificates, a 60-second tour and a Visitor Wall to sign.
 - **The ride:** bike upgrades, stunts, a garage, a plane, a drone, photo mode, a city below the sea, and weather.
 
-## Controls
+</details>
+
+<details>
+<summary><b>Controls</b></summary>
 
 | Action | Key | Action | Key |
 | --- | --- | --- | --- |
@@ -58,7 +87,10 @@ Cars have a real gearbox. `A` is automatic, up to 66 km/h on a trail. `L+`, `L` 
 
 Phones have a slider that listens to its whole half of the screen (the other half turns the camera), buttons, tilt or a thumb stick, and gamepads work too. Frame rate (Auto 60, Medium 70, High 90) and graphics are under Menu → Options. Add [`#check`](https://nexxus-expedition.vercel.app/#check) to the address for a speed check.
 
-## Run it
+</details>
+
+<details>
+<summary><b>Run it and how it is built</b></summary>
 
 Three.js, Rapier, GSAP, Howler and Vite, hosted on Vercel.
 
@@ -83,8 +115,13 @@ The speed is watched twice: slowly for sharpness and rhythm, and every half seco
 
 Riders in a room connect directly, so their devices can see each other's internet address. Voice goes the same way, and the microphone stays off until you tap it.
 
-## Credits
+</details>
+
+<details>
+<summary><b>Credits and licences</b></summary>
 
 The car radio plays live streams straight from the stations: the list comes from the community directory [radio-browser.info](https://www.radio-browser.info), and [SomaFM](https://somafm.com) is always there.
 
 Space Grotesk by Florian Karsten, SIL Open Font License. The NEXXUS29 bike, the off-road cars, the fire canyon, NEXX Peak, the Amazon, the Safari, Red Rock, the games and the content are made for this portfolio by Kaushik. The home island and the engine are built on open source code under the [MIT license](folio/license.md). Music by Kounine, CC0, and Neon Rider, Full Throttle and Deep Packet, made for this site by `folio/scripts/music.py`. City signs drawn with Dela Gothic One and Reggae One (SIL Open Font License). Engine recordings by [martian](https://freesound.org/s/148868/), [craigsmith](https://freesound.org/s/675214/), [Alex_hears_things](https://freesound.org/s/379914/) and [Mihacappy](https://freesound.org/s/827860/), road, tyre and winch recordings by [TRP](https://freesound.org/s/577504/), [walthamstow_walker](https://freesound.org/s/543930/), [macdaddyno1](https://freesound.org/s/321594/), [NeoSpica](https://freesound.org/s/426174/), [mpuffenbarger](https://freesound.org/s/683806/), [flumpytripod](https://freesound.org/s/828794/), [dilsun](https://freesound.org/s/508279/), [DeqstersLab](https://freesound.org/s/819656/), [jakubp.jp](https://freesound.org/s/560886/), [modusmogulus](https://freesound.org/s/797835/), [SamuelGremaud](https://freesound.org/s/457443/), [soneproject](https://freesound.org/s/185515/) and [lmbubec](https://freesound.org/s/118804/), crowd recordings by [FoolBoyMedia](https://freesound.org/s/397434/), [benfree](https://freesound.org/s/130568/) and [itmightgetloud](https://freesound.org/s/829453/), nature and car recordings by [craigsmith](https://freesound.org/s/675264/), [celadon_noise](https://freesound.org/s/399449/), [craigsmith](https://freesound.org/s/480042/), [pblzr](https://freesound.org/s/512874/), [Vrymaa](https://freesound.org/s/770112/), [elonen](https://freesound.org/s/478389/), [Sonicquinn](https://freesound.org/s/528422/), [editor_adp](https://freesound.org/s/162116/), [Sclolex](https://freesound.org/s/177958/), [RealSquink](https://freesound.org/s/826443/), [kyles](https://freesound.org/s/454092/), [alberto_cendra_woodman](https://freesound.org/s/737513/), [SarahAGGross](https://freesound.org/s/737477/), [Nox_Sound](https://freesound.org/s/515055/), [sengjinn](https://freesound.org/s/175020/), [quality83](https://freesound.org/s/546159/), [zachrau](https://freesound.org/s/812933/), [agarwalkunal](https://freesound.org/s/163115/), [felix.blume](https://freesound.org/s/504988/), [TheKingOfGeeks360](https://freesound.org/s/879960/), [Filmscore](https://freesound.org/s/869003/), [okaywhatever444](https://freesound.org/s/885934/), [ikbenraar](https://freesound.org/s/819668/), [sounagix](https://freesound.org/s/680844/), [cmp1](https://freesound.org/s/759858/) and [AntumDeluge](https://freesound.org/s/188041/), all CC0. Scanned stones, wood and ground from [Poly Haven](https://polyhaven.com), CC0. Icons on the dashboard from [Material Design Icons](https://pictogrammers.com/library/mdi/), Apache 2.0. Room codes are read with [jsQR](https://github.com/cozmo/jsQR), Apache 2.0.
+
+</details>
