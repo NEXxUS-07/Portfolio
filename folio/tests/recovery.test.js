@@ -193,3 +193,97 @@ if(process.env.SHOW)
             console.log(name.padEnd(7), gear.padEnd(3), [ 0, 0.05, 0.1, 0.2, 0.35, 0.6, 1 ].map(foot => ride(name, gear).go(8, { foot }).kmh.toFixed(2)).join('  '), '| up 12:', ride(name, gear, { slope: 12 }).go(8).kmh.toFixed(1), '| full up 28, 34:', [ 28, 34 ].map(slope => ride(name, gear, { slope }).go(6, { foot: 1 }).kmh.toFixed(1)).join(' '))
 void KMH
 void EQUIPMENT
+
+test('the winch winds as slowly as a real one, and slower under load', () =>
+{
+    assert.ok(getDrumSpeed(0) > 0.18 && getDrumSpeed(0) < 0.22 && getDrumSpeed(20) > 0.05 && getDrumSpeed(20) < 0.07, `${getDrumSpeed(0)} ${getDrumSpeed(20)}`)
+    const line = new Line('winch', 10), { length } = line
+    line.reel = 1
+    for(let i = 0; i < 60; i++)
+        line.wind(1 / 60)
+    assert.ok(length - line.length < 0.21, `${length - line.length} m in a second`)
+})
+test('hooked on while the news of the other car were old: it hangs slack by the first true ones', () =>
+{
+    const world = pair({ away: 14, trip: 120 })
+    world.pulls[0].line.length = 9          // What the late picture of the friend said
+    world.go(4)
+    assert.ok(world.cars.every(({ given }) => given === 0), `${world.cars.map(car => car.given)}`)
+    assert.ok(world.pulls[0].line.length >= 14 + SLACK - 1e-6)
+})
+test('cut off under tension: no blow when the line is back, and it holds again by itself', () =>
+{
+    const world = pair({ trip: 100 }).go(1), { cars, pulls } = world
+    pulls[0].line.length = 9.9
+    world.go(2)
+    assert.ok(cars[0].given > 1)
+    world.isCut = true
+    world.go(2)
+    // One of them rolled on meanwhile
+    cars[1].middle.x += 3
+    for(const car of cars)
+        car.most = 0
+    world.isCut = false
+    world.go(1)
+    assert.ok(cars.every(({ most }) => most < 0.5), `${cars.map(car => car.most)}`)
+    assert.ok(pulls[0].line.length >= 13 + SLACK - 1e-6)
+})
+test('a message that comes twice or too late changes nothing', () =>
+{
+    const world = pair().go(1), { pulls } = world
+    pulls[0].line.length = 9.9
+    world.go(1)
+    const old = pulls[0].write(new DataView(new ArrayBuffer(BYTES)), Math.round(world.time), 0).slice(0)
+    world.go(0.2)
+    const [ before, position ] = [ [ ...pulls[1].todo ], pulls[1].far.position.clone() ]
+    pulls[1].read(new DataView(old), world.time)
+    pulls[1].read(new DataView(old), world.time)
+    assert.deepEqual(pulls[1].todo, before)
+    assert.ok(pulls[1].far.position.equals(position))
+})
+// Over the server: a second late, two messages in a second, and the owner sees the other car where it was
+test('over the server too only one of them works it out, and both get the same', () =>
+{
+    const make = (x) => ({ mass: 2.5, middle: new THREE.Vector3(x, 0, 0), speed: new THREE.Vector3(), turning: new THREE.Vector3(), given: 0, most: 0, vehicle: { quaternion: new THREE.Quaternion(), position: new THREE.Vector3(x, 0, 0), forward: new THREE.Vector3(1, 0, 0) }, game: { player: { accelerating: 0 } } })
+    const cars = [ make(0), make(10) ], past = [], mail = []
+    const pulls = cars.map((car, i) =>
+    {
+        car.addImpulse = (x) => { car.given += x; car.most = Math.max(car.most, Math.abs(x)); car.speed.x += x / car.mass }
+        return new Pull({ key: 7, line: new Line('winch', 10), local: new THREE.Vector3(), isOwner: i === 0, other: { mass: 2.5, isSlow: true, isLocal: true, isFixed: true, begin: ({ far, line }) => { far.position.copy(past.at(- 60)?.[1 - i] ?? cars[1 - i].middle); far.isKnown = true; far.age = 0; far.ack = [ ...line.impulse ] } } })
+    })
+    let time = 1000
+    const go = (seconds, reel) =>
+    {
+        for(let i = 0; i < seconds * 60; i++)
+        {
+            time += 1000 / 60
+            pulls[0].line.reel = reel
+            past.push(cars.map(car => car.middle.clone()))
+            cars.forEach((car, k) =>
+            {
+                car.vehicle.position.copy(car.middle)
+                pulls[k].begin(car)
+                for(let n = 0; n < 9; n++)
+                {
+                    pulls[k].step(1 / 270, car)
+                    // The first one stands on rock, the other one in sand
+                    const stop = [ 1, 0.25 ][k] * 9.81 / 270
+                    car.speed.x = Math.abs(car.speed.x) < stop ? 0 : car.speed.x - Math.sign(car.speed.x) * stop
+                    car.middle.addScaledVector(car.speed, 1 / 270)
+                }
+                assert.ok(pulls[k].update(1 / 60))
+            })
+            pulls[0].line.wind(1 / 60)
+            i % 27 === 0 && mail.push({ at: time + 700, data: pulls[0].write(new DataView(new ArrayBuffer(BYTES)), Math.round(time), 0).slice(0) })
+            for(const item of mail.splice(0).filter(item => item.at <= time || !mail.push(item)))
+                pulls[1].read(new DataView(item.data), time)
+        }
+    }
+    go(4, 0)
+    assert.ok(cars.every(({ given }) => given === 0))
+    go(25, 1)
+    go(4, 0)
+    assert.ok(cars[0].given > 2 && Math.abs(cars[0].given + cars[1].given) < cars[0].given * 0.12, `${cars.map(car => car.given)}`)
+    assert.ok(10 - cars[1].middle.x > 0.5 && cars[0].middle.x < 0.3, `${cars.map(car => car.middle.x)}`)
+    assert.ok(Math.abs(cars[1].speed.x) < 1.5)
+})

@@ -22,6 +22,7 @@ const FULL = 2.25                               // What a spring carries at the 
 const TIRED = - 0.05                            // Twice the load on a tyre holds less than twice as much: 3 % less
 const STRIKE = 2.4                              // Metres per second at which the springs run out: slower ones cost nothing
 const WATER = 2.5 / 2.2                         // Weight of a cubic metre, in parts of a car of 2.2 tonnes
+const NOSE = 1.1, DOORS = 1.75                    // Metres of the car in the way of the water, for one of its four corners
 const FLOOR = 0.42                              // The bottom of the car, below the middle of the physics
 const SHEAR = 0.045, PATCH = 0.36               // Metres soft ground gives way before it holds, and how long the tyre stands on it
 
@@ -366,9 +367,12 @@ export class CarPhysics
             const { soaked: arm, wet, water } = wheel, lift = wheel.floats * WATER * GRAVITY * h
             this.addImpulse(0, lift, 0, arm)
             const x = water.x - (speed.x + w.y * arm.z - w.z * arm.y), z = water.z - (speed.z + w.x * arm.y - w.y * arm.x), size = Math.hypot(x, z)
+            // Along the car and across it: the doors are twice as long as the nose is wide, so a car that turns broadside is carried away
+            const { forward } = this.vehicle, flat = Math.hypot(forward.x, forward.z) || 1, u = forward.x / flat, q = forward.z / flat
+            const long = x * u + z * q, side = z * u - x * q, hold = 0.5 * WATER * 1.1 * wet * size * h
             // Never faster than the water itself
-            const push = Math.min(0.5 * WATER * 1.1 * wet * 1.25 * size * h, mass * 0.08)
-            this.addImpulse(x * push, 0, z * push, arm)
+            const a = long * Math.min(hold * NOSE, mass * 0.08), b = side * Math.min(hold * DOORS, mass * 0.08)
+            this.addImpulse(u * a - q * b, 0, q * a + u * b, arm)
         }
     }
 

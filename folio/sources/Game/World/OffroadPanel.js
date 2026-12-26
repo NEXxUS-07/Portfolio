@@ -2,7 +2,7 @@ import { Game } from '../Game.js'
 import { CARS, MAPS, MODES } from '../../data/offroad.js'
 import { COURSES, getRules, isExtreme } from '../../data/extreme.js'
 import { getTime } from './Trail.js'
-import { loadStudioCar, PAINTS } from './Cars.js'
+import { loadLightCar, loadStudioCar, PAINTS } from './Cars.js'
 import { getName, SCAN } from '../Party/names.js'
 
 const STAR = (count) => `<em aria-label="${count} of 3 stars">${'★'.repeat(count)}${'☆'.repeat(3 - count)}</em>`
@@ -324,7 +324,9 @@ export class OffroadPanel
         {
             this.choice.map = plan.map
             this.choice.stage = plan.stage
-            this.trail.prepare(plan.map, this.choice.car)
+            // First the garage they stand in, then the land behind it
+            const { map } = plan
+            this.game.studio.showroom.preload().catch(() => {}).then(() => { this.choice.map === map && !this.trail.run && this.trail.prepare(map, this.choice.car) })
         }
         const rider = this.hasCar && !this.call && [ ...party.riders.values() ].find(({ status }) => status?.drive?.map === this.choice.map)
         this.seen = rider ? (this.seen ?? 0) + 1 : 0
@@ -570,6 +572,8 @@ export class OffroadPanel
         // Chosen before the room opens, so that only this one is loaded
         studio.showroom.wantedCar = [ this.ride, this.choice.paint ]
         studio.mode !== 'offroad' && studio.open('offroad')
+        // The other three while this one is looked at: a swipe shows them at once
+        Promise.all(RIDES.map(loadLightCar)).catch((error) => { console.warn('Garage:', error.message) })
         // Not possible now, in a race for example
         if(studio.mode !== 'offroad')
             return this.call || this.back(this.isWaiting ? 'lobby' : 'map')

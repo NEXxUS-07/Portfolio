@@ -1455,6 +1455,8 @@ export class Trail
         const course = mode === 'extreme' ? COURSES[map] : null
         if(!worlds.canMove)
             return false
+        // A friend goes on while the result is still read
+        worlds.isResult && worlds.hideCard()
         story?.isActive && story.stop()
         party?.stopRace()
         for(const rider of party?.riders.values() ?? [])
@@ -1758,9 +1760,25 @@ export class Trail
                 text: `${isTop ? gift : ''}${[ 'First of all! ', 'Second. ', 'Third. ' ][place - 1] ?? ''}${stars === 3 ? 'Perfect.' : !goals[1] ? 'Second star: no tow and little damage.' : `Third star: below ${getTime(par)}.`} ${coins} coins.${next !== null && isFirst ? ` ${stages[next].name} is open now.` : ''}`,
                 facts: [ [ getTime(time), 'Your time' ], [ getTime(saved.times[stage]), 'Your best' ], ...this.getSums(run), ...jobs ? [ [ jobs, 'Missions' ] ] : [] ],
                 isGold: stars === 3,
-                buttons: [ next !== null && !isTogether ? { label: `Next: ${stages[next].name}`, isMain: true, action: () => { this.start({ map, stage: next, vehicle }) } } : { label: 'Choose a trail', isMain: true, action: () => { this.choose() } }, isTop && map === 'peak' ? { label: 'Peak station', action: () => { this.station.show() } } : { label: 'Again', action: () => { isTogether ? this.choose() : this.start({ map, stage, vehicle }) } } ]
+                isResult: true,
+                buttons: this.getWays({ map, stage, vehicle, mode: 'race', isTogether }, isTop && map === 'peak')
             })
         }, isTop ? film : 2600)
+    }
+
+    // From here on: the next stage, or the next map after the last one and after an expedition, which goes to the end of the trail, the same again, or back to the choice of all. With friends the
+    // choice asks everybody
+    getWays({ map, stage, vehicle, mode, isTogether }, hasStation = false)
+    {
+        const maps = Object.keys(MAPS), after = maps[(maps.indexOf(map) + 1) % maps.length], next = stage < 3 && (mode === 'race' || mode === 'skill') ? stage + 1 : null
+        const pick = (name) => { import('./OffroadPanel.js').then(({ OffroadPanel }) => { OffroadPanel.show(name) }) }
+        const isNext = next !== null && !isTogether && this.isOpen(map, next, mode)
+        return [
+            isNext ? { label: `Next: ${MAPS[map].stages[next].name}`, isMain: true, action: () => { this.start({ map, stage: next, vehicle, mode }) } } : { label: next === null ? `Next: ${MAPS[after].title}` : 'Next trail', isMain: true, action: () => { pick(next === null ? after : map) } },
+            { label: 'Again', action: () => { isTogether ? pick(map) : this.start({ map, stage, vehicle, mode }) } },
+            ...hasStation ? [ { label: 'Peak station', action: () => { this.station.show() } } ] : [],
+            { label: 'Back', action: () => { pick(map) } }
+        ]
     }
 
     // What the drive cost, and how careful it was
@@ -1844,7 +1862,8 @@ export class Trail
                 text: (isTop ? gift : '') + (isSkill ? `${points} of ${most} points${isBest ? ', your best here' : ''}. A clean part has no damage, little wheelspin and no second try. ${coins} coins.` : isWon ? `Every gate in one go, without a reset. ${this.extreme.getRecord(map.name)}. ${coins} coins.` : `The whole way, without a clock. ${coins} coins.`),
                 facts: [ isSkill ? [ `${share}%`, 'Points' ] : [ `${((run.to - run.from) / 1000).toFixed(2)} km`, 'Driven' ], [ getTime(run.time), 'Time' ], ...this.getSums(run), ...jobs ? [ [ jobs, 'Missions' ] ] : [] ],
                 isGold: isWon || isSkill && stars === 3,
-                buttons: [ { label: 'Choose a trail', isMain: true, action: () => { this.choose() } }, { label: 'Again', action: () => { isTogether ? this.choose() : this.start({ map: map.name, stage, vehicle, mode }) } } ]
+                isResult: true,
+                buttons: this.getWays({ map: map.name, stage, vehicle, mode, isTogether })
             })
         }, isTop ? film : 2600)
     }

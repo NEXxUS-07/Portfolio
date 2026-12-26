@@ -210,7 +210,7 @@ export class Gearbox
         if(this.train)
         {
             this.train.set({
-                foot: isGeared ? foot : isRunning ? Math.max(0, this.raw ?? 0) : 0, ratio, way, isCoupled: isGeared && !isOpen, isRunning, mass, weak, isTurbo: !!settings.turbo, isBraking,
+                foot: isGeared ? foot : isRunning ? Math.max(0, this.raw ?? 0) : 0, ratio, way, isCoupled: isGeared && !isOpen, isRunning, mass, engine: settings.engine ?? mass, weak, isTurbo: !!settings.turbo, isBraking,
                 pull: strength * (isBack ? REVERSE : RATIOS[this.gear]) / RATIOS[0], isShifting: this.shifting > 0, isStill: isWanted && this.idle > 4 && kmh < 8, isLow, end: isGeared ? top : Infinity, extra: isLow ? 0 : isFree ? 0.03 : 0.05
             })
             return

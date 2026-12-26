@@ -149,7 +149,10 @@ export class Cockpit
     {
         const { ui, trail: { winch } } = this
         if(this.isOut !== winch.isOn)
+        {
             this.element.classList.toggle('is-out', this.isOut = winch.isOn)
+            this.game.layout?.settle()
+        }
         if(!winch.isOn)
             return
         const lit = winch.load < 0.03 ? 0 : Math.ceil(Math.min(1, winch.load) * LOADS)
@@ -285,6 +288,7 @@ export class Cockpit
         this.moved = null
         this.element.classList.add('is-picking')
         document.documentElement.classList.add('is-picking-winch')
+        this.game.layout?.settle()
         this.game.audio.groups.get('click')?.play()
         this.look()
     }

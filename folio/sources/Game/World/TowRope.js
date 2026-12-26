@@ -3,7 +3,7 @@ import { CARS } from '../../data/offroad.js'
 import { clamp } from '../utilities/maths.js'
 import { getHook, HOOKS, FRONT, REAR } from './Recovery/hooks.js'
 import { EQUIPMENT, getLimit, KN, Line, TYPES } from './Recovery/Line.js'
-import { BYTES, Pull } from './Recovery/Pull.js'
+import { BYTES, Pull, SILENT } from './Recovery/Pull.js'
 import { RopeView } from './Recovery/RopeView.js'
 import { creakSound, hookSound, Motor, snapSound } from './Recovery/sounds.js'
 import { TowPanel } from './Recovery/TowPanel.js'
@@ -17,6 +17,8 @@ const PAUSE = 3, SULK = 12      // Seconds until the next request, and after a n
 const MOST = 2                  // Ropes at one car
 const RATE = 1 / 30             // Seconds between two messages of a rope
 const TELL = 0.3, HEARD = 1.2   // Seconds between two words of a winch that turns, and until one that is not told any more stops
+const SLOW = 0.45               // Seconds between two messages of a rope over the server
+const WIRE = 0.25, STILL = 1, OLD = 4      // Seconds between two news of the own winch: while it changes, else, and until it is gone for the others
 const ALONE = 14                // Seconds a rival helps
 const STORAGE_KEY = 'ride-rescue'
 export const ALLOWED = { all: 'Everyone', convoy: 'My convoy', friends: 'Friends', none: 'Nobody' }
@@ -24,7 +26,9 @@ export const ALLOWED = { all: 'Everyone', convoy: 'My convoy', friends: 'Friends
 /**
  * Ropes between cars. Nobody is hooked on without a yes: one asks, with the hooks and the equipment, the other one accepts.
  * Both cars stay two cars, each on its own device. Between them is only what a rope can do, see Recovery/Pull.js and Line.js.
- * Messages are { e: 'tow', a, k, to }: "a" is ask, yes, no, cancel, off, line (still there) or reel, "k" the number of the rope
+ * Only one of the two devices works a rope out, also over the server.
+ * Messages are { e: 'tow', a, k, to }: "a" is ask, yes, no, cancel, off, line (still there), reel or data, "k" the number of the rope.
+ * "wire" are the lines of an own winch to trees, rocks and the ground, only to be seen: see tellWires()
  */
 export class TowRope
 {
@@ -152,7 +156,7 @@ export class TowRope
         }
     }
 
-    // Over the server the other car is seen where it was some seconds ago. Each device then works out its own end, softly, at that place
+    // Over the server the other car is seen where it was a second ago. The owner works the rope out softly, with that place
     getSlow(end)
     {
         const last = end.position.clone(), speed = new THREE.Vector3()
@@ -326,6 +330,8 @@ export class TowRope
     // From the others
     hear(rider, message)
     {
+        if(message.a === 'wire')
+            return this.hearWires(rider, message.w)
         const { a, k: key, to } = message, isMine = to === this.me, line = this.lines.get(key)
         if(!Number.isInteger(key) || key < 1 || key > 65535)
             return
@@ -381,8 +387,18 @@ export class TowRope
             message.r === 1 && snapSound()
             this.drop(line)
         }
-        else if(a === 'line' && isGood && !line && this.party.riders.has(message.b) && message.b !== this.me)
-            this.connect({ key, type: TYPES[message.t], a: { who: rider.id, hook: message.f }, b: { who: message.b, hook: message.h } })
+        else if(a === 'line' && isGood && this.party.riders.has(message.b) && message.b !== this.me)
+        {
+            line ?? this.connect({ key, type: TYPES[message.t], a: { who: rider.id, hook: message.f }, b: { who: message.b, hook: message.h } })
+            const seen = this.lines.get(key)
+            if(!seen || seen.pull)
+                return
+            seen.time = 0
+            if(message.l >= 2 && message.l <= 22)
+                seen.line.length = message.l
+        }
+        else if(a === 'data' && isMine && line?.pull && !line.pull.isOwner && line.other.id === rider.id && typeof message.d === 'string' && message.d.length === BYTES * 2 && /^[0-9a-f]+$/.test(message.d))
+            line.pull.read(new DataView(Uint8Array.from(message.d.match(/../g), byte => parseInt(byte, 16)).buffer), performance.now())
         else if(a === 'reel' && line?.pull?.isOwner && line.a.who === rider.id && [ - 1, 0, 1 ].includes(message.w))
         {
             // An old word never starts it again
@@ -390,9 +406,7 @@ export class TowRope
                 return
             line.heard = message.n
             line.line.reel = message.w
-            line.until = performance.now() + HEARD * (line.other.isSlow ? 6000 : 1000)
-            if(line.other.isSlow && message.l >= 2 && message.l <= 22)
-                line.line.length = message.l
+            line.until = performance.now() + HEARD * (line.other.isSlow ? 3000 : 1000)
         }
     }
 
@@ -438,7 +452,7 @@ export class TowRope
         // Whose winch it is
         line.strength = CARS[isA ? this.car : other.car].rope ?? 1
         // The one who was first in the room works it out
-        const isOwner = !other.rider || isSlow || party.link.me.number < party.link.peers.get(other.id).number
+        const isOwner = !other.rider || party.link.me.number < party.link.peers.get(other.id).number
         item.pull = new Pull({ key, line, local: getHook(this.car, (isA ? a : b).hook, new THREE.Vector3()), isOwner, other })
         this.game.physicalVehicle.car.pulls.push(item.pull)
         item.start = { position: other.position.clone(), isOver: this.getState(other) === 'Overturned', isStuck: !!other.rider?.status?.isStuck }
@@ -487,6 +501,8 @@ export class TowRope
         this.convoy.answer(false)
         this.dummy?.remove()
         this.panel.close()
+        this.wired = STILL
+        this.tellWires()
     }
 
     reel(item, way)
@@ -496,16 +512,16 @@ export class TowRope
             return
         const now = performance.now(), { pull, other } = item
         // Without news from the other car the motor stands
-        if(pull.silence > TELL * 2)
+        if(pull.silence > (other.isSlow ? 3 : TELL * 2))
             way = 0
         if(pull.isOwner)
             item.line.reel = way
         if(way === (item.way ?? 0) && (!way || now < item.next))
             return
         item.way = way
-        item.next = now + TELL * (other.isSlow ? 6000 : 1000)
-        if(!pull.isOwner || other.isSlow)
-            this.say('reel', item, { w: way, n: item.count = (item.count ?? 0) + 1, l: Math.round(item.line.length * 10) / 10 })
+        item.next = now + TELL * (other.isSlow ? 3000 : 1000)
+        if(!pull.isOwner)
+            this.say('reel', item, { w: way, n: item.count = (item.count ?? 0) + 1 })
     }
 
     receive(id, view)
@@ -542,7 +558,7 @@ export class TowRope
     getNotice(item)
     {
         const { line, pull } = item, flags = item.other.isSlow ? 0 : pull.far.flags, load = line.tension / line.most, { player, physicalVehicle: vehicle } = this.game
-        if(!pull.isLocal && pull.silence > 1)
+        if(!pull.isLocal && pull.silence > (pull.isSlow ? 4 : 1))
             return [ 'Connection lost', 'red' ]
         if(line.is.isWinch && (line.heat > 0.9 || line.isOver || pull.isOwner === false && flags & 64))
             return [ line.heat > 0.9 ? 'Winch is hot' : 'Winch overload', 'red' ]
@@ -622,7 +638,8 @@ export class TowRope
             {
                 if(item.a.who !== this.me && line.reel && performance.now() > (item.until ?? 0))
                     line.reel = 0
-                item.isBlocked || line.wind(delta)
+                // Blind it winds nothing
+                item.isBlocked || !pull.far.isKnown || pull.silence > SILENT || line.wind(delta)
                 if(line.isBroken)
                 {
                     this.tell('The rope tore', 'hit')
@@ -642,11 +659,17 @@ export class TowRope
                 {
                     item.told = 0
                     const isA = item.a.who === this.me, [ mine, far ] = isA ? [ item.a, item.b ] : [ item.b, item.a ]
-                    this.say('line', item, { t: TYPES.indexOf(item.type), b: far.who, f: mine.hook, h: far.hook })
+                    this.say('line', item, { t: TYPES.indexOf(item.type), b: far.who, f: mine.hook, h: far.hook, l: Math.round(line.length * 10) / 10 })
                 }
             }
             if(isTime && other.rider && !other.isSlow)
                 party.link.sendTo(other.id, pull.write(this.view, Math.round(performance.now()), this.getFlags(item)))
+            if(other.isSlow && pull.isOwner && (item.wait = (item.wait ?? 0) - delta) < 0)
+            {
+                item.wait = SLOW
+                pull.write(this.view, Math.round(performance.now()), this.getFlags(item))
+                party.link.say({ e: 'tow', a: 'data', k: item.key, to: other.id, d: Array.from(new Uint8Array(this.view.buffer), byte => byte.toString(16).padStart(2, '0')).join('') }, `tow${item.key}`)
+            }
             load = Math.max(load, line.tension / line.most)
             isIn ||= line.is.isWinch && (pull.isOwner ? line.isIn : !!(pull.far.flags & 128))
         }
@@ -657,7 +680,8 @@ export class TowRope
             creakSound(load)
             load > 0.7 && game.haptics?.play('road', load)
         }
-        if(this.lines.size || this.wasDrawn || this.panel.tab === 'tow')
+        this.tellWires(delta)
+        if(this.lines.size || this.wasDrawn || this.panel.tab === 'tow' || [ ...party?.riders.values() ?? [] ].some(({ wires }) => wires?.list.length))
             this.draw(delta)
         this.convoy.update(delta)
         this.panel.update(delta)
@@ -676,7 +700,7 @@ export class TowRope
     checkWay(item)
     {
         const { pull } = item
-        if(!pull.isOwner && !item.other.isSlow)
+        if(!pull.isOwner)
             return this.setBlocked(item, !!(pull.far.flags & 32))
         const { RAPIER, physics } = this.game, from = this.getPlace(item.a.who, item.a.hook, new THREE.Vector3()), to = this.getPlace(item.b.who, item.b.hook, new THREE.Vector3())
         if(!from || !to || !pull.isBlocked && item.line.distance < item.line.length - 0.3)
@@ -698,6 +722,60 @@ export class TowRope
         item.isBlocked = now
     }
 
+    /**
+     * The own winch: its line pulls only this car, the others just see it
+     */
+    tellWires(delta = 0)
+    {
+        const { party } = this
+        this.wired = (this.wired ?? 0) + delta
+        if(!party || this.wired < WIRE)
+            return
+        const { first, second } = this.kit.trail, round = (value) => Math.round(value * 100) / 100
+        const list = [ first, second ].filter(({ isOn, out }) => isOn && out === 1).map(({ isRear, isOver, target, over, length, load }) => [ isRear ? 1 : 0, ...target.toArray().map(round), round(length), round(load), ...isOver ? over.toArray().map(round) : [] ])
+        const key = JSON.stringify([ list, party.link.peers.size ])
+        if(key === this.wireKey && (this.wired < STILL || !list.length))
+            return
+        this.wireKey = key
+        this.wired = 0
+        party.link.peers.size && party.link.say({ e: 'tow', a: 'wire', w: list }, 'wire')
+    }
+
+    hearWires(rider, list)
+    {
+        if(!Array.isArray(list) || list.length > 2 || !list.every(item => Array.isArray(item) && [ 6, 9 ].includes(item.length) && item.every(value => Number.isFinite(value) && Math.abs(value) < 3000)))
+            return
+        const old = rider.wires?.list ?? []
+        rider.wires = { at: performance.now(), list: list.map(([ isRear, x, y, z, length, load, ...over ]) =>
+        {
+            const known = old.find(item => item.isRear === !!isRear) ?? { from: new THREE.Vector3() }
+            return Object.assign(known, { isRear: !!isRear, to: new THREE.Vector3(x, y, z), length: clamp(length, 1, 30), load: clamp(load, 0, 1), over: over.length ? new THREE.Vector3(...over) : null })
+        }) }
+    }
+
+    addWires(items)
+    {
+        const now = performance.now(), { position } = this.game.player
+        for(const rider of this.party?.riders.values() ?? [])
+        {
+            if(!rider.wires)
+                continue
+            if(now - rider.wires.at > OLD * 1000)
+            {
+                rider.wires = null
+                continue
+            }
+            for(const { isRear, from, to, over, length, load } of rider.wires.list)
+            {
+                if(!this.getPlace(rider.id, isRear ? REAR : FRONT, from) || from.distanceTo(position) > 120 || from.distanceTo(to) > 40)
+                    continue
+                const key = `${rider.id} ${isRear ? 'rear' : 'front'}`, near = over ?? to, behind = over ? over.distanceTo(to) : 0
+                items.push({ key, from, to: near, length: Math.max(from.distanceTo(near), length - behind), tension: load, thick: 1 })
+                over && items.push({ key: `${key} over`, from: over, to, length: behind + 0.02, tension: load, thick: 1 })
+            }
+        }
+    }
+
     draw(delta)
     {
         const items = []
@@ -707,6 +785,7 @@ export class TowRope
             if(from && to && from.distanceTo(this.game.player.position) < 120)
                 items.push({ key: item.key, from, to, length: item.line.length, tension: item.pull ? clamp(item.line.tension / item.line.most, 0, 1) : from.distanceTo(to) > item.line.length ? 0.4 : 0, thick: item.type === 'strap' ? 1.5 : item.type === 'winch' ? 0.75 : 1.1 })
         }
+        this.addWires(items)
         const preview = this.panel.getPreview()
         preview && items.push(preview)
         this.wasDrawn = items.length > 0

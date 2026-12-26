@@ -1,12 +1,15 @@
 const SERVERS = [ { urls: [ 'stun:stun.l.google.com:19302', 'stun:stun.cloudflare.com:3478' ] } ]
 const PATIENCE = 8              // Seconds to connect directly, then the slow way
 const AWAY = 6, SLOW = 3        // Seconds between two messages to the server: in the background, all connected
-const FAST = 0.55, FIRST = 0.55 // Over the server, and while two get to know each other
+const FAST = 0.4, FIRST = 0.4   // Over the server, and while two get to know each other
 const FRESH = 180, NEW = 1.5    // Alone in a new room: somebody will come any moment
 const HIDDEN = 12000             // Milliseconds of silence: who is that quiet is a page that was closed, not a rider
 const TAB = crypto.randomUUID()  // Of this page: when the answer to "join" gets lost, the server knows who asks again
 const GAP = 2.5                 // Seconds without a line until a new one is made
 const SESSION = 'ride-session'  // Of this tab: after a reload the old one leaves at once
+
+// Which call it belongs to
+const getName = (sdp) => /a=ice-ufrag:(\S+)/.exec(sdp)?.[1] ?? ''
 
 const post = async (op, body, options = {}) =>
 {
@@ -208,7 +211,7 @@ export class Link
             peer.isMine = !!o
             peer.seen = now - q
             if(!peer.isOpen && s)
-                this.on.state(id, s)
+                this.on.state(id, s, Math.min(3, q / 1000))
             // Again from time to time: a phone changes from one network to the other
             if(!peer.isOpen && me.number > j && now > peer.next)
                 this.call(peer).catch(() => {})
@@ -342,7 +345,43 @@ export class Link
                 connection.addEventListener('icegatheringstatechange', () => { if(connection.iceGatheringState === 'complete') { clearTimeout(timer); resolve() } })
             })
         const { type, sdp } = connection.localDescription
+        this.follow(connection)
         return JSON.stringify({ type, sdp })
+    }
+
+    // Addresses that are found later go after the letter: on many mobile networks only one of them leads to the other
+    follow(connection)
+    {
+        const list = []
+        let timer = null
+        connection.addEventListener('icecandidate', ({ candidate }) =>
+        {
+            const peer = [ ...this.peers.values() ].find(peer => peer.connection === connection)
+            if(!candidate?.candidate || !peer || peer.isOpen)
+                return
+            list.push({ candidate: candidate.candidate, sdpMid: candidate.sdpMid, sdpMLineIndex: candidate.sdpMLineIndex })
+            timer ??= setTimeout(() =>
+            {
+                timer = null
+                if(!this.me || peer.isOpen || peer.connection !== connection)
+                    return
+                const name = getName(connection.localDescription.sdp)
+                this.mail.push({ to: peer.id, data: JSON.stringify({ type: 'more', of: name, k: `${name}${this.letter = (this.letter ?? 0) + 1}`, list: list.splice(0, 12) }) })
+                this.plan(0.05)
+            }, 150)
+        })
+    }
+
+    // Those that came before the letter wait for it
+    async meet(peer)
+    {
+        const { connection, met = [] } = peer
+        if(!connection?.remoteDescription)
+            return
+        const name = getName(connection.remoteDescription.sdp)
+        for(const { of, list } of met.splice(0))
+            for(const item of of === name ? list : [])
+                await connection.addIceCandidate(item).catch(error => { console.warn('Party', error.message) })
     }
 
     async call(peer)
@@ -360,10 +399,10 @@ export class Link
 
     async receive(from, text)
     {
-        const { type, sdp, words, k } = JSON.parse(text)
+        const { type, sdp, words, k, of, list } = JSON.parse(text)
         const peer = this.peers.get(from)
         // Sent twice, as the first answer got lost
-        const mark = type === 'words' ? k : sdp
+        const mark = type === 'words' || type === 'more' ? k : sdp
         if(peer && mark !== undefined)
         {
             peer.marks ??= []
@@ -380,12 +419,19 @@ export class Link
                     this.hear(peer, word, Math.min(15, Math.max(0, Number(age) || 0) / 1000 + FAST / 2))
             return
         }
+        if(peer && type === 'more' && Array.isArray(list) && typeof of === 'string')
+        {
+            (peer.met ??= []).push({ of, list: list.slice(0, 12).filter(item => typeof item?.candidate === 'string') })
+            peer.met.length > 6 && peer.met.shift()
+            return this.meet(peer)
+        }
         if(!peer || typeof sdp !== 'string')
             return
         if(type === 'offer')
         {
             const connection = this.open(peer)
             await connection.setRemoteDescription({ type, sdp })
+            this.meet(peer)
             this.setVoice(peer, connection.getTransceivers().find(({ receiver }) => receiver.track.kind === 'audio'))
             const data = await this.describe(connection)
             if(peer.connection !== connection || !this.me)
@@ -394,7 +440,10 @@ export class Link
             this.beat()
         }
         else if(type === 'answer' && peer.connection?.signalingState === 'have-local-offer')
+        {
             await peer.connection.setRemoteDescription({ type, sdp })
+            this.meet(peer)
+        }
     }
 
     sendState(buffer)
@@ -447,7 +496,8 @@ export class Link
         return true
     }
 
-    say(message)
+    // "only": for news that replace each other. On the slow way just the last one waits
+    say(message, only = null)
     {
         const text = JSON.stringify(message)
         let isWaiting = false
@@ -455,10 +505,14 @@ export class Link
         {
             if(isOpen && safe.readyState === 'open')
                 safe.send(text)
-            else if(letters.push({ time: performance.now(), text }) && letters.length > 12)
-                letters.shift()
             else
+            {
+                const old = only === null ? - 1 : letters.findIndex(letter => letter.only === only)
+                old >= 0 && letters.splice(old, 1)
+                letters.push({ time: performance.now(), text, only })
+                letters.length > 12 && letters.splice(Math.max(0, letters.findIndex(letter => letter.only !== null)), 1)
                 isWaiting = true
+            }
         }
         // At once, but not more than twice per second
         if(isWaiting && this.me)

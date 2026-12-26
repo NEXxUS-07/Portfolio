@@ -4,7 +4,10 @@ import { clamp } from '../utilities/maths.js'
 const STORAGE_KEY = 'ride-layout'
 const LEAST = 0.6, MOST = 1.6, STEP = 0.1
 const GAP = 7, GRID = 6          // Pixels between two buttons, and between two places that are tried
+const TOUCH = 5                  // Pixels one may lie on the other before it has to go
 const FIXED = '.trail .panel, .trail .way, .trail .gauges, .trail .quest, .trail .flow .goal, .menu-trigger, .party-trigger.is-voice, .car-kit, .ride-slider, .ride-buttons .pedal, .ride-buttons .brake'
+// On a computer: what the box of the winch and the panel of the ropes never lie on
+const DESK = '.trail .panel, .trail .way, .trail .quest, .trail .flow .goal, .minimap, .menu-trigger, .js-cockpit .cluster > *, .party-trigger, .crew .request'
 const NAMES = { slider: 'Slider', boost: 'Nitro', brake: 'Brake', jump: 'Jump', trick: 'Trick', left: 'Left', right: 'Right', gas: 'Gas', pedal: 'Accelerator', gate: 'Gears' }
 
 /**
@@ -35,60 +38,99 @@ export class Layout
         this.game.viewport.events.on('change', () => { this.apply(); this.isOpen && this.setHandles() }, 3)
         // The gears and the tools of a car find their own free place, whatever the screen and wherever the pedals were moved
         this.tools = this.game.domElement.querySelector('.trail .tools')
+        this.settled = new Map()
+        this.boxes = [ ...this.game.domElement.querySelectorAll('.crew .board, .js-cockpit .ask, .js-cockpit .line-out') ]
         let left = 0
         this.game.ticker.events.on('tick', () =>
         {
-            if(!this.game.physicalVehicle?.isTruck || !this.game.stick.isUsable || this.isOpen || (left -= this.game.ticker.delta) > 0)
+            if(!this.isSettled || (left -= this.game.ticker.delta) > 0)
                 return
             left = 0.4
             this.settle()
         }, 14)
     }
 
-    // The closest place to the usual one that nothing else covers. Only worked out again when something moved
-    settle()
+    get isTouch()
     {
-        const { width, height } = this.game.viewport, { gate, pedal } = this.items, { tools } = this
-        const root = document.documentElement
-        if(root.classList.contains('is-mode-touch') === false)
+        return document.documentElement.classList.contains('is-mode-touch')
+    }
+
+    get isSettled()
+    {
+        return !!this.game.physicalVehicle?.isTruck && !this.isOpen && (!this.isTouch || this.game.stick.isUsable && this.items.pedal.offsetWidth > 0)
+    }
+
+    // The closest place to the usual one that nothing else covers. There it stays: a button that grows while it is pressed, or a line of
+    // text that comes and goes, moves nothing. Only what really lies on it for a while does, or another screen ("isNew")
+    settle(isNew = false)
+    {
+        if(!this.isSettled)
             return
+        const { width, height } = this.game.viewport, { gate } = this.items, { isTouch } = this
         const measure = (element) => { const { left, top, right, bottom } = element.getBoundingClientRect(); return { left, top, right, bottom } }
         const isShown = (element) => element.offsetWidth > 0 && getComputedStyle(element).visibility !== 'hidden'
-        const fixed = [ ...this.game.domElement.querySelectorAll(FIXED) ].filter(isShown).map(measure)
-        const moving = [ gate, tools ].filter(isShown)
-        const isOver = (box) => fixed.some(other => box.left < other.right + GAP && box.right > other.left - GAP && box.top < other.bottom + GAP && box.bottom > other.top - GAP)
-        // Nothing moves under a thumb, but for the gears when they came down on a pedal: with the gas held for a whole climb they stayed there
+        const all = isTouch ? [ gate, this.tools ] : this.boxes, moving = all.filter(isShown)
+        for(const element of all)
+            moving.includes(element) || this.settled.delete(element)
+        if(!moving.length)
+            return
+        const fixed = [ ...this.game.domElement.querySelectorAll(isTouch ? FIXED : DESK) ].filter(isShown).map(measure)
+        const isOver = (box, gap = GAP) => fixed.some(other => box.left < other.right + gap && box.right > other.left - gap && box.top < other.bottom + gap && box.bottom > other.top - gap)
+        const isOut = (box, edge = GAP) => box.left < edge || box.top < edge || box.right > width - Math.min(2, edge) || box.bottom > height - Math.min(2, edge)
         const isPressed = Object.values(this.game.stick.held).some(button => button.classList.contains('is-held'))
-        if(isPressed && !(isShown(gate) && isOver({ ...measure(gate), top: measure(gate).top + GAP, bottom: measure(gate).bottom - GAP })))
-            return
-        const key = JSON.stringify([ width, height, fixed, moving.map(measure) ].flat(3), (_, value) => typeof value === 'number' ? Math.round(value) : value)
-        if(!pedal.offsetWidth || key === this.settled)
-            return
+        const key = JSON.stringify([ width, height, isTouch, this.places.gate ?? 0 ])
+        if(key !== this.screen)
+        {
+            for(const element of [ this.tools, ...this.boxes ])
+                element.style.translate = ''
+            this.screen = key
+            this.settled.clear()
+        }
         for(const element of moving)
         {
-            // Where the visitor put them they stay, or as close to it as the pedals let them
-            const isPlaced = element === gate && !!this.places.gate
-            isPlaced ? this.apply([ 'gate' ]) : element.style.translate = ''
-            const [ x = 0, y = 0 ] = element.style.translate.split(' ').map(parseFloat).filter(Number.isFinite)
-            const box = measure(element), wide = box.right - box.left, high = box.bottom - box.top
-            let best = null, least = Infinity
-            if(isOver(box) || box.left < GAP || box.top < GAP || box.right > width - 2 || box.bottom > height - 2)
-                for(let top = GAP; top < height - high - GAP; top += GRID)
-                    for(let left = GAP; left < width - wide - GAP; left += GRID)
-                    {
-                        // Up and down rather than to the side: the thumb is there
-                        const far = Math.hypot((left - box.left) * 1.5, top - box.top)
-                        if(far < least && !isOver({ left, top, right: left + wide, bottom: top + high }))
-                        {
-                            least = far
-                            best = { left, top }
-                        }
-                    }
-            if(best)
-                element.style.translate = `${x + best.left - box.left}px ${y + best.top - box.top}px`
+            const known = this.settled.get(element), state = known ?? { x: 0, y: 0, bad: 0, clear: 0, returns: 0 }, box = measure(element)
+            this.settled.set(element, state)
+            if(known && !isNew)
+            {
+                state.bad = isOver(box, - TOUCH) || isOut(box, - TOUCH) ? state.bad + 1 : 0
+                const home = { left: box.left - state.x, right: box.right - state.x, top: box.top - state.y, bottom: box.bottom - state.y }
+                // Back to the usual place when it was free for long, but only once: what comes and goes there would take it along
+                state.clear = (state.x || state.y) && !state.returns && !isPressed && !isOver(home) && !isOut(home) ? state.clear + 1 : 0
+                // Nothing moves under a thumb, but for the gears when they lie on a pedal
+                if(state.bad < 2 && state.clear < 8 || isPressed && element !== gate)
+                {
+                    fixed.push(box)
+                    continue
+                }
+                state.returns += state.clear >= 8 ? 1 : 0
+            }
+            this.place(element, state, { measure, isOver, isOut, width, height })
             fixed.push(measure(element))
         }
-        this.settled = JSON.stringify([ width, height, [ ...this.game.domElement.querySelectorAll(FIXED) ].filter(isShown).map(measure), moving.map(measure) ].flat(3), (_, value) => typeof value === 'number' ? Math.round(value) : value)
+    }
+
+    // Where the visitor or the style sheet puts it, or as close to that as the others let it
+    place(element, state, { measure, isOver, isOut, width, height })
+    {
+        element === this.items.gate && this.places.gate ? this.set('gate') : element.style.translate = ''
+        const [ x = 0, y = 0 ] = element.style.translate.split(' ').map(parseFloat).filter(Number.isFinite)
+        const box = measure(element), wide = box.right - box.left, high = box.bottom - box.top
+        let best = null, least = Infinity
+        if(isOver(box) || isOut(box))
+            for(let top = GAP; top < height - high - GAP; top += GRID)
+                for(let left = GAP; left < width - wide - GAP; left += GRID)
+                {
+                    // Up and down rather than to the side: the thumb is there
+                    const far = Math.hypot((left - box.left) * 1.5, top - box.top)
+                    if(far < least && !isOver({ left, top, right: left + wide, bottom: top + high }))
+                    {
+                        least = far
+                        best = { left, top }
+                    }
+                }
+        Object.assign(state, { x: best ? best.left - box.left : 0, y: best ? best.top - box.top : 0, bad: 0, clear: 0 })
+        if(best)
+            element.style.translate = `${x + state.x}px ${y + state.y}px`
     }
 
     get places()
@@ -116,27 +158,30 @@ export class Layout
     // Hidden ones can't be measured: they follow when they are shown
     apply(names = Object.keys(this.items))
     {
-        const { width, height } = this.game.viewport
         for(const name of names)
-        {
-            const element = this.items[name]
-            const place = this.getPlace(name)
-            element.style.translate = element.style.scale = ''
-            if(!place || !element.offsetWidth)
-                continue
-            element.style.scale = place.size
-            const box = this.getBox(name)
-            // Never out of reach, whatever the screen
-            let x = clamp(place.x * width, box.width / 2 + 4, width - box.width / 2 - 4)
-            const y = clamp(place.y * height, box.height / 2 + 4, height - box.height / 2 - 4)
-            // Nor on top of the menu: nobody could open it again
-            const menu = this.menu.getBoundingClientRect()
-            if(menu.width && y - box.height / 2 < menu.bottom + 4)
-                x = Math.min(x, menu.left - 4 - box.width / 2)
-            // Small phones draw the whole group smaller
-            const group = new DOMMatrix(getComputedStyle(element.parentElement).transform).a || 1
-            element.style.translate = `${(x - box.left - box.width / 2) / group}px ${(y - box.top - box.height / 2) / group}px`
-        }
+            this.set(name)
+        // In the same image: never seen on the way
+        names.includes('gate') && this.settle(true)
+    }
+
+    set(name)
+    {
+        const { width, height } = this.game.viewport, element = this.items[name], place = this.getPlace(name)
+        element.style.translate = element.style.scale = ''
+        if(!place || !element.offsetWidth)
+            return
+        element.style.scale = place.size
+        const box = this.getBox(name)
+        // Never out of reach, whatever the screen
+        let x = clamp(place.x * width, box.width / 2 + 4, width - box.width / 2 - 4)
+        const y = clamp(place.y * height, box.height / 2 + 4, height - box.height / 2 - 4)
+        // Nor on top of the menu: nobody could open it again
+        const menu = this.menu.getBoundingClientRect()
+        if(menu.width && y - box.height / 2 < menu.bottom + 4)
+            x = Math.min(x, menu.left - 4 - box.width / 2)
+        // Small phones draw the whole group smaller
+        const group = new DOMMatrix(getComputedStyle(element.parentElement).transform).a || 1
+        element.style.translate = `${(x - box.left - box.width / 2) / group}px ${(y - box.top - box.height / 2) / group}px`
     }
 
     save()
@@ -276,5 +321,6 @@ export class Layout
         this.isOpen = false
         document.documentElement.classList.remove('is-moving-buttons')
         this.element.remove()
+        this.settle(true)
     }
 }

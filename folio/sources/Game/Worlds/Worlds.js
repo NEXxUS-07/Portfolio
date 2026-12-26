@@ -3,6 +3,7 @@ import gsap from 'gsap'
 import { attribute, Fn, float, mix, texture, time, uv, vec2, vec3, vec4 } from 'three/tsl'
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'
 import { Game } from '../Game.js'
+import { Player } from '../Player.js'
 import { Warmup } from '../Warmup.js'
 import { box, tube, part } from '../World/Props.js'
 import { TRACKS } from '../../data/championship.js'
@@ -566,10 +567,12 @@ export class Worlds
         return isNew
     }
 
-    // "facts" are [ name, text, link ], "buttons" are { label, isMain, href, download, action }
-    showCard({ title, text, facts, buttons, isGold = false })
+    // "facts" are [ name, text, link ], "buttons" are { label, isMain, href, download, action }. The result of a drive
+    // ("isResult") stands alone: nothing to steer behind it, the ways on are its buttons
+    showCard({ title, text, facts, buttons, isGold = false, isResult = false })
     {
         const { hud } = this
+        this.setResult(isResult)
         hud.cardTitle.textContent = title
         hud.cardText.textContent = text
         hud.facts.replaceChildren(...facts.map(([ value, line, href ]) =>
@@ -614,11 +617,26 @@ export class Worlds
         hud.element.classList.toggle('is-card', !this.isAway)
         hud.element.classList.add('is-visible')
         hud.card.classList.add('is-visible')
+        isResult && hud.actions.querySelector('.is-main')?.focus({ preventScroll: true })
+    }
+
+    setResult(isResult)
+    {
+        if(isResult === !!this.isResult)
+            return
+        const { player } = this.game
+        this.isResult = isResult
+        document.documentElement.classList.toggle('is-result', isResult)
+        if(isResult)
+            player.state = Player.STATE_LOCKED
+        else if(player.state === Player.STATE_LOCKED && !this.game.world.trail.run)
+            player.state = Player.STATE_DEFAULT
     }
 
     hideCard()
     {
         const { hud } = this
+        this.setResult(false)
         hud.card.classList.remove('is-visible')
         if(!this.isAway)
             hud.element.classList.remove('is-visible')

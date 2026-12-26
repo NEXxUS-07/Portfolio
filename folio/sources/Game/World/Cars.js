@@ -45,6 +45,7 @@ const load = (names, kind) => Promise.all(names.map((name) =>
 }))
 // The one that is driven, and the others from far
 export const loadCars = (name) => Promise.all([ load([ name ], ''), load(Object.keys(CARS), '-far') ])
+export const loadLightCar = (name) => load([ name ], '-far')
 export const loadStudioCar = (name) => load([ name ], '-studio')
 
 export const getCar = (name, kind = '') => cars[name + kind]

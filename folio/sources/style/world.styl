@@ -270,3 +270,12 @@ html.is-in-story.input-filter-flying .mission
 
 html.is-in-story .plane .hint
     display none
+
+// The result of a drive: only its own buttons. What steers, and what opens something else, comes back with the next step
+html.is-result
+    .ride-slider, .ride-buttons, .ride-pads, .touch-buttons, .stick, .car-kit, .cockpit, .trail, .crew,
+    .minimap, .mission, .stunt, .ghost, .menu-trigger, .map-trigger, .screen-trigger, .party-trigger, .party-hint,
+    .ride-choice, .ride-bike, .drone-finder, .mouse-guide
+        &, & *
+            visibility hidden !important
+            pointer-events none !important

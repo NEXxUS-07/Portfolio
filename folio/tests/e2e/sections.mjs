@@ -185,6 +185,7 @@ const allGames = async (isPhone) =>
     assert.equal(await isOpen(), false)
     // Alone: straight into it
     await press('.js-games-trigger')
+    await page.waitForSelector('.games-panel.is-open')
     await press('.games-panel [data-game="crown"]')
     await page.waitForFunction(() => game.worlds.current?.item.name === 'crown')
     assert.equal(await isOpen(), false)
@@ -732,6 +733,89 @@ const memory = async () =>
     return kit
 }
 
+// After a drive only its result: the ways on, and nothing to steer behind them
+const result = async (isPhone) =>
+{
+    const kit = await open({ isPhone, width: 915, height: 412 }), { page, run } = kit
+    await kit.trail('amazon', { stage: 0, mode: 'skill' })
+    const seen = () => run(() => [ ...document.querySelectorAll('.game button, .game [role=slider], .ride-slider') ].filter(element =>
+    {
+        const { width } = element.getBoundingClientRect()
+        return width && getComputedStyle(element).visibility !== 'hidden' && element.closest('.cockpit, .trail, .car-kit, .minimap, .menu-trigger, .map-trigger, .party-trigger, .ride-buttons, .ride-slider, .screen-trigger, .ride-choice, .card.is-visible')
+    }).map(element => element.textContent.trim() || element.className))
+    assert.ok((await seen()).length > 5)
+    await run(() => { game.world.trail.arriveFree() })
+    await page.waitForSelector('.world .card.is-visible', { timeout: 20000 })
+    assert.deepEqual(await seen(), [ 'Next: Deep jungle', 'Again', 'Back' ])
+    await page.click('.world .card .is-main')
+    await page.waitForFunction(() => game.world.trail.run?.state === 'running', null, { timeout: 90000 })
+    assert.equal(await run(() => game.world.trail.run.stage), 1)
+    assert.ok((await seen()).length > 5)
+    await run(() => { game.world.trail.arriveFree() })
+    await page.waitForSelector('.world .card.is-visible', { timeout: 20000 })
+    await page.click('.world .card button:last-child')
+    await page.waitForFunction(() => game.isPanelOpen && !document.documentElement.classList.contains('is-result'))
+    // An expedition was the whole trail
+    assert.match(await run(() => game.world.trail.getWays({ map: 'amazon', stage: 0, vehicle: 'truck', mode: 'explore' })[0].label), /Safari/)
+    return kit
+}
+
+// The gears stay where they are while the pedals grow and lines of text come and go, also where the visitor put them
+const steady = async () =>
+{
+    const kit = await open({ isPhone: true, width: 844, height: 390 }), { page, run } = kit
+    await kit.trail('peak', { mode: 'explore' })
+    for(const place of [ null, { x: 0.5, y: 0.6, size: 1.1 } ])
+    {
+        await run((place) => { place && (game.layout.places.gate = place); game.layout.apply() }, place)
+        await page.waitForTimeout(1000)
+        const seen = await run(async () =>
+        {
+            const gate = document.querySelector('.js-cockpit .shifter'), pedal = document.querySelector('.ride-buttons .pedal'), quest = document.querySelector('.trail .quest'), places = new Set()
+            for(let i = 0; i < 120; i++)
+            {
+                i % 14 === 0 && pedal.classList.toggle('is-held')
+                i % 9 === 0 && (quest.style.paddingBottom = quest.style.paddingBottom ? '' : '6px')
+                const { left, top } = gate.getBoundingClientRect()
+                places.add(`${Math.round(left)} ${Math.round(top)}`)
+                await new Promise(resolve => setTimeout(resolve, 40))
+            }
+            pedal.classList.remove('is-held')
+            return [ ...places ]
+        })
+        assert.equal(seen.length, 1, `The gears moved: ${seen}`)
+    }
+    return kit
+}
+
+// The box of the winch and the panel of the ropes lie on nothing, and hold all their buttons
+const boxes = async () =>
+{
+    const kit = await open({ width: 1366, height: 768 }), { page, run } = kit
+    await kit.trail('peak', { mode: 'explore' })
+    await run(() => { const { trail } = game.world; trail.pull(trail.getSpots(false).find(spot => !spot.isFar), false); trail.kit.rope.panel.open('tow') })
+    for(const size of [ { width: 1366, height: 768 }, { width: 1024, height: 640 }, { width: 1920, height: 1080 } ])
+    {
+        await page.setViewportSize(size)
+        await page.waitForTimeout(2200)
+        const bad = await run(() =>
+        {
+            const get = (name) => document.querySelector(name).getBoundingClientRect(), names = [ '.trail .panel', '.trail .way', '.minimap', '.crew .board', '.js-cockpit .line-out' ], bad = []
+            const isOver = (a, b) => a.left < b.right - 1 && a.right > b.left + 1 && a.top < b.bottom - 1 && a.bottom > b.top + 1
+            names.forEach((name, i) => { for(const other of names.slice(i + 1)) isOver(get(name), get(other)) && bad.push(`${name} on ${other}`) })
+            const box = get('.js-cockpit .line-out')
+            for(const button of document.querySelectorAll('.js-cockpit .line-out button'))
+            {
+                const { left, right, bottom, width } = button.getBoundingClientRect()
+                width && (left < box.left || right > box.right || bottom > box.bottom) && bad.push(`${button.textContent.trim()} sticks out`)
+            }
+            return bad
+        })
+        assert.deepEqual(bad, [], `${size.width} x ${size.height}`)
+    }
+    return kit
+}
+
 export const SECTIONS = {
     'landing laptop': () => landing(false), 'landing phone': () => landing(true), documents,
     'menu laptop': () => menu(false), 'menu phone': () => menu(true), 'map laptop': () => map(false), 'map phone': () => map(true), places,
@@ -739,5 +823,6 @@ export const SECTIONS = {
     ...Object.fromEntries(MAPS.flatMap(name => [ [ `${name} day`, () => offroad(name, false) ], [ `${name} night`, () => offroad(name, true) ] ])),
     'cars 1': () => manoeuvres([ 'ridge' ]), 'cars 2': () => manoeuvres([ 's70' ]), 'cars 3': () => manoeuvres([ 'runner' ]), 'cars 4': () => manoeuvres([ 's79' ]),
     'extreme rules': extremeRules, 'extreme lost': extremeLost, 'extreme others': extremeOthers, 'full laptop': () => full(false), 'full phone': () => full(true), 'extreme peak': () => extremeEnd('peak'), 'extreme amazon': () => extremeEnd('amazon'), 'extreme redrock': () => extremeEnd('redrock'),
+    'result laptop': () => result(false), 'result phone': () => result(true), steady, boxes,
     winch, recovery, worker, dashboard, memory
 }

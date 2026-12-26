@@ -201,3 +201,13 @@ test('soil: rolling packs it, spinning churns it, rain fills it and it drains', 
     soil.clear()
     assert.equal(soil.feel(1, 0), null)
 })
+test('a heavier car has no stronger engine: the same torque, less push for its weight', () =>
+{
+    const make = (mass) => { const train = new Drivetrain(); train.set({ foot: 1, ratio: 18, way: 1, isCoupled: true, isRunning: true, pull: 0.4, mass, engine: 2.4 }); return train.gear }
+    const [ light, heavy ] = [ make(2.4), make(3.2) ]
+    assert.equal(light.most, heavy.most)
+    assert.equal(light.drag, heavy.drag)
+    assert.ok(Math.abs(light.most * light.lever / (heavy.most * heavy.lever) - 3.2 / 2.4) < 1e-9)
+    for(const name in CARS)
+        assert.equal(CARS[name].engine, CARS[name].mass, name)
+})

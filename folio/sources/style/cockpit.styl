@@ -1618,6 +1618,23 @@ html:not(.is-mode-touch) .trail.is-car .panel
     @media (max-height: 560px)
         top calc(164px + env(safe-area-inset-top))
 
+// Two by two: four in a row are wider than the box
+html:not(.is-mode-touch) .cockpit .line-out
+    padding 9px 11px 11px
+
+    p
+        font-size 12.5px
+        white-space nowrap
+
+    .reel
+        grid-template-columns 1fr 1fr
+        gap 5px
+
+        button
+            min-width 0
+            height 32px
+            font-size 12px
+
 .cockpit .ask
     flex-direction column
     align-items stretch
@@ -1642,7 +1659,7 @@ html:not(.is-mode-touch) .trail.is-car .panel
 // With the ropes open too, beside them
 html:not(.is-mode-touch):has(.crew .board:not([hidden])) .cockpit
     .ask, .line-out
-        left calc(272px + env(safe-area-inset-left))
+        left calc(280px + env(safe-area-inset-left))
 
 // One thing at a time: the first lesson waits while a point is chosen
 html:has(.cockpit.is-picking) .trail .trail-lesson

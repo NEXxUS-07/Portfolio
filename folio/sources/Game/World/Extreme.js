@@ -305,7 +305,8 @@ export class Extreme
                 title: isCounted ? `Gate ${run.saved.length} of ${gates}` : 'Not started',
                 text: `${WORDS[reason] ?? WORDS.left} ${isCounted ? `Attempt ${record.tries} on ${MAPS[map].title}, ${record.won} won.` : 'This one does not count.'} Practice shows every section without a limit.`,
                 facts: [ [ `${(trail.metres / 1000).toFixed(2)} km`, 'Driven' ], [ trail.getTime(run.time), 'Time' ], ...trail.getSums(run) ],
-                buttons: [ { label: 'New attempt', isMain: true, action: () => { run.isTogether ? trail.choose() : trail.start({ map, mode: 'extreme', isPractice: false }) } }, { label: 'Practice', action: () => { trail.start({ map, mode: 'extreme', isPractice: true }) } } ]
+                buttons: [ { label: 'New attempt', isMain: true, action: () => { run.isTogether ? trail.choose() : trail.start({ map, mode: 'extreme', isPractice: false }) } }, { label: 'Practice', action: () => { trail.start({ map, mode: 'extreme', isPractice: true }) } }, { label: 'Back', action: () => { trail.choose() } } ],
+                isResult: true
             })
         }, 2400)
     }

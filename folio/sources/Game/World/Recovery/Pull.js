@@ -5,7 +5,9 @@ import { BREAK } from './Line.js'
 const SPREAD = 0.07             // Seconds of the physics in which what the other device worked out is given to this car
 const CALM = 6                   // Seconds, see soften()
 const GAP = 0.25                // Seconds without news. What was missed for longer is not given to the car afterwards
-const SILENT = 0.7, LOST = 4    // Seconds without news: no more force, then no more rope
+export const SILENT = 0.7       // Seconds without news: no more force
+const LOST = 4                  // And no more rope
+const SLOW = { spread: 0.45, gap: 3, lost: 14, most: 26 }      // Over the server the news come twice in a second
 export const BYTES = 38
 
 const wrap = (value) => (value << 16) >> 16
@@ -36,7 +38,10 @@ export class Pull
         this.last = - 1
         this.trip = 0.06                // Real seconds there and back
         this.silence = 0
-        this.isLocal = !!other.isLocal
+        this.isSlow = !!other.isSlow
+        // Over the server the owner sees the other car itself, late. The other device only does what it is told
+        this.isLocal = !!other.isLocal && (isOwner || !this.isSlow)
+        this.isFresh = true             // Nothing true is known yet
         this.isBlocked = false
     }
 
@@ -70,7 +75,7 @@ export class Pull
         }
         if(!this.isOwner)
         {
-            const k = Math.min(1, h / SPREAD), { todo, done } = this, give = todo.map(value => value * k)
+            const k = Math.min(1, h / (this.isSlow ? SLOW.spread : SPREAD)), { todo, done } = this, give = todo.map(value => value * k)
             for(let i = 0; i < 3; i++)
             {
                 todo[i] -= give[i]
@@ -81,7 +86,13 @@ export class Pull
         if(!far.isKnown || this.silence > SILENT)
         {
             line.calm()
+            this.isFresh = true
             return
+        }
+        if(this.isFresh)
+        {
+            this.isFresh = false
+            line.fit(position.distanceTo(far.position))
         }
         far.age += h
         const { impulse } = line, { mass, isFixed } = this.other
@@ -124,7 +135,7 @@ export class Pull
     update(delta)
     {
         this.silence += this.isLocal ? 0 : delta
-        return this.silence < LOST
+        return this.silence < (this.isSlow ? SLOW.lost : LOST)
     }
 
     /**
@@ -161,13 +172,13 @@ export class Pull
         const place = [ 10, 14, 18 ].map(at => view.getFloat32(at))
         if(!place.every(Number.isFinite) || Math.hypot(place[0] - this.position.x, place[1] - this.position.y, place[2] - this.position.z) > 60)
             return
-        const isLate = this.silence > GAP
+        const isLate = this.silence > (this.isSlow ? SLOW.gap : GAP)
         this.last = sequence
         this.silence = 0
         far.stamp = view.getUint16(4)
         far.heard = now
         const hold = view.getUint8(8)
-        if(hold < 255)
+        if(hold < 255 && !this.isSlow)
         {
             const trip = ((now - view.getUint16(6) & 65535) - hold * 2) / 1000
             if(trip >= 0 && trip < 3)
@@ -187,7 +198,7 @@ export class Pull
             if(!this.isOwner)
             {
                 const all = this.todo[i] - (next - sums[i])
-                this.todo[i] = isLate ? 0 : clamp(all, - 14, 14)
+                this.todo[i] = isLate ? 0 : clamp(all, - (this.isSlow ? SLOW.most : 14), this.isSlow ? SLOW.most : 14)
                 // Too much at once is let go, and counts as done
                 this.done[i] += all - this.todo[i]
             }

@@ -11,7 +11,7 @@ import { Voice } from './Voice.js'
 import { MOTO_PLACES } from '../Worlds/places.js'
 import { WORLD_NAMES } from '../../data/championship.js'
 import { buildRival } from '../World/Props.js'
-import { getCar, loadCars } from '../World/Cars.js'
+import { getCar, loadCars, loadLightCar } from '../World/Cars.js'
 import { OtherCar } from '../World/OtherCar.js'
 import { PAINTS } from '../World/Cars.js'
 import { CARS, MAPS } from '../../data/offroad.js'
@@ -27,7 +27,7 @@ import { Watch } from './Watch.js'
 const COLOURS = [ '#ff5a3c', '#3aa0ff', '#ffc52e', '#b46bff', '#29c7a0', '#ff6fb1', '#f5f0e6', '#7bd13b' ]
 const EMOJIS = [ '👋', '😂', '🔥', '❤️', '👍', '😎', '🏁', '😮' ]
 const STORAGE_KEY = 'ride-party'
-const LATE = 0.14, LATE_SLOW = 0.95      // Seconds behind, so that there is always a next position. LATE follows the network
+const LATE = 0.14, LATE_SLOW = 0.85      // Seconds behind, so that there is always a next position. LATE follows the network
 const BYTES = 24
 const GUESS = 0.22                      // Seconds a rider goes on when the next position is missing
 const HEIGHT = 0.87                     // From the middle of the bike to the ground
@@ -91,7 +91,7 @@ export class Party
             gone: (id) => { this.miss(id); this.removeRider(id) },
             lost: () => { this.alert('Disconnected', 'Open the riders panel to join again', 'lost', 8) },
             trouble: (isLost) => { isLost ? this.alert('You are disconnected', 'Trying again…', 'lost', 6) : this.alert('Connected again', '', 'good') },
-            state: (id, data) => { this.receive(id, data) },
+            state: (id, data, age) => { this.receive(id, data, age) },
             bulk: (id, view) => { this.game.convoy?.hearRuts(id, view) },
             message: (id, message, late) => { this.hear(id, message, late) },
             voice: (id, track, receiver) => { this.voice.hear(id, track, receiver) }
@@ -657,9 +657,22 @@ export class Party
         const isShown = card?.dataset.plan === rider.id
         if(this.game.world.trail.run || this.race || this.isAlong?.() || before?.isHost && !(isShown && before.map !== plan.map))
             return
+        this.prepareGarage()
         this.invite(`${rider.name} goes to ${MAPS[plan.map].title}`, 'Choose car', () => { this.goAlong(rider.plan?.map ?? plan.map) }, 45)
         const added = this.element.querySelector('.invite')
         added && (added.dataset.plan = rider.id)
+    }
+
+    // The garage is ready before the question is answered: nobody stands in front of an empty place
+    prepareGarage()
+    {
+        const { studio: { showroom, mode }, world: { trail } } = this.game
+        if(mode || trail.run || showroom.isOn)
+            return
+        const { car, paint } = trail.records.choice
+        showroom.wantedCar = [ car, paint ]
+        import('../World/OffroadPanel.js').catch(() => {})
+        showroom.preload().then(() => Promise.all(NAMES.map(loadLightCar))).catch((error) => { console.warn('Garage:', error.message) })
     }
 
     async goAlong(map)
@@ -714,7 +727,7 @@ export class Party
     {
         const { plane, player, physicalVehicle } = this.game
         const isFlying = plane.isActive
-        return { position: isFlying ? plane.position : player.position, quaternion: physicalVehicle.quaternion, flags: (isFlying ? FLYING : 0) | (this.game.world.trail?.truck.isOn ? TRUCK | NAMES.indexOf(this.game.world.trail.truck.name) << 2 | (this.game.world.trail.kit.lights & 3) << 4 | (this.game.world.trail.kit.isBraking ? 64 : 0) : 0), progress: this.game.world.trail?.run ? this.game.world.trail.getProgress() : this.race?.state === 'running' ? Math.round(this.race.progress / this.race.length * 250) : this.race?.state === 'done' ? 251 : this.moto.world ? this.moto.getProgress() : 255 }
+        return { position: isFlying ? plane.position : player.position, quaternion: physicalVehicle.quaternion, flags: (isFlying ? FLYING : 0) | (this.game.world.trail?.truck.isOn ? TRUCK | NAMES.indexOf(this.game.world.trail.truck.name) << 2 | (this.game.world.trail.kit.lights & 3) << 4 | (this.game.world.trail.kit.isBraking ? 64 : 0) | (this.game.world.trail.kit.isRunning ? 0 : 128) : 0), progress: this.game.world.trail?.run ? this.game.world.trail.getProgress() : this.race?.state === 'running' ? Math.round(this.race.progress / this.race.length * 250) : this.race?.state === 'done' ? 251 : this.moto.world ? this.moto.getProgress() : 255 }
     }
 
     getSlowState()
@@ -723,7 +736,8 @@ export class Party
         return [ ...position.toArray().map(value => value.toFixed(1)), ...quaternion.toArray().map(value => value.toFixed(2)), flags, progress ].join(',')
     }
 
-    receive(id, data)
+    // "age": seconds the server had it
+    receive(id, data, age = 0)
     {
         const rider = this.riders.get(id)
         if(!rider)
@@ -750,7 +764,7 @@ export class Party
                 this.lose(other)
         if(isSlow && last?.position.distanceTo(position) < 0.05 && rider.isKnown)
             return
-        this.addSample(rider, position, quaternion.normalize(), isSlow ? LATE_SLOW : null, isSlow ? null : data.getUint16(22))
+        this.addSample(rider, position, quaternion.normalize(), isSlow ? LATE_SLOW : null, isSlow ? null : data.getUint16(22), age)
         rider.isFlying = !!(values[7] & FLYING)
         rider.lights = values[7]
         this.setTruck(rider, values[7] & TRUCK ? NAMES[values[7] >> 2 & 3] : null)
@@ -804,9 +818,9 @@ export class Party
         return (clock.sent + clock.offset) / 1000
     }
 
-    addSample(rider, position, quaternion, late = LATE, stamp = null)
+    addSample(rider, position, quaternion, late = LATE, stamp = null, age = 0)
     {
-        const time = stamp === null ? performance.now() / 1000 : this.getSent(rider, stamp), { samples } = rider
+        const time = stamp === null ? performance.now() / 1000 - age : this.getSent(rider, stamp), { samples } = rider
         if(time === null)
             return
         // The first one after the other way
@@ -891,6 +905,7 @@ export class Party
         if(rider.car)
         {
             rider.car.setLights(rider.lights >> 4 & 3, !!(rider.lights & 64), delta)
+            rider.car.isOff = !!(rider.lights & 128)
             rider.car.update(delta, position, quaternion, away)
             rider.car.setVisible(isNear && !rider.isFlying, away < 55)
         }
@@ -1033,6 +1048,7 @@ export class Party
             // In front of the same questions: comes along as soon as the car is chosen
             if(this.onTrail?.(join, end, refuse))
                 return
+            this.prepareGarage()
             const choose = () => import('../World/OffroadPanel.js').then(({ OffroadPanel }) => { OffroadPanel.join(join, end, refuse) })
             this.invite(`${peer.name}: ${MAPS[map].title}, ${message.x === 2 ? 'Extreme. One attempt, no tow truck' : message.x === 3 ? 'Extreme, practice' : MAPS[map].stages[stage]?.name ?? 'whole trail'}`, 'Choose car', choose, 15, refuse)
         }

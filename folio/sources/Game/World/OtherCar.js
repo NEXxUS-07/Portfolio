@@ -143,7 +143,7 @@ export class OtherCar
         }
         this.lean += (clamp(this.speed * turn * 0.006, - 0.07, 0.07) - this.lean) * Math.min(1, delta * 6)
         this.dive += (clamp(push * 0.006, - 0.06, 0.06) - this.dive) * Math.min(1, delta * 5)
-        const shake = Math.sin(this.game.ticker.elapsed * 50 + this.long * 9) * (0.0025 + Math.min(0.006, Math.abs(this.speed) * 0.0005))
+        const shake = this.isOff ? 0 : Math.sin(this.game.ticker.elapsed * 50 + this.long * 9) * (0.0025 + Math.min(0.006, Math.abs(this.speed) * 0.0005))
         // The body follows its wheels slowly: on a bump they go up into it
         this.middle = isMoved || !this.middle ? middle : this.middle + (middle - this.middle) * Math.min(1, delta * 2.6)
         body.position.y = - this.middle / SIZE - RADIUS + shake
@@ -154,7 +154,7 @@ export class OtherCar
 
         // Its engine: a puff of the exhaust now and then, dark ones when it pulls away
         this.puff = (this.puff ?? 0) - delta * (1 + Math.min(3, Math.abs(this.speed)))
-        if(this.puff <= 0 && away < 34 && group.visible)
+        if(this.puff <= 0 && away < 34 && group.visible && !this.isOff)
         {
             this.puff = 0.34
             this.point.copy(this.position).addScaledVector(forward, - this.long * 0.86).addScaledVector(side, 0.42).addScaledVector(up, - wheels[2].length + 0.08)

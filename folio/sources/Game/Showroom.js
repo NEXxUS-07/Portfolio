@@ -2,7 +2,7 @@ import * as THREE from 'three/webgpu'
 import { attribute, cameraPosition, cameraViewMatrix, color, dot, float, Fn, max, mix, normalMap, normalWorld, positionLocal, positionWorld, reflect, texture, uniform, uv, vec2, vec3, vec4 } from 'three/tsl'
 import { Game } from './Game.js'
 import { lerp } from './utilities/maths.js'
-import { getCar, getEmpty, getInk, getWheels, loadStudioCar, LOOSE, paint as paintColor, PAINTS, RADIUS } from './World/Cars.js'
+import { getCar, getEmpty, getInk, getWheels, loadLightCar, loadStudioCar, LOOSE, paint as paintColor, PAINTS, RADIUS } from './World/Cars.js'
 import { CARS } from '../data/offroad.js'
 import { createBike, FORK_ANGLE, FRONT_X, RIDE_Y, WHEEL_RADIUS } from './World/BikeModel.js'
 
@@ -10,7 +10,8 @@ const LAYER = 5                                     // Only this is drawn in her
 const FLOOR = RIDE_Y - WHEEL_RADIUS                 // Below the centre of the bike
 const REAR = [ - 0.347 * 2.75, - 0.173 * 2.75 ]     // As in scripts/bike.py
 
-const studioCar = name => name && loadStudioCar(name)
+// The light one is there at once, the one with all its details takes its place when it has come
+const anyCar = name => name && (getCar(name, '-studio') ? null : Promise.any([ loadLightCar(name), loadStudioCar(name) ]))
 
 /**
  * Room of the garage: the bike with all its details on a round stand, in the light of a studio.
@@ -40,14 +41,15 @@ export class Showroom
     async load()
     {
         const { resources, resourcesLoader, scene } = this.game
-        const files = [
-            [ 'model', 'bike/bike-studio.glb', 'gltf' ],
+        // The bike is not seen next to a car: nobody waits for it there
+        const bikeFiles = [ [ 'model', 'bike/bike-studio.glb', 'gltf' ] ], files = [
             [ 'normal', 'bike/normal.webp', 'texture', (resource) => { resource.flipY = false; resource.anisotropy = 4 } ]
         ]
         // Phones ride with a lighter rider
         if(this.game.quality.level === 1)
-            files.push([ 'rider', 'bike/rider.glb?cb=2', 'gltf' ])
-        const [ { model, normal, rider } ] = await Promise.all([ resourcesLoader.load(files), this.wantedCar[0] && loadStudioCar(this.wantedCar[0]) ])
+            bikeFiles.push([ 'rider', 'bike/rider.glb?cb=2', 'gltf' ])
+        const isCar = !!this.wantedCar[0], bikeModel = isCar ? null : resourcesLoader.load(bikeFiles)
+        const [ { normal }, fine ] = await Promise.all([ resourcesLoader.load(files), bikeModel, anyCar(this.wantedCar[0]) ])
 
         this.bike = createBike()
         const lean = this.bike.getObjectByName('lean')
@@ -63,27 +65,30 @@ export class Showroom
         {
             if(!child.isMesh)
                 return
-            const source = model.scene.getObjectByName(parts[child.name])
-            if(source)
-                child.geometry = source.geometry
             if(child.name === 'riderMesh')
-            {
                 child.material = materials.rider
-                if(rider)
-                    child.geometry = rider.scene.getObjectByName('rider').geometry
-            }
             else
                 child.material = child.name.startsWith('decal') ? materials.decal : child.name === 'tubes' ? materials.metal : child.name === 'stopLights' ? materials.lamp : materials.bike
             child.renderOrder = child.name.startsWith('decal') ? 5 : 0
         })
         this.rider = this.bike.userData.rider
+        const dress = ({ model, rider }) => { this.bike.traverse((child) =>
+        {
+            const source = child.isMesh && (child.name === 'riderMesh' ? rider?.scene.getObjectByName('rider') : model.scene.getObjectByName(parts[child.name]))
+            if(source)
+                child.geometry = source.geometry
+        }) }
+        fine && dress(fine)
+        this.isDressed = !!fine
+        this.loadBike = () => this.dressing ??= resourcesLoader.load(bikeFiles).then((files) => { dress(files); this.isDressed = true }).catch((error) => { this.dressing = null; throw error })
         this.setCar(materials)
         this.group.add(this.bike)
         this.setRoom(materials)
         scene.add(this.group)
 
         // Everything is prepared behind the curtain, or behind the questions before it
-        this.bike.visible = this.car.visible = true
+        this.car.visible = true
+        this.bike.visible = this.isDressed
         await this.game.worlds.warm(this, true)
         this.showCar(...this.wantedCar)
         this.group.traverse((child) => { child.layers.set(LAYER) })
@@ -211,7 +216,10 @@ export class Showroom
         this.car.visible = !!name
         this.bike.visible = !name
         this.carShadow.value = name ? 1 : 0
-        const car = name && getCar(name, '-studio')
+        const fine = name && getCar(name, '-studio'), car = fine || name && getCar(name, '-far')
+        // Still on its way: shown as soon as it is there, if nobody chose another one meanwhile
+        if(name && !fine)
+            loadStudioCar(name).then(() => { this.wantedCar[0] === name && !this.turning && this.showCar(...this.wantedCar) }).catch((error) => { console.warn('Showroom:', error.message) })
         if(!car)
             return
         paintColor.value.set(PAINTS[paint])
@@ -234,11 +242,12 @@ export class Showroom
         if(!this.isOn)
             return
         const turn = this.turning = {}
-        const ready = name ? loadStudioCar(name).catch(() => {}) : null
+        const ready = name ? Promise.resolve(anyCar(name)).catch(() => {}) : null
         this.slide.goal = - direction * 9
         await Promise.all([ ready, new Promise(resolve => setTimeout(resolve, 170)) ])
         if(turn !== this.turning)
             return
+        this.turning = null
         this.showCar(...this.wantedCar)
         this.slide.x = direction * 9
         this.slide.goal = 0
@@ -338,13 +347,15 @@ export class Showroom
             if(!this.isReady)
                 await Promise.all([ this.cover(), this.preload() ])
             else
-                await Promise.all([ this.cover(), studioCar(this.wantedCar[0]) ])
+                await Promise.all([ this.cover(), anyCar(this.wantedCar[0]) ])
         }
         catch(error)
         {
             // Without it, the garage shows the bike on the island
             console.warn('Showroom:', error)
         }
+        if(this.isReady && !this.isDressed && studio.mode !== 'offroad')
+            await this.loadBike().catch((error) => { console.warn('Showroom:', error.message) })
         if(this.isReady && this.isWanted && studio.isRoom && !this.isOn)
         {
             this.position.copy(vehicle.position)

@@ -18,15 +18,13 @@ export const SLACK = 0.3               // Metres a new rope hangs through: hooki
 // How far apart the hooks may be: what is longer would begin with a jerk
 export const getLimit = (type) => (EQUIPMENT[type].isWinch ? EQUIPMENT[type].reach : EQUIPMENT[type].length) - SLACK
 
-// What a drum winds in, metres in a second at so many kilonewtons, by the table of a real 12 V winch. A drive has no two minutes for
-// two metres: the game winds HASTE times as fast, at every load and for everybody
+// What a drum winds in, metres in a real second at so many kilonewtons, by the table of a real 12 V winch: slow, so the wheels help
 const DRUM = [ [ 0, 0.2032 ], [ 8.9, 0.0914 ], [ 17.79, 0.066 ], [ 26.69, 0.0457 ], [ 35.59, 0.0356 ], [ 44.48, 0.0254 ] ]
-export const HASTE = 6
 export const getDrumSpeed = (kn) =>
 {
     for(let i = 1; i < DRUM.length; i++)
         if(kn <= DRUM[i][0])
-            return HASTE * (DRUM[i - 1][1] + (DRUM[i][1] - DRUM[i - 1][1]) * (kn - DRUM[i - 1][0]) / (DRUM[i][0] - DRUM[i - 1][0]))
+            return DRUM[i - 1][1] + (DRUM[i][1] - DRUM[i - 1][1]) * (kn - DRUM[i - 1][0]) / (DRUM[i][0] - DRUM[i - 1][0])
     return 0
 }
 
@@ -68,6 +66,14 @@ export class Line
     {
         this.tension *= 0.9
         this.ease = 0
+    }
+
+    // The first true news of the other end, or the first after a silence: whatever moved meanwhile, it begins slack and gets hold slowly
+    fit(distance)
+    {
+        this.tension = this.strain = this.ease = 0
+        if(this.is.isWinch)
+            this.length = clamp(Math.max(this.length, distance + SLACK), SHORTEST, LONGEST)
     }
 
     get most()
@@ -128,8 +134,8 @@ export class Line
             this.length = Math.min(LONGEST, this.length + delta * 2.4)
         else if(isIn)
             this.length = Math.max(SHORTEST, this.length - delta * getDrumSpeed(this.tension * KN / this.strength) * clamp((1.02 - load) * 6, 0, 1))
-        this.battery = clamp(this.battery + delta * (isIn ? - 0.004 - load * 0.02 : 0.02), 0, 1)
-        this.heat = clamp(this.heat + delta * (isIn ? 0.004 + load * 0.008 + load * load * 0.075 : - 0.04), 0, 1)
+        this.battery = clamp(this.battery + delta * (isIn ? - 0.002 - load * 0.005 : 0.02), 0, 1)
+        this.heat = clamp(this.heat + delta * (isIn ? 0.002 + load * 0.003 + load * load * 0.016 : - 0.03), 0, 1)
         // Has to cool down first
         if(this.heat >= 1)
             this.reel = Math.min(0, this.reel)

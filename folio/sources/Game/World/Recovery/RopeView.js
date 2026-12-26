@@ -1,7 +1,7 @@
 import * as THREE from 'three/webgpu'
 import { vec4 } from 'three/tsl'
 
-const LINES = 12, PARTS = 14, ROUNDS = 5
+const LINES = 28, PARTS = 14, ROUNDS = 5
 const WIDE = 2                // Seen on a phone too
 
 /**

@@ -85,9 +85,9 @@ export class Drivetrain
 
     /**
      * Once for each step of the game. "ratio" is all of the gears together, "pull" the strength of the car in this gear in parts of its
-     * weight, "mass" in units of the physics
+     * weight, "mass" in units of the physics. "engine" is the mass it was built for: its torque belongs to the engine, not to the load
      */
-    set({ foot, ratio, way, isCoupled, isRunning, pull, mass, weak = 1, isShifting = false, isTurbo = false, isStill = false, isBraking = false, isLow = false, end = Infinity, extra = 0 })
+    set({ foot, ratio, way, isCoupled, isRunning, pull, mass, weak = 1, isShifting = false, isTurbo = false, isStill = false, isBraking = false, isLow = false, end = Infinity, extra = 0, engine = mass })
     {
         const { gear } = this
         // Another ratio: the clutch opens, and the turbine is taken along by the wheels
@@ -96,8 +96,8 @@ export class Drivetrain
         const weight = mass * KILO * 9.81
         Object.assign(gear, { foot, ratio, way, isCoupled: isCoupled && isRunning && ratio > 0, isRunning, weak, isShifting, isTurbo, isStill, isLow, end, extra, weight, lever: ratio / RADIUS / weight })
         // N·m at the crank that give the pull of the car at its tyres
-        gear.most = ratio > 0 ? pull * LOCKED / gear.lever : gear.most ?? 150
-        gear.drag = DRAG * mass / 2.5
+        gear.most = ratio > 0 ? pull * LOCKED * engine * KILO * 9.81 * RADIUS / ratio : gear.most ?? 150
+        gear.drag = DRAG * engine / 2.5
         // Held back by the brake the shafts are as heavy as they are. With the pull they follow the clock of the physics
         this.inertia = gear.isCoupled ? TURBINE * (isBraking ? 1 : TIME) * (ratio / RADIUS) ** 2 / KILO : 0
     }

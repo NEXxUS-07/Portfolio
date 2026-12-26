@@ -168,6 +168,7 @@ export class TowPanel
         tab === 'tow' && this.choose()
         this.ui.body.scrollTop = 0
         this.element.classList.add('is-open')
+        this.game.layout?.settle()
     }
 
     close()
