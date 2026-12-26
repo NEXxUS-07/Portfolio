@@ -13,6 +13,7 @@ const KMH = 7.2                     // A second of the physics is two of them
 const ENGINE = 0.15                 // What a turning engine without gas holds back in the first gear, in parts of the weight
 // The transfer case has more than any tyre holds: too much foot spins the wheels
 const SLOW = 5                      // The slowest of the walking speeds, km/h: from here up the box lets nobody into reverse or low range
+const HOLD = 0.14, LEAVE = 0.165      // The automatic brake holds up to 8 degrees, and lets go over 9.5
 const CREEP = 0.055                 // What an idling engine pushes through the converter, in parts of the weight
 const PULL = { A: 1.3, R: 1.3, 'L+': 1, L: 1.25, 'L-': 1.5 }
 
@@ -41,7 +42,8 @@ export class Gearbox
         this.place = this.trail.gear
         this.isLow = this.place[0] === 'L'
         this.waits = null
-        this.isHeld = true
+        this.isHeld = true          // The automatic brake of a car that stands
+        this.isCoupled = this.isTooSteep = false
         this.idle = 0
     }
 
@@ -83,6 +85,12 @@ export class Gearbox
         this.place = place
     }
 
+    // Picked in the options
+    get isWanted()
+    {
+        return this.trail.assists.hold
+    }
+
     // Turns of the engine for one of the wheel
     getRatio(gear, isBack = false)
     {
@@ -117,7 +125,7 @@ export class Gearbox
      * needs: the speed the foot asks for ("goal"), how fast it gets there ("gain"), and the most the engine pushes or holds back, both
      * in parts of the weight
      */
-    update(delta, { gas, wheel, load, settings, isFree = false, isRunning = true, weak = 1, share = 0 })
+    update(delta, { gas, wheel, load, settings, isFree = false, isRunning = true, weak = 1, share = 0, slope = 0 })
     {
         const { physicalVehicle: vehicle, player } = this.trail.game
         this.settings = settings
@@ -151,7 +159,7 @@ export class Gearbox
         }
 
         const ratio = this.getRatio(this.gear, isBack), locked = turnsAt(this.gear, Math.abs(wheel) * KMH)
-        const isGeared = this.place !== 'N' && isRunning, cut = this.shifting > 0 ? 0.45 : 1
+        const isGeared = this.isCoupled = this.place !== 'N' && isRunning, cut = this.shifting > 0 ? 0.45 : 1
         this.most = isGeared ? strength * weak * (isBack ? REVERSE : RATIOS[this.gear]) / RATIOS[0] * this.getTorque(locked) * cut : 0
         const { top } = this
         this.goal = isGeared && foot > 0.02 ? way * Math.max(foot * 0.9, top * foot) / KMH : 0
@@ -159,11 +167,21 @@ export class Gearbox
         // the foot left on it, and a driver who does nothing brakes after a while
         const isBraking = player.braking > 0.05 || vehicle.handbrake
         this.idle = foot > 0.02 || !isGeared ? 0 : this.idle + delta
-        if(foot > 0.02)
+        // The automatic brake takes over only from a car that stands on its wheels, and keeps it until there is gas, neutral or a hill that
+        // is too steep. A stalled engine doesn't open it: it is a brake, not the engine
+        const { isWanted } = this, steep = Math.abs(slope), wasTooSteep = this.isTooSteep
+        this.isTooSteep = false
+        if(foot > 0.02 || this.place === 'N' || !isWanted || kmh > 4)
             this.isHeld = false
-        else if(kmh < 1.2 && (isBraking || this.idle > 1.5) || this.idle > 4 && kmh < 7)
+        else if(kmh < 1.2 && (isBraking || !isGeared || this.idle > 1.5) && vehicle.wheels.inContactCount > 1 && steep < HOLD)
             this.isHeld = true
-        const isCreeping = isGeared && foot <= 0.02 && !isBraking && !this.isHeld && kmh < 8
+        else if(steep > LEAVE)
+        {
+            this.isTooSteep = !isBraking && kmh > 0.4 && kmh < 4 && (this.isHeld || wasTooSteep || this.wasBraking)
+            this.isHeld = false
+        }
+        this.wasBraking = isBraking
+        const isCreeping = isGeared && foot <= 0.02 && !isBraking && !this.isHeld && kmh < 8 && !(isWanted && this.idle > 4)
         if(isCreeping)
         {
             this.goal = way * this.getSpeed(ratio, IDLE) / KMH
@@ -174,7 +192,7 @@ export class Gearbox
         this.back = isGeared ? ENGINE * ratio / RATIOS[0] / AXLE * lerp(0.55, 1, clamp(locked / FULL, 0, 1)) + (isLow ? 0 : isFree ? 0.03 : 0.05) : 0
 
         // The converter slips below its own speed. In the air or in mud the wheels run away, and the engine with them
-        const pedal = this.pedal = isGeared ? foot : isRunning ? Math.abs(this.raw ?? 0) : 0
+        const pedal = this.pedal = isGeared ? foot : isRunning ? Math.max(0, this.raw ?? 0) : 0
         const turns = !isRunning ? 0 : isGeared ? Math.max(IDLE, locked, IDLE + pedal * (player.braking ? 400 : 700 + share * 900)) : IDLE + pedal * 3300
         this.rpm += (Math.min(turns, LIMIT) - this.rpm) * Math.min(1, delta * (this.shifting > 0 ? 14 : 8))
 

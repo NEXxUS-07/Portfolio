@@ -27,7 +27,7 @@
   - **NEXX Peak (2 km):** mud, rock steps and ice, with snowballs, rockfalls and burning trees, up to a bike station with a summit book.
   - **Amazon (3.29 km):** a jungle all around the island, on the same map: swamps, rivers and ruins between falling trunks, an anaconda, jaguars, monkeys, macaws and river dolphins.
   - **Safari (7 km):** the hardest one, a ring of African savanna and desert around the jungle, on the same map. 20 kinds of animals live there, from elephants to meerkats, and there are stampedes, a charging rhino, elephants that roll a car that comes too close and sandstorms. Eight missions on the way: the gate of the reserve, a flat tyre, a photo of the elephants, a missing patrol, a convoy through the sand, a collapsing mine, a crystal cave and medicine for the elders. It ends at old caves with drawings of the visitors, a fire and a piece of meat.
-- **Play together:** up to 8 riders in a room, with live voice chat, invites, a friends list and a scanner for the room code of a friend. Friends show on the map: join their drive, or go along in the ghost view. Off-road, motocross, drag race, Crown Chase, canyon race or free ride.
+- **Play together:** up to 8 riders in a room, with live voice chat, invites, a friends list and a scanner for the room code of a friend. An invite arrives within seconds and names the map, so a friend goes straight to the car. Friends show on the map: join their drive, or go along in the ghost view. Off-road, motocross, drag race, Crown Chase, canyon race or free ride.
   The room says who came, who disconnected and who is back. After a lost connection or a reload, `Rejoin` puts you back in the same room, map and place.
   Cars are solid to each other, wear the paint their driver chose, and are drawn where they are now, not where the last message saw them.
 - **More games:** Motocross Championship, Endless Canyon, train heist, story mode with a boss, daily challenge and missions.
@@ -49,7 +49,7 @@
 | Winch: next / front, rear | `G` / `F` | Winch on: in / out / unhook | `Z` / `X` / `C` |
 | Car: next / last gear, reverse / forward, low range | `Shift` + wheel, `[` / `]`, `U` | Map: closer / move | Wheel or two fingers / drag |
 
-Cars have a real gearbox. `A` is automatic, up to 66 km/h on a trail. `L+`, `L` and `L-` are low range, up to about 38, 23 and 9 km/h: more pull, and the engine holds the car downhill. `N` rolls freely. `S` only brakes: to go back, stop, put in `R` and press the gas. Reverse and low range go in when the car almost stands. The door icon leaves a trail for the landing or the lighthouse, or brings the car back to the last camp for one tow.
+Cars have a real gearbox. `A` is automatic, up to 66 km/h on a trail. `L+`, `L` and `L-` are low range, up to about 38, 23 and 9 km/h: more pull, and the engine holds the car downhill. `N` rolls freely. `S` only brakes: to go back, stop, put in `R` and press the gas. Reverse and low range go in when the car almost stands. Hill hold (up to 8°) and roll help can be switched off under Menu → Options. The door icon leaves a trail for the landing or the lighthouse, or brings the car back to the last camp for one tow.
 
 Phones have a slider that listens to its whole half of the screen (the other half turns the camera), buttons, tilt or a thumb stick, and gamepads work too. Frame rate (Auto 60, Medium 70, High 90) and graphics are under Menu → Options. Add [`#check`](https://kaushiknexx.vercel.app/#check) to the address for a speed check.
 

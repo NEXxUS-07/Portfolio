@@ -244,6 +244,9 @@ export class Warmup
             }
         }
 
+        // The camera of the garage sees only the garage
+        const { camera } = this.game.view
+        set(camera.layers, 'mask', camera.layers.mask | 1)
         const wanted = new Set(batch)
         scene.traverse((child) =>
         {

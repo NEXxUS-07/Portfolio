@@ -82,10 +82,9 @@ export class Showroom
         this.setRoom(materials)
         scene.add(this.group)
 
-        // Everything is prepared behind the curtain
-        await this.cover()
+        // Everything is prepared behind the curtain, or behind the questions before it
         this.bike.visible = this.car.visible = true
-        await this.game.worlds.warm(this)
+        await this.game.worlds.warm(this, true)
         this.showCar(...this.wantedCar)
         this.group.traverse((child) => { child.layers.set(LAYER) })
         this.group.visible = false
@@ -324,6 +323,12 @@ export class Showroom
         setTimeout(() => { this.curtain.classList.remove('is-closed') }, 60)
     }
 
+    preload()
+    {
+        this.loading ??= this.load().catch((error) => { this.loading = null; throw error })
+        return this.loading
+    }
+
     async enter()
     {
         const { studio, physicalVehicle: vehicle } = this.game
@@ -331,14 +336,13 @@ export class Showroom
         try
         {
             if(!this.isReady)
-                await (this.loading ??= this.load())
+                await Promise.all([ this.cover(), this.preload() ])
             else
                 await Promise.all([ this.cover(), studioCar(this.wantedCar[0]) ])
         }
         catch(error)
         {
             // Without it, the garage shows the bike on the island
-            this.loading = null
             console.warn('Showroom:', error)
         }
         if(this.isReady && this.isWanted && studio.isRoom && !this.isOn)

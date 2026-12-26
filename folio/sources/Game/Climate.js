@@ -48,6 +48,12 @@ export class Climate
             button.addEventListener('click', async () => { button.blur(); this.game.menu.close(); (await import('./Story.js')).Story.open() })
         for(const button of this.game.domElement.querySelectorAll('[data-party]'))
             button.addEventListener('click', async () => { button.blur(); this.game.menu.close(); this.game.reveal.skip?.(); (await import('./Party/Party.js')).Party.open() })
+        // There before it is pressed: loaded while the island opens
+        const ready = async () =>
+        {
+            try { (await import('./Party/Party.js')).Party.get(); await import('./World/OffroadPanel.js') } catch(error) {}
+        }
+        this.game.warmup.whenReady.then(() => { setTimeout(ready, 200) })
         this.setHint()
         // Link of a friend: #join=12345
         addEventListener('hashchange', () => { this.wantsParty = true })
@@ -221,7 +227,7 @@ export class Climate
             this.wasAsked = true
             return
         }
-        const game = location.hash.match(/play=(moto|crown|drag|trail)\b/)?.[1]
+        const game = location.hash.match(/play=(moto|crown|drag|trail(?:-(?:peak|amazon|safari))?)\b/)?.[1]
         // Reloading doesn't ask again
         history.replaceState(null, '', location.pathname + location.search)
         const { Party } = await import('./Party/Party.js')

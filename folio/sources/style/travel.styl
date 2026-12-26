@@ -1,0 +1,154 @@
+// Between "Start" and the first picture of a trail
+.travel
+    position absolute
+    inset 0
+    z-index 15
+    overflow hidden
+    background #17110f
+    color #ffffff
+    font-family "Nunito", sans-serif
+    opacity 0
+    visibility hidden
+    transition opacity 0.45s, visibility 0.45s
+
+    // At once, so that nothing empty is seen before it
+    &.is-on
+        opacity 1
+        visibility visible
+        transition-duration 0.12s
+
+    img
+        position absolute
+        inset 0
+        width 100%
+        height 100%
+        object-fit cover
+
+    &::after
+        content ''
+        position absolute
+        inset 0
+        background linear-gradient(to top, #120b08f2, #120b0800 62%)
+
+    .words, .bar, p
+        position absolute
+        z-index 1
+        left calc(28px + env(safe-area-inset-left))
+        right calc(28px + env(safe-area-inset-right))
+
+    .words
+        bottom calc(66px + env(safe-area-inset-bottom))
+        display grid
+        justify-items start
+        gap 2px
+
+    small
+        color #ffb04a
+        font-size 13px
+        font-weight 800
+
+    strong
+        font-family "Amatic SC", sans-serif
+        font-size unquote('clamp(38px, 9vh, 72px)')
+        line-height 1
+
+    span
+        font-size 14px
+        font-weight 700
+
+    .bar
+        bottom calc(48px + env(safe-area-inset-bottom))
+        height 5px
+        border-radius 3px
+        overflow hidden
+        background #ffffff2e
+
+        b
+            display block
+            height 100%
+            background linear-gradient(90deg, #ff6a26, #ffb04a)
+            transform scaleX(0)
+            transform-origin 0 50%
+            transition transform 0.2s linear
+
+    p
+        bottom calc(20px + env(safe-area-inset-bottom))
+        margin 0
+        color #ffceca
+        font-size 12px
+        font-weight 600
+
+// Nothing of the game is drawn behind the questions: the place that was chosen instead
+.wall-panel.offroad-panel
+    background linear-gradient(#1d1721b3, #1d1721d9), var(--place) center / cover #1d1721
+
+    .where
+        display grid
+        grid-template-columns repeat(3, 1fr)
+        gap 6px
+
+        button
+            min-height 38px
+            padding 0 8px
+            font-size 14px
+            font-weight 800
+
+    .plan
+        margin 0
+        color #ffceca
+        font-size 13px
+        font-weight 700
+
+    &:not(.is-in-room) .where,
+    &:not(.is-in-room) .plan,
+    &.is-waiting .where
+        display none
+
+    .room
+        flex-wrap wrap
+        padding-right 44px
+
+    @media (max-height: 470px)
+        .lobby
+            gap 6px
+
+        .room .qr
+            width 64px
+            height 64px
+
+        .people li
+            min-height 34px
+
+// Asked over any panel
+.party:has(.invite)
+    z-index 16
+
+// The garage is loading
+.studio[data-mode="offroad"] .curtain::after
+    content ''
+    position absolute
+    left 50%
+    top 42%
+    width 34px
+    height 34px
+    margin -17px
+    border-radius 50%
+    border 4px solid #ffffff2e
+    border-top-color #ff8a2c
+    box-sizing border-box
+    animation studio-wait 0.8s linear infinite paused
+
+.studio[data-mode="offroad"] .curtain.is-closed::after
+    animation-play-state running
+
+@keyframes studio-wait
+    to
+        transform rotate(360deg)
+
+// Who came and who left: not over the question, nor over the panel
+html:has(.party .invite) .alerts
+    top calc(172px + env(safe-area-inset-top))
+
+html:has(.offroad-panel.is-open) .alerts
+    top auto
+    bottom calc(12px + env(safe-area-inset-bottom))

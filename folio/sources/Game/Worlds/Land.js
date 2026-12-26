@@ -45,9 +45,11 @@ export class Land extends World
         let last = performance.now()
         const rest = async (budget = 4) =>
         {
+            const { isMoving, isCovered } = this.worlds, isFree = isMoving || isCovered
+            budget &&= isFree ? 14 : budget
             if(performance.now() - last < budget)
                 return
-            await new Promise(resolve => setTimeout(resolve, this.worlds.isMoving ? 0 : 8))
+            await new Promise(resolve => setTimeout(resolve, isFree ? 0 : 8))
             last = performance.now()
         }
         await this.setNear(rest)

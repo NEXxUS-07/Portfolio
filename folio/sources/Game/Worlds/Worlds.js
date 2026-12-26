@@ -240,14 +240,21 @@ export class Worlds
         const { ticker } = this.game
         let next = null
         const before = () => { next?.(); next = null }
-        const frame = (batch) => new Promise(resolve => { next = () => { warmup.draw(batch); resolve() } })
+        // A phone at rest behind a panel has no frames
+        const frame = (batch) => new Promise(resolve =>
+        {
+            const draw = next = () => { warmup.draw(batch); resolve() }
+            setTimeout(() => { next === draw && before() }, 400)
+        })
         ticker.events.on('tick', before, 996)
+        let done = 0, total = 0
         const draw = async (list) =>
         {
+            total += list.length
             while(list.length)
             {
                 // During the ride a new material comes alone, then a few more that share it
-                const isRiding = isQuiet && !this.isMoving
+                const isRiding = isQuiet && !this.isMoving && !this.isCovered && !world.isWanted
                 const same = list.findIndex(mesh => mesh.material !== list[0].material)
                 const isKnown = known.has(list[0].material)
                 known.add(list[0].material)
@@ -257,7 +264,10 @@ export class Worlds
                     await frame(batch)
                 else
                     warmup.draw(batch)
-                !isRiding && await new Promise(resolve => setTimeout(resolve, 0))
+                done += batch.length
+                world.progress = Math.min(0.98, done / total)
+                // A panel in front still has to answer
+                !isRiding && await new Promise(resolve => setTimeout(resolve, this.isMoving ? 0 : 12))
             }
         }
         const known = new Set()
@@ -270,6 +280,12 @@ export class Worlds
         await draw(all.filter(mesh => shaders.late.has(mesh)))
         ticker.events.off('tick', before)
         world.isWarm = 2
+    }
+
+    // While the player still chooses: what the trail needs is there when it starts
+    prepareLand(name)
+    {
+        return this.items[name] && this.load(name).then(world => world && this.warm(world, true))
     }
 
     // One of the lands around the island, once it is there
@@ -439,8 +455,12 @@ export class Worlds
         this.current = world
         if(world.settings.isLand)
         {
-            game.dayCycles.override.start({ progress: world.settings.progress }, 3.5)
-            game.weather.override.start({ temperature: 20, humidity: 0.2, clouds: - 0.6, wind: 0.05, rain: 0, snow: - 1, electricField: 0 }, 3)
+            // Driven into: slowly. Brought there: the first picture has its own light already
+            const isNow = this.isMoving
+            if(isNow)
+                world.mood = 1
+            game.dayCycles.override.start({ progress: world.settings.progress }, isNow ? 0.01 : 3.5)
+            game.weather.override.start({ temperature: 20, humidity: 0.2, clouds: - 0.6, wind: 0.05, rain: 0, snow: - 1, electricField: 0 }, isNow ? 0.01 : 3)
             return world.reset()
         }
         this.show(false)

@@ -5,6 +5,7 @@ const STORAGE_KEY = 'ride-load'
 const WINDOW = 0.5                              // Seconds that are looked at together
 const MOST = 4
 const KEEP = 3 * 24 * 3600 * 1000               // Milliseconds
+const WARM = 300, COOL = 360                    // Seconds: a phone gets warm after so long, and is given so long to cool down
 
 // What each step gives up, from hardly to be seen to clearly. Nothing of it builds a shader or the picture anew, so it can change
 // while driving. "small": size over distance below which things are left out, "shadow": drawn for one of how many images,
@@ -31,6 +32,7 @@ export class Load
         this.game = Game.getInstance()
         this.level = 0
         this.least = 0
+        this.ridden = 0             // Seconds of riding without a rest
         this.gaps = []
         this.time = 0
         this.behind = 0
@@ -92,6 +94,7 @@ export class Load
         this.time += gap
         if(this.time < WINDOW || this.gaps.length < 6)
             return
+        this.watchHeat(this.time)
         const { gaps } = this, wanted = Math.max(quality.rhythm || quality.period || 1 / 60, 1 / 120), mean = this.time / gaps.length
         const late = gaps.filter(value => value > wanted * 1.6).length / gaps.length
         this.mean = mean
@@ -108,6 +111,9 @@ export class Load
                 // It was given back too early
                 if(this.raised && now - this.raised < 20000)
                     this.patience = Math.min(240, this.patience * 2.5)
+                // Long smooth, and suddenly slow: a hot phone slows its chips down. Less work until it is cool again
+                if(quality.isMobile && this.ridden > 150 && now - (this.changed ?? 0) > 60000)
+                    this.hotUntil = now + COOL * 1000
                 this.raised = null
                 this.set(this.level + (isFar ? 2 : 1))
             }
@@ -117,11 +123,25 @@ export class Load
         this.calm += WINDOW
         // Work left over for the next step? On a phone half of the time belongs to the system
         const room = (quality.work ?? 0) < wanted * 1000 * (quality.isMobile ? 0.34 : 0.5)
-        if(this.calm > this.patience && room && late < 0.04 && this.level > (this.isWeak ? 1 : 0))
+        if(this.calm > this.patience && room && late < 0.04 && !(now < this.hotUntil) && this.level > Math.max(this.least, this.isWeak ? 1 : 0))
         {
             this.raised = now
             this.set(this.level - 1)
         }
+    }
+
+    // A phone in the hand has no fan: after five minutes the first step, which is hardly to be seen, is given up before it gets hot
+    watchHeat(seconds)
+    {
+        if(!this.game.quality.isMobile)
+            return
+        const now = performance.now()
+        if(now - (this.lastRide ?? now) > 60000)
+            this.ridden = 0
+        this.lastRide = now
+        this.ridden += seconds
+        this.least = this.ridden > WARM ? 1 : 0
+        this.level < this.least && this.set(this.least)
     }
 
     set(level)
@@ -130,6 +150,7 @@ export class Load
         if(level === this.level)
             return
         this.level = level
+        this.changed = performance.now()
         this.behind = this.calm = 0
         this.game.world?.grass?.setDensity()
         try { localStorage.setItem(STORAGE_KEY, JSON.stringify({ level, date: Date.now() })) } catch(error) {}

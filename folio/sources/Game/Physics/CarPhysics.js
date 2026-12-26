@@ -151,6 +151,15 @@ export class CarPhysics
         return 1 / mass + local.x * local.x / inertia.x + local.y * local.y / inertia.y + local.z * local.z / inertia.z
     }
 
+    // What a push along one direction does to the other
+    getShare(arm, way, other)
+    {
+        const { local, cross, back, inertia } = this
+        local.crossVectors(arm, way).applyQuaternion(back)
+        cross.crossVectors(arm, other).applyQuaternion(back)
+        return local.x * cross.x / inertia.x + local.y * cross.y / inertia.y + local.z * cross.z / inertia.z
+    }
+
     getSpeed(arm, way)
     {
         const { speed: v, turning: w } = this
@@ -400,7 +409,8 @@ export class CarPhysics
 
         const stiff = weight / 4 / SAG * (vehicle.spring ?? 1), critical = 2 * Math.sqrt(stiff * mass / 4)
         const bar = stiff * 0.3, inner = mass * WHEEL
-        const isHeld = drive.isHeld && Math.abs(this.mean) < 0.35
+        // By the speed of the car over the ground, not by wheels that may stand while it slides
+        const isHeld = drive.isHeld && Math.abs(this.speed.dot(forward)) < 0.6
         const { most, goal, gain, band, engineBrake } = drive
         let slipping = 0, held = 0, given = 0
 
@@ -483,7 +493,7 @@ export class CarPhysics
                     wheel.spin = Math.abs(spin) < by ? 0 : spin - Math.sign(spin) * by
                     continue
                 }
-                const vLong = this.getSpeed(arm, along) - (wheel.body ? wheel.move.dot(along) : 0), vSide = this.getSpeed(arm, across) - (wheel.body ? wheel.move.dot(across) : 0)
+                let vLong = this.getSpeed(arm, along) - (wheel.body ? wheel.move.dot(along) : 0), vSide = this.getSpeed(arm, across) - (wheel.body ? wheel.move.dot(across) : 0)
                 const sliding = Math.hypot(spin - vLong, vSide * 0.6)
                 // Tread blocks take hold of an edge: more than smooth rubber on a flat stone
                 const bite = 1 + ground.bite * clamp(Math.abs(wheel.normal.dot(wheel.ahead)) * 1.6, 0, 1) * clamp((0.84 - Math.abs(wheel.normal.dot(wheel.ahead))) * 5, 0, 1)
@@ -492,7 +502,15 @@ export class CarPhysics
                 // Rolling costs torque, but the bank of mud in front of the tyre pushes the car back: that takes grip
                 const stop = brake + ground.resist * 0.3 * wheel.load * h
                 const bank = ground.resist * 0.7 * wheel.load * h, dam = clamp(- vLong / giveLong * 0.25, - bank, bank)
-                this.addImpulse(along.x * dam, along.y * dam, along.z * dam, arm)
+                if(dam !== 0)
+                {
+                    this.addImpulse(along.x * dam, along.y * dam, along.z * dam, arm)
+                    wheel.body && wheel.given.addScaledVector(along, - dam)
+                    // The tread holds against what is left of the speed
+                    const was = vLong
+                    vLong = this.getSpeed(arm, along) - (wheel.body ? wheel.move.dot(along) : 0)
+                    vSide += (vLong - was) * this.getShare(arm, along, across) / giveLong
+                }
                 // Held by the brake: the whole weight is on the tyre. Else the wheel gives way too
                 let push = clamp(- vLong / giveLong * 0.45, - limit, limit), next = 0
                 const need = inner * spin - push
@@ -567,10 +585,10 @@ export class CarPhysics
             this.speed.z *= keep
         }
 
-        // A driver leans on the wheel before it goes over. Too far is too far
-        const roll = this.turning.dot(forward)
-        if(up.y > 0.25 && up.y < 0.84 && Math.abs(sideward.y) > 0.4)
-            this.turning.addScaledVector(forward, sideward.y * (0.84 - up.y) * 17 * time - (roll * sideward.y < 0 ? roll : 0) * Math.min(1, time * 4))
+        // A driver leans on the wheel before it goes over. Too far is too far, and in the air there is nothing to lean on
+        const roll = this.turning.dot(forward), carried = drive.helpsRoll ? clamp(items.reduce((sum, wheel) => sum + (wheel.inContact ? wheel.load : 0), 0) / weight * 4, 0, 1) : 0
+        if(carried > 0 && up.y > 0.25 && up.y < 0.84 && Math.abs(sideward.y) > 0.4)
+            this.turning.addScaledVector(forward, (sideward.y * (0.84 - up.y) * 17 * time - (roll * sideward.y < 0 ? roll : 0) * Math.min(1, time * 4)) * carried)
         if(!held)
             this.turning.multiplyScalar(Math.exp(- time * 0.8))
 

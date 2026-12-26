@@ -548,6 +548,7 @@ export class Player
         this.steering = 0
         this.boosting = 0
         this.braking = 0
+        this.pressed = 0            // The foot on S, whatever the gas does: the brake of a car
         this.isBacking = false
 
         // In the ghost view the own ride waits
@@ -561,7 +562,7 @@ export class Player
             this.accelerating += this.game.inputs.actions.get('forward').value
 
         if(this.game.inputs.actions.get('backward').active)
-            this.accelerating -= this.game.inputs.actions.get('backward').value
+            this.accelerating -= this.pressed = this.game.inputs.actions.get('backward').value
 
         /**
          * Boosting

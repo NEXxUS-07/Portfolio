@@ -16,6 +16,7 @@ export class Options
         this.setRadio()
         this.setWeather()
         this.setHaptics()
+        this.setAssists()
         this.setGhosts()
         this.setRespawn()
         this.setReset()
@@ -146,6 +147,17 @@ export class Options
         const update = () => { text.textContent = haptics.title }
         update()
         element.addEventListener('click', () => { haptics.toggle(); update() })
+    }
+
+    // What helps in a car
+    setAssists()
+    {
+        for(const element of this.element.querySelectorAll('.js-assist-toggle'))
+        {
+            const { assist } = element.dataset, text = element.querySelector('span')
+            this.game.menu.items.get('options').events.on('open', () => { text.textContent = this.game.world.trail.assists[assist] ? 'On' : 'Off' })
+            element.addEventListener('click', () => { text.textContent = this.game.world.trail.toggleAssist(assist) ? 'On' : 'Off' })
+        }
     }
 
     setGhosts()

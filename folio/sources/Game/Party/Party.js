@@ -108,6 +108,7 @@ export class Party
         this.watch = new Watch(this)
         this.game.inputs.events.on('honk', (action) => { if(action.active && this.isOn) this.link.say({ e: 'honk' }) })
         this.game.ticker.events.on('tick', () => { this.update() }, 12)
+        setInterval(() => { this.beat() }, 1000)
     }
 
     get isOn()
@@ -640,6 +641,30 @@ export class Party
         this.invite(`${rider.name} drives in ${MAPS[drive.map].title}`, 'Join', () => { this.joinRider(rider.id) }, 14, null, { label: 'Watch', action: () => { this.watch.start(rider.id) } })
     }
 
+    // Somebody of the room gets ready for the off-road game: the others are asked at once, not only at the start
+    hearPlan(rider, { m, s, h, k })
+    {
+        const before = rider.plan, isHost = h === 1
+        rider.plan = Object.hasOwn(MAPS, m) ? { map: m, stage: [ 0, 1, 2, 3, 4 ].includes(s) ? s : 4, isHost, isReady: k === 1 } : null
+        this.onPlan?.()
+        const { plan } = rider, card = this.element.querySelector('.invite[data-plan]')
+        if(!plan?.isHost)
+            return card?.dataset.plan === rider.id && card.remove()
+        const isShown = card?.dataset.plan === rider.id
+        if(this.game.world.trail.run || this.race || this.isAlong?.() || before?.isHost && !(isShown && before.map !== plan.map))
+            return
+        this.invite(`${rider.name} goes to ${MAPS[plan.map].title}`, 'Choose car', () => { this.goAlong(rider.plan?.map ?? plan.map) }, 45)
+        const added = this.element.querySelector('.invite')
+        added && (added.dataset.plan = rider.id)
+    }
+
+    async goAlong(map)
+    {
+        this.hide()
+        const { OffroadPanel } = await import('../World/OffroadPanel.js')
+        OffroadPanel.wait(map)
+    }
+
     // Into the drive of a friend, right behind them. Otherwise only to the place
     async joinRider(id)
     {
@@ -649,15 +674,21 @@ export class Party
         if(trail.run?.isTogether && trail.run.seed === drive.seed)
             return this.tell('You drive together already', 'Watch shows you where your friend is')
         this.hide()
-        const { stages } = MAPS[drive.map], last = stages.at(- 1).to, { from, to } = { ...stages[drive.stage] ?? { from: 0, to: last }, ...drive.mode === 'explore' && { to: last } }
         const { OffroadPanel } = await import('../World/OffroadPanel.js')
-        OffroadPanel.join(() =>
-        {
-            this.drives.add(`${id} ${drive.seed}`)
-            // Where the friend is now, not where it was before the garage
-            const share = this.riders.get(id)?.progress ?? 0, at = clamp(from + share * (to - from) - 9, Math.max(9, from), to - 30)
-            trail.start({ map: drive.map, stage: drive.stage, isNight: drive.isNight, mode: drive.mode, isTogether: true, wait: READY, seed: drive.seed, at }) && this.link.say({ e: 'trail-join', r: drive.seed })
-        }, performance.now() + 60000, () => {})
+        OffroadPanel.join(() => { this.enterDrive(id) }, performance.now() + 60000, () => {})
+    }
+
+    // With the car that was chosen
+    enterDrive(id)
+    {
+        const { trail } = this.game.world, { drive } = this.riders.get(id)?.status ?? {}
+        if(!drive)
+            return this.tell('That drive is over', 'Ask for the next one', 3)
+        const { stages } = MAPS[drive.map], last = stages.at(- 1).to, { from, to } = { ...stages[drive.stage] ?? { from: 0, to: last }, ...drive.mode === 'explore' && { to: last } }
+        this.drives.add(`${id} ${drive.seed}`)
+        // Where the friend is now, not where it was before the garage
+        const share = this.riders.get(id).progress ?? 0, at = clamp(from + share * (to - from) - 9, Math.max(9, from), to - 30)
+        trail.start({ map: drive.map, stage: drive.stage, isNight: drive.isNight, mode: drive.mode, isTogether: true, wait: READY, seed: drive.seed, at }) && this.link.say({ e: 'trail-join', r: drive.seed })
     }
 
     // World a rider is in, from the place
@@ -969,6 +1000,8 @@ export class Party
         }
         else if(message.e === 'race' && !this.race)
             this.invite(`${peer.name} starts a race`, 'Race!', () => { this.startRace(1 + [ ...this.link.peers.keys() ].indexOf(peer.id) % 3) })
+        else if(message.e === 'trail-plan')
+            this.hearPlan(rider, message)
         else if(message.e === 'trail-ready' || message.e === 'trail-no')
         {
             if(message.r === this.start?.seed)
@@ -1161,7 +1194,10 @@ export class Party
                 return this.show()
         }
         this.hide()
-        if(![ 'moto', 'crown', 'drag', 'trail' ].includes(game))
+        // The car can be chosen while the devices find each other
+        if(game.startsWith('trail'))
+            return this.goAlong(game.slice(6))
+        if(![ 'moto', 'crown', 'drag' ].includes(game))
             return
         // The others are asked too, as soon as there is a connection
         for(let i = 0; i < 40 && this.isOn && !this.link.peers.size; i++)
@@ -1283,6 +1319,25 @@ export class Party
             this.stopRace()
     }
 
+    sendPlace(time)
+    {
+        const { position, quaternion, flags, progress } = this.getState()
+        const { buffer } = this
+        position.toArray().forEach((value, i) => { buffer.setFloat32(i * 4, value) })
+        quaternion.toArray().forEach((value, i) => { buffer.setInt16(12 + i * 2, Math.round(clamp(value, - 1, 1) * 32767)) })
+        buffer.setUint8(20, flags)
+        buffer.setUint8(21, progress)
+        buffer.setUint16(22, Math.round(time * 1000) & 65535)
+        this.link.sendState(buffer.buffer)
+    }
+
+    // Behind a panel nothing is drawn, but the friends must not think that this one is gone
+    beat()
+    {
+        if(this.isOn && this.link.peers.size && !document.hidden && performance.now() - (this.lastUpdate ?? 0) > 700)
+            this.sendPlace(performance.now() / 1000)
+    }
+
     update()
     {
         const { ticker } = this.game
@@ -1308,14 +1363,7 @@ export class Party
         if(now - this.lastSent > gap - 0.004)
         {
             this.lastSent = now - this.lastSent > gap * 2 ? now : this.lastSent + gap
-            const { position, quaternion, flags, progress } = this.getState()
-            const { buffer } = this
-            position.toArray().forEach((value, i) => { buffer.setFloat32(i * 4, value) })
-            quaternion.toArray().forEach((value, i) => { buffer.setInt16(12 + i * 2, Math.round(clamp(value, - 1, 1) * 32767)) })
-            buffer.setUint8(20, flags)
-            buffer.setUint8(21, progress)
-            buffer.setUint16(22, Math.round(this.now * 1000) & 65535)
-            this.link.sendState(buffer.buffer)
+            this.sendPlace(this.now)
         }
         if(now - (this.lastPlace ?? 0) > 2)
         {

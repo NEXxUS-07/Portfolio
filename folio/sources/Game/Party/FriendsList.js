@@ -66,7 +66,7 @@ export class FriendsList
     async call(friend)
     {
         const { party } = this, { worlds, world } = party.game, name = worlds.current?.item.name
-        const game = world.trail?.run ? 'trail' : [ 'moto', 'crown', 'drag' ].includes(name) ? name : ''
+        const game = world.trail?.run ? `trail-${world.trail.run.map}` : [ 'moto', 'crown', 'drag' ].includes(name) ? name : ''
         if(!party.isOn)
             await party.join({ isPrivate: true })
         if(!party.isOn)

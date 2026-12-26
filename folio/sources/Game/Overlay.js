@@ -117,7 +117,8 @@ export class Overlay
         this.inverted.value = 0
         this.mesh.visible = true
         this.sounds.show.play()
-        gsap.to(this.progress, { value: 1, ease: 'power1.inOut', overwrite: true, duration: 1.2, onComplete: () =>
+        // Behind the picture of a trail nobody sees it
+        gsap.to(this.progress, { value: 1, ease: 'power1.inOut', overwrite: true, duration: this.game.world?.trail?.travel.isOn ? 0.25 : 1.2, onComplete: () =>
         {
             if(typeof callback === 'function')
                 callback()
@@ -129,7 +130,9 @@ export class Overlay
         this.inverted.value = 1
         this.sounds.hide.play()
         this.game.view?.chase?.arrive()
-        gsap.to(this.progress, { value: 0, ease: 'power1.inOut', overwrite: true, duration: 2, onComplete: () =>
+        const travel = this.game.world?.trail?.travel, isQuick = !!travel?.isOn
+        travel?.hide()
+        gsap.to(this.progress, { value: 0, ease: 'power1.inOut', overwrite: true, duration: isQuick ? 0.35 : 2, onComplete: () =>
         {
             this.mesh.visible = false
 

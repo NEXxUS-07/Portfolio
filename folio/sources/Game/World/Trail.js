@@ -20,6 +20,7 @@ import { Repair } from './Repair.js'
 import { Flow } from './Flow.js'
 import { Bumpers } from '../Party/Bumpers.js'
 import { Arrival } from './Arrival.js'
+import { Travel } from './Travel.js'
 import { RoadFeel } from './RoadFeel.js'
 import { RutMarks } from './RutMarks.js'
 import { CARS, GROUNDS, KINDS, MAPS, MODES, PRESSURES, VEHICLES } from '../../data/offroad.js'
@@ -35,6 +36,7 @@ import { withTint } from '../Worlds/Worlds.js'
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'
 import { clamp, lerp, smoothstep } from '../utilities/maths.js'
 
+const ASSISTS_KEY = 'ride-assists'
 const STORAGE_KEY = 'ride-trail-2'      // The first trail was much easier, its times don't count here
 const STEP = 3                          // Metres from one point of the trail to the next
 const TANK = 2400                       // Litres an hour that empty it in a second: a stage takes about a quarter of it
@@ -109,6 +111,16 @@ export class Trail
         }
         catch(error) {}
 
+        // Help while driving a car, picked in the options: the brake that holds it on a slope, and leaning against a roll
+        this.assists = { hold: true, roll: true }
+        try
+        {
+            const saved = JSON.parse(localStorage.getItem(ASSISTS_KEY)) ?? {}
+            for(const name in this.assists)
+                this.assists[name] = saved[name] !== false
+        }
+        catch(error) {}
+
         this.setMap('peak')
         this.setBoards()
         this.setRope()
@@ -128,6 +140,7 @@ export class Trail
         this.flow = new Flow(this)
         this.bumpers = new Bumpers()
         this.arrival = new Arrival(this)
+        this.travel = new Travel(this.game)
         this.lesson = new Lesson(this)
         this.setInputs()
         // Before the bike moves, then after it has moved
@@ -153,6 +166,13 @@ export class Trail
         this.saved = this.records[name]
         this.index = 0
         this.metres = 0
+    }
+
+    toggleAssist(name)
+    {
+        this.assists[name] = !this.assists[name]
+        try { localStorage.setItem(ASSISTS_KEY, JSON.stringify(this.assists)) } catch(error) {}
+        return this.assists[name]
     }
 
     // How hard it is here: 0 in the first stage, 1 in the last one
@@ -415,12 +435,16 @@ export class Trail
     shift()
     {
         const { player } = this.game, { kit, gear } = this
+        // First the two feet, then the engine: S and the brake only brake, whatever the gear and whether it runs or not. Backwards needs
+        // R, and then the gas goes back
+        player.braking = clamp(Math.max(player.braking, - player.accelerating, player.pressed ?? 0), 0, 1)
+        player.accelerating = Math.max(0, player.accelerating)
         this.box.raw = player.accelerating
         player.boosting = 0         // Shift is for the gears here
         if(!kit.isRunning)
         {
             // Gas turns the key
-            if(Math.abs(player.accelerating) > 0.2 && !(kit.starting > 0) && player.state === Player.STATE_DEFAULT)
+            if(player.accelerating > 0.2 && !(kit.starting > 0) && player.state === Player.STATE_DEFAULT)
             {
                 // Switched off by hand it stays off
                 if(!kit.isCut)
@@ -435,12 +459,6 @@ export class Trail
         }
         else
         {
-            // The pedals of a car: S and the brake only brake, whatever the gear. Backwards needs R, and then the gas goes back
-            if(player.accelerating < 0)
-            {
-                player.braking = Math.max(player.braking, - player.accelerating)
-                player.accelerating = 0
-            }
             const { place } = this.box
             player.accelerating *= place === 'N' ? 0 : place === 'R' ? - 1 : 1
         }
@@ -450,12 +468,13 @@ export class Trail
     // Why the box doesn't do it yet, or where reverse is
     explain(gear)
     {
-        const { box, kit } = this, { physicalVehicle: vehicle, ticker } = this.game, now = performance.now()
+        const { box, kit } = this, { physicalVehicle: vehicle, player, ticker } = this.game, now = performance.now()
         const isTouch = this.game.controls?.isTouch || document.documentElement.classList.contains('is-mode-touch')
-        this.wantsBack = kit.isRunning && gear !== 'R' && box.raw < - 0.5 && vehicle.xzSpeed < 0.25 ? (this.wantsBack ?? 0) + ticker.delta : 0
+        this.wantsBack = kit.isRunning && gear !== 'R' && player.pressed > 0.5 && vehicle.xzSpeed < 0.25 ? (this.wantsBack ?? 0) + ticker.delta : 0
         if(now < (this.nextLever ?? 0))
             return
-        const text = box.waits && kit.isRunning && Math.abs(box.raw) > 0.3 ? box.waits === 'range' ? `Almost stop, then ${gear[0] === 'L' ? 'low range' : 'high range'} goes in` : `Stop first, then ${gear === 'R' ? 'reverse' : 'the gear'} goes in`
+        const text = box.waits && kit.isRunning && box.raw > 0.3 ? box.waits === 'range' ? `Almost stop, then ${gear[0] === 'L' ? 'low range' : 'high range'} goes in` : `Stop first, then ${gear === 'R' ? 'reverse' : 'the gear'} goes in`
+            : box.isTooSteep ? 'Too steep to stand: keep the brake on'
             : this.wantsBack > 0.9 ? isTouch ? 'To go back: gear R, then gas' : 'To go back: gear R ( [ key ), then W' : null
         if(!text)
             return
@@ -652,7 +671,7 @@ export class Trail
     drive(surface, isOn)
     {
         const { physicalVehicle: vehicle, player, ticker, terrain } = this.game
-        const { ground, car, forward } = vehicle, { run, box } = this
+        const { ground, car, forward } = vehicle, { run, box, assists } = this
         const delta = ticker.deltaScaled / 2, settings = run?.settings ?? { ...VEHICLES.truck, ...CARS[this.truck.name] }
         const { pump = 1, drive: locker = 1.12, thirst = 1 } = settings
         this.shift()
@@ -668,7 +687,7 @@ export class Trail
         const weakness = this.weakness
         this.now = { weakness, level: run ? this.getLevel() : 0, run, way, settings, delta, rain: this.hazards.rain, isOn: isOn || !!run }
         const weak = weakness.power, resist = isOn ? surface.hold : 0.014
-        box.update(delta, { gas: this.gas, wheel: car.mean, load: resist + forward.y * (Math.sign(this.gas) || 1), settings, weak, isFree: !run, isRunning: this.kit.isRunning && !(run && this.fuel <= 0), share: car.share })
+        box.update(delta, { gas: this.gas, wheel: car.mean, load: resist + forward.y * (Math.sign(this.gas) || 1), settings, weak, slope: this.getSlope(delta), isFree: !run, isRunning: this.kit.isRunning && !(run && this.fuel <= 0), share: car.share })
 
         // In a gear and without gas the car stands, also on a slope. Not on a rope, and not on the face of a rock
         const isPulled = this.winch.isOn && this.winch.load > 0.02 || this.other.isOn && this.other.load > 0.02 || !!this.kit.rope.partner
@@ -681,10 +700,10 @@ export class Trail
             turn: settings.turn * 1.15, pull: run ? weakness.pull + car.items.reduce((sum, wheel) => sum + (wheel.isFlat ? wheel.side * (wheel.isFront ? 0.1 : 0.04) : 0), 0) : 0,
             locks: this.locks, lsd: 0.03 * locker,
             brake: player.braking, handbrake: !!vehicle.handbrake,
-            // On a slope the engine only slows it down: without the brake it creeps back
-            isHeld: isIdle && box.isHeld && box.place !== 'N' && !isPulled && Math.abs(forward.y) < 0.12,
-            isDriven: box.most > 0 && !(isIdle && isPulled) && !vehicle.handbrake,
-            most: box.most, goal: box.goal, gain: box.gain, engineBrake: box.back, band: this.isLow ? 0.9 : 1.3, ease: this.isLow ? 9 : run ? 6 : 3
+            isHeld: isIdle && box.isHeld && !isPulled,
+            // At the end of its turns the engine pushes no more, but it still holds back
+            isDriven: box.isCoupled && !(isIdle && isPulled) && !vehicle.handbrake,
+            helpsRoll: assists.roll, most: box.most, goal: box.goal, gain: box.gain, engineBrake: box.back, band: this.isLow ? 0.9 : 1.3, ease: this.isLow ? 9 : run ? 6 : 3
         })
         ground.isGeared = true
         ground.isOffroad = !!run
@@ -704,6 +723,20 @@ export class Trail
             this.fuel = Math.max(0, this.fuel - box.flow / TANK * thirst * waste * (1.25 + this.now.level * 0.35) * delta)
             run.used += before - this.fuel
         }
+    }
+
+    // How steep the ground is along the car, 1 is upright. A stone under one wheel lifts the nose and not the hill: on the ground of the map
+    // that counts, on a bridge or a ramp the four tyres
+    getSlope(delta)
+    {
+        const { physicalVehicle: vehicle, terrain } = this.game, { forward, position, car } = vehicle, { items } = car
+        if(vehicle.xzSpeed > 2)
+            return this.slope = forward.y
+        let now = forward.y
+        const height = (at) => terrain.getHeight(position.x + forward.x * at, position.z + forward.z * at)
+        if(items.filter(wheel => wheel.inContact && Math.abs(wheel.point.y - terrain.getHeight(wheel.point.x, wheel.point.z)) < 0.5).length > 2)
+            now = Math.sin(Math.atan2(height(2.4) - height(- 2.4), 4.8 * Math.max(0.3, Math.hypot(forward.x, forward.z))))
+        return this.slope = (this.slope ?? now) + (now - (this.slope ?? now)) * Math.min(1, delta * 5)
     }
 
     // The car stays on the track. No wall: the closer to the edge, the slower it gets there, and the nose turns along the way
@@ -1361,12 +1394,17 @@ export class Trail
         // Not longer than a moment, a slow network must not keep the rider waiting. A late car still gets its look
         const pictures = () => Promise.race([ Promise.all([ loadPictures(), loadCars(car).then(() => { this.truck.isOn && this.truck.setLook(this.records.choice.car, this.records.choice.paint) }) ]).catch(() => {}), new Promise(resolve => setTimeout(resolve, 6000)) ])
         const { floor } = this.game.world, onPeak = map === 'peak'
+        this.travel.show({ map, stage, car }, () => worlds.items[map]?.world?.progress ?? null)
+        this.game.studio.close()
         // The lands around the island have to be loaded first
         if(map !== 'peak' && worlds.current?.item.name !== map)
         {
             this.run = null
             if(!worlds.enter(map, async () => { await pictures(); this.run = run; begin() }))
+            {
+                this.travel.hide()
                 return false
+            }
             player.state = Player.STATE_DEFAULT
             return true
         }
@@ -1388,6 +1426,18 @@ export class Trail
             this.game.overlay.hide()
         })
         return true
+    }
+
+    // Chosen, but not started: the network and the graphics card begin already
+    prepare(map, car)
+    {
+        this.game.worlds.isCovered = true
+        clearTimeout(this.preparing)
+        this.preparing = setTimeout(() =>
+        {
+            Promise.all([ loadPictures(), loadCars(car) ]).catch(() => {})
+            map !== 'peak' && this.game.worlds.prepareLand(map)
+        }, 250)
     }
 
     // Three trucks in other colours, made when they are needed first

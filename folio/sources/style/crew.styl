@@ -469,33 +469,60 @@ html.is-mode-touch
             b
                 font-size 13px
 
-// Ropes and the convoy at the right, above the dashboard
+// Ropes and the convoy at the left: on a computer between the panel of the car and the map
 .crew .board
-    left auto
-    right calc(68px + env(safe-area-inset-right))
-    top calc(12px + env(safe-area-inset-top))
+    left calc(16px + env(safe-area-inset-left))
+    right auto
+    top calc(186px + env(safe-area-inset-top))
     transform none
-    max-height unquote('min(430px, calc(100% - 250px))')
+    max-height calc(100% - 372px)
+    min-height 104px
 
+    @media (max-height: 560px)
+        left calc(284px + env(safe-area-inset-left))
+        top calc(12px + env(safe-area-inset-top))
+        max-height calc(100% - 24px)
+
+// On phones it takes the place of the panel of the car, below the map
 html.is-mode-touch .crew .board
-    left auto
-    right calc(12px + env(safe-area-inset-right))
-    top calc(58px + env(safe-area-inset-top))
-    max-height calc(100% - 212px - env(safe-area-inset-top) - env(safe-area-inset-bottom))
+    left calc(12px + env(safe-area-inset-left))
+    right auto
+    top calc(106px + env(safe-area-inset-top))
+    min-height 0
 
-    &[data-tab="tow"]
-        max-height calc(100% - 66px - env(safe-area-inset-top) - env(safe-area-inset-bottom))
+    &,
+    &:not([data-tab="tow"])
+        max-height calc(100% - 118px - env(safe-area-inset-top) - env(safe-area-inset-bottom))
 
     @media (orientation: portrait)
-        top calc(110px + env(safe-area-inset-top))
         max-height 46vh
 
-// Nothing below it while it is open
 html.is-mode-touch:has(.crew .board:not([hidden]))
-    .cockpit .cluster,
-    .trail .tools
+    .trail .panel,
+    .trail .flow
         visibility hidden
 
-    &:has(.board .hooks) .ride-buttons
+    // Small phones: all of it at once, from the top
+    &:has(.board .hooks)
+        @media (max-height: 470px) and (min-aspect-ratio: 1/1)
+            .crew .board
+                top calc(10px + env(safe-area-inset-top))
+                max-height calc(100% - 20px)
+
+            .minimap
+                visibility hidden
+
+        @media (max-height: 470px) and (max-width: 800px) and (min-aspect-ratio: 1/1)
+            .trail .way, .trail .quest
+                visibility hidden
+
+    // Two cars that stand are tied together: nobody steers
+    &:has(.board .hooks) .ride-slider
         @media (min-aspect-ratio: 1/1)
             visibility hidden
+
+// The drawing of the two cars as small as a thumb allows
+.crew .board .hooks
+    @media (max-height: 800px)
+        height 138px
+        width 69px

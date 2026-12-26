@@ -188,10 +188,11 @@ export class Rendering
         ticker.events.on('tick', () =>
         {
             const { physicalVehicle, plane, world, reveal, controls, view } = this.game
-            const isBusy = reveal?.step !== 2 || physicalVehicle?.xzSpeed > 0.5 || plane?.isActive || world?.train?.on || controls?.isTilt || this.game.inputs.filters.has('racing') || view?.cinematic?.progress > 0
+            const run = world?.trail?.run, isWaiting = run?.state === 'running' && Math.abs(this.game.player.accelerating) < 0.05
+            const isBusy = reveal?.step !== 2 || physicalVehicle?.xzSpeed > 0.5 || plane?.isActive || world?.train?.on || controls?.isTilt || this.game.inputs.filters.has('racing') && !isWaiting || view?.cinematic?.progress > 0
             if(isBusy)
                 last = performance.now()
-            quality.isIdle = !isBusy && performance.now() - last > 20000
+            quality.isIdle = !isBusy && performance.now() - last > (run ? 6000 : 20000)
         }, 0)
     }
 
@@ -230,8 +231,9 @@ export class Rendering
     // Drawing only some of the images made the picture flicker
     isResting()
     {
-        const { menu, reveal, quality } = this.game
-        const isResting = quality.isMobile && reveal?.step === 2 && (menu?.state === Menu.OPEN || this.game.isPanelOpen)
+        const { menu, reveal, quality, worlds, world } = this.game
+        // Every device rests while a picture covers all of it: what is loaded behind it gets the whole machine
+        const isResting = reveal?.step === 2 && (worlds?.isCovered || world?.trail?.travel.isOn || quality.isMobile && (menu?.state === Menu.OPEN || this.game.isPanelOpen))
         if(!isResting || this.isResized)
             this.awake = 8
         return isResting && -- this.awake < 0

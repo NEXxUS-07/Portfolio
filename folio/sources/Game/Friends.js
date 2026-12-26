@@ -2,8 +2,8 @@ import { Events } from './Events.js'
 import { Game } from './Game.js'
 
 const KEY = 'ride-friends', NAME_KEY = 'ride-party'
-const PAUSE = 3        // Seconds between two looks, only with friends or in a room
-export const GAMES = { '': 'Just ride', moto: 'Motocross', crown: 'Crown Chase', drag: 'Drag race', trail: 'Off-road' }
+const PAUSE = 2, QUIET = 5        // Seconds between two looks, and when nobody touched the page for three minutes
+export const GAMES = { '': 'Just ride', moto: 'Motocross', crown: 'Crown Chase', drag: 'Drag race', trail: 'Off-road', 'trail-peak': 'NEXX Peak off-road', 'trail-amazon': 'Amazon off-road', 'trail-safari': 'Safari off-road' }
 
 const post = async (op, body) =>
 {
@@ -38,7 +38,10 @@ export class Friends
 
         document.addEventListener('visibilitychange', () => { if(!document.hidden) this.look() })
         navigator.serviceWorker?.addEventListener('message', ({ data }) => { if(data?.type === 'friends') this.look() })
-        this.plan(6)
+        this.touched = performance.now()
+        for(const type of [ 'pointerdown', 'keydown' ])
+            addEventListener(type, () => { this.touched = performance.now() }, { capture: true, passive: true })
+        this.plan(2)
         if(this.me?.isNotified)
             this.subscribe().catch(() => {})
     }
@@ -98,7 +101,7 @@ export class Friends
         }
     }
 
-    plan(seconds = PAUSE)
+    plan(seconds = performance.now() - this.touched < 180000 ? PAUSE : QUIET)
     {
         clearTimeout(this.timer)
         if(this.me)
@@ -125,7 +128,8 @@ export class Friends
             this.events.trigger('change')
             this.show(calls)
         }
-        catch(error) {}
+        // One lost answer must not end it: an invitation would never come
+        catch(error) { this.isLooking = false; return this.plan(QUIET) }
         this.isLooking = false
         if(this.list.length || this.asks.length || this.game.party?.isOn)
             this.plan()
@@ -135,7 +139,7 @@ export class Friends
     async show(calls)
     {
         const { worlds, reveal, tour, story } = this.game
-        const isFree = () => reveal.step === 2 && worlds.canMove && !this.game.party?.race && !story?.isActive && !tour?.isActive && !this.game.isPanelOpen
+        const isFree = () => reveal.step === 2 && worlds.canMove && !this.game.party?.race && !story?.isActive && !tour?.isActive
         const call = calls.sort((a, b) => b.t - a.t).find(({ id, t }) => !this.shown.has(id + t))
         const ask = this.asks.find(({ id }) => !this.shown.has(id))
         if(!call && !ask || !isFree())

@@ -72,9 +72,10 @@ export class Quality
         // Low or High picked by the visitor stays. Until then it follows the device. Sharpness always follows the frame rate
         this.isAuto = !isTier(saved.choice)
         this.tier = this.isAuto ? (isTier(saved.learned) ? saved.learned : this.guess()) : saved.choice
-        // Phones start light and get sharper. The last bit is hard to see on their small pixels, but it makes them hot
-        this.most = this.isMobile ? 0.74 : 1
-        this.scale = saved.scale >= 0.45 && saved.scale <= 1 ? Math.min(saved.scale, this.most) : this.isMobile ? (this.isWeak() ? 0.55 : 0.7) : 1
+        // Phones start light and get sharper. The last bit is hard to see on their small pixels, now that the edges are smoothed, but
+        // it makes them hot
+        this.most = this.isMobile ? 0.66 : 1
+        this.scale = saved.scale >= 0.45 && saved.scale <= 1 ? Math.min(saved.scale, this.most) : this.isMobile ? (this.isWeak() ? 0.55 : this.most) : 1
         // Fast screens: all the images, or every second, third or fourth one when the device can't follow. Tried again after a few days
         const isRecent = saved.version === 9 && Date.now() - saved.date < RETRY
         this.divider = isRecent && saved.divider >= 1 && saved.divider <= 4 ? saved.divider : 1
@@ -138,7 +139,7 @@ export class Quality
         if(!this.show)
             return usual
         // As sharp as the screen, up to 4K. Less where the graphics chip is slow, never less than while riding
-        const most = (this.isMobile ? this.game.load?.isWeak ? 1.5e6 : 3.5e6 : 8.3e6) * (this.show === 'film' ? 0.8 : 1)
+        const most = (this.isMobile ? this.game.load?.isWeak ? 1.5e6 : 2.6e6 : 8.3e6) * (this.show === 'film' ? 0.8 : 1)
         return Math.max(usual, Math.min(window.devicePixelRatio, 3, Math.sqrt(most / Math.max(1, width * height))) * this.showScale)
     }
 
