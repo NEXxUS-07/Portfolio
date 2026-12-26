@@ -1504,7 +1504,7 @@ export class Trail
     getSums(run)
     {
         const care = clamp(100 - run.hurt * 90 - run.towed * 12 - run.lost * 0.4, 0, 100)
-        return [ [ `${Math.round(care)}%`, 'Careful' ], [ `${Math.round(run.hurt * 100)}%`, 'Damage' ], [ `${Math.round(run.used * CARS[this.truck.name].tank)} l`, 'Fuel' ], [ String(run.winches), 'Winches' ], [ String(run.towed), 'Tows' ], [ String(run.repairs), 'Repairs' ] ]
+        return [ [ `${Math.round(care)}%`, 'Careful' ], [ `${Math.round(run.hurt * 100)}%`, 'Damage' ], [ `${Math.round(run.used * (CARS[this.truck.name]?.tank ?? 80))} l`, 'Fuel' ], [ String(run.winches), 'Winches' ], [ String(run.towed), 'Tows' ], [ String(run.repairs), 'Repairs' ] ]
     }
 
     // Every hard part on its own: no damage, little wheelspin, and through in one go
