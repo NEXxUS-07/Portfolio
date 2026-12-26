@@ -497,7 +497,7 @@ export class Errands
         // Where it is, on the compass above
         const aim = this.getAim(job)
         const turn = Math.atan2(aim.z - player.position.z, aim.x - player.position.x) - Math.atan2(forward.z, forward.x), way = Math.atan2(Math.sin(turn), Math.cos(turn)) / (Math.PI * 2)
-        panel.aim.style.transform = `translateX(${(clamp(way * 8, - 1.75, 1.75) * 26 - 4).toFixed(1)}px)`
+        panel.aim.style.translate = `${(clamp(way * 8, - 1.75, 1.75) * 26 - 4).toFixed(1)}px 0`
         if(this.isThere)
             panel.bar.style.transform = `scaleX(${clamp(this.done, 0, 1).toFixed(3)})`
         this.tick = (this.tick ?? 0) - game.ticker.delta

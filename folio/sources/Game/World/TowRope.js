@@ -10,6 +10,7 @@ import { TowPanel } from './Recovery/TowPanel.js'
 import { Dummy } from './Recovery/Dummy.js'
 import { Convoy } from './Recovery/Convoy.js'
 
+const OVER = 0.6                // Metres a rope is lifted by a stone it lies on
 const NEAR = 24                 // Metres in which a car can be asked
 const WAIT = 15                 // Seconds for an answer
 const PAUSE = 3, SULK = 12      // Seconds until the next request, and after a no
@@ -592,7 +593,7 @@ export class TowRope
                 this.moveBot(item, delta)
             if(pull.isOwner)
             {
-                line.wind(delta)
+                item.isBlocked || line.wind(delta)
                 if(line.isBroken)
                 {
                     this.tell('The rope tore', 'hit')
@@ -641,16 +642,31 @@ export class TowRope
         last.copy(position)
     }
 
-    // A rock or the slope between the hooks
+    // A rock or the slope between the hooks. The owner of the rope looks, the other one hears it, so both say the same. Over something
+    // low the rope just lies: the way a bit higher has to be shut too
     checkWay(item)
     {
+        const { pull } = item
+        if(!pull.isOwner && !item.other.isSlow)
+            return this.setBlocked(item, !!(pull.far.flags & 32))
         const { RAPIER, physics } = this.game, from = this.getPlace(item.a.who, item.a.hook, new THREE.Vector3()), to = this.getPlace(item.b.who, item.b.hook, new THREE.Vector3())
-        if(!from || !to || item.line.distance < item.line.length - 0.3)
-            return void (item.isBlocked = false)
+        if(!from || !to || !pull.isBlocked && item.line.distance < item.line.length - 0.3)
+            return this.setBlocked(item, false)
         const way = to.sub(from), length = way.length()
         way.divideScalar(length || 1)
         const flags = RAPIER.QueryFilterFlags.EXCLUDE_DYNAMIC | RAPIER.QueryFilterFlags.EXCLUDE_SENSORS
-        item.isBlocked = length > 1.5 && !!physics.world.castRay(new RAPIER.Ray(from.addScaledVector(way, 0.5), way), length - 1, true, flags)
+        const isShut = (up) => !!physics.world.castRay(new RAPIER.Ray({ x: from.x + way.x * 0.5, y: from.y + way.y * 0.5 + up, z: from.z + way.z * 0.5 }, way), length - 1, true, flags)
+        this.setBlocked(item, length > 1.5 && isShut(0) && isShut(OVER))
+    }
+
+    // Free again only after it was free twice: at an edge it would come and go
+    setBlocked(item, isBlocked)
+    {
+        item.free = isBlocked ? 0 : (item.free ?? 0) + 1
+        const now = isBlocked || !!item.isBlocked && item.free < 2
+        if(now !== !!item.isBlocked)
+            item.pull.block(now)
+        item.isBlocked = now
     }
 
     draw(delta)

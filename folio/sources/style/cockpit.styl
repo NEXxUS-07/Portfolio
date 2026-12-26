@@ -1617,3 +1617,189 @@ html.is-mode-touch:has(.cockpit.is-out) .trail .warn
 @media (orientation: portrait)
     html.is-mode-touch:has(.cockpit.is-out) .trail .warn
         top calc(382px + env(safe-area-inset-top))
+
+// The radio, with a small red dot on its edge for the next station
+.radio
+    position relative
+    display flex
+
+    > button:first-child
+        flex 1
+
+.more .radio
+    border-left 1px solid #ff9a3c29
+
+.cockpit .more .radio .station,
+.car-kit .radio .station
+    position absolute
+    top -5px
+    right -5px
+    width 24px
+    height 24px
+    padding 0
+    border none
+    border-radius 50%
+    background none
+    box-shadow none
+    cursor pointer
+    pointer-events auto
+    touch-action manipulation
+    -webkit-tap-highlight-color transparent
+
+    &::before
+        content ''
+        position absolute
+        inset 7px
+        border-radius 50%
+        background #ff2f22
+        box-shadow 0 0 0 1.5px #1d1208, 0 0 6px 1px #ff2f2299
+        transition transform 0.12s
+
+    &:active::before
+        transform scale(1.5)
+
+.cockpit .more .radio .station
+    top -10px
+    right -7px
+
+.cockpit .gate.is-waiting i
+    animation cockpit-blink 0.5s ease-in-out infinite
+
+.cockpit .gate b kbd
+    display none
+
+// Phones: right hand from below to above: gas and brake, then the gears over the gas and the tools over the brake. In the middle below
+// the switches, the left hand has the slider alone
+html.is-mode-touch .cockpit .cluster
+    --u 1.2px
+    display block
+    right calc(12px + env(safe-area-inset-right))
+    bottom calc(144px + env(safe-area-inset-bottom))
+    padding 0
+    background none
+    box-shadow none
+    border none
+    backdrop-filter none
+
+    .shifter > small, .shifter > .state
+        display none
+
+    .shifter
+        padding 0
+        border none
+
+    .gate
+        margin 0
+        transform none
+        background #14100c8c
+        box-shadow inset 0 0 0 1px #ff9a3c8c
+
+        b
+            text-shadow 0 1px 2px #000000
+
+    @media (max-height: 350px)
+        --u 1px
+        bottom calc(118px + env(safe-area-inset-bottom))
+
+    @media (orientation: portrait)
+        bottom calc(20vh + 142px + env(safe-area-inset-bottom))
+
+html.is-mode-touch .trail .tools
+    right calc(176px + env(safe-area-inset-right))
+    bottom calc(116px + env(safe-area-inset-bottom))
+    gap 6px
+
+    button
+        width 44px
+        height 44px
+
+    @media (max-height: 350px)
+        right calc(150px + env(safe-area-inset-right))
+        bottom calc(94px + env(safe-area-inset-bottom))
+
+    @media (orientation: portrait)
+        flex-direction column
+        right calc(176px + env(safe-area-inset-right))
+        bottom calc(20vh + 142px + env(safe-area-inset-bottom))
+
+html.is-mode-touch .car-kit
+    left calc(50% + 12px)
+    bottom calc(12px + env(safe-area-inset-bottom))
+    flex-wrap wrap
+    justify-content center
+    gap 6px
+    width 302px
+
+    button
+        width 38px
+        height 38px
+
+    .is-engine
+        position relative
+        right auto
+        bottom auto
+
+    svg
+        width 20px
+        height 20px
+
+    @media (max-width: 830px)
+        width 178px
+        grid-template-columns repeat(4, 38px)
+
+    @media (orientation: portrait)
+        left 50%
+        width 302px
+
+// A car has a brake pedal and reverse in its gears: the arrows to go back are for the bike
+html.is-in-car.is-mode-touch .ride-slider .back
+    display none
+
+html.is-in-car.is-mode-touch .ride-slider
+    @media (min-aspect-ratio: 1/1)
+        bottom calc(46px + env(safe-area-inset-bottom))
+
+// The microphone stands beside the fuel
+html.is-on-trail.is-mode-touch .party-trigger.is-voice
+    top calc(14px + env(safe-area-inset-top))
+    right calc(256px + env(safe-area-inset-right))
+    width 34px
+    height 34px
+    padding 8px
+
+    @media (orientation: portrait)
+        top calc(62px + env(safe-area-inset-top))
+        right calc(12px + env(safe-area-inset-right))
+
+html.is-mode-touch .trail .way
+    @media (min-width: 761px) and (max-width: 920px)
+        width 236px
+        box-sizing border-box
+
+// The task in small letters on two lines, never cut off
+html.is-mode-touch .trail .quest
+    max-width 252px
+    gap 6px
+    padding 3px 9px 4px 7px
+    border-radius 11px
+    line-height 1.15
+
+    svg
+        width 14px
+
+    small
+        font-size 7px
+
+    b
+        font-size 9.5px
+        white-space normal
+        text-overflow clip
+
+    span, time
+        font-size 9.5px
+
+    span
+        padding-left 7px
+
+    @media (orientation: portrait)
+        max-width 210px

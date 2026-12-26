@@ -47,7 +47,7 @@ export class Climate
         for(const button of this.game.domElement.querySelectorAll('[data-story]'))
             button.addEventListener('click', async () => { button.blur(); this.game.menu.close(); (await import('./Story.js')).Story.open() })
         for(const button of this.game.domElement.querySelectorAll('[data-party]'))
-            button.addEventListener('click', async () => { button.blur(); this.game.menu.close(); (await import('./Party/Party.js')).Party.open() })
+            button.addEventListener('click', async () => { button.blur(); this.game.menu.close(); this.game.reveal.skip?.(); (await import('./Party/Party.js')).Party.open() })
         this.setHint()
         // Link of a friend: #join=12345
         addEventListener('hashchange', () => { this.wantsParty = true })

@@ -125,6 +125,10 @@ html.is-mode-touch .trail .flow
     top calc(58px + env(safe-area-inset-top))
     align-items flex-end
 
+    // Upright the gauges and the mission are there: under them
+    @media (orientation: portrait)
+        top calc(146px + env(safe-area-inset-top))
+
     .goal
         font-size 10px
 
@@ -227,8 +231,3 @@ html.is-mending
         *
             transition opacity 0.3s
 
-// On the phone the engine has its place above the row, clear of the pedals
-html.is-mode-touch .car-kit .is-engine
-    position absolute
-    right 0
-    bottom calc(100% + 8px)

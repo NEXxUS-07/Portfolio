@@ -5,6 +5,7 @@ import { clamp } from '../../utilities/maths.js'
 const STORAGE_KEY = 'ride-convoy'
 const MAP_NAMES = Object.keys(MAPS), MODE_NAMES = [ 'race', 'explore', 'skill' ]
 const CHUNK = 230                           // Ruts in one message of 5 bytes each
+const QUEUE = 9000                          // Most that wait for one friend
 const QUIET = 1.4                           // Seconds between two phrases
 const HELP = 60, HELP_TIME = 45             // Metres and seconds in which somebody could come
 const REACH = 9                             // Metres to hand something over
@@ -40,6 +41,7 @@ export class Convoy
         this.kit = kit
         this.game = kit.game
         this.marks = new Map()
+        this.queues = new Map()         // Ruts on the way to each friend
         this.offer = null               // From somebody: { id, name, good, number }
         this.gift = null                // To somebody
         this.said = this.time = this.sent = this.rutTime = this.stuck = 0
@@ -105,7 +107,7 @@ export class Convoy
         else if(a === 'unmark')
             this.marks.delete(rider.id)
         else if(a === 'ruts?' && this.isTeller(rider))
-            this.sendRuts(this.game.physicalVehicle.car.ruts, rider.id)
+            this.queueRuts(this.game.physicalVehicle.car.ruts, rider.id)
         // Hand over: offered, taken, given. Only "given" adds something, and only once
         else if(a === 'offer' && isMine && GOODS[message.g] && Number.isInteger(message.n))
         {
@@ -238,23 +240,50 @@ export class Convoy
         return ![ ...link.peers.values() ].some(peer => peer.id !== asking.id && peer.isOpen && peer.number < link.me.number && riders.get(peer.id)?.status?.map === MAP_NAMES[mapIndex])
     }
 
-    sendRuts(ruts, id = null)
+    // What each friend still has to get. It stays here until the line took it: a slow or broken one only makes it later
+    queueRuts(ruts, id = null)
     {
-        const list = [ ...ruts ]
-        for(let from = 0; from < list.length; from += CHUNK)
+        const { peers } = this.party.link
+        for(const known of this.queues.keys())
+            peers.has(known) || this.queues.delete(known)
+        for(const to of id ? [ id ] : peers.keys())
         {
-            const part = list.slice(from, from + CHUNK), view = new DataView(new ArrayBuffer(4 + part.length * 5))
-            view.setUint8(0, 1)
-            view.setUint8(1, this.mapIndex)
-            view.setUint16(2, part.length)
-            part.forEach(([ key, depth ], i) =>
+            let queue = this.queues.get(to)
+            queue || this.queues.set(to, queue = new Map())
+            for(const [ key, depth ] of ruts)
+                depth > (queue.get(key) ?? 0) && queue.set(key, depth)
+            for(const key of queue.keys())
             {
-                view.setInt32(4 + i * 5, key)
-                view.setUint8(8 + i * 5, clamp(Math.round(depth * 250), 0, 255))
-            })
-            if(!this.party.link.sendBulk(view.buffer, id))
-                return
+                if(queue.size <= QUEUE)
+                    break
+                queue.delete(key)
+            }
         }
+    }
+
+    sendRuts()
+    {
+        for(const [ id, queue ] of this.queues)
+            while(queue.size)
+            {
+                const part = []
+                for(const cell of queue)
+                    if(part.push(cell) === CHUNK)
+                        break
+                const view = new DataView(new ArrayBuffer(4 + part.length * 5))
+                view.setUint8(0, 1)
+                view.setUint8(1, this.mapIndex)
+                view.setUint16(2, part.length)
+                part.forEach(([ key, depth ], i) =>
+                {
+                    view.setInt32(4 + i * 5, key)
+                    view.setUint8(8 + i * 5, clamp(Math.round(depth * 250), 0, 255))
+                })
+                if(!this.party.link.sendBulk(view.buffer, id))
+                    break
+                for(const [ key ] of part)
+                    queue.delete(key)
+            }
     }
 
     hearRuts(id, view)
@@ -270,6 +299,7 @@ export class Convoy
             // The deeper one is right, whoever hears it first
             depth > (car.ruts.get(key) ?? 0) && car.ruts.set(key, Math.min(0.4, depth))
         }
+        car.wash()
     }
 
     /**
@@ -308,6 +338,7 @@ export class Convoy
             }
             if(mapIndex !== this.lastMap)
             {
+                this.queues.clear()
                 this.lastMap = mapIndex
                 this.asks = mapIndex < 0 ? 0 : 3
             }
@@ -324,8 +355,9 @@ export class Convoy
         {
             this.rutTime = 0.5
             if(pressed.size && this.mapIndex >= 0 && party.link.peers.size)
-                this.sendRuts(pressed)
+                this.queueRuts(pressed)
             pressed.clear()
+            this.mapIndex >= 0 ? this.sendRuts() : this.queues.clear()
         }
     }
 

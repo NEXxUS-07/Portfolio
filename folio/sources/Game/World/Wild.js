@@ -55,6 +55,9 @@ export const wildGround = ({ p, away, wet = float(0), stone = float(0), sand = f
     // Light from the side on the small things
     const relief = game.quality.isMobile ? vec3(0) : near.sub(texture(map, at.add(game.lighting.directionUniform.xz.mul(0.006))).rgb).mul(1.1).toVar()
 
+    // Grains, blades and small stones under the wheels. Further away they are smaller than a pixel
+    const fine = texture(map, at.mul(5.3).add(0.21)).rgb.sub(0.5).mul(positionView.z.negate().smoothstep(34, 9).mul(game.quality.isMobile ? 0.62 : 0.5)).toVar()
+    near.assign(near.add(fine.mul(0.55)).clamp(0, 1))
     const patch = smoothstep(0.25, 0.7, far.r)
     const grass = mix(color(colours.grass[0]), color(colours.grass[1]), patch).mul(near.r.mul(0.95).add(0.42)).toVar()
     grass.assign(mix(grass, color(colours.grass[2]).mul(near.r.mul(0.8).add(0.45)), smoothstep(0.52, 0.72, far.g).mul(0.7)))
@@ -63,13 +66,15 @@ export const wildGround = ({ p, away, wet = float(0), stone = float(0), sand = f
     const earth = mix(color(colours.earth[0]), color(colours.earth[1]), near.g.mul(0.75).add(far.g.mul(0.35))).toVar()
     const mud = mix(color(colours.mud[0]), color(colours.mud[1]), near.g.mul(0.55).add(far.g.mul(0.3))).toVar()
     const way = smoothstep(3.75, 2.75, away.add(near.g.sub(0.5).mul(1.3)).add(far.r.sub(0.4).mul(1.5))).toVar()
+    // Where the hill was cut for the way its side is stone and earth, not the way itself
+    isWall && way.mulAssign(isWall.select(0.3, 1))
     // Two ruts, and what still grows between them
     const rut = away.sub(0.84).div(0.34).pow(2).negate().exp().mul(way).toVar()
     earth.assign(mix(earth, grass, smoothstep(0.42, 0.12, away.add(near.r.mul(0.25))).mul(0.65).mul(wet.oneMinus())))
     const ground = mix(earth, mud, wet.clamp(0, 1)).mul(rut.mul(0.34).oneMinus()).toVar()
-    ground.mulAssign(relief.g.mul(1.5).add(1))
+    ground.mulAssign(relief.g.mul(1.5).add(fine.g.mul(0.55)).add(1))
 
-    const rock = mix(color(colours.rock[0]), color(colours.rock[1]), near.b.mul(0.7).add(far.b.mul(0.4)).sub(0.05)).mul(relief.b.mul(1.6).add(1)).toVar()
+    const rock = mix(color(colours.rock[0]), color(colours.rock[1]), near.b.mul(0.7).add(far.b.mul(0.4)).sub(0.05)).mul(relief.b.mul(1.6).add(fine.b.mul(0.6)).add(1)).toVar()
     rock.assign(mix(rock, grass, smoothstep(0.5, 0.75, far.r.mul(0.6).add(near.r.mul(0.4))).mul(0.45)))
     const dune = color(colours.sand).mul(near.g.mul(0.5).add(0.7)).toVar()
     // The wind draws lines in the sand

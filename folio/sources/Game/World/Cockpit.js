@@ -67,8 +67,6 @@ export class Cockpit
         }
         gate.addEventListener('pointerdown', (event) => { event.preventDefault(); gate.setPointerCapture(event.pointerId); move(event) })
         gate.addEventListener('pointermove', (event) => { if(gate.hasPointerCapture(event.pointerId)) move(event) })
-        // On a phone it goes away when the gear is in
-        gate.addEventListener('pointerup', () => { this.element.classList.remove('is-shifting') })
         gate.addEventListener('keydown', (event) =>
         {
             const list = Object.keys(GEARS), step = { ArrowDown: 1, ArrowRight: 1, ArrowUp: - 1, ArrowLeft: - 1 }[event.key]
@@ -232,7 +230,8 @@ export class Cockpit
             lights: () => { kit.changeLights() },
             lock: () => { trail.changeLock() },
             tow: () => { kit.rope.toggle() },
-            music: () => { radio?.next() }
+            radio: () => { radio?.live.toggle() },
+            station: () => { radio?.live.next() }
         }
         for(const [ name, button ] of Object.entries(this.acts))
             if(name === 'horn')
@@ -451,7 +450,8 @@ export class Cockpit
     {
         this.element.classList.toggle('is-visible', isOn)
         if(!isOn)
-            this.stop()
+            return this.stop()
+        this.game.layout?.apply([ 'gate' ])
     }
 
     update()
@@ -498,8 +498,10 @@ export class Cockpit
         }
         this.set('whole', `${Math.round(whole * 100)}%`)
 
-        const gear = GEARS[trail.gear], shown = trail.gear === 'A' && player.accelerating < 0 && vehicle.forwardSpeed < 0.3 ? 'Reversing' : gear.name
-        this.set('state', kit.starting > 0 ? 'Starting' : isOff ? 'Off' : vehicle.handbrake ? 'Parked' : trail.gear === 'N' || shown !== gear.name || trail.gear === 'R' ? shown : `${trail.isLow ? 'Low' : 'Auto'} · ${box.gear + 1}`)
+        const gear = GEARS[trail.gear]
+        this.set('state', kit.starting > 0 ? 'Starting' : isOff ? 'Off' : vehicle.handbrake ? 'Parked' : box.waits ? 'Stop first' : trail.gear === 'N' ? gear.name : trail.gear === 'R' ? trail.isLow ? 'Reverse low' : gear.name : `${trail.isLow ? 'Low' : 'Auto'} · ${box.gear + 1}`)
+        // Blinks until it is really in
+        ui.gate.classList.toggle('is-waiting', !!box.waits)
         if(this.gear !== trail.gear)
         {
             this.gear = trail.gear
@@ -514,7 +516,7 @@ export class Cockpit
         this.set('key', isOff ? 'Start' : 'Engine')
         const { run } = trail
         this.set('tows', run ? run.mode === 'explore' ? 'Expedition' : `Tows ${run.tows}` : 'Free ride')
-        const states = { start: !isOff, brake: !!vehicle.handbrake, winch: trail.winch.isOn || this.isPicking, view: chase.isFront || chase.isDrone, lights: kit.lights > 0, lock: trail.isLocked, tow: !!kit.rope.partner, music: !!this.game.radio?.station }
+        const states = { start: !isOff, brake: !!vehicle.handbrake, winch: trail.winch.isOn || this.isPicking, view: chase.isFront || chase.isDrone, lights: kit.lights > 0, lock: trail.isLocked, tow: !!kit.rope.partner, radio: !!this.game.radio?.live.isOn }
         for(const name in states)
             acts[name].classList.toggle('is-on', !!states[name])
         acts.start.classList.toggle('is-needed', isOff && !(kit.starting > 0))

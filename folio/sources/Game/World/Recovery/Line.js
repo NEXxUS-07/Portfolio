@@ -34,6 +34,17 @@ export class Line
         this.strength = 1
         this.patience = BREAK           // Longer on a slow line, where every peak lasts longer than it should
         this.isBroken = this.isOver = false
+        this.ease = 1                   // Back to 1 after something was in the way
+    }
+
+    // Something stands between the hooks: nothing pulls, nothing is wound in or kept for later. A winch lets out what the cars need
+    rest()
+    {
+        this.force.fill(0)
+        this.tension = this.stretch = this.strain = this.ease = 0
+        this.isOver = this.isIn = false
+        if(this.is.isWinch)
+            this.length = clamp(this.distance, this.length, LONGEST)
     }
 
     get most()
@@ -60,14 +71,16 @@ export class Line
             const c = delay > 0.02 ? Math.min(damp, 0.5 * mass / delay) : damp, k = delay > 0.02 ? Math.min(stiff, 0.35 * c / delay, 0.2 * mass / delay / delay) : stiff
             pull = Math.max(0, k * stretch * (1 + grow * stretch) + c * speed * Math.min(1, stretch * 5))
         }
+        this.ease = Math.min(1, this.ease + h * 0.6)
+        pull *= this.ease
         // The drum slips, a rope tears when it is too much for a moment
         this.isOver = pull > this.most
         pull = Math.min(pull, this.most)
         this.strain = this.isOver ? this.strain + h : Math.max(0, this.strain - h * 2)
         if(this.is.isWinch)
         {
-            if(this.isOver && this.length < LONGEST)
-                this.length += h * 0.8
+            if(this.isOver)
+                this.length = Math.max(this.length, Math.min(LONGEST, this.length + h * 0.8))
         }
         else if(this.strain > this.patience)
             this.isBroken = true

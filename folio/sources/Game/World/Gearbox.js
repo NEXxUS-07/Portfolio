@@ -10,8 +10,10 @@ const PLACES = { A: 3, 'L+': 3, L: 2, 'L-': 1, R: 1, N: 0 }
 // The most it gains, in parts of the weight, in each gear
 const GAINS = [ 0.15, 0.1, 0.065, 0.045 ]
 const KMH = 7.2                     // A second of the physics is two of them
-const ENGINE = 0.24                 // What a turning engine without gas holds back in the first gear, in parts of the weight
+const ENGINE = 0.15                 // What a turning engine without gas holds back in the first gear, in parts of the weight
 // The transfer case has more than any tyre holds: too much foot spins the wheels
+const SLOW = 5                      // The slowest of the walking speeds, km/h: from here up the box lets nobody into reverse or low range
+const CREEP = 0.055                 // What an idling engine pushes through the converter, in parts of the weight
 const PULL = { A: 1.3, R: 1.3, 'L+': 1, L: 1.25, 'L-': 1.5 }
 
 /**
@@ -34,18 +36,57 @@ export class Gearbox
         this.last = this.gained = this.shifting = 0
         this.most = this.goal = this.gain = this.back = this.flow = 0
         this.rest = 0
-        this.pedal = 0
+        this.pedal = this.raw = 0
+        // What is really in, not where the lever is: see engage()
+        this.place = this.trail.gear
+        this.isLow = this.place[0] === 'L'
+        this.waits = null
+        this.isHeld = true
+        this.idle = 0
     }
 
-    get place()
+    /**
+     * The lever asks, the box decides. Reverse goes in when the car hardly rolls forward, and a forward gear when it hardly rolls back:
+     * until then nothing is in. The transfer case changes its range only below a walking pace: until then the old one stays.
+     * Reverse has the range that was in before
+     */
+    engage(speed)
     {
-        return this.trail.gear
+        const { gear } = this.trail, kmh = speed * KMH, isBack = gear === 'R'
+        const isLow = gear === 'A' ? false : gear[0] === 'L' ? true : this.isLow
+        this.waits = null
+        let place = gear
+        if(gear !== 'N' && (isBack ? kmh > SLOW : kmh < - SLOW))
+        {
+            place = 'N'
+            this.waits = 'way'
+        }
+        else if(isLow !== this.isLow && Math.abs(kmh) > SLOW)
+        {
+            place = this.place === 'R' ? 'N' : this.place
+            this.waits = 'range'
+        }
+        else if(isLow !== this.isLow)
+        {
+            this.isLow = isLow
+            this.shifting = 0.45
+            this.trail.feel.wild.gear(true)
+        }
+        if(place === this.place)
+            return
+        // The other way round everything turns: a moment without drive, and the clunk of the gears
+        if(place === 'R' || this.place === 'R')
+        {
+            this.shifting = Math.max(this.shifting, 0.35)
+            this.gear = 0
+        }
+        this.place = place
     }
 
     // Turns of the engine for one of the wheel
     getRatio(gear, isBack = false)
     {
-        const { settings, place } = this, isLow = place[0] === 'L'
+        const { settings, isLow } = this
         const tall = isLow ? 0.4 / (settings.topLow ?? 0.4) : 0.9 / (settings.topHigh ?? 0.9)
         return (isBack ? REVERSE : RATIOS[gear]) * AXLE * (isLow ? LOW : 1) * tall
     }
@@ -81,18 +122,22 @@ export class Gearbox
         const { physicalVehicle: vehicle, player } = this.trail.game
         this.settings = settings
         this.isFree = isFree
-        const speed = vehicle.forwardSpeed, way = Math.sign(gas) || (Math.abs(speed) > 0.2 ? Math.sign(speed) : 1)
-        const isBack = way < 0, foot = Math.abs(gas), kmh = Math.abs(speed) * KMH
+        const speed = vehicle.forwardSpeed
+        this.engage(speed)
+        // The gear says which way, never the foot
+        const isBack = this.place === 'R', way = isBack ? - 1 : 1, foot = gas * way > 0 ? Math.abs(gas) : 0, kmh = Math.abs(speed) * KMH
         this.kmh += (kmh - this.kmh) * Math.min(1, delta * 14)
         if(delta > 0)
             this.gained += (clamp((speed - this.last) * way / (delta * 2) / 9.81, - 1, 1) - this.gained) * Math.min(1, delta * 6)
         this.last = speed
 
-        const isLow = this.place[0] === 'L', count = isBack ? 1 : PLACES[this.place] || 1
-        this.gear = Math.min(this.gear, count - 1)
+        const { isLow } = this, count = isBack ? 1 : PLACES[this.place] || 1
         this.rest -= delta
         this.shifting = Math.max(0, this.shifting - delta)
         const turnsAt = (gear, at) => at * 1000 / 60 / TYRE * this.getRatio(gear, isBack)
+        // A lower place of the lever takes the gears down one by one, and only where the engine can turn that fast
+        if(this.gear > count - 1 && this.shifting === 0 && (turnsAt(this.gear - 1, kmh) < LIMIT || this.place === 'N'))
+            this.change(- 1)
         const strength = (isLow ? settings.low : settings.high) * (PULL[this.place] ?? 1)
         if(this.rest <= 0 && vehicle.wheels.inContactCount > 1 && this.shifting === 0)
         {
@@ -108,10 +153,25 @@ export class Gearbox
         const ratio = this.getRatio(this.gear, isBack), locked = turnsAt(this.gear, Math.abs(wheel) * KMH)
         const isGeared = this.place !== 'N' && isRunning, cut = this.shifting > 0 ? 0.45 : 1
         this.most = isGeared ? strength * weak * (isBack ? REVERSE : RATIOS[this.gear]) / RATIOS[0] * this.getTorque(locked) * cut : 0
-        this.goal = isGeared && foot > 0.02 ? way * Math.max(foot * 0.9, this.top * foot) / KMH : 0
+        const { top } = this
+        this.goal = isGeared && foot > 0.02 ? way * Math.max(foot * 0.9, top * foot) / KMH : 0
+        // Off the brake and without gas an automatic creeps, at the speed of the idling engine. Stopped with the brake it stays, as with
+        // the foot left on it, and a driver who does nothing brakes after a while
+        const isBraking = player.braking > 0.05 || vehicle.handbrake
+        this.idle = foot > 0.02 || !isGeared ? 0 : this.idle + delta
+        if(foot > 0.02)
+            this.isHeld = false
+        else if(kmh < 1.2 && (isBraking || this.idle > 1.5) || this.idle > 4 && kmh < 7)
+            this.isHeld = true
+        const isCreeping = isGeared && foot <= 0.02 && !isBraking && !this.isHeld && kmh < 8
+        if(isCreeping)
+        {
+            this.goal = way * this.getSpeed(ratio, IDLE) / KMH
+            this.most = Math.min(this.most, CREEP * ratio / RATIOS[0] / AXLE)
+        }
         this.gain = GAINS[this.gear] * (isLow ? 0.9 : isBack ? 0.75 : 1) * (isFree ? 1.25 : 1) * lerp(0.5, 1, foot) * lerp(2.2, 1, clamp(kmh / 14, 0, 1))
         // The other way round: the wheels turn the engine, and a low gear makes that heavy
-        this.back = isGeared ? ENGINE * ratio / RATIOS[0] / AXLE * lerp(0.55, 1, clamp(locked / FULL, 0, 1)) + (isLow ? 0 : isFree ? 0.03 : 0.18) : 0
+        this.back = isGeared ? ENGINE * ratio / RATIOS[0] / AXLE * lerp(0.55, 1, clamp(locked / FULL, 0, 1)) + (isLow ? 0 : isFree ? 0.03 : 0.05) : 0
 
         // The converter slips below its own speed. In the air or in mud the wheels run away, and the engine with them
         const pedal = this.pedal = isGeared ? foot : isRunning ? Math.abs(this.raw ?? 0) : 0

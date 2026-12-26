@@ -66,8 +66,11 @@
     html.input-filter-cinematic &,
     html.input-filter-studio &,
     html.input-filter-tour &,
-    html.input-filter-flying &,
-    html.input-filter-intro &
+    html.input-filter-flying &
+        opacity 0
+        pointer-events none
+
+    html.input-filter-intro &:not([data-party])
         opacity 0
         pointer-events none
 

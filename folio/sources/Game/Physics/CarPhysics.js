@@ -50,6 +50,7 @@ export class CarPhysics
         this.lengths = RAYS.map(() => 0)
         this.drops = RAYS.map(() => 0)
         this.weights = RAYS.map(() => 0)
+        this.samples = RAYS.map(() => ({ tilt: 0, rut: 0, on: null, body: null }))     // What each ray stands on
         this.steer = 0
         this.strikes = []           // Of the last step: { wheel, speed }
         this.water = null           // What the car stands in
@@ -60,11 +61,19 @@ export class CarPhysics
         this.reset()
     }
 
-    reset()
+    // Nothing of the last place stays: contact, springs, material and water are found again. "isClean" is a car from the garage, else
+    // one that was towed: the mud in its tread and its wet tyres stay
+    reset(isClean = true)
     {
         for(const wheel of this.items)
-            Object.assign(wheel, { spin: 0, slip: 0, load: 0, rate: 0, sink: 0, shear: 1, isStruck: true, body: null })
+        {
+            Object.assign(wheel, { spin: 0, slip: 0, load: 0, rate: 0, sink: 0, rut: 0, hold: 0, shear: 1, wet: 0, length: 0.9, last: 0.9, inContact: false, isStruck: true, bottom: false, body: null, on: null, base: null, ground: null })
+            isClean && Object.assign(wheel, { clog: 0, damp: 0 })
+        }
         this.strikes.length = 0
+        this.water = null
+        this.depth = 0
+        this.steer = 0
         this.reference = 0          // Speed the driver asks of the wheels
         this.force = 0              // At the wheels, in parts of the weight
         this.share = 0              // Of what the engine can give now
@@ -108,7 +117,12 @@ export class CarPhysics
                     this.pressed.set(key, now)
                 }
             }
-        // The oldest are washed out
+        this.wash()
+    }
+
+    // The oldest are washed out
+    wash()
+    {
         if(this.ruts.size > RUTS)
             for(const key of this.ruts.keys())
             {
@@ -143,18 +157,32 @@ export class CarPhysics
         return (v.x + w.y * arm.z - w.z * arm.y) * way.x + (v.y + w.z * arm.x - w.x * arm.z) * way.y + (v.z + w.x * arm.y - w.y * arm.x) * way.z
     }
 
+    // The ground under the middle of the tyre. Over a gap the closest rays beside it say it, the lower side of the two: a wall is never the ground
+    getMiddle()
+    {
+        const { drops } = this
+        if(drops[MIDDLE_RAY] < Infinity)
+            return drops[MIDDLE_RAY]
+        for(let i = 1; i <= MIDDLE_RAY; i++)
+        {
+            const a = drops[MIDDLE_RAY - i], b = drops[MIDDLE_RAY + i]
+            if(a < Infinity || b < Infinity)
+                return a === Infinity ? b : b === Infinity ? a : Math.max(a, b)
+        }
+        return Infinity
+    }
+
     // Where the tyre stands: its lowest circle over nine rays
     feel(wheel, radius, soft)
     {
         const { vehicle, game } = this, { upward: up, sideward } = vehicle, { ahead, hub } = wheel
         const { world } = game.physics, { body } = vehicle.chassis.physical
         const ray = this.ray ??= new game.RAPIER.Ray({ x: 0, y: 0, z: 0 }, { x: 0, y: - 1, z: 0 })
-        const { lengths, weights, drops } = this, bed = game.world.trail?.bed
+        const { lengths, weights, drops, samples } = this, bed = game.world.trail?.bed
         ray.dir.x = - up.x
         ray.dir.y = - up.y
         ray.dir.z = - up.z
         const reach = ABOVE + this.rest + radius + 0.1
-        let best = Infinity, tilt = 0, loose = null
         for(let i = 0; i < RAYS.length; i++)
         {
             const out = RAYS[i] * radius, high = Math.sqrt(radius * radius - out * out)
@@ -169,19 +197,16 @@ export class CarPhysics
                 continue
             }
             const solid = hit.collider.parent(), isLoose = !!solid?.isDynamic()
-            const rut = !isLoose && wheel.ground.deep > 0.05 ? this.getRut(x, z) : 0
+            const rut = !isLoose && wheel.base.deep > 0.05 ? this.getRut(x, z) : 0
             // The stones and roots of the track itself, see World/TrailBed.js
-            const bump = !isLoose && bed?.isOn && hit.normal.y > 0.6 ? bed.getBump(x, z, wheel.ground.kind, rut) : 0
+            const bump = !isLoose && bed?.isOn && hit.normal.y > 0.6 ? bed.getBump(x, z, wheel.base.kind, rut) : 0
             drops[i] = hit.timeOfImpact - ABOVE + rut - bump
             lengths[i] = drops[i] - high
-            if(lengths[i] < best)
-            {
-                best = lengths[i]
-                tilt = hit.normal.x * sideward.x + hit.normal.y * sideward.y + hit.normal.z * sideward.z
-                wheel.rut = rut
-                wheel.on = bump > 0 ? bed.on : null
-                loose = isLoose ? solid : null
-            }
+            const sample = samples[i]
+            sample.tilt = hit.normal.x * sideward.x + hit.normal.y * sideward.y + hit.normal.z * sideward.z
+            sample.rut = rut
+            sample.on = bump > 0 ? bed.on : null
+            sample.body = isLoose ? solid : null
         }
         // A narrow stone between the lanes: only what stands out of the ground beside it counts, not the slope
         for(const [ i, side ] of LANES)
@@ -197,31 +222,32 @@ export class CarPhysics
                 continue
             drops[i] = drop
             lengths[i] = drop - Math.sqrt(radius * radius - out * out)
-            if(lengths[i] < best)
-            {
-                const solid = hit.collider.parent()
-                best = lengths[i]
-                tilt = 0
-                wheel.rut = 0
-                wheel.on = null
-                loose = solid?.isDynamic() ? solid : null
-            }
+            const solid = hit.collider.parent(), sample = samples[i]
+            sample.tilt = sample.rut = 0
+            sample.on = null
+            sample.body = solid?.isDynamic() ? solid : null
         }
         const was = wheel.inContact
-        // Higher than the hub it is a wall: the bumper stands against it, the tyre stays on the ground below
-        const wall = drops[MIDDLE_RAY] - radius * 1.2
-        if(Math.min(...drops) < wall)
+        // Higher than the hub it is a wall: the bumper stands against it, the tyre stays on the ground below. Without ground under the
+        // middle nothing over the hub carries it either
+        const middle = this.getMiddle(), wall = drops[MIDDLE_RAY] < Infinity ? middle - radius * 1.2 : Math.max(0, middle - radius * 1.2)
+        let best = Infinity, at = - 1
+        for(let i = 0; i < RAYS.length; i++)
         {
-            best = Infinity
-            for(let i = 0; i < RAYS.length; i++)
+            if(drops[i] < wall)
+                lengths[i] = Infinity
+            if(lengths[i] < best)
             {
-                if(drops[i] < wall)
-                    lengths[i] = Infinity
-                best = Math.min(best, lengths[i])
+                best = lengths[i]
+                at = i
             }
         }
         wheel.inContact = best < this.rest
-        wheel.body = wheel.inContact ? loose : null
+        // The material, the slope and the stone that gives way are those of the ray that carries, never of one that was thrown out
+        const { tilt = 0, rut: pressed = 0, on = null, body: loose = null } = wheel.inContact ? samples[at] : {}
+        wheel.rut = pressed
+        wheel.on = on
+        wheel.body = loose
         if(!wheel.inContact)
         {
             wheel.length += (this.rest - wheel.length) * 0.35
@@ -260,11 +286,14 @@ export class CarPhysics
     soak(drive)
     {
         const { items, vehicle, middle } = this, { settings } = vehicle.wheels
-        const water = this.water = drive.getWater?.() ?? null
+        // The way says which water is near, each wheel whether it stands in it
+        const near = drive.getWater?.() ?? null
+        this.water = null
         this.depth = 0
         for(const wheel of items)
         {
             wheel.wet = 0
+            const water = wheel.water = near && near(wheel.hub.x, wheel.hub.z, wheel.pool ??= { x: 0, y: 0, z: 0 })
             if(!water)
                 continue
             // Tyres and springs below the floor, then the doors: they leak, so a part of it counts
@@ -272,6 +301,8 @@ export class CarPhysics
             const box = clamp(water.y - (wheel.hub.y - FLOOR), 0, 0.8)
             this.depth = Math.max(this.depth, deep)
             wheel.wet = clamp(deep, 0, 1.4)
+            if(deep > 0)
+                this.water = water
             wheel.floats = (clamp(deep, 0, 0.6) * 0.16 + box * 0.62) * settings.offset.x * 0.92
             const low = wheel.soaked ??= new THREE.Vector3()
             low.copy(wheel.hub).sub(middle)
@@ -282,14 +313,14 @@ export class CarPhysics
     // In each small step
     swim(h)
     {
-        const { items, water, speed, mass, turning: w } = this
-        if(!water)
+        const { items, speed, mass, turning: w } = this
+        if(!this.water)
             return
         for(const wheel of items)
         {
             if(!wheel.wet)
                 continue
-            const { soaked: arm, wet } = wheel, lift = wheel.floats * WATER * GRAVITY * h
+            const { soaked: arm, wet, water } = wheel, lift = wheel.floats * WATER * GRAVITY * h
             this.addImpulse(0, lift, 0, arm)
             const x = water.x - (speed.x + w.y * arm.z - w.z * arm.y), z = water.z - (speed.z + w.x * arm.y - w.y * arm.x), size = Math.hypot(x, z)
             // Never faster than the water itself
@@ -356,8 +387,14 @@ export class CarPhysics
             // The inner wheel turns further than the outer one
             wheel.turn = wheel.isFront ? Math.atan(bend * long / (1 + bend * base.z)) : 0
             wheel.ahead.copy(forward).multiplyScalar(Math.cos(wheel.turn)).addScaledVector(sideward, - Math.sin(wheel.turn))
-            wheel.ground = drive.getGround(wheel, base.x)
+        })
+        this.soak(drive)
+        // First what lies there along the way, then what the tyre really touches, then what that holds
+        items.forEach((wheel, i) =>
+        {
+            wheel.base = drive.getBase(wheel, vehicle.wheels.items[i].basePosition.x)
             this.feel(wheel, radius, soft)
+            wheel.ground = drive.getGround(wheel)
             wheel.inContact && inContact++
         })
 
@@ -367,7 +404,6 @@ export class CarPhysics
         const { most, goal, gain, band, engineBrake } = drive
         let slipping = 0, held = 0, given = 0
 
-        this.soak(drive)
         for(const pull of this.pulls)
             pull.begin(this)
 

@@ -104,7 +104,7 @@ export class Haptics
             return false
 
         const force = clamp(strength, 0, 1)
-        const times = getTimes(force).map((time, index) => Math.round(index % 2 || this.level === 2 ? time : Math.max(20, time * 0.55)))
+        const times = getTimes(force).map((time, index) => Math.round(index % 2 ? time : Math.max(this.level === 2 ? 18 : 14, time * (this.level === 2 ? 0.55 : 0.32))))
         const length = times.reduce((sum, time) => sum + time, 0)
         this.last = now
         this.until = now + length
@@ -112,7 +112,7 @@ export class Haptics
         try
         {
             if(pad)
-                pad.playEffect('dual-rumble', { duration: length, strongMagnitude: clamp((importance > 3 ? 0.45 : 0.1) + force * 0.5, 0, 1) * this.level / 2, weakMagnitude: clamp(0.25 + force * 0.6, 0, 1) * this.level / 2 })?.catch?.(() => {})
+                pad.playEffect('dual-rumble', { duration: length, strongMagnitude: clamp((importance > 3 ? 0.45 : 0.1) + force * 0.5, 0, 1) * this.level * 0.28, weakMagnitude: clamp(0.25 + force * 0.6, 0, 1) * this.level / 2 })?.catch?.(() => {})
             else
                 navigator.vibrate(times)
         }
@@ -131,7 +131,7 @@ export class Haptics
         // Something bigger is felt just now
         if(now < this.until || now < this.nextHum || this.hum < 0.03 || document.hidden || !pad && navigator.userActivation?.hasBeenActive === false)
             return
-        const share = this.hum * (this.level === 2 ? 1 : 0.6)
+        const share = this.hum * (this.level === 2 ? 0.5 : 0.28)
         try
         {
             if(pad)
@@ -139,7 +139,7 @@ export class Haptics
                 this.nextHum = now + 180
                 return void pad.playEffect('dual-rumble', { duration: 240, strongMagnitude: share * 0.16, weakMagnitude: 0.05 + share * 0.3 })?.catch?.(() => {})
             }
-            const on = Math.round(7 + share * 15), off = Math.round(34 - share * 18), times = []
+            const on = Math.round(6 + share * 14), off = Math.round(38 - share * 18), times = []
             let length = 0
             while(length < 460)
             {

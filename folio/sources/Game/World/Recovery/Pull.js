@@ -36,6 +36,17 @@ export class Pull
         this.trip = 0.06                // Real seconds there and back
         this.silence = 0
         this.isLocal = !!other.isLocal
+        this.isBlocked = false
+    }
+
+    // A rock came between the hooks, or is gone again. What was still to come is let go and counts as done, so nothing jumps later
+    block(isBlocked)
+    {
+        this.isBlocked = isBlocked
+        if(!isBlocked)
+            return
+        this.line.rest()
+        this.todo.forEach((value, i) => { this.done[i] += value; this.todo[i] = 0 })
     }
 
     begin(car)
@@ -51,6 +62,11 @@ export class Pull
         const { arm, a, b, far, line, position, velocity } = this, { speed: v, turning: w } = car
         velocity.set(v.x + w.y * arm.z - w.z * arm.y, v.y + w.z * arm.x - w.x * arm.z, v.z + w.x * arm.y - w.y * arm.x)
         position.addScaledVector(velocity, h)
+        if(this.isBlocked)
+        {
+            this.line.distance = position.distanceTo(far.position)
+            return this.block(true)
+        }
         if(!this.isOwner)
         {
             const k = Math.min(1, h / SPREAD), { todo, done } = this, give = todo.map(value => value * k)

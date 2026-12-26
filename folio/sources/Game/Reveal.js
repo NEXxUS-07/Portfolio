@@ -137,8 +137,9 @@ export class Reveal
                 else
                 {
                     // Next function
-                    const next = () =>
+                    const next = this.skip = () =>
                     {
+                        this.skip = null
                         this.updateStep(1)
                         this.game.inputs.events.off('introStart', inputCallback)
                         this.game.rayCursor.removeIntersect(intersect)

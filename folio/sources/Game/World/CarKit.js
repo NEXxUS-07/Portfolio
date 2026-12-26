@@ -29,13 +29,13 @@ export class CarKit
         this.flicker = 0
         this.forward = new THREE.Vector3()
         this.element = this.game.domElement.querySelector('.js-car-kit')
-        this.buttons = Object.fromEntries([ ...this.element.children ].map(button => [ button.dataset.kit, button ]))
+        this.buttons = Object.fromEntries([ ...this.element.querySelectorAll('[data-kit]') ].map(button => [ button.dataset.kit, button ]))
         this.rope = new TowRope(this)
         this.cockpit = new Cockpit(this)
         this.setGlow()
         this.setInputs()
         this.setTaps()
-        this.game.radio?.onChange?.(() => { this.buttons.music.classList.toggle('is-on', !!this.game.radio.station) })
+        this.game.radio?.live.onChange(() => { this.buttons.radio.classList.toggle('is-on', this.game.radio.live.isOn) })
     }
 
     // Small bright discs: white in front, red behind
@@ -99,7 +99,8 @@ export class CarKit
             brake: () => { this.park(!this.isParked) },
             lights: () => { this.changeLights() },
             view: () => { view.chase.toggle() },
-            music: () => { radio?.next() },
+            radio: () => { radio?.live.toggle() },
+            station: () => { radio?.live.next() },
             tow: () => { this.rope.toggle() }
         }
         for(const [ name, button ] of Object.entries(this.buttons))
@@ -126,7 +127,7 @@ export class CarKit
         {
             const { trail, cockpit } = this
             // Only while the winch asks where to
-            if(!down || !cockpit.isPicking || trail.winch.isOn || performance.now() - down.time > 350 || Math.hypot(clientX - down.x, clientY - down.y) > 8)
+            if(!down || !cockpit.isPicking || trail.winch.isOn && (trail.other.isOn || trail.winch.isRear === cockpit.isRear) || performance.now() - down.time > 350 || Math.hypot(clientX - down.x, clientY - down.y) > 8)
                 return
             ray.setFromCamera(point.set(clientX / viewport.width * 2 - 1, 1 - clientY / viewport.height * 2), view.camera)
             const place = trail.getSurface(ray.ray.origin, ray.ray.direction)
@@ -255,6 +256,7 @@ export class CarKit
         vehicle.handbrake = 0
         this.trail.release(true)
         view.chase.leaveCar()
+        this.game.radio?.leaveCar()
         this.honk(false)
         this.rope.release()
         this.game.lighting.lampPower.value = this.power = 0
@@ -287,7 +289,7 @@ export class CarKit
             }
         }
         // Gas lets it go, as a driver does
-        if(this.isParked && (player.accelerating > 0.2 || this.isRunning && player.accelerating < - 0.2) && (!run || run.state === 'running'))
+        if(this.isParked && this.trail.box.raw > 0.2 && this.trail.gear !== 'N' && (!run || run.state === 'running'))
             this.park(false)
         vehicle.handbrake = this.isHeld || this.isParked || this.game.party?.watch.isOn ? 1 : 0
 
@@ -308,7 +310,7 @@ export class CarKit
         const isRoof = this.lights === 3, night = Math.max(0.3, this.trail.dark, this.trail.cover ?? 0)
         lighting.lampPower.value = this.power < 0.01 ? 0 : this.power * (isRoof ? 1.9 : isHigh ? 1.5 : 1) * night
         this.front[0].userData.power.value = this.power * (isHigh ? 1 : 0.7)
-        this.isBraking = !!(player.braking || vehicle.handbrake || player.accelerating < 0)
+        this.isBraking = !!(player.braking || vehicle.handbrake || this.trail.box.raw < - 0.05)
         this.back[0].userData.power.value = clamp((this.isBraking ? 1 : 0) + this.power * 0.35, 0, 1)
         this.low[0].userData.power.value = this.power * (isHigh && !isRoof ? 0 : 1)
         this.roof[0].userData.power.value = this.power * (isRoof ? 1 : 0)

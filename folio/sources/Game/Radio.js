@@ -2,6 +2,7 @@ import gsap from 'gsap'
 import { Howler } from 'howler'
 import { Game } from './Game.js'
 import { lerp } from './utilities/maths.js'
+import { LiveRadio } from './LiveRadio.js'
 
 const STORAGE_KEY = 'ride-radio'
 const AUTO = 'auto'
@@ -58,9 +59,12 @@ export class Radio
         this.isSwitching = false
         this.isAway = false
         this.isStarted = false
+        this.live = new LiveRadio()
+        // Once the real radio was used, the car has no other music
+        this.live.onChange(() => { this.isQuiet = !!this.game.world?.trail?.kit?.isOn; this.follow() })
 
         this.game.inputs.addActions([ { name: 'radio', categories: [ 'wandering', 'racing', 'tour' ], keys: [ 'Keyboard.KeyN' ] } ])
-        this.game.inputs.events.on('radio', (action) => { if(action.active) this.next() })
+        this.game.inputs.events.on('radio', (action) => { if(action.active) this.press() })
         this.game.audio.events.on('muteChange', () => { this.follow() })
         addEventListener('blur', () => { this.isAway = true; this.follow() })
         addEventListener('focus', () => { this.isAway = false; this.follow() })
@@ -181,7 +185,7 @@ export class Radio
     // Plays or rests
     follow()
     {
-        const isOn = !this.isAway && !this.isSwitching && !this.game.audio.mute.active
+        const isOn = !this.isQuiet && !this.isAway && !this.isSwitching && !this.game.audio.mute.active
         for(const deck of this.decks)
             if(isOn && deck.station && (deck.wanted || deck.fade > 0.01))
                 deck.element.play()?.catch(() => {})
@@ -197,6 +201,19 @@ export class Radio
         this.choice = (this.choice + 1) % Radio.STATIONS.length
         this.show()
         this.tune()
+    }
+
+    // The key: stations on the air in the car, the own music everywhere else
+    press()
+    {
+        this.game.world?.trail?.kit?.isOn ? this.live.toggle() : this.next()
+    }
+
+    leaveCar()
+    {
+        this.live.leave()
+        this.isQuiet = false
+        this.follow()
     }
 
     // By hand: automatic, each station, then off

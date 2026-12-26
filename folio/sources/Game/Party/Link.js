@@ -407,7 +407,11 @@ export class Link
         for(const peer of id ? [ this.peers.get(id) ] : this.peers.values())
         {
             if(!peer?.isOpen || peer.bulk.readyState !== 'open')
+            {
+                if(id)
+                    return false
                 continue
+            }
             if(peer.bulk.bufferedAmount > 60000)
                 return false
             peer.bulk.send(buffer)

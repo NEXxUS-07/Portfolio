@@ -7,6 +7,7 @@ import { Menu } from './Menu.js'
 import { Refresh } from './Refresh.js'
 import { Shaders } from './Shaders.js'
 import { cheapDOF } from './Passes/cheapDOF.js'
+import { smoothEdges } from './Passes/smoothEdges.js'
 import { fxaa } from 'three/addons/tsl/display/FXAANode.js'
 import { Inspector } from 'three/addons/inspector/Inspector.js'
 
@@ -277,9 +278,14 @@ export class Rendering
         const outputs = [
             () =>
             {
+                // Phones do it in this same pass
+                if(this.game.quality.isMobile)
+                {
+                    this.edges = smoothEdges(scenePassColor)
+                    return grade(this.edges.node.add(this.bloomPass))
+                }
                 const node = grade(scenePassColor.add(this.bloomPass))
-                // The small pixels of phones don't need it
-                return this.game.quality.isMobile ? node : fxaa(renderOutput(node, this.renderer.toneMapping, this.renderer.outputColorSpace))
+                return fxaa(renderOutput(node, this.renderer.toneMapping, this.renderer.outputColorSpace))
             },
             () => grade(this.focusPass.add(this.bloomPass))
         ]
@@ -375,6 +381,9 @@ export class Rendering
 
         // Behind the bike the road ahead stays sharp
         const { amount } = this.focusPass
+        // Given up last but one, when a phone is at its limit
+        if(this.edges)
+            this.edges.amount.value = this.game.load.level < 3 ? 1 : 0
         amount.value += ((this.game.view.chase.active ? 0 : this.focus) - amount.value) * (1 - Math.exp(- this.game.ticker.delta * 6.3))
 
         // this.renderer.render(this.game.scene, this.game.view.camera)

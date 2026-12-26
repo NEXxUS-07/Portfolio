@@ -70,7 +70,7 @@ export class Truck
         const { place: [ x, z ], rise = 0.14, spring = 1, mass = 2.5 } = CARS[this.name]
         // Longer or heavier than this, and it hangs on logs and rocks at walking pace: the wheels are felt a little further in than
         // they are drawn
-        const front = Math.min(x, 1.12)
+        const front = Math.min(x * SIZE, 1.72), belly = Math.min(x * SIZE, 1.12)
         vehicle.isTruck = isOn
         vehicle.rise = isOn ? rise : 0
         vehicle.spring = isOn ? spring : 1
@@ -83,7 +83,7 @@ export class Truck
         {
             const collider = body.collider(i)
             collider.setFriction(isOn ? 0.06 : 0.4)
-            i === 0 && collider.setHalfExtents(isOn ? { x: front, y: 0.34, z: 0.88 } : { x: 1.3, y: 0.4, z: 0.85 })
+            i === 0 && collider.setHalfExtents(isOn ? { x: belly, y: 0.34, z: 0.88 } : { x: 1.3, y: 0.4, z: 0.85 })
         }
         world.visualVehicle.parts.chassis.visible = !isOn
         const { settings } = vehicle.wheels

@@ -3,7 +3,7 @@ import { clamp } from '../utilities/maths.js'
 
 const STORAGE_KEY = 'ride-layout'
 const LEAST = 0.6, MOST = 1.6, STEP = 0.1
-const NAMES = { slider: 'Slider', boost: 'Nitro', brake: 'Brake', jump: 'Jump', trick: 'Trick', left: 'Left', right: 'Right', gas: 'Gas', pedal: 'Accelerator' }
+const NAMES = { slider: 'Slider', boost: 'Nitro', brake: 'Brake', jump: 'Jump', trick: 'Trick', left: 'Left', right: 'Right', gas: 'Gas', pedal: 'Accelerator', gate: 'Gears' }
 
 /**
  * Touch buttons where the visitor wants them. Kept as a part of the screen, once for each way of holding the phone,
@@ -29,7 +29,7 @@ export class Layout
         }
         catch(error) {}
         this.menu = this.game.domElement.querySelector('.menu-trigger')
-        this.items = { slider: this.game.stick.slider, ...this.game.stick.held }
+        this.items = { slider: this.game.stick.slider, ...this.game.stick.held, gate: this.game.domElement.querySelector('.js-cockpit .shifter') }
         this.game.viewport.events.on('change', () => { this.apply(); this.isOpen && this.setHandles() }, 3)
     }
 
