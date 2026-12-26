@@ -1,10 +1,11 @@
 import * as THREE from 'three/webgpu'
 import { clamp } from '../../utilities/maths.js'
-import { BREAK } from './Line.js'
+import { BREAK, getLimit } from './Line.js'
 
 const SPREAD = 0.07             // Seconds of the physics in which what the other device worked out is given to this car
 const CALM = 6                   // Seconds, see soften()
 const GAP = 0.25                // Seconds without news. What was missed for longer is not given to the car afterwards
+const REACH = 0.01               // Metres a new rope may be too short: what the numbers on the way are rounded by
 export const SILENT = 0.7       // Seconds without news: no more force
 const LOST = 4                  // And no more rope
 const SLOW = { spread: 0.45, gap: 3, lost: 14, most: 26 }      // Over the server the news come twice in a second
@@ -41,7 +42,12 @@ export class Pull
         this.isSlow = !!other.isSlow
         // Over the server the owner sees the other car itself, late. The other device only does what it is told
         this.isLocal = !!other.isLocal && (isOwner || !this.isSlow)
-        this.isFresh = true             // Nothing true is known yet
+        this.isFresh = true             // Nothing true is known yet, or no more
+        // A new rope pulls nobody until its owner has seen both hooks. Too far apart: "refused" is by how many metres
+        this.isReady = false
+        this.refused = null
+        this.isTimed = this.isLocal && !this.isSlow     // How old the news are is known
+        this.told = null                // Over the server: where the other device itself says its hook is, since the yes
         this.isBlocked = false
     }
 
@@ -89,12 +95,14 @@ export class Pull
             this.isFresh = true
             return
         }
+        far.age += h
+        if(!this.isReady && !this.start())
+            return
         if(this.isFresh)
         {
             this.isFresh = false
-            line.fit(position.distanceTo(far.position))
+            line.resume()
         }
-        far.age += h
         const { impulse } = line, { mass, isFixed } = this.other
         for(let i = 0; i < 3; i++)
         {
@@ -108,6 +116,34 @@ export class Pull
         line.step(h, a, b, this.other.isSlow ? 0.3 : this.isLocal ? 0 : 0.05 + this.trip * 0.3, share)
         this.other.isSlow && this.soften(car)
         car.addImpulse(line.force[0] * h, line.force[1] * h, line.force[2] * h, arm)
+    }
+
+    tell(place)
+    {
+        if(!Array.isArray(place) || place.length !== 3 || !place.every(Number.isFinite))
+            return
+        this.told = new THREE.Vector3(...place)
+        this.isTimed = true
+    }
+
+    // The one moment in which the length of a new rope is looked at. Later it may stretch as much as it can
+    start()
+    {
+        const { far, line, position } = this
+        if(this.refused !== null || !this.isTimed || this.silence > GAP)
+            return false
+        // Over the server the other car is still seen where it was: both what is seen and what was told count
+        const away = Math.max(this.told?.distanceTo(position) ?? 0, Math.hypot(...[ 'x', 'y', 'z' ].map(axis => far.position[axis] + far.velocity[axis] * far.age - position[axis]))), over = away - getLimit(line.type)
+        if(!Number.isFinite(away))
+            return false
+        if(over > REACH)
+        {
+            this.refused = over
+            return false
+        }
+        line.begin(away)
+        this.isFresh = false
+        return this.isReady = true
     }
 
     // The other car is seen late and so always seems to hold back: who drives away from it feels only a part
@@ -157,7 +193,7 @@ export class Pull
             view.setInt16(28 + i * 2, wrap(Math.round(sums[i] * 32)))
         })
         view.setUint8(34, clamp(Math.round(line.tension / line.most * 200), 0, 255))
-        view.setUint8(35, clamp(Math.round(line.length * 10), 0, 255))
+        view.setUint8(35, this.isReady ? clamp(Math.round(line.length * 10), 1, 255) : 0)
         view.setUint8(36, Math.round(line.heat * 255))
         view.setUint8(37, Math.round(line.battery * 255))
         return view.buffer
@@ -182,7 +218,10 @@ export class Pull
         {
             const trip = ((now - view.getUint16(6) & 65535) - hold * 2) / 1000
             if(trip >= 0 && trip < 3)
-                this.trip += (trip - this.trip) * 0.1
+            {
+                this.trip += (trip - this.trip) * (this.isTimed ? 0.1 : 1)
+                this.isTimed = true
+            }
             line.patience = BREAK + this.trip * 4
         }
         far.flags = view.getUint8(9)
@@ -207,7 +246,12 @@ export class Pull
         if(!this.isOwner)
         {
             line.tension += (view.getUint8(34) / 200 * line.most - line.tension) * 0.5
-            line.length = view.getUint8(35) / 10
+            // 0: the owner has not looked yet
+            if(view.getUint8(35))
+            {
+                line.length = view.getUint8(35) / 10
+                this.isReady = true
+            }
             line.heat = view.getUint8(36) / 255
             line.battery = view.getUint8(37) / 255
         }

@@ -1,6 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import * as THREE from 'three/webgpu'
+import * as fc from 'fast-check'
 import { EQUIPMENT, getDrumSpeed, getLimit, KN, Line, SLACK, TYPES } from '../sources/Game/World/Recovery/Line.js'
 import { Pull, BYTES } from '../sources/Game/World/Recovery/Pull.js'
 import { ride } from './drivetrain.test.js'
@@ -136,6 +137,62 @@ test('over the network: a connection alone moves nobody, a pull is the same for 
     }
 })
 
+// The first true distance decides, before anything pulls. See Pull.js
+const REACH_CASES = [ [ 'winch', 17, 18, true ], [ 'winch', 19, 19.7, true ], [ 'winch', 19, 19.8, false ], [ 'winch', 19, 22, false ], [ 'winch', 19, 23, false ], [ 'rope', 5, 5.2, true ], [ 'rope', 5, 5.3, false ], [ 'rope', 5, 6, false ], [ 'strap', 6, 6.2, true ], [ 'strap', 6, 7, false ] ]
+test('a new rope whose cars are really further apart than it reaches is refused, without an impulse on either end', () =>
+{
+    for(const [ type, estimate, gap, isFine ] of REACH_CASES)
+        for(const trip of [ 0, 100, 250 ])
+            for(const loss of [ 0, 0.02 ])
+            {
+                const w = pair({ away: estimate, type, trip, loss }), name = `${type} ${estimate} ${gap} ${trip} ${loss}`
+                w.cars[1].middle.x = gap
+                // A button that is still held from before is no order
+                w.pulls[0].line.reel = 1
+                w.go(1.5)
+                const [ owner, other ] = w.pulls
+                assert.ok(w.cars.every(({ given, most = 0 }) => given === 0 && most === 0), `${name}: ${w.cars.map(car => car.most)}`)
+                assert.equal(!!owner.refused, !isFine, name)
+                assert.equal(owner.isReady, isFine, name)
+                assert.equal(other.isReady, isFine, name)
+                if(!isFine)
+                {
+                    assert.ok(Math.abs(owner.refused - (gap - getLimit(type))) < 0.02, `${name} ${owner.refused}`)
+                    continue
+                }
+                assert.equal(owner.line.reel, 0, name)
+                assert.ok(Math.abs(owner.line.length - (type === 'winch' ? gap + SLACK : EQUIPMENT[type].length)) < 0.02, `${name} ${owner.line.length}`)
+            }
+})
+test('a rope that holds is never refused later, and a gap in the news pays out nothing', () =>
+{
+    for(const type of TYPES)
+    {
+        const w = pair({ away: 5, type, trip: 100 }).go(1), length = w.pulls[0].line.length
+        w.cars[1].middle.x = length + 0.4
+        w.go(0.4)
+        assert.ok(w.pulls[0].line.tension > 0.5 && w.cars[0].given > 0 && w.cars[1].given < 0, `${type} ${w.pulls[0].line.tension}`)
+        w.isCut = true
+        w.go(1.2)
+        w.cars[0].most = w.cars[1].most = 0
+        const given = w.cars.map(car => car.given)
+        w.go(0.2)
+        assert.deepEqual(w.cars.map(car => car.given), given, `${type} pulls without news`)
+        w.isCut = false
+        w.go(0.1)
+        // It comes back softly: far from what it held
+        assert.ok(w.cars.every(({ most }) => most < 0.1), `${type} ${w.cars.map(car => car.most)}`)
+        w.go(1)
+        assert.equal(w.pulls[0].line.length.toFixed(3), length.toFixed(3), type)
+        assert.ok(!w.pulls[0].refused && w.pulls[0].line.tension > 0.5, `${type} holds no more`)
+        // What the one gives the other gets, again
+        const from = w.cars.map(car => car.given)
+        w.go(2)
+        const [ mine, theirs ] = w.cars.map((car, i) => car.given - from[i])
+        assert.ok(mine > 0 && Math.abs(mine + theirs) < mine * 0.06, `${type} ${mine} ${theirs}`)
+    }
+})
+
 const RANGE = [ 'L-', 'L', 'L+' ]
 for(const name in CARS)
 {
@@ -226,7 +283,10 @@ test('cut off under tension: no blow when the line is back, and it holds again b
     world.isCut = false
     world.go(1)
     assert.ok(cars.every(({ most }) => most < 0.5), `${cars.map(car => car.most)}`)
-    assert.ok(pulls[0].line.length >= 13 + SLACK - 1e-6)
+    // Only what the drum slips under too much load
+    assert.ok(pulls[0].line.length < 10.2, `${pulls[0].line.length}`)
+    world.go(1)
+    assert.ok(pulls[0].line.tension > 1)
 })
 test('a message that comes twice or too late changes nothing', () =>
 {
@@ -281,9 +341,29 @@ test('over the server too only one of them works it out, and both get the same',
     }
     go(4, 0)
     assert.ok(cars.every(({ given }) => given === 0))
+    // Nothing begins before the other device has said where its hook really is
+    assert.equal(pulls[0].isReady, false)
+    pulls[0].tell([ 'x', 0, 0 ])
+    pulls[0].tell(cars[1].middle.toArray())
+    go(2, 0)
+    assert.ok(pulls[0].isReady && pulls[1].isReady && cars.every(({ given }) => given === 0))
     go(25, 1)
     go(4, 0)
     assert.ok(cars[0].given > 2 && Math.abs(cars[0].given + cars[1].given) < cars[0].given * 0.12, `${cars.map(car => car.given)}`)
     assert.ok(10 - cars[1].middle.x > 0.5 && cars[0].middle.x < 0.3, `${cars.map(car => car.middle.x)}`)
     assert.ok(Math.abs(cars[1].speed.x) < 1.5)
+})
+test('any distance, any network: a new rope is refused exactly when it is too short, and pulls nobody', () =>
+{
+    fc.assert(fc.property(fc.constantFrom(...TYPES), fc.double({ min: 0.5, max: 0.999, noNaN: true }), fc.double({ min: 0.4, max: 1.5, noNaN: true }), fc.integer({ min: 0, max: 400 }), fc.double({ min: 0, max: 0.1, noNaN: true }), fc.integer({ min: 1, max: 2147483646 }), (type, a, b, trip, loss, seed) =>
+    {
+        const limit = getLimit(type), gap = limit * b
+        fc.pre(Math.abs(gap - limit) > 0.03)
+        const w = pair({ away: limit * a, type, trip, loss })
+        w.random = seed
+        w.cars[1].middle.x = gap
+        w.go(2.5)
+        assert.equal(w.pulls[0].refused !== null, gap > limit)
+        assert.ok(w.cars.every(({ most = 0 }) => most === 0))
+    }), { numRuns: 300 })
 })

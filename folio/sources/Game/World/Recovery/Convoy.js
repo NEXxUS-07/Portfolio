@@ -1,10 +1,12 @@
 import { PAINTS } from '../Cars.js'
 import { CARS, MAPS } from '../../../data/offroad.js'
+import { BYTES } from '../../../data/soil.js'
 import { clamp } from '../../utilities/maths.js'
 
 const STORAGE_KEY = 'ride-convoy'
 const MAP_NAMES = Object.keys(MAPS), MODE_NAMES = [ 'race', 'explore', 'skill', 'extreme' ]
-const CHUNK = 230                           // Ruts in one message of 5 bytes each
+const CHUNK = 130                           // Cells of the ground in one message: Party/Link.js takes 1200 bytes at most
+const CELL = 5 + BYTES                      // Bytes of each: where, how deep the rut is, and what the tyres made of the ground
 const QUEUE = 9000                          // Most that wait for one friend
 const QUIET = 1.4                           // Seconds between two phrases
 const HELP = 60, HELP_TIME = 45             // Metres and seconds in which somebody could come
@@ -107,7 +109,7 @@ export class Convoy
         else if(a === 'unmark')
             this.marks.delete(rider.id)
         else if(a === 'ruts?' && this.isTeller(rider))
-            this.queueRuts(this.game.physicalVehicle.car.ruts, rider.id)
+            this.queueRuts(this.getGround(this.game.physicalVehicle.car.soil.cells.keys(), this.game.physicalVehicle.car.ruts), rider.id)
         // Hand over: offered, taken, given. Only "given" adds something, and only once
         else if(a === 'offer' && isMine && GOODS[message.g] && Number.isInteger(message.n))
         {
@@ -251,7 +253,7 @@ export class Convoy
             let queue = this.queues.get(to)
             queue || this.queues.set(to, queue = new Map())
             for(const [ key, depth ] of ruts)
-                depth > (queue.get(key) ?? 0) && queue.set(key, depth)
+                depth > (queue.get(key) ?? - 1) && queue.set(key, depth)
             for(const key of queue.keys())
             {
                 if(queue.size <= QUEUE)
@@ -261,8 +263,18 @@ export class Convoy
         }
     }
 
+    // The ruts, and the cells that were only rolled firm or churned up
+    getGround(keys, pressed)
+    {
+        const { ruts } = this.game.physicalVehicle.car, ground = new Map(pressed)
+        for(const key of keys)
+            ground.has(key) || ground.set(key, ruts.get(key) ?? 0)
+        return ground
+    }
+
     sendRuts()
     {
+        const { soil } = this.game.physicalVehicle.car, { rain } = this.trail.hazards
         for(const [ id, queue ] of this.queues)
             while(queue.size)
             {
@@ -270,14 +282,15 @@ export class Convoy
                 for(const cell of queue)
                     if(part.push(cell) === CHUNK)
                         break
-                const view = new DataView(new ArrayBuffer(4 + part.length * 5))
-                view.setUint8(0, 1)
+                const view = new DataView(new ArrayBuffer(4 + part.length * CELL))
+                view.setUint8(0, 2)
                 view.setUint8(1, this.mapIndex)
                 view.setUint16(2, part.length)
                 part.forEach(([ key, depth ], i) =>
                 {
-                    view.setInt32(4 + i * 5, key)
-                    view.setUint8(8 + i * 5, clamp(Math.round(depth * 250), 0, 255))
+                    view.setInt32(4 + i * CELL, key)
+                    view.setUint8(8 + i * CELL, clamp(Math.round(depth * 250), 0, 255))
+                    soil.write(view, 9 + i * CELL, key, rain)
                 })
                 if(!this.party.link.sendBulk(view.buffer, id))
                     break
@@ -288,16 +301,17 @@ export class Convoy
 
     hearRuts(id, view)
     {
-        if(view.byteLength < 4 || view.getUint8(0) !== 1 || view.getUint8(1) !== this.mapIndex || !this.party?.riders.has(id))
+        if(view.byteLength < 4 || view.getUint8(0) !== 2 || view.getUint8(1) !== this.mapIndex || !this.party?.riders.has(id))
             return
         const count = view.getUint16(2), { car } = this.game.physicalVehicle
-        if(view.byteLength !== 4 + count * 5)
+        if(view.byteLength !== 4 + count * CELL)
             return
         for(let i = 0; i < count; i++)
         {
-            const key = view.getInt32(4 + i * 5), depth = view.getUint8(8 + i * 5) / 250
+            const key = view.getInt32(4 + i * CELL), depth = view.getUint8(8 + i * CELL) / 250
             // The deeper one is right, whoever hears it first
             depth > (car.ruts.get(key) ?? 0) && car.ruts.set(key, Math.min(0.4, depth))
+            car.soil.read(view, 9 + i * CELL, key)
         }
         car.wash()
     }
@@ -350,13 +364,14 @@ export class Convoy
             }
         }
         this.rutTime -= delta
-        const { pressed } = vehicle.car
+        const { pressed, soil } = vehicle.car
         if(this.rutTime < 0)
         {
             this.rutTime = 0.5
-            if(pressed.size && this.mapIndex >= 0 && party.link.peers.size)
-                this.queueRuts(pressed)
+            if((pressed.size || soil.changed.size) && this.mapIndex >= 0 && party.link.peers.size)
+                this.queueRuts(this.getGround(soil.changed, pressed))
             pressed.clear()
+            soil.changed.clear()
             this.mapIndex >= 0 ? this.sendRuts() : this.queues.clear()
         }
     }

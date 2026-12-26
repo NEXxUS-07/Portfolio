@@ -68,12 +68,20 @@ export class Line
         this.ease = 0
     }
 
-    // The first true news of the other end, or the first after a silence: whatever moved meanwhile, it begins slack and gets hold slowly
-    fit(distance)
+    // Hooked on, at the true distance: slack, nothing kept from before, and the motor waits for a new order
+    begin(distance)
+    {
+        this.tension = this.stretch = this.strain = this.reel = this.ease = 0
+        this.impulse.fill(0)
+        this.distance = distance
+        if(this.is.isWinch)
+            this.length = clamp(distance + SLACK, SHORTEST, LONGEST)
+    }
+
+    // The news are back after a silence. Nobody let out any cable meanwhile: it gets hold again slowly, at the length it had
+    resume()
     {
         this.tension = this.strain = this.ease = 0
-        if(this.is.isWinch)
-            this.length = clamp(Math.max(this.length, distance + SLACK), SHORTEST, LONGEST)
     }
 
     get most()
