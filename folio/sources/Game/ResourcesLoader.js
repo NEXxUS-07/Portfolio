@@ -89,8 +89,18 @@ export class ResourcesLoader
             // Error
             const error = (_file) =>
             {
-                console.log(`Resources > Couldn't load file ${_file[1]}`)
-                reject(_file[1])
+                this.game.core.errors.add('asset', `Could not load ${_file[1]}`)
+                // A picture that never comes is a plain grey one, so that everything else goes on
+                if(_file[2] !== 'texture')
+                    return reject(new Error(`Could not load ${_file[1]}`))
+                const canvas = document.createElement('canvas'), context = canvas.getContext('2d')
+                canvas.width = canvas.height = 4
+                context.fillStyle = '#8a8480'
+                context.fillRect(0, 0, 4, 4)
+                const texture = new THREE.CanvasTexture(canvas)
+                _file[3]?.(texture)
+                loadedResources[_file[0]] = texture
+                progress()
             }
 
             // Each file

@@ -3,6 +3,7 @@ import { Events } from './Events.js'
 import { Game } from './Game.js'
 import { clamp } from './utilities/maths.js'
 import { Places } from '../data/places.js'
+import { GRAPHICS, getGraphics } from '../data/graphics.js'
 
 // Seconds to settle, and gap between two images of a fast screen
 const SETTLE = { time: 20, fast: 1 / 85 }
@@ -74,9 +75,12 @@ export class Quality
         // Low or High picked by the visitor stays. Until then it follows the device. Sharpness always follows the frame rate
         this.isAuto = !isTier(saved.choice)
         this.tier = this.isAuto ? (isTier(saved.learned) ? saved.learned : this.guess()) : saved.choice
+        // Before there were more choices: Low is Balanced now
+        this.custom = { sharp: saved.custom?.sharp ?? 1, detail: saved.custom?.detail ?? 0 }
+        this.preset = this.isAuto ? 'auto' : saved.preset in GRAPHICS && saved.preset !== 'auto' ? saved.preset : saved.choice ? 'high' : 'balanced'
         // Phones start light and get sharper. The last bit is hard to see on their small pixels, now that the edges are smoothed, but
         // it makes them hot
-        this.most = this.isMobile ? 0.66 : 1
+        this.most = this.graphics.most ?? this.usualMost
         this.scale = saved.scale >= 0.45 && saved.scale <= 1 ? Math.min(saved.scale, this.most) : this.isMobile ? (this.isWeak() ? 0.55 : this.most) : 1
         let places = null
         try { places = JSON.parse(localStorage.getItem(Quality.PLACES_KEY)) } catch(error) {}
@@ -99,6 +103,16 @@ export class Quality
 
         // Smooth edges are chosen once: changing them rebuilds every shader
         this.samples = this.tier === 1 && !this.isMobile && window.devicePixelRatio < 1.5 ? 4 : 0
+    }
+
+    get graphics()
+    {
+        return getGraphics(this.preset, this.custom)
+    }
+
+    get usualMost()
+    {
+        return this.isMobile ? 0.66 : 1
     }
 
     // Little memory or few cores: it starts with fewer pixels and gets sharper, instead of the other way
@@ -140,7 +154,7 @@ export class Quality
         // In the garage only one thing is drawn: up to 4K, and the showroom takes some of it back where that is too much
         if(this.isShowroom)
             return Math.max(max * this.scale, Math.min(Math.max(window.devicePixelRatio, 2), 3, Math.sqrt((this.isMobile ? 3.7e6 : 8.3e6) / Math.max(1, width * height))) * this.showroomScale)
-        const usual = Math.max(0.45, max * this.scale)
+        const usual = Math.max(0.45, max * this.scale * (this.game.load?.warm.sharp ?? 1))
         if(!this.show)
             return usual
         // As sharp as the screen, up to 4K. Less where the graphics chip is slow, never less than while riding
@@ -203,9 +217,15 @@ export class Quality
         this.game.viewport.refresh()
     }
 
-    choose(tier)
+    // One of data/graphics.js, "custom" with its own values
+    choose(name, custom = null)
     {
-        this.isAuto = false
+        this.preset = name
+        if(custom)
+            Object.assign(this.custom, custom)
+        const { graphics } = this, tier = graphics.tier ?? this.guess()
+        this.isAuto = name === 'auto'
+        this.most = graphics.most ?? this.usualMost
         this.isSteady = this.isLimited = false
         this.divider = 1
         this.light = 0
@@ -216,7 +236,8 @@ export class Quality
         this.later = null
         // What was learned with other graphics doesn't count any more
         this.places.known = {}
-        this.places.home = this.isMobile && tier === 0 ? this.most : 1
+        this.places.home = this.most
+        this.game.load.follow()
         this.set(tier, this.places.home)
     }
 
@@ -257,13 +278,13 @@ export class Quality
     {
         if(this.isTest)
             return
-        try { localStorage.setItem(Quality.STORAGE_KEY, JSON.stringify({ [this.isAuto ? 'learned' : 'choice']: this.next?.tier ?? this.tier, scale: this.next?.scale ?? (this.places.name ? this.places.home : this.scale), divider: this.divider, light: this.light, date: this.date ?? (this.isHeavy ? Date.now() : null), target: this.target, isHeavy: this.isHeavy, version: 9 })); localStorage.setItem(Quality.PLACES_KEY, JSON.stringify(this.places.known)) } catch(error) {}
+        try { localStorage.setItem(Quality.STORAGE_KEY, JSON.stringify({ [this.isAuto ? 'learned' : 'choice']: this.next?.tier ?? this.tier, scale: this.next?.scale ?? (this.places.name ? this.places.home : this.scale), divider: this.divider, light: this.light, date: this.date ?? (this.isHeavy ? Date.now() : null), target: this.target, preset: this.preset, custom: this.custom, isHeavy: this.isHeavy, version: 9 })); localStorage.setItem(Quality.PLACES_KEY, JSON.stringify(this.places.known)) } catch(error) {}
     }
 
     // What is really held of the wish
     get goal()
     {
-        return this.isHeavy ? 0 : this.target
+        return this.isHeavy || this.game.load?.warm.isCalm ? 0 : this.target
     }
 
     // Seconds between two images. 0 is as fast as the screen

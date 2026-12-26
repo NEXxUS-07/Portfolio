@@ -60,7 +60,9 @@ export class Gearbox
         const isLow = gear === 'A' ? false : gear[0] === 'L' ? true : this.isLow
         this.waits = null
         let place = gear
-        if(gear !== 'N' && (isBack ? kmh > SLOW : kmh < - SLOW))
+        // One that is in already stays in: on a hill the engine goes on pushing against the car that rolls back
+        const isIn = this.place !== 'N' && (this.place === 'R') === isBack
+        if(gear !== 'N' && !isIn && (isBack ? kmh > SLOW : kmh < - SLOW))
         {
             place = 'N'
             this.waits = 'way'
@@ -160,7 +162,7 @@ export class Gearbox
                 this.change(- 1)
         }
 
-        const ratio = this.getRatio(this.gear, isBack), locked = turnsAt(this.gear, Math.abs(wheel) * KMH)
+        const ratio = this.getRatio(this.gear, isBack), locked = turnsAt(this.gear, Math.max(0, wheel * way) * KMH)        // Wheels that turn the wrong way: the converter slips, with all of its pull
         const isGeared = this.isCoupled = this.place !== 'N' && isRunning, cut = this.shifting > 0 ? 0.45 : 1
         this.most = isGeared ? strength * weak * (isBack ? REVERSE : RATIOS[this.gear]) / RATIOS[0] * this.getTorque(locked) * cut : 0
         const { top } = this

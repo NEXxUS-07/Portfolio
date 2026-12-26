@@ -65,7 +65,7 @@ npm install --force
 npm run dev
 ```
 
-`npm run build` writes `index.html` and `world/assets/`. Commit both: Vercel has no build step.
+`npm test` checks the numbers, `npm run test:game` plays the real game. `npm run build` writes `index.html` and `world/assets/`. Commit both: Vercel has no build step.
 
 | Path | What it is |
 | --- | --- |
@@ -73,6 +73,8 @@ npm run dev
 | `world/` | Models, sounds, images and the built bundle |
 | `admin/`, `api/` | Owner dashboard ([setup](docs/admin.md)) with the tuning of the four cars inside safe limits, leaderboard, whispers, visitor wall, daily challenge, canyon list, summit book, speed check and multiplayer |
 | `reading.html`, `assets/` | Portfolio as a page (its back button returns to the same place on the map), resume and fonts |
+
+Under it runs the [NEXX Core Engine](NEXX_CORE_ENGINE.md): a worker for the ground of the maps, physics only for what is near, a heat plan for phones, repairs after errors, tests of the whole game and a diagnostics page (`F3`, on phones `#dashboard`).
 
 The speed is watched twice: slowly for sharpness and rhythm, and every half second for shadows, dust and small things far away. `#fps` at the end of the address shows both.
 

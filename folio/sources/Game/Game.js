@@ -58,6 +58,7 @@ import { PreRenderer } from './PreRenderer.js'
 import { Options } from './Options.js'
 import gsap from 'gsap'
 import { Map } from './Map.js'
+import { Core } from './Core/Core.js'
 import { Stunts } from './Stunts.js'
 import { Missions } from './Missions.js'
 import { Garage } from './Garage.js'
@@ -121,6 +122,7 @@ export class Game
         document.documentElement.classList.add('is-started')
 
         // First batch for intro
+        this.core = new Core()
         this.scene = new THREE.Scene()
         this.debug = new Debug()
         this.resourcesLoader = new ResourcesLoader()
@@ -318,6 +320,7 @@ export class Game
             this.batches = new Batches()
 
         this.isBuilding = false
+        this.core.start()
 
         // The place around the start is ready to draw before the visitor can go
         await this.warmup.run((progress) => { window.rideProgress?.(); this.world.intro.updateProgress(0.75 + progress * 0.25) })

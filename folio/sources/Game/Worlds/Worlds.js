@@ -218,7 +218,7 @@ export class Worlds
             })
             .catch((error) =>
             {
-                console.warn('World', error)
+                this.game.core.errors.add('map', error)
                 item.loading = null
                 return null
             })

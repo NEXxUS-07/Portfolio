@@ -1,6 +1,7 @@
 import { Controls } from './Inputs/Controls.js'
 import { Game } from './Game.js'
 import { Quality } from './Quality.js'
+import { DETAILS, GRAPHICS, SHARPNESS } from '../data/graphics.js'
 import { Ghosts } from './World/Ghosts.js'
 
 export class Options
@@ -33,16 +34,23 @@ export class Options
 
     setQuality()
     {
-        const element = this.element.querySelector('.js-quality-toggle')
-        const text = element.querySelector('span')
-        const quality = this.game.quality
+        const { quality } = this.game, names = Object.keys(GRAPHICS), find = (name) => this.element.querySelector(`.js-${name}`)
+        const element = find('quality-toggle'), text = element.querySelector('span'), hint = element.querySelector('.tooltip'), sharp = find('sharp-toggle'), detail = find('detail-toggle')
         const update = () =>
         {
-            text.textContent = quality.settings.name
+            const { preset, custom } = quality
+            text.textContent = GRAPHICS[preset].name
+            hint.textContent = GRAPHICS[preset].text
+            for(const button of [ sharp, detail ])
+                button.closest('tr').hidden = preset !== 'custom'
+            sharp.querySelector('span').textContent = `${Math.round(SHARPNESS[custom.sharp] * 100)} %`
+            detail.querySelector('span').textContent = DETAILS[custom.detail][0]
         }
         update()
 
-        element.addEventListener('click', () => { quality.choose(1 - quality.tier) })
+        element.addEventListener('click', () => { quality.choose(names[(names.indexOf(quality.preset) + 1) % names.length]) })
+        sharp.addEventListener('click', () => { quality.choose('custom', { sharp: (quality.custom.sharp + 1) % SHARPNESS.length }) })
+        detail.addEventListener('click', () => { quality.choose('custom', { detail: (quality.custom.detail + 1) % DETAILS.length }) })
         quality.events.on('change', update)
 
         // Images per second: a tap or a swipe goes to the next choice, a swipe to the right goes back

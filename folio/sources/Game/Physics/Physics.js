@@ -1,5 +1,6 @@
 import { Game } from '../Game.js'
 import * as THREE from 'three/webgpu'
+import { Reach } from './Reach.js'
 
 export class Physics
 {
@@ -26,6 +27,7 @@ export class Physics
         this.eventQueue = new this.game.RAPIER.EventQueue(true)
 
         this.physicals = []
+        this.reach = new Reach(this)
         this.tempPosition = { x: 0, y: 0, z: 0 }
 
         this.groups = {
@@ -234,6 +236,7 @@ export class Physics
         }
 
         this.physicals.push(physical)
+        this.reach.add(physical, _physicalDescription)
 
         return physical
     }
@@ -241,11 +244,12 @@ export class Physics
     update()
     {
         this.world.timestep = this.game.ticker.deltaScaled
-    
-        for(const physical of this.physicals)
+        this.reach.update()
+
+        for(const physical of this.reach.movers)
         {
             // Nothing to damp
-            if(physical.type === 'fixed' || physical.body.isSleeping())
+            if(physical.isFar || physical.body.isSleeping())
                 continue
 
             const waterDepth = Math.max(- physical.body.translation(this.tempPosition).y, this.game.water.surfaceElevation)
@@ -264,7 +268,18 @@ export class Physics
         }
         
         // this.world.step()
-        this.world.step(this.eventQueue)
+        const { guard } = this.game.core
+        // Before the step too: a speed that is no number breaks the engine for good
+        guard.check()
+        try
+        {
+            this.world.step(this.eventQueue)
+        }
+        catch(error)
+        {
+            return guard.failPhysics(error)
+        }
+        guard.check()
 
         // // Works but not handy
         // this.eventQueue.drainCollisionEvents((handle1, handle2, started) =>

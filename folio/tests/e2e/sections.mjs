@@ -1,0 +1,483 @@
+import assert from 'node:assert/strict'
+import { open } from './kit.mjs'
+
+const MAPS = [ 'peak', 'amazon', 'safari', 'redrock' ]
+
+/**
+ * Pages and menus
+ */
+const landing = async (isPhone) =>
+{
+    const kit = await open({ isPhone, isDrawn: true, width: 960, height: 540 }), { page, run } = kit
+    assert.equal(await page.title().then(title => title.length > 0), true)
+    // Every size a window may get, and back
+    if(!isPhone)
+        for(const size of [ { width: 1600, height: 500 }, { width: 420, height: 800 }, { width: 960, height: 540 } ])
+        {
+            await page.setViewportSize(size)
+            await page.waitForFunction(({ width }) => game.viewport.width === width, size)
+        }
+    const picture = await run(() => { const { renderer } = game.rendering, { drawCalls, triangles } = renderer.info.render; return { drawCalls, triangles, step: game.reveal.step } })
+    assert.ok(picture.drawCalls > 10 && picture.triangles > 5000, `drawn: ${JSON.stringify(picture)}`)
+    return kit
+}
+
+const documents = async () =>
+{
+    let kit = null
+    for(const [ i, address ] of [ '/reading.html', '/museum.html', '/admin/index.html' ].entries())
+    {
+        await kit?.browser.close()
+        const before = kit?.problems ?? []
+        kit = await open({ address, isGame: false, isPhone: i === 1 })
+        await kit.page.waitForTimeout(900)
+        assert.ok(await kit.run(() => document.body.innerText.trim().length > 40), `${address} is empty`)
+        assert.ok(await kit.run(() => document.documentElement.scrollWidth <= innerWidth + 2), `${address} is wider than its window`)
+        kit.problems.unshift(...before)
+    }
+    return kit
+}
+
+const menu = async (isPhone) =>
+{
+    const kit = await open({ isPhone, width: 1100, height: 620 }), { page, run } = kit
+    const names = await run(() => [ ...game.menu.items.keys() ])
+    for(const name of names)
+    {
+        await run((name) => { game.menu.open(name) }, name)
+        await page.waitForTimeout(700)
+        assert.ok(await run((name) => game.menu.current === game.menu.items.get(name) && game.menu.items.get(name).contentElement.offsetHeight > 0, name), `Menu ${name} does not show`)
+    }
+    // Every button of the settings that doesn't leave the page or throw things away. All of the graphics choices, round and back
+    await run(() => { game.menu.open('options') })
+    await page.waitForTimeout(700)
+    const seen = await run(() =>
+    {
+        const button = document.querySelector('.js-quality-toggle'), names = []
+        for(let i = 0; i < 7; i++)
+        {
+            button.click()
+            const { preset, most, tier } = game.quality, { level } = game.load, { least, cap } = game.quality.graphics
+            names.push(preset)
+            if(level < least || level > cap || game.quality.scale > most + 0.001 || ![ 0, 1 ].includes(tier))
+                throw new Error(`${preset} is not kept: details ${level}, sharpness ${game.quality.scale}`)
+            if((preset === 'custom') === document.querySelector('.js-sharp-toggle').closest('tr').hidden)
+                throw new Error('The own values are shown at the wrong time')
+        }
+        return names
+    })
+    assert.equal(new Set(seen).size, 7)
+    await run(() =>
+    {
+        for(const name of [ 'rate', 'controls', 'sensitivity', 'radio', 'weather' ])
+            for(let i = 0; i < 3; i++)
+                document.querySelector(`.js-${name}-toggle`)?.click()
+        game.quality.choose('auto')
+    })
+    await page.waitForTimeout(500)
+    await run(() => { game.menu.close() })
+    return kit
+}
+
+const map = async (isPhone) =>
+{
+    const kit = await open({ isPhone, width: 1280, height: 720 }), { page, run } = kit
+    await run(() => { game.modals.open('map') })
+    await page.waitForFunction(() => game.map.relief?.isReady)
+    await run(() => { game.map.relief.setWide(true) })
+    await page.waitForTimeout(2600)
+    const whole = await run(() =>
+    {
+        const { relief } = game.map, { center } = game.terrain, { reach } = relief
+        // The shore all around has to be inside of the window, and fill it
+        const points = Array.from({ length: 24 }, (_, i) => relief.project(center.x + Math.cos(i * Math.PI / 12) * reach, center.z + Math.sin(i * Math.PI / 12) * reach))
+        const pins = game.map.locations.items.filter(({ element, isNew }) => isNew && element.offsetWidth).map(({ element }) => { const { left, top, width } = element.firstElementChild.getBoundingClientRect(); return { x: left, y: top, width } })
+        return { out: points.filter(({ x, y }) => x < 0 || x > 1 || y < 0 || y > 1).length, wide: Math.max(...points.map(({ x }) => x)) - Math.min(...points.map(({ x }) => x)), tall: Math.max(...points.map(({ y }) => y)) - Math.min(...points.map(({ y }) => y)), pins }
+    })
+    assert.equal(whole.out, 0, 'All of the land is in the window')
+    assert.ok(Math.max(whole.wide, whole.tall) > 0.9, `The land fills the window: ${whole.wide.toFixed(2)} × ${whole.tall.toFixed(2)}`)
+    for(const [ i, a ] of whole.pins.entries())
+        for(const b of whole.pins.slice(i + 1))
+            assert.ok(Math.hypot(a.x - b.x, a.y - b.y) > a.width * 0.75, 'Two pins are on one spot')
+    await run(() => { game.map.zoomBy(3); game.map.relief.rotate(0.4, 0.3) })
+    await page.waitForTimeout(400)
+    await run(() => { game.map.setMode(false); game.map.setView(true); game.map.zoomBy(2); game.map.setView(false); game.map.setMode(true); game.modals.close() })
+    return kit
+}
+
+// Every place of the map: the rider stands on the ground there
+const places = async () =>
+{
+    const kit = await open(), { page, run } = kit, names = await run(() => [ ...new Set(game.map.constructor.LOCATIONS.map(({ respawnName }) => respawnName).filter(Boolean)) ])
+    assert.ok(names.length > 15)
+    for(const name of names)
+    {
+        await run((name) => new Promise(resolve => { game.player.respawn(name, () => { setTimeout(resolve, 900) }) }), name)
+        // The rings around the island are loaded behind the curtain
+        await page.waitForFunction(() => game.worlds.canMove && !game.overlay.mesh.visible && game.ticker.elapsed)
+        await page.waitForFunction(() => { const { x, z } = game.player.position, ring = game.worlds.getRing(x, z); return !ring || game.worlds.getLand(ring) })
+        await page.waitForTimeout(500)
+        const found = await run((name) =>
+        {
+            const target = game.respawns.getByName(name), { position: p } = game.physicalVehicle
+            return { x: p.x - target.position.x, z: p.z - target.position.z, over: p.y - game.terrain.getHeight(p.x, p.z), isFine: test.isFine() }
+        }, name)
+        assert.ok(found.isFine && Math.hypot(found.x, found.z) < 12 && found.over > - 0.6 && found.over < 9, `${name}: ${JSON.stringify(found)}`)
+    }
+    return kit
+}
+
+/**
+ * Small worlds and games
+ */
+const worlds = async (names) =>
+{
+    const kit = await open(), { page, run } = kit
+    for(const name of names)
+    {
+        await page.waitForFunction(() => game.worlds.canMove && !game.overlay.mesh.visible)
+        assert.notEqual(await run((name) => game.worlds.enter(name), name), false, `${name} opens`)
+        await page.waitForFunction((name) => game.worlds.current?.item.name === name && !game.worlds.isMoving, name)
+        await page.waitForTimeout(1800)
+        assert.ok(await run(() => test.isFine()), `${name}: a place`)
+        await run(() => { game.worlds.leave() })
+        await page.waitForFunction(() => !game.worlds.current && !game.worlds.isMoving)
+        await page.waitForTimeout(500)
+    }
+    return kit
+}
+
+const games = async (names) =>
+{
+    const kit = await open(), { page, run } = kit
+    for(const name of names)
+    {
+        await page.waitForFunction(() => game.worlds.canMove && !game.overlay.mesh.visible)
+        await run(async (name) => { game.map.locations ?? game.map.init(); const all = game.map.constructor.LOCATIONS; await game.map.go(all.find(({ game }) => game === name) ?? { game: name }) }, name)
+        await page.waitForFunction((name) => name === 'moto' ? game.party?.moto.world : game.worlds.current?.item.name === name, name)
+        await page.waitForTimeout(6000)
+        assert.ok(await run(() => test.isFine()), `${name}: a place`)
+        await run((name) => { name === 'moto' ? game.party.moto.leave() : game.worlds.leave() }, name)
+        await page.waitForFunction(() => !game.worlds.current && !game.party?.moto.world)
+        await page.waitForTimeout(800)
+    }
+    return kit
+}
+
+/**
+ * Off-road: every kind of ground of a map by day or by night
+ */
+const offroad = async (name, isNight) =>
+{
+    const kit = await open({ width: 480, height: 270 }), { run } = kit
+    await kit.trail(name, { isNight, car: isNight ? 's79' : 'ridge' })
+    const { visited, wrong, metres } = await run(async (isNight) =>
+    {
+        const { trail } = game.world, vehicle = game.physicalVehicle, wrong = [], seen = {}, errands = game.worlds.getLand(trail.map.name)?.errands
+        test.hold()
+        trail.hazards.update = () => {}
+        if(errands)
+            Object.assign(errands, { isOpen: true, job: null, words: null })
+        // Each kind twice at most, those of the night from the other end
+        const parts = isNight ? [ ...trail.map.data.parts ].reverse() : trail.map.data.parts
+        let visited = 0, metres = 0
+        for(const [ kind, from, to ] of parts)
+        {
+            if((seen[kind] = (seen[kind] ?? 0) + 1) > 1 || !trail.run)
+                continue
+            const start = Math.max(4, Math.min(from + (to - from) * 0.15, trail.length - 30))
+            Object.assign(trail, { index: Math.floor(start / 3), metres: start, damage: 0, fuel: 1 })
+            Object.assign(trail.run, { keep: start, lost: - 6 })
+            trail.put(trail.getPlace(start))
+            const soft = /and|ud|wamp|now/.test(kind), hard = /ock|teep|lope|edge|win|ub|og|reek|iver|axle|oot|ut/.test(kind)
+            trail.setPsi(soft ? 9 : hard ? 13 : 21)
+            trail.setGear(hard || soft ? 'L' : 'A')
+            let last = null, jump = 0, below = 0
+            test.go(3.2, () =>
+            {
+                const { position: p } = vehicle, aim = trail.getPlace(trail.metres + 5.5), wanted = Math.atan2(- (aim.z - p.z), aim.x - p.x), now = Math.atan2(- vehicle.forward.z, vehicle.forward.x), off = Math.atan2(Math.sin(wanted - now), Math.cos(wanted - now))
+                test.pads = { go: trail.box.waits ? - 1 : vehicle.forwardSpeed > 4.5 ? 0.2 : 1, steer: Math.max(- 1, Math.min(1, off * 2.2)) }
+                if(last)
+                    jump = Math.max(jump, Math.hypot(p.x - last.x, p.y - last.y, p.z - last.z))
+                last = { x: p.x, y: p.y, z: p.z }
+                below = Math.max(below, game.terrain.getHeight(p.x, p.z) - p.y)
+                return test.isFine()
+            })
+            visited++
+            metres += trail.metres - start
+            if(!test.isFine() || jump > 1.2 || below > 0.9)
+                wrong.push(`${kind} at ${Math.round(start)} m: ${test.isFine() ? `jump ${jump.toFixed(2)}, below ${below.toFixed(2)}` : 'no place'}`)
+            await new Promise(resolve => setTimeout(resolve, 0))
+        }
+        return { visited, wrong, metres }
+    }, isNight)
+    assert.deepEqual(wrong, [])
+    assert.ok(visited > 6 && metres > visited * 2, `${visited} kinds of ground, ${Math.round(metres)} m`)
+    await run(() => { game.world.trail.stop() })
+    kit.note = `${visited} kinds of ground, ${Math.round(metres)} m driven`
+    return kit
+}
+
+/**
+ * What a car has to do on an exact floor, whatever the map
+ */
+const manoeuvres = async (cars) =>
+{
+    const kit = await open({ width: 320, height: 200 }), notes = []
+    for(const car of cars)
+    {
+        await kit.trail('peak', { car })
+        const o = await kit.run(() =>
+        {
+            const { trail } = game.world, vehicle = game.physicalVehicle, { car } = vehicle, o = {}
+            trail.kit.isParked = false
+            trail.setAssist?.('hold', false)
+            trail.assists.hold = false
+            const gear = (name) => { trail.gear = name; trail.box.reset() }
+            test.floor(0)
+            test.go(1.5)
+            o.stands = car.items.filter(({ inContact }) => inContact).length
+            o.shake = 0
+            let y = vehicle.position.y
+            test.go(1, () => { o.shake = Math.max(o.shake, Math.abs(vehicle.position.y - y)); y = vehicle.position.y })
+            // Away, and stop
+            gear('A')
+            test.pads = { go: 1 }
+            test.go(7)
+            o.speed = test.kmh()
+            test.pads = { brake: 1 }
+            test.go(4)
+            o.stopped = Math.abs(test.kmh())
+            // Backwards needs R
+            gear('R')
+            test.pads = { go: 1 }
+            test.go(3)
+            o.back = test.kmh()
+            // In neutral on a hill it rolls down by itself
+            test.floor(14)
+            gear('N')
+            test.go(2.5)
+            o.roll = test.kmh()
+            // Down in low range without a foot: the engine holds it
+            test.floor(- 16)
+            gear('L')
+            test.go(5)
+            o.held = test.kmh()
+            test.floor(- 16)
+            gear('N')
+            test.go(5)
+            o.free = test.kmh()
+            test.floor(- 16)
+            gear('L-')
+            test.go(5)
+            o.crawl = test.kmh()
+            // Up a steep hill in low range, also when it has begun to roll back
+            test.floor(26)
+            gear('L')
+            test.pads = { go: 1 }
+            test.go(5)
+            o.climb = test.kmh()
+            game.physicalVehicle.chassis.physical.body.setLinvel({ x: - 1.6, y: - 0.8, z: 0 }, true)
+            test.go(4)
+            o.again = test.kmh()
+            // One wheel on a stone, the others stay down
+            test.floor(0)
+            const { x, z } = vehicle.wheels.items[0].basePosition
+            test.block(x, z, 0.24)
+            trail.kit.isParked = true
+            test.go(2.5)
+            o.twist = car.items.filter(({ inContact }) => inContact).length
+            o.lean = Math.abs(Math.asin(vehicle.sideward.y)) * 57.3
+            trail.kit.isParked = false
+            // The same way whatever the device draws
+            o.rates = [ 30, 60, 120 ].map((rate) =>
+            {
+                test.floor(0)
+                gear('A')
+                test.go(0.5, null, rate)
+                const from = vehicle.position.x
+                test.pads = { go: 1 }
+                test.go(4, null, rate)
+                return vehicle.position.x - from
+            })
+            for(const name of [ 'getBase', 'getGround', 'getWater' ])
+                delete trail[name]
+            delete trail.keep
+            delete trail.tow
+            trail.bed.isOn = true
+            for(const part of test.parts.splice(0))
+                game.physics.world.removeCollider(part, true)
+            test.at = null
+            trail.put(trail.getPlace(30))
+            trail.stop()
+            // The clock goes on by itself for the next one
+            return o
+        })
+        assert.ok(o.stands === 4 && o.shake < 0.01, `${car} stands still on four wheels: ${JSON.stringify(o)}`)
+        assert.ok(o.speed > 25 && o.stopped < 0.5 && o.back < - 3, `${car} goes, stops and goes back: ${JSON.stringify(o)}`)
+        assert.ok(o.roll < - 4, `${car} rolls back in neutral: ${JSON.stringify(o)}`)
+        assert.ok(o.crawl < 16 && o.held < 45 && o.free > o.held * 2, `${car} is held by its engine: ${JSON.stringify(o)}`)
+        assert.ok(o.climb > 1.5 && o.again > 1.5, `${car} climbs: ${JSON.stringify(o)}`)
+        assert.ok(o.twist >= 3 && o.lean < 12, `${car} twists: ${JSON.stringify(o)}`)
+        assert.ok(Math.abs(o.rates[0] - o.rates[1]) < o.rates[1] * 0.06 && Math.abs(o.rates[2] - o.rates[1]) < o.rates[1] * 0.06, `${car} is the same at 30, 60 and 120 images: ${o.rates}`)
+        notes.push(`${car} ${Object.entries(o).map(([ name, value ]) => `${name} ${[ value ].flat().map(item => + item.toFixed(2)).join('/')}`).join(', ')}`)
+    }
+    kit.note = notes.join('\n      ')
+    return kit
+}
+
+// The rope to a stake up the hill: neutral, nothing on the pedals, and in the rain
+const winch = async () =>
+{
+    const kit = await open({ width: 320, height: 200 })
+    await kit.trail('peak')
+    const o = await kit.run(() =>
+    {
+        const { trail } = game.world, vehicle = game.physicalVehicle, o = {}
+        trail.assists.hold = false
+        test.floor(12)
+        trail.hazards.rain = 1
+        trail.gear = 'N'
+        trail.box.reset()
+        const hold = () => { test.pads = { brake: 1 } }
+        hold()
+        test.go(2)
+        const { x, y, z } = vehicle.position, start = x
+        o.hooked = trail.winch.hook({ x: x + 14, y: y + 2.4, z, isGround: true }, false)
+        test.go(2)
+        // Loose first: the rope alone holds it
+        test.pads = {}
+        test.go(4)
+        o.held = Math.abs(test.kmh())
+        trail.reel(1)
+        test.go(10)
+        trail.reel(0)
+        o.pulled = vehicle.position.x - start
+        o.load = trail.winch.load
+        o.isFine = test.isFine()
+        trail.winch.release()
+        test.go(2)
+        o.after = test.kmh()
+        return o
+    })
+    assert.ok(o.hooked && o.held < 1 && o.isFine && o.pulled > 1.5 && o.after < - 3, JSON.stringify(o))
+    kit.note = `pulled ${o.pulled.toFixed(1)} m uphill, and rolls back without the rope`
+    return kit
+}
+
+/**
+ * When something breaks
+ */
+const recovery = async () =>
+{
+    const kit = await open(), { page, run, problems } = kit
+    await kit.trail('peak')
+    await page.waitForTimeout(1500)
+    // The car has no place any more: it comes back to the last one
+    for(let i = 0; i < 2; i++)
+    {
+        const before = await run(() => ({ ...game.physicalVehicle.position }))
+        await run((i) => { const { body } = game.physicalVehicle.chassis.physical; i ? body.setLinvel({ x: NaN, y: 0, z: Infinity }, true) : body.setTranslation({ x: NaN, y: NaN, z: NaN }, true) }, i)
+        await page.waitForTimeout(1200)
+        const after = await run(() => ({ ...game.physicalVehicle.position, isFine: test.isFine() }))
+        assert.ok(after.isFine && Math.hypot(after.x - before.x, after.z - before.z) < 6, `Back where it was: ${JSON.stringify([ before, after ])}`)
+    }
+    assert.equal(await run(() => game.core.guard.numbers.places), 2)
+    // One part that fails doesn't stop the ride, and is left out in the end
+    await run(() => { window.calls = 0; game.ticker.events.on('tick', () => { calls++; throw new Error('broken on purpose') }, 13) })
+    await page.waitForFunction(() => game.core.guard.numbers.callbacks === 1)
+    const calls = await run(() => calls), elapsed = await run(() => game.ticker.elapsed)
+    await page.waitForTimeout(500)
+    assert.equal(await run(() => calls), calls)
+    assert.ok(await run((elapsed) => game.ticker.elapsed > elapsed + 0.3, elapsed), 'The ride goes on')
+    // Many resets at once, another window size, and a page that was hidden
+    await run(() => { for(let i = 0; i < 25; i++) game.world.trail.put(game.world.trail.getPlace(40 + i * 60)) })
+    await page.waitForTimeout(600)
+    assert.ok(await run(() => test.isFine() && game.physicalVehicle.position.y > game.terrain.getHeight(game.physicalVehicle.position.x, game.physicalVehicle.position.z) - 0.5))
+    await run(() => { game.rendering.renderer.setAnimationLoop(null) })
+    await page.waitForTimeout(3000)
+    const jump = await run(() => new Promise(resolve =>
+    {
+        const { x, z } = game.physicalVehicle.position
+        game.ticker.update(performance.now())
+        resolve(Math.hypot(game.physicalVehicle.position.x - x, game.physicalVehicle.position.z - z))
+    }))
+    assert.ok(jump < 1.5, `Three seconds away, and it moved ${jump.toFixed(2)} m`)
+    problems.splice(0, problems.length, ...problems.filter(text => !/broken on purpose|not a number|Left out/.test(text)))
+    return kit
+}
+
+// Without the worker the ground is made here, and is the same
+const worker = async () =>
+{
+    const load = async (isBroken) =>
+    {
+        const kit = await open(isBroken ? { block: /terrain\.worker/ } : {})
+        await kit.trail('amazon')
+        const sum = await kit.run(() =>
+        {
+            const land = game.worlds.getLand('amazon'), add = (list) => list.reduce((sum, value) => (sum * 31 + value * 1000) % 1e9, 7)
+            return { land: add(land.land.image.data), away: add(land.trail.away), river: add(land.river.away), soil: add(land.squares[20].mesh.geometry.attributes.soil.array), state: game.core.workers.state, done: game.core.workers.done, failed: game.core.workers.failed }
+        })
+        return { kit, sum }
+    }
+    const [ good, broken ] = await Promise.all([ load(false), load(true) ])
+    await good.kit.browser.close()
+    assert.equal(good.sum.done, 1)
+    assert.ok(broken.sum.done === 0 && broken.sum.failed >= 1, JSON.stringify(broken.sum))
+    for(const name of [ 'land', 'away', 'river', 'soil' ])
+        assert.equal(good.sum[name], broken.sum[name], `${name} is the same`)
+    broken.kit.problems.splice(0, Infinity, ...good.kit.problems, ...broken.kit.problems.filter(text => !/worker|404/i.test(text)))
+    return broken.kit
+}
+
+const dashboard = async () =>
+{
+    const kit = await open({ width: 1100, height: 620 }), { page, run } = kit
+    await kit.trail('peak')
+    assert.equal(await page.locator('.core-page').count(), 0)
+    await page.keyboard.press('F3')
+    await page.waitForSelector('.core-page')
+    await page.waitForTimeout(900)
+    assert.match(await page.locator('.core-page').innerText(), /km\/h[\s\S]*Errors · 0/i)
+    const [ file ] = await Promise.all([ page.waitForEvent('download'), page.click('.core-page [data-do=save]') ])
+    const text = await run(() => JSON.stringify(game.core.monitor.getState()))
+    assert.match(file.suggestedFilename(), /^nexx-core-\d+\.json$/)
+    assert.equal(JSON.parse(text).car.wheels.length, 4)
+    await page.keyboard.press('F3')
+    await page.waitForSelector('.core-page', { state: 'detached' })
+    assert.equal(await run(() => game.core.monitor.isDetailed), false)
+    return kit
+}
+
+// From map to map and again: the second time nothing more may stay
+const memory = async () =>
+{
+    const kit = await open({ width: 320, height: 200 }), { page, run } = kit, seen = []
+    for(let round = 0; round < 3; round++)
+    {
+        for(const name of [ 'amazon', 'safari' ])
+        {
+            await kit.trail(name)
+            await page.waitForTimeout(700)
+            await run(() => { game.world.trail.stop() })
+            await page.waitForTimeout(500)
+        }
+        seen.push(await run(() => { gc(); gc(); return { heap: Math.round(performance.memory.usedJSHeapSize / 1048576), geometries: game.rendering.renderer.info.memory.geometries, textures: game.rendering.renderer.info.memory.textures, bodies: game.physics.world.bodies.len(), colliders: game.physics.world.colliders.len(), nodes: document.querySelectorAll('*').length } }))
+    }
+    const [ , second, third ] = seen
+    for(const name of [ 'geometries', 'textures', 'bodies', 'colliders', 'nodes' ])
+        assert.ok(third[name] <= second[name] + 2, `${name} grows: ${JSON.stringify(seen)}`)
+    assert.ok(third.heap <= second.heap + 12, `Memory grows: ${JSON.stringify(seen)}`)
+    kit.note = seen.map(({ heap, geometries, colliders }) => `${heap} MB, ${geometries} shapes, ${colliders} colliders`).join(' → ')
+    return kit
+}
+
+export const SECTIONS = {
+    'landing laptop': () => landing(false), 'landing phone': () => landing(true), documents,
+    'menu laptop': () => menu(false), 'menu phone': () => menu(true), 'map laptop': () => map(false), 'map phone': () => map(true), places,
+    'worlds 1': () => worlds([ 'scanner', 'camera', 'vault' ]), 'worlds 2': () => worlds([ 'sea', 'rooftop' ]), 'games 1': () => games([ 'canyon', 'crown' ]), 'games 2': () => games([ 'moto' ]),
+    ...Object.fromEntries(MAPS.flatMap(name => [ [ `${name} day`, () => offroad(name, false) ], [ `${name} night`, () => offroad(name, true) ] ])),
+    'cars 1': () => manoeuvres([ 'ridge' ]), 'cars 2': () => manoeuvres([ 's70' ]), 'cars 3': () => manoeuvres([ 'runner' ]), 'cars 4': () => manoeuvres([ 's79' ]),
+    winch, recovery, worker, dashboard, memory
+}

@@ -8,7 +8,9 @@
     "build": "vite build --mode production && node scripts/install.mjs",
     "preview": "vite preview",
     "images": "node scripts/images.cjs",
-    "test": "node --test tests/*.test.js"
+    "test": "node --test tests/*.test.js",
+    "test:game": "node tests/e2e/run.mjs",
+    "bench": "node tests/e2e/bench.mjs"
   },
   "author": "",
   "license": "MIT",

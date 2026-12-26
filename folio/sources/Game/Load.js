@@ -1,11 +1,12 @@
 import { Game } from './Game.js'
 import { clamp } from './utilities/maths.js'
+import { addHeat, getHeatStep } from '../data/heat.js'
 
 const STORAGE_KEY = 'ride-load'
 const WINDOW = 0.5                              // Seconds that are looked at together
 const MOST = 4
 const KEEP = 3 * 24 * 3600 * 1000               // Milliseconds
-const WARM = 300, COOL = 360                    // Seconds: a phone gets warm after so long, and is given so long to cool down
+const COOL = 360                                // Seconds a phone gets to cool down after it became slow
 
 // What each step gives up, from hardly to be seen to clearly. Nothing of it builds a shader or the picture anew, so it can change
 // while driving. "small": size over distance below which things are left out, "shadow": drawn for one of how many images,
@@ -31,8 +32,8 @@ export class Load
     {
         this.game = Game.getInstance()
         this.level = 0
-        this.least = 0
-        this.ridden = 0             // Seconds of riding without a rest
+        this.heat = 0               // Seconds of riding, less those of rest. See data/heat.js
+        this.warm = getHeatStep(0)
         this.gaps = []
         this.time = 0
         this.behind = 0
@@ -44,7 +45,8 @@ export class Load
         let saved = {}
         try { saved = JSON.parse(localStorage.getItem(STORAGE_KEY)) ?? {} } catch(error) {}
         const isRecent = Date.now() - saved.date < KEEP && saved.level >= 0 && saved.level <= MOST
-        this.level = this.test ? clamp(+ this.test, 0, MOST) : isRecent ? saved.level : this.isWeak ? 2 : 0
+        this.level = this.test ? clamp(+ this.test, 0, MOST) : this.fit(isRecent ? saved.level : this.isWeak ? 2 : 0)
+        navigator.getBattery?.().then((battery) => { this.battery = battery }).catch((error) => { this.game.core.errors.add('battery', error) })
         this.game.ticker.events.on('tick', () => { this.update() }, 0)
     }
 
@@ -106,13 +108,13 @@ export class Load
         {
             this.calm = 0
             this.behind += isFar ? 2 : 1
-            if(this.behind >= 3 && this.level < MOST)
+            if(this.behind >= 3 && this.level < this.fit(MOST))
             {
                 // It was given back too early
                 if(this.raised && now - this.raised < 20000)
                     this.patience = Math.min(240, this.patience * 2.5)
                 // Long smooth, and suddenly slow: a hot phone slows its chips down. Less work until it is cool again
-                if(quality.isMobile && this.ridden > 150 && now - (this.changed ?? 0) > 60000)
+                if(quality.isMobile && this.heat > 150 && now - (this.changed ?? 0) > 60000)
                     this.hotUntil = now + COOL * 1000
                 this.raised = null
                 this.set(this.level + (isFar ? 2 : 1))
@@ -123,30 +125,55 @@ export class Load
         this.calm += WINDOW
         // Work left over for the next step? On a phone half of the time belongs to the system
         const room = (quality.work ?? 0) < wanted * 1000 * (quality.isMobile ? 0.34 : 0.5)
-        if(this.calm > this.patience && room && late < 0.04 && !(now < this.hotUntil) && this.level > Math.max(this.least, this.isWeak ? 1 : 0))
+        if(this.calm > this.patience && room && late < 0.04 && !(now < this.hotUntil) && this.level > this.fit(this.isWeak ? 1 : 0))
         {
             this.raised = now
             this.set(this.level - 1)
         }
     }
 
-    // A phone in the hand has no fan: after five minutes the first step, which is hardly to be seen, is given up before it gets hot
+    // What the choice of graphics and the warmth of the phone allow
+    fit(level)
+    {
+        const { least, cap } = this.game.quality.graphics
+        return Math.min(cap, Math.max(level, least, this.warm.least))
+    }
+
+    // Another choice of graphics
+    follow()
+    {
+        const { least } = this.game.quality.graphics
+        this.patience = 10
+        this.set(least || (this.isWeak ? 2 : 0))
+    }
+
+    // A phone in the hand has no fan: work is taken away in small steps before it gets hot, and comes back after a rest
     watchHeat(seconds)
     {
-        if(!this.game.quality.isMobile)
+        const { quality, viewport } = this.game
+        if(!quality.isMobile)
             return
-        const now = performance.now()
-        if(now - (this.lastRide ?? now) > 60000)
-            this.ridden = 0
+        const now = performance.now(), rested = (now - (this.lastRide ?? now)) / 1000 - seconds
         this.lastRide = now
-        this.ridden += seconds
-        this.least = this.ridden > WARM ? 1 : 0
-        this.level < this.least && this.set(this.least)
+        this.heat = addHeat(this.heat, { ridden: seconds, rested: rested > 2 ? rested : 0, isCharging: !!this.battery?.charging })
+        const next = getHeatStep(this.heat, this.warm.step)
+        if(next.step === this.warm.step)
+            return
+        // Other pixels only when nobody sees the change
+        if(next.sharp !== this.warm.sharp && !quality.isQuiet)
+            next.least > this.warm.least && this.set(Math.max(this.level, next.least))
+        else
+        {
+            const isOther = next.sharp !== this.warm.sharp
+            this.warm = next
+            this.set(this.level)
+            isOther && viewport.refresh()
+        }
     }
 
     set(level)
     {
-        level = clamp(level, 0, MOST)
+        level = this.fit(clamp(level, 0, MOST))
         if(level === this.level)
             return
         this.level = level

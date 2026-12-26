@@ -1140,7 +1140,8 @@ export class Party
     enterGame(name, isWaiting = false)
     {
         const { worlds, story } = this.game
-        this[name].isWaiting = isWaiting
+        if(this[name])
+            this[name].isWaiting = isWaiting
         const hasRoom = isWaiting
         if(!worlds.canMove)
             return false

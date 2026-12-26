@@ -33,6 +33,7 @@ export class Ticker
 
     update(elapsed)
     {
+        this.game.core.monitor.begin()
         const elapsedSeconds = elapsed / 1000
         const real = Math.max(0, elapsedSeconds - this.last)
         this.last = elapsedSeconds
@@ -63,18 +64,33 @@ export class Ticker
 
         this.updateWaits()
         // The physics has its own pace, between the callbacks before 3 and the others
-        const { tick } = this.events.callbacks
+        const { tick } = this.events.callbacks, { core } = this.game, { monitor } = core
         let isStepped = false
         for(const order in tick)
         {
             if(!isStepped && order >= 3)
             {
                 isStepped = true
+                const start = monitor.isDetailed ? performance.now() : 0
                 this.steps.run()
+                start && monitor.addPart(3, performance.now() - start)
             }
-            for(const callback of tick[order])
-                callback()
+            const start = monitor.isDetailed ? performance.now() : 0, list = tick[order]
+            for(let i = 0; i < list.length; i++)
+            {
+                try
+                {
+                    list[i]()
+                }
+                catch(error)
+                {
+                    if(core.guard.fail(list[i], error))
+                        list.splice(i--, 1)
+                }
+            }
+            start && monitor.addPart(+ order, performance.now() - start)
         }
+        monitor.end()
     }
 
     // The clock trembles a little from image to image, which shows as small jerks. Even steps hide it, without losing time

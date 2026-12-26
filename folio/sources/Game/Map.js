@@ -180,11 +180,15 @@ export class Map
             element.style.top = `${(at.y * 100).toFixed(2)}%`
             return at
         }
+        const pins = []
         for(const item of this.locations.items)
         {
             const { x, z } = item.place ??= this.getPosition(item), at = put(item.element, x, z, 0)
             item.element.style.zIndex = Math.round(clamp(at.y, 0, 1) * 1000)
+            if(isWide && item.isNew && at.isSeen)
+                pins.push({ ...at, element: item.element })
         }
+        isWide && this.spread(pins)
         const { x, z } = game.player.position, turn = game.physicalVehicle.yRotation, at = put(player.element, x, z, 0), ahead = relief.project(x + Math.cos(turn) * 8, z - Math.sin(turn) * 8)
         player.element.style.transform = `rotate(${Math.atan2(ahead.y - at.y, ahead.x - at.x)}rad)`
         for(const [ id, { element } ] of this.friends ?? [])
@@ -197,6 +201,30 @@ export class Map
         }
         if(isMoved)
             this.waiting ??= requestAnimationFrame(() => { this.waiting = null; this.setNames() })
+    }
+
+    // From far away the games of the island are on one spot: they make room for each other
+    spread(pins)
+    {
+        const { clientWidth: width, clientHeight: height } = this.relief.canvas, room = (pins[0]?.element.firstElementChild.offsetWidth || 20) * 1.75
+        for(let turn = 0; turn < 24; turn++)
+            for(let i = 0; i < pins.length; i++)
+                for(let j = i + 1; j < pins.length; j++)
+                {
+                    const a = pins[i], b = pins[j], dx = (b.x - a.x) * width || 0.5, dy = (b.y - a.y) * height || 0.5, away = Math.hypot(dx, dy)
+                    if(away >= room)
+                        continue
+                    const push = (room - away) / 2 / away
+                    a.x -= dx * push / width
+                    a.y -= dy * push / height
+                    b.x += dx * push / width
+                    b.y += dy * push / height
+                }
+        for(const { element, x, y } of pins)
+        {
+            element.style.left = `${(x * 100).toFixed(2)}%`
+            element.style.top = `${(y * 100).toFixed(2)}%`
+        }
     }
 
     // The island with the jungle, or all of the map: "extent" metres from edge to edge
@@ -221,7 +249,7 @@ export class Map
         {
             this.zoom = document.createElement('button')
             this.zoom.className = 'zoom'
-            this.zoom.addEventListener('click', () => { this.is3D ? this.relief.goal = this.relief.isWide ? 260 : 2700 : this.setView(!this.isWhole) })
+            this.zoom.addEventListener('click', () => { this.is3D ? this.relief.setWide(!this.relief.isWide) : this.setView(!this.isWhole) })
             this.element.append(this.zoom)
             const steps = document.createElement('div')
             steps.className = 'steps'
@@ -403,7 +431,8 @@ export class Map
             // Alone or together, then the garage, then the map
             if(item.game === 'trail')
                 return (await import('./World/OffroadPanel.js')).OffroadPanel.show(item.map)
-            return item.game === 'sea' ? this.game.worlds.enter('sea') : (await import('./Party/Party.js')).Party.play(item.game, item.map)
+            // Those that are ridden alone, and the ones with others
+            return [ 'sea', 'canyon' ].includes(item.game) ? this.game.worlds.enter(item.game) : (await import('./Party/Party.js')).Party.play(item.game, item.map)
         }
         this.game.player.respawn(item.respawnName, () =>
         {

@@ -3,7 +3,7 @@ import { clamp, smoothstep } from './utilities/maths.js'
 import { MAPS } from '../data/offroad.js'
 
 const ROWS = 229, HIGH = 1.25                    // Points from edge to edge, and how much higher than in the world
-const LEAST = 90, NEAR = 260, MOST = 2700       // Metres from the eye to the middle
+const LEAST = 90, NEAR = 260                     // Metres from the eye to the middle. The furthest shows all of the land, see getFit()
 const FOV = 38
 
 const VERTEX = `
@@ -12,9 +12,10 @@ void main() { vec3 p = position; line = wide; light = more.x;
 if(wide > 0.) { p.xz += more * wide; p.y += wide * .5 + 1.; }
 place = position.xz; gl_Position = view * vec4(p, 1.); }`
 const FRAGMENT = `
-precision mediump float; uniform sampler2D map; uniform float size; uniform vec3 paint; varying vec2 place; varying float light; varying float line;
+precision mediump float; uniform sampler2D map; uniform float size; uniform vec3 paint; uniform vec3 sea; varying vec2 place; varying float light; varying float line;
 void main() { if(line > 0.) { gl_FragColor = vec4(paint, 1.); return; }
-gl_FragColor = vec4(texture2D(map, place / size + .5).rgb * light, 1.); }`
+vec2 edge = abs(place) / size * 2.;
+gl_FragColor = vec4(mix(texture2D(map, place / size + .5).rgb * light, sea, smoothstep(.86, .985, max(max(edge.x, edge.y), length(edge) * .93))), 1.); }`
 
 /**
  * The map as a model of the land, seen from above and from the side. It has a small canvas of its own and only draws while the map is open.
@@ -30,6 +31,9 @@ export class Relief
         this.turn = 0
         this.tilt = 0.72
         this.away = this.goal = NEAR
+        this.most = 2400
+        this.above = 1.1
+        this.sea = [ 0.09, 0.14, 0.2 ]
         this.focus = new THREE.Vector3()
         this.point = new THREE.Vector3()
         this.canvas = document.createElement('canvas')
@@ -59,6 +63,8 @@ export class Relief
             {
                 const at = j * ROWS + i, dx = h[at + (i < ROWS - 1 ? 1 : 0)] - h[at - (i ? 1 : 0)], dz = h[at + (j < ROWS - 1 ? ROWS : 0)] - h[at - (j ? ROWS : 0)]
                 points.set([ i * step - size / 2, Math.max(0, h[at]) * HIGH, j * step - size / 2, clamp(1.06 - dx * 0.035 - dz * 0.02, 0.55, 1.45), 0 ], at * 5)
+                if(h[at] > 0.4)
+                    this.reach = Math.max(this.reach ?? 0, Math.hypot(i * step - size / 2, j * step - size / 2))
                 if(i < ROWS - 1 && j < ROWS - 1)
                 {
                     index.set([ at, at + ROWS, at + 1, at + 1, at + ROWS, at + ROWS + 1 ], n)
@@ -88,7 +94,7 @@ export class Relief
                 return false
             this.isReady || this.build(gl)
             this.isReady = true
-            this.goal = Math.min(this.goal, MOST)
+            this.setFit()
             this.isStill = false
             this.isWaiting = true
             this.last = 0
@@ -123,7 +129,7 @@ export class Relief
         gl.bindAttribLocation(program, 1, 'more')
         gl.linkProgram(program)
         gl.useProgram(program)
-        this.at = Object.fromEntries([ 'view', 'wide', 'size', 'paint' ].map(name => [ name, gl.getUniformLocation(program, name) ]))
+        this.at = Object.fromEntries([ 'view', 'wide', 'size', 'paint', 'sea' ].map(name => [ name, gl.getUniformLocation(program, name) ]))
         this.land = gl.createBuffer()
         gl.bindBuffer(gl.ARRAY_BUFFER, this.land)
         gl.bufferData(gl.ARRAY_BUFFER, this.points, gl.STATIC_DRAW)
@@ -136,7 +142,6 @@ export class Relief
         gl.enable(gl.DEPTH_TEST)
         gl.enableVertexAttribArray(0)
         gl.enableVertexAttribArray(1)
-        gl.clearColor(0.09, 0.14, 0.2, 1)
         this.points = this.index = null
         this.canvas.addEventListener('webglcontextlost', () => { this.isReady = false; this.isOpen = false; this.loading = null; this.map.setMode(false) })
     }
@@ -150,7 +155,12 @@ export class Relief
         this.picture = image.src
         // A power of two, so that it has smaller copies for further away
         const canvas = document.createElement('canvas'), wide = canvas.width = canvas.height = Math.min(2048, gl.getParameter(gl.MAX_TEXTURE_SIZE))
-        canvas.getContext('2d').drawImage(image, 0, 0, wide, wide)
+        const context = canvas.getContext('2d')
+        context.drawImage(image, 0, 0, wide, wide)
+        // The open sea goes on where the picture ends, by day and by night
+        const corner = context.getImageData(4, 4, 1, 1).data
+        this.sea = [ corner[0] / 255, corner[1] / 255, corner[2] / 255 ]
+        this.map.element.style.setProperty('--sea', `rgb(${corner[0]}, ${corner[1]}, ${corner[2]})`)
         gl.bindTexture(gl.TEXTURE_2D, this.texture)
         gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGB, gl.RGB, gl.UNSIGNED_BYTE, canvas)
         gl.generateMipmap(gl.TEXTURE_2D)
@@ -183,7 +193,7 @@ export class Relief
 
     zoomBy(by)
     {
-        this.goal = clamp(this.goal / by, LEAST, MOST)
+        this.goal = clamp(this.goal / by, LEAST, this.most)
         this.isStill = false
     }
 
@@ -194,7 +204,48 @@ export class Relief
         this.isStill = false
     }
 
-    get isWide() { return this.goal > 900 }
+    get isWide() { return this.goal > this.most * 0.45 }
+
+    // Between the ride and the whole map
+    setWide(isWide)
+    {
+        this.goal = isWide ? this.most : NEAR
+        this.isStill = false
+    }
+
+    // From how far all of the land just fills the window, however wide or high that is
+    setFit()
+    {
+        const { canvas, reach = 880 } = this, wasMost = this.goal > this.most * 0.98, w = canvas.clientWidth, h = canvas.clientHeight
+        if(!w || !h || this.fitted === `${w} ${h}`)
+            return
+        this.fitted = `${w} ${h}`
+        // How steep it looks down on all of it: more from the side where the window is wide
+        const above = this.above = clamp(1.36 - (w / h - 1) * 0.42, 0.98, 1.36)
+        const eye = new THREE.PerspectiveCamera(FOV, w / h, 1, 20000), point = new THREE.Vector3()
+        const isIn = (away) =>
+        {
+            eye.position.set(0, Math.sin(above) * away, Math.cos(above) * away)
+            eye.lookAt(0, 0, 0)
+            eye.updateMatrixWorld()
+            for(let i = 0; i < 24; i++)
+            {
+                point.set(Math.cos(i * Math.PI / 12) * reach, 0, Math.sin(i * Math.PI / 12) * reach).project(eye)
+                if(point.z > 1 || Math.abs(point.x) > 0.97 || Math.abs(point.y) > 0.97)
+                    return false
+            }
+            return true
+        }
+        let from = 400, to = 9000
+        while(to - from > 5)
+        {
+            const middle = (from + to) / 2
+            isIn(middle) ? to = middle : from = middle
+        }
+        this.most = to
+        this.goal = wasMost ? to : Math.min(this.goal, to)
+        this.isStill = false
+    }
 
     // Where a place of the world is in the window: parts of it from the left and the top, and whether it can be seen
     project(x, z, up = 0)
@@ -218,7 +269,8 @@ export class Relief
         this.last = 0
         this.setPicture(this.map.texture.element)
         this.setTrail()
-        const { x, z } = game.view.place, { center } = game.terrain, wide = smoothstep(this.away, 700, 1900)
+        this.setFit()
+        const { x, z } = game.view.place, { center } = game.terrain, wide = smoothstep(this.away, this.most * 0.28, this.most * 0.85)
         this.away += (this.goal - this.away) * (1 - Math.exp(- passed * 7))
         const px = (x - center.x) * (1 - wide), pz = (z - center.z) * (1 - wide), py = this.getHeight(x, z) * (1 - wide)
         const key = [ px, pz, py, this.away, this.turn, this.tilt, canvas.clientWidth, this.trail ].map(value => typeof value === 'number' ? value.toFixed(2) : value).join()
@@ -235,7 +287,7 @@ export class Relief
             canvas.height = h
         }
         // From further away more from above
-        const tilt = Math.max(this.tilt, wide * 1.02), flat = Math.cos(tilt) * this.away
+        const tilt = Math.max(this.tilt, wide * this.above), flat = Math.cos(tilt) * this.away
         this.focus.set(px, py, pz)
         camera.aspect = w / h
         camera.near = this.away * 0.05
@@ -248,7 +300,9 @@ export class Relief
         camera.updateMatrixWorld()
         const view = new THREE.Matrix4().multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse)
         gl.viewport(0, 0, w, h)
+        gl.clearColor(...this.sea, 1)
         gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT)
+        gl.uniform3f(this.at.sea, ...this.sea)
         gl.uniformMatrix4fv(this.at.view, false, view.elements)
         gl.uniform1f(this.at.size, this.size)
         const bind = (buffer) => { gl.bindBuffer(gl.ARRAY_BUFFER, buffer); gl.vertexAttribPointer(0, 3, gl.FLOAT, false, 20, 0); gl.vertexAttribPointer(1, 2, gl.FLOAT, false, 20, 12) }

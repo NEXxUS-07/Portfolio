@@ -10,7 +10,8 @@ import { getLeafMaterial, getRockMaterial, loadPictures, pictures, wildGround } 
 import { buildScan, getScanMaterial, getWoodMaterial, isScanned } from '../World/Scans.js'
 import { loadCars } from '../World/Cars.js'
 import { JungleGrass } from './JungleGrass.js'
-import { clamp, lerp } from '../utilities/maths.js'
+import { clamp } from '../utilities/maths.js'
+import { makeGround } from '../../data/ground.js'
 
 const STEP = 1.5, CELLS = 35
 export const SEA = 3      // Its sea is 3 metres up from the origin
@@ -52,7 +53,7 @@ export class Land extends World
             await new Promise(resolve => setTimeout(resolve, isFree ? 0 : 8))
             last = performance.now()
         }
-        await this.setNear(rest)
+        await this.setShape(rest)
         await this.setGround(rest)
         this.grass = new JungleGrass(this, { land: this.land, trail: this.trailTexture, rows: R, half: HALF, step: STEP, ...this.spec.grass })
         this.extras.push(this.grass.mesh)
@@ -96,20 +97,6 @@ export class Land extends World
         return context.getImageData(0, 0, image.width, image.height).data
     }
 
-    // Metres to the closest shore of a pool, up to "reach", and 0 in the water
-    getPools(reach)
-    {
-        const { rows: R, half: HALF, data } = this.spec, away = new Float32Array(R * R).fill(reach)
-        for(const [ x, z, , radius ] of data.pools)
-        {
-            const cells = Math.ceil((radius + reach) / STEP), u = Math.round((x + HALF) / STEP), v = Math.round((z + HALF) / STEP)
-            for(let j = Math.max(0, v - cells); j <= Math.min(R - 1, v + cells); j++)
-                for(let i = Math.max(0, u - cells); i <= Math.min(R - 1, u + cells); i++)
-                    away[j * R + i] = Math.min(away[j * R + i], Math.max(0, Math.hypot(i * STEP - HALF - x, j * STEP - HALF - z) - radius))
-        }
-        return away
-    }
-
     // Local height
     sample(x, z)
     {
@@ -124,75 +111,38 @@ export class Land extends World
         return this.origin.y + this.sample(this.origin.x - x, this.origin.z - z)
     }
 
-    // For each corner of the ground: metres to the trail and to the river, and which part of the trail is close
-    async setNear(rest)
+    // For each corner of the ground: metres to the trail and to the river, its slope and its soil. In a worker, else here in small steps
+    async setShape(rest)
     {
-        const { rows: R, half: HALF, data } = this.spec
-        const stamp = async (points, reach) =>
+        const { rows, half, data, soils, dry = 0.12, isBare = false } = this.spec
+        const work = {
+            size: { rows, half, step: STEP }, h: this.heights, points: data.points, river: data.river ?? null, pools: data.pools ?? [], dry, isBare, base: this.base,
+            parts: data.parts.map(([ name, from, to ]) => ({ soil: soils[name] ?? (isBare ? null : [ dry, 0 ]), from, to })).filter(({ soil }) => soil)
+        }
+        let shape = await this.game.core.workers.getGround(work)
+        if(!shape)
         {
-            const away = new Float32Array(R * R).fill(reach), which = new Uint16Array(R * R), cells = Math.ceil(reach / STEP)
-            for(let n = 0; n < points.length - 1; n++)
+            const steps = makeGround(work)
+            let step = steps.next()
+            while(!step.done)
             {
                 await rest()
-                for(let k = 0; k < 3; k++)
-                {
-                    const x = lerp(points[n][0], points[n + 1][0], k / 3), z = lerp(points[n][1], points[n + 1][1], k / 3)
-                    const u = Math.round((x + HALF) / STEP), v = Math.round((z + HALF) / STEP)
-                    for(let j = Math.max(0, v - cells); j <= Math.min(R - 1, v + cells); j++)
-                        for(let i = Math.max(0, u - cells); i <= Math.min(R - 1, u + cells); i++)
-                        {
-                            const d = Math.hypot(i * STEP - HALF - x, j * STEP - HALF - z)
-                            if(d < away[j * R + i])
-                            {
-                                away[j * R + i] = d
-                                which[j * R + i] = n * 3 + k
-                            }
-                        }
-                }
+                step = steps.next()
             }
-            return { away, which }
+            shape = step.value
         }
-        this.trail = await stamp(data.points, 9)
-        this.river = data.river ? await stamp(data.river, 12) : { away: this.getPools(12) }
+        this.trail = shape.trail
+        this.river = shape.river
+        this.shape = shape
     }
 
     // In squares, so that those behind the camera or in the mist cost nothing
     async setGround(rest)
     {
-        const { rows: R, half: HALF, chunks: CHUNKS, origin: ORIGIN, data } = this.spec
-        const { soils: SOILS, dry = 0.12, colours, isBare = false, paint = null } = this.spec
-        const h = this.heights, { trail, river, base } = this
-        const parts = data.parts.map(([ name, from, to ]) => ({ soil: SOILS[name] ?? (isBare ? null : [ dry, 0 ]), from, to })).filter(({ soil }) => soil)
-        const soils = new Uint8Array(R * R * 3), normals = new Int16Array(R * R * 3), land = new Uint16Array(R * R * 4), half = THREE.DataUtils.toHalfFloat
-        for(let j = 0; j < R; j++)
-        {
-            await rest()
-            for(let i = 0; i < R; i++)
-            {
-                const at = j * R + i
-                const dx = (h[j * R + Math.max(0, i - 1)] - h[j * R + Math.min(R - 1, i + 1)]) / (2 * STEP), dz = (h[Math.max(0, j - 1) * R + i] - h[Math.min(R - 1, j + 1) * R + i]) / (2 * STEP)
-                const length = Math.hypot(dx, 1, dz), steep = Math.hypot(dx, dz), away = river.away[at]
-                normals.set([ dx / length * 32767, 32767 / length, dz / length * 32767 ], at * 3)
-                land.set([ half(h[at]), half(away), half(steep), half(base ? 1 - Math.max(base[at * 4], base[at * 4 + 1]) / 255 : 1) ], at * 4)
-                const soil = base ? [ base[at * 4 + 2] / 255 * 0.3, Math.max(base[at * 4] / 255, smooth(0.8, 1.3, steep) * (1 - base[at * 4 + 1] / 255)), base[at * 4 + 1] / 255 ] : [ 0.15, smooth(0.85, 1.5, steep), smooth(7.4, 5.2, away) * 0.85 ]
-                if(trail.away[at] < 6)
-                {
-                    // Softly from one ground to the next
-                    const metres = trail.which[at]
-                    let wet = dry, stone = base ? soil[1] * (isBare ? 1 : 0.45) : 0
-                    for(const part of parts)
-                    {
-                        const k = smooth(part.from - 4, part.from + 2, metres) * (1 - smooth(part.to - 2, part.to + 4, metres))
-                        wet = lerp(wet, part.soil[0], k)
-                        stone = lerp(stone, part.soil[1], k)
-                    }
-                    const k = smooth(6, 4, trail.away[at])
-                    soil[0] = lerp(soil[0], wet, k)
-                    soil[1] = lerp(soil[1], stone, k)
-                }
-                soils.set(soil.map(value => clamp(value, 0, 1) * 255), at * 3)
-            }
-        }
+        const { rows: R, half: HALF, chunks: CHUNKS, origin: ORIGIN } = this.spec
+        const { colours, paint = null } = this.spec
+        const h = this.heights, { trail } = this, { soils, normals, land } = this.shape
+        this.shape = null
         this.land = new THREE.DataTexture(land, R, R, THREE.RGBAFormat, THREE.HalfFloatType)
         this.land.minFilter = this.land.magFilter = THREE.LinearFilter
         this.land.needsUpdate = true
