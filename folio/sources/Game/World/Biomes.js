@@ -4,8 +4,9 @@ import { Game } from '../Game.js'
 import { InteractivePoints } from '../InteractivePoints.js'
 import { MeshDefaultMaterial } from '../Materials/MeshDefaultMaterial.js'
 import { layout, ramps, signs } from '../../data/biomes.js'
-import { props, buildProp } from './Props.js'
+import { props, buildProp, hasWood } from './Props.js'
 import { getLeafMaterial, loadPictures, getRockMaterial } from './Wild.js'
+import { buildScan, getScanMaterial, getWoodMaterial, isScanned, whenScans } from './Scans.js'
 import { loadCars } from './Cars.js'
 import { remapClamp } from '../utilities/maths.js'
 
@@ -124,7 +125,16 @@ export class Biomes
                 tint.array.set([ light * (0.97 + (i * 0.37 % 1) * 0.08), light, light * (0.94 + (i * 0.23 % 1) * 0.08) ], i * 3)
             }
         geometry.setAttribute('tint', tint)
-        const meshes = [ new THREE.InstancedMesh(geometry, prop.isStone ? getRockMaterial() : this.material, count) ]
+        const meshes = [ new THREE.InstancedMesh(geometry, prop.isStone ? getRockMaterial() : hasWood(type, prop) ? getWoodMaterial() : this.material, count) ]
+        // The real ones take the place as soon as they are here
+        isScanned(type) && whenScans(() =>
+        {
+            const scan = buildScan(type)
+            scan.setAttribute('tint', tint)
+            meshes[0].geometry.dispose()
+            meshes[0].geometry = scan
+            meshes[0].material = getScanMaterial()
+        })
         meshes[0].castShadow = !prop.flat
         meshes[0].receiveShadow = true
 

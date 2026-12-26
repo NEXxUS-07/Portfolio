@@ -186,7 +186,7 @@ export class Grass
 
             // Shape
             const shape = vec3(
-                bladeShape.element(vertexLoopIndex.mod(3).mul(2)).mul(this.bladeWidth).mul(terrainDataGrass),
+                bladeShape.element(vertexLoopIndex.mod(3).mul(2)).mul(this.bladeWidth).mul(terrainDataGrass).mul(mix(float(1), float(0.38), this.wild)),
                 bladeShape.element(vertexLoopIndex.mod(3).mul(2).add(1)).mul(height),
                 0
             )
@@ -197,6 +197,10 @@ export class Grass
             // Vertex rotation
             const angleToCamera = atan(worldPosition.z.sub(cameraPosition.z), worldPosition.x.sub(cameraPosition.x)).add(- Math.PI * 0.5)
             vertexPosition.xz.assign(rotateUV(vertexPosition.xz, angleToCamera, worldPosition.xz))
+
+            // Real grass leans every way
+            const random = attribute('heightRandomness'), own = vec2(random.mul(47).sin(), random.mul(91).cos()).mul(tipness).mul(height).mul(0.45).mul(this.wild)
+            vertexPosition.addAssign(vec3(own.x, 0, own.y))
 
             // Wind
             wind.assign(this.game.wind.offsetNode(worldPosition.xz).mul(tipness).mul(height).mul(2))

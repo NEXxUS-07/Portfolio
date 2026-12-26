@@ -175,8 +175,9 @@ export class Truck
         })
         // The body follows the middle of its wheels, with the springs in between
         const middle = this.wheels.reduce((sum, mesh) => sum + mesh.parent.position.y, 0) / 4
-        const shake = Math.abs(this.game.player.accelerating) * 0.006 * Math.sin(this.game.ticker.elapsed * 60)
-        this.body.position.y = middle - RADIUS + shake
+        const { shake } = this.game.world.trail.feel
+        this.body.position.y = middle - RADIUS + shake.y
+        this.body.rotation.set(shake.roll, 0, shake.pitch)
 
         // Mud stays on the paint, a river takes it off
         const moves = Math.min(1, Math.abs(vehicle.forwardSpeed) / 3 + vehicle.spin)

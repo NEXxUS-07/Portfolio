@@ -3,6 +3,7 @@ import { mergeGeometries, toCreasedNormals } from 'three/addons/utils/BufferGeom
 import { attribute, cameraPosition, color, float, Fn, max, mix, normalWorld, normalWorldGeometry, positionLocal, positionView, positionWorld, smoothstep, texture, uv, varying, vec2, vec3, vertexColor } from 'three/tsl'
 import { Game } from '../Game.js'
 import { MeshDefaultMaterial } from '../Materials/MeshDefaultMaterial.js'
+import { loadScans } from './Scans.js'
 
 /**
  * What makes the off-road maps look like a real forest: ground with stones, ruts and wet mud, leaves instead of blocks, stones that are not round.
@@ -12,16 +13,19 @@ import { MeshDefaultMaterial } from '../Materials/MeshDefaultMaterial.js'
 // Empty at first, so the start of the page does not wait for them
 const picture = (file, change) => Object.assign(new THREE.Texture(), { flipY: false, generateMipmaps: true, minFilter: THREE.LinearMipmapLinearFilter, magFilter: THREE.LinearFilter, ...change, userData: { file } })
 export const pictures = {
-    detail: picture('terrain/detail.webp?cb=1', { wrapS: THREE.RepeatWrapping, wrapT: THREE.RepeatWrapping, anisotropy: 4 }),
-    leaves: picture('terrain/leaves.webp?cb=1', { anisotropy: 2 }),
+    detail: picture('terrain/detail.webp?cb=2', { wrapS: THREE.RepeatWrapping, wrapT: THREE.RepeatWrapping, anisotropy: 4 }),
+    leaves: picture('terrain/leaves.webp?cb=2', { anisotropy: 2 }),
+    wood: picture('terrain/wood.webp', { wrapS: THREE.RepeatWrapping, wrapT: THREE.RepeatWrapping, anisotropy: 4 }),
+    scans: picture('terrain/scans.webp', { colorSpace: THREE.SRGBColorSpace, anisotropy: 4 }),
     peak: picture('terrain/peak.webp?cb=2', { generateMipmaps: false, minFilter: THREE.LinearFilter })
 }
 let loading = null
-export const loadPictures = () => loading ??= Promise.all(Object.values(pictures).map(async (texture) =>
+export const loadPictures = () => loading ??= Promise.all([ loadScans(), ...Object.values(pictures).map(async (texture) =>
 {
-    texture.image = await new THREE.ImageLoader().loadAsync(texture.userData.file)
+    const { file } = texture.userData
+    texture.image = await new THREE.ImageLoader().loadAsync(texture === pictures.scans && Game.getInstance().quality.isMobile ? file.replace('scans', 'scans-small') : file)
     texture.needsUpdate = true
-})).catch((error) => { loading = null; throw error })
+}) ]).catch((error) => { loading = null; throw error })
 
 // Daylight below trees, instead of the violet shade of the island
 export const daylight = { lightColor: new THREE.Color('#fff0d6'), lightIntensity: 1.32, shadowColor: new THREE.Color('#7c8a94') }
@@ -38,13 +42,17 @@ const PALETTE = { grass: GRASS, earth: [ '#5b4029', '#a37d57' ], mud: [ '#2e2015
  * "p" on the ground, "away" metres to the middle of the trail (up to 8), "wet" 0 to 1, "stone" 0 to 1 bare rock.
  * Gives the colour of the ground
  */
-export const wildGround = ({ p, away, wet = float(0), stone = float(0), sand = float(0), snow = float(0), colours = PALETTE }) => Fn(() =>
+export const wildGround = ({ p, away, wet = float(0), stone = float(0), sand = float(0), snow = float(0), colours = PALETTE, side = null }) => Fn(() =>
 {
     const game = Game.getInstance()
     const map = pictures.detail
-    const near = texture(map, p.mul(0.19)).rgb.toVar(), far = texture(map, p.mul(0.031).add(0.37)).rgb.toVar()
+    const far = texture(map, p.mul(0.031).add(0.37)).rgb.toVar()
+    // On a wall the picture lies along the wall, otherwise it is drawn out into lines
+    const isWall = side ? side.y.add(far.b.sub(0.5).mul(0.12)).lessThan(0.7) : null, wall = side && side.x.abs().greaterThan(side.z.abs()).select(positionWorld.zy, positionWorld.xy)
+    const at = (side ? isWall.select(wall, p) : p).mul(0.19).toVar()
+    const near = texture(map, at).rgb.toVar()
     // Light from the side on the small things
-    const relief = game.quality.isMobile ? vec3(0) : near.sub(texture(map, p.mul(0.19).add(game.lighting.directionUniform.xz.mul(0.006))).rgb).mul(1.1).toVar()
+    const relief = game.quality.isMobile ? vec3(0) : near.sub(texture(map, at.add(game.lighting.directionUniform.xz.mul(0.006))).rgb).mul(1.1).toVar()
 
     const patch = smoothstep(0.25, 0.7, far.r)
     const grass = mix(color(colours.grass[0]), color(colours.grass[1]), patch).mul(near.r.mul(0.95).add(0.42)).toVar()

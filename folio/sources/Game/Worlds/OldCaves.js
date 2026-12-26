@@ -336,9 +336,9 @@ export class OldCaves
         this.arm.rotation.z = - 0.9 + give * 0.95
         this.meat.visible = t > 4.7 && t < SCENE - 0.3
         const fly = ease(7, 7.9), hand = new THREE.Vector3(1.7 - 0.08 - 0.62 * Math.cos(this.arm.rotation.z), 1.4 + 0.62 * Math.sin(this.arm.rotation.z), - 1.72)
-        this.meat.position.copy(hand).lerp(new THREE.Vector3(- 0.7, 1.75, - 2.1), fly)
+        this.meat.position.copy(hand).lerp(new THREE.Vector3(0.55, 1.62, - 2.15), fly)
         this.meat.rotation.set(0, ticker.elapsed * fly * 2.4 + 1.57, 0.3)
-        this.meat.scale.setScalar(1 + fly * 0.7)
+        this.meat.scale.setScalar(1 + fly * 0.12)
         if(t > 7 && !this.isGiven)
         {
             this.isGiven = true

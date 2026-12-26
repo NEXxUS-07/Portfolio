@@ -1199,6 +1199,8 @@ html.is-cheering
             font-weight 700
 
     // One question after the other
+    &:not([data-step="intro"]) .intro,
+    &[data-step="intro"] .sheet > :not(.close):not(.intro),
     &[data-step="who"] .sheet > :not(.close):not(.who),
     &[data-step="lobby"] .sheet > :not(.close):not(.lobby),
     &[data-step="map"] .who,
@@ -1897,3 +1899,138 @@ html.is-filming .trail, html.is-filming .cockpit
     html.is-mode-touch .trail .quest-act
         top calc(262px + env(safe-area-inset-top))
         bottom auto
+
+
+// Five seconds of the trail, before the questions
+.offroad-panel
+    &[data-step="intro"] .sheet
+        width unquote('min(920px, 94vw, 158vh)')
+        max-width none
+        padding 0
+        overflow hidden
+
+    .intro
+        grid-column 1 / -1
+        position relative
+        aspect-ratio 16 / 9
+        overflow hidden
+        background #17110f
+        cursor pointer
+        outline none
+
+        img, video
+            position absolute
+            inset 0
+            width 100%
+            height 100%
+            object-fit cover
+
+        &.is-playing img
+            animation intro-near 6s linear both
+
+        video
+            opacity 0
+            transition opacity 0.35s
+
+        &.is-moving video
+            opacity 1
+
+        &::after
+            content ''
+            position absolute
+            inset 0
+            background linear-gradient(to top, #120b08e0, #120b0800 55%)
+
+        .words
+            position absolute
+            left 5%
+            right 5%
+            bottom 8%
+            z-index 1
+            color #ffffff
+
+            strong
+                display block
+                font-family "Amatic SC", sans-serif
+                font-size clamp(38px, 9vmin, 84px)
+                line-height 0.95
+
+            span
+                color #ffc79a
+                font-size clamp(13px, 2.4vmin, 18px)
+                font-weight 700
+
+            ol
+                display flex
+                flex-wrap wrap
+                gap 4px 8px
+                margin 10px 0 0
+                padding 0
+                list-style none
+
+            li
+                padding 2px 9px
+                border 1px solid #ffb98f77
+                border-radius 12px
+                background #ff7a2a2e
+                font-size clamp(10px, 1.9vmin, 14px)
+                font-weight 700
+
+        &.is-playing strong, &.is-playing span
+            animation intro-in 0.6s 0.25s cubic-bezier(0.2, 0.8, 0.2, 1) both
+
+        &.is-playing li
+            animation intro-in 0.45s calc(0.8s + var(--n) * 0.55s) cubic-bezier(0.2, 0.8, 0.2, 1) both
+
+        .bar
+            position absolute
+            left 0
+            bottom 0
+            z-index 1
+            width 100%
+            height 4px
+            background #ff7a2a
+            transform-origin 0 50%
+
+        &.is-playing .bar
+            animation intro-bar 5.2s linear both
+
+        em
+            position absolute
+            right 4%
+            bottom 8%
+            z-index 1
+            padding 5px 14px
+            border 1px solid #ffb98f88
+            border-radius 16px
+            background #1d1721aa
+            color #ffffff
+            font-size 13px
+            font-style normal
+            font-weight 700
+
+@keyframes intro-near
+    from
+        transform scale(1)
+    to
+        transform scale(1.14)
+
+@keyframes intro-in
+    from
+        opacity 0
+        transform translateY(16px)
+
+@keyframes intro-bar
+    from
+        transform scaleX(0)
+
+.cockpit .shifter small b
+    display block
+    color #ff9a5a
+    font-size 8px
+    font-weight 700
+    line-height 1
+    white-space nowrap
+
+    html.is-mode-touch &
+        display none

@@ -58,6 +58,8 @@ export class Map
         this.initiated = false
         this.modal = this.game.modals.items.get('map')
         this.element = this.modal.element.querySelector('.js-map-container')
+        this.sheet = this.element.querySelector('.js-map-sheet')
+        this.near = { scale: 1, x: 0, y: 0 }
 
         this.setTrigger()
         this.setInputs()
@@ -81,6 +83,8 @@ export class Map
         this.setLocations()
         this.setPlayer()
         this.setTexture()
+        this.setFingers()
+        addEventListener('resize', () => { this.modal.isOpen && this.place() })
 
         this.game.ticker.events.on('tick', () =>
         {
@@ -110,12 +114,12 @@ export class Map
             element.innerHTML = html
             element.classList.toggle('is-far', !!item.isFar)
             item.element = element
-            this.element.append(element)
+            this.sheet.append(element)
 
             // With a finger: the first tap shows the name, the second one goes there. Some names are always shown
             element.addEventListener('click', () =>
             {
-                if(this.game.inputs.mode === Inputs.MODE_TOUCH && this.selected !== element && !item.isNew && !item.isWriting)
+                if(this.game.inputs.mode === Inputs.MODE_TOUCH && this.selected !== element && !element.classList.contains('is-named'))
                     return this.select(element)
                 this.go(item)
             })
@@ -148,8 +152,147 @@ export class Map
             this.zoom.className = 'zoom'
             this.zoom.addEventListener('click', () => { this.setView(!this.isWhole) })
             this.element.append(this.zoom)
+            const steps = document.createElement('div')
+            steps.className = 'steps'
+            for(const [ sign, name, by ] of [ [ '+', 'Closer', 1.6 ], [ '−', 'Further away', 1 / 1.6 ] ])
+            {
+                const button = document.createElement('button')
+                button.textContent = sign
+                button.setAttribute('aria-label', name)
+                button.addEventListener('click', () => { this.zoomBy(by) })
+                steps.append(button)
+            }
+            this.element.append(steps)
         }
         this.zoom.innerHTML = `${getIcon('globe')}<span>${isWhole ? 'Island' : 'Whole map'}</span>`
+        this.near = { scale: 1, x: 0, y: 0 }
+        this.place()
+    }
+
+    /**
+     * Closer with two fingers, the wheel or the buttons, and moved with one. Only the sheet grows: pins and names keep their size
+     */
+    place()
+    {
+        const { near, sheet } = this, least = 1 - near.scale
+        near.x = clamp(near.x, least, 0)
+        near.y = clamp(near.y, least, 0)
+        Object.assign(sheet.style, { left: `${near.x * 100}%`, top: `${near.y * 100}%`, width: `${near.scale * 100}%`, height: `${near.scale * 100}%` })
+        this.element.classList.toggle('is-near', near.scale > 1.02)
+        this.waiting ??= requestAnimationFrame(() => { this.waiting = null; this.setNames() })
+    }
+
+    // "x" and "y" stay where they are, in parts of the window
+    zoomBy(by, x = 0.5, y = 0.5)
+    {
+        const { near } = this, scale = clamp(near.scale * by, 1, 6), k = scale / near.scale
+        // Further than all of the island: the whole map
+        if(near.scale * by < 0.86 && !this.isWhole)
+            return this.setView(true)
+        near.x = x - (x - near.x) * k
+        near.y = y - (y - near.y) * k
+        near.scale = scale
+        this.place()
+    }
+
+    setFingers()
+    {
+        const { element } = this, fingers = new window.Map()
+        let isMoved = false, start = null
+        const getPlace = (event) => { const { left, top, width, height } = element.getBoundingClientRect(); return { x: (event.clientX - left) / width, y: (event.clientY - top) / height, width } }
+        const getPair = () => { const [ a, b ] = [ ...fingers.values() ]; return { x: (a.x + b.x) / 2, y: (a.y + b.y) / 2, away: Math.hypot(a.x - b.x, a.y - b.y) || 0.001 } }
+        element.addEventListener('pointerdown', (event) =>
+        {
+            if(event.target.closest('.zoom, .steps') || event.button > 0)
+                return
+            if(!fingers.size)
+                isMoved = false
+            fingers.set(event.pointerId, getPlace(event))
+            start = getPlace(event)
+        })
+        const move = (event) =>
+        {
+            if(!fingers.has(event.pointerId))
+                return
+            const now = getPlace(event), before = fingers.get(event.pointerId)
+            if(fingers.size === 1)
+            {
+                if(!isMoved && Math.hypot(now.x - start.x, now.y - start.y) * now.width < 7)
+                    return
+                isMoved = true
+                this.near.x += now.x - before.x
+                this.near.y += now.y - before.y
+                fingers.set(event.pointerId, now)
+                return this.place()
+            }
+            const from = getPair()
+            fingers.set(event.pointerId, now)
+            const to = getPair()
+            isMoved = true
+            this.near.x += to.x - from.x
+            this.near.y += to.y - from.y
+            this.zoomBy(to.away / from.away, to.x, to.y)
+            // The whole map came: these fingers did their work
+            this.near.scale === 1 && this.isWhole && to.away < from.away && from.away - to.away > 0.05 && fingers.clear()
+        }
+        addEventListener('pointermove', move)
+        for(const type of [ 'pointerup', 'pointercancel' ])
+            addEventListener(type, (event) => { fingers.delete(event.pointerId) })
+        // A finger that moved the map doesn't travel
+        element.addEventListener('click', (event) =>
+        {
+            if(!isMoved || event.target.closest('.zoom, .steps'))
+                return
+            event.stopPropagation()
+            event.preventDefault()
+        }, true)
+        element.addEventListener('dblclick', (event) => { if(!event.target.closest('button, .location')) { const { x, y } = getPlace(event); this.zoomBy(this.near.scale > 3 ? 1 / this.near.scale : 2, x, y) } })
+        element.addEventListener('wheel', (event) =>
+        {
+            event.preventDefault()
+            event.stopPropagation()
+            const { x, y } = getPlace(event)
+            this.zoomBy(Math.exp(- clamp(event.deltaY * (event.deltaMode ? 20 : 1), - 120, 120) * 0.0035), x, y)
+        }, { passive: false })
+        for(const type of [ 'touchstart', 'touchmove' ])
+            element.addEventListener(type, (event) => { event.stopPropagation() }, { passive: true })
+    }
+
+    // The names that are always there look for room: below the pin, above, on its right or left. From close by all of them have one
+    setNames()
+    {
+        const { near, element } = this, { clientWidth: width, clientHeight: height } = element, all = near.scale > 1.9
+        if(!width)
+            return
+        const taken = [], shown = []
+        for(const item of this.locations.items)
+        {
+            const { element: pin } = item
+            if(!pin.offsetWidth)
+                continue
+            const x = (near.x + parseFloat(pin.style.left) / 100 * near.scale) * width, y = (near.y + parseFloat(pin.style.top) / 100 * near.scale) * height, half = item.icon ? pin.firstElementChild.offsetWidth * 0.62 : 9
+            if(x < - 20 || y < - 20 || x > width + 20 || y > height + 20)
+                continue
+            taken.push([ x - half, y - half, x + half, y + half, pin ])
+            shown.push({ item, pin, x, y, half })
+        }
+        for(const button of element.querySelectorAll('.zoom, .steps'))
+            taken.push([ button.offsetLeft, button.offsetTop, button.offsetLeft + button.offsetWidth, button.offsetTop + button.offsetHeight, null ])
+        shown.sort((a, b) => (b.item.isNew || b.item.isWriting ? 2 : b.item.icon ? 1 : 0) - (a.item.isNew || a.item.isWriting ? 2 : a.item.icon ? 1 : 0))
+        for(const { item, pin, x, y, half } of shown)
+        {
+            const isNamed = all || item.isNew || item.isWriting
+            pin.classList.toggle('is-named', !!isNamed)
+            if(!isNamed)
+                continue
+            const name = pin.querySelector('.name'), w = name.offsetWidth, h = name.offsetHeight, gap = 3
+            const spots = { below: [ x - w / 2, y + half + gap ], above: [ x - w / 2, y - half - gap - h ], right: [ x + half + gap, y - h / 2 ], left: [ x - half - gap - w, y - h / 2 ] }
+            const isFree = ([ a, b ]) => a > 2 && b > 2 && a + w < width - 2 && b + h < height - 2 && !taken.some(([ l, t, r, d, owner ]) => owner !== pin && a < r + 1 && a + w > l - 1 && b < d + 1 && b + h > t - 1)
+            const side = Object.keys(spots).find(name => isFree(spots[name]))
+            pin.dataset.side = side ?? 'none'
+            if(side)
+                taken.push([ spots[side][0], spots[side][1], spots[side][0] + w, spots[side][1] + h, pin ])
+        }
     }
 
     select(element)
@@ -309,7 +452,7 @@ export class Map
                 element.style.setProperty('--tint', rider.tint)
                 element.lastChild.textContent = rider.name
                 element.addEventListener('click', () => { this.game.modals.close(); party.watch.start(rider.id) })
-                this.element.append(element)
+                this.sheet.append(element)
                 friends.set(rider.id, friend = { element, key: '' })
             }
             friend.element.hidden = !isShown

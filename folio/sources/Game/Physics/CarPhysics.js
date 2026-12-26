@@ -137,7 +137,7 @@ export class CarPhysics
         const { vehicle, game } = this, { upward: up, sideward } = vehicle, { ahead, hub } = wheel
         const { world } = game.physics, { body } = vehicle.chassis.physical
         const ray = this.ray ??= new game.RAPIER.Ray({ x: 0, y: 0, z: 0 }, { x: 0, y: - 1, z: 0 })
-        const { lengths, weights, drops } = this
+        const { lengths, weights, drops } = this, bed = game.world.trail?.bed
         ray.dir.x = - up.x
         ray.dir.y = - up.y
         ray.dir.z = - up.z
@@ -157,7 +157,8 @@ export class CarPhysics
                 continue
             }
             const rut = wheel.ground.deep > 0.05 ? this.getRut(x, z) : 0
-            drops[i] = hit.timeOfImpact - ABOVE + rut
+            // The stones and roots of the track itself, see World/TrailBed.js
+            drops[i] = hit.timeOfImpact - ABOVE + rut - (bed?.isOn && hit.normal.y > 0.6 ? bed.getBump(x, z, wheel.ground.kind, rut) : 0)
             lengths[i] = drops[i] - high
             if(lengths[i] < best)
             {

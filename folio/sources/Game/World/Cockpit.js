@@ -13,6 +13,8 @@ const GEARS = {
     A: { x: 1, y: 0, name: 'Automatic' }, N: { x: 1, y: 0.5, name: 'Neutral' }, R: { x: 1, y: 1, name: 'Reverse' }
 }
 
+const SHIFTS = [ 'R', 'N', 'L-', 'L', 'L+', 'A' ]      // From one to the next with the mouse
+
 /**
  * The dashboard of a car: fuel, speed, a gear lever to drag and the switches below. On a phone only the lever, when it is asked for.
  * Also where the winch is aimed: every tree, rock and car in reach gets a dot, for the rope in front or the one behind.
@@ -169,6 +171,39 @@ export class Cockpit
             { name: 'engine', categories: [ 'wandering', 'racing' ], keys: [ 'Keyboard.KeyI' ] },
             { name: 'tilt', categories: [ 'wandering', 'racing' ], keys: [ 'Keyboard.KeyY' ] }
         ])
+        // Shift and the mouse: the wheel, or the left button for the next gear and the right one for the gear before
+        const change = (step) =>
+        {
+            const { gear } = trail, at = SHIFTS.indexOf(gear), next = SHIFTS[clamp(at + step, 0, SHIFTS.length - 1)]
+            next === gear || trail.setGear(next)
+        }
+        const isShifting = (event) => event.shiftKey && kit.isOn && !this.game.isPanelOpen && !this.game.modals.current?.isOpen
+        let rolled = 0, last = 0
+        addEventListener('wheel', (event) =>
+        {
+            if(!isShifting(event))
+                return
+            event.preventDefault()
+            event.stopImmediatePropagation()
+            // A mouse gives one step, a touchpad many small ones
+            const now = performance.now(), by = event.deltaY || event.deltaX
+            rolled = now - last > 250 || rolled * by < 0 ? by : rolled + by
+            last = now
+            if(Math.abs(rolled) < 40 || now - (this.shifted ?? 0) < 130)
+                return
+            this.shifted = now
+            change(rolled < 0 ? 1 : - 1)
+            rolled = 0
+        }, { passive: false, capture: true })
+        addEventListener('mousedown', (event) =>
+        {
+            if(!isShifting(event) || event.button === 1 || event.target.closest?.('button, a, input, [role=slider]'))
+                return
+            event.preventDefault()
+            event.stopImmediatePropagation()
+            change(event.button === 2 ? - 1 : 1)
+        }, true)
+        addEventListener('contextmenu', (event) => { isShifting(event) && event.preventDefault() }, true)
         inputs.events.on('engine', ({ active }) => { if(active && kit.isOn) kit.turnKey() })
         inputs.events.on('tilt', ({ active }) => { if(active && trail.run) trail.foldTilt() })
 

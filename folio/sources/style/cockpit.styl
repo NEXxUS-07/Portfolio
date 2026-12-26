@@ -1198,8 +1198,376 @@ html:not(.is-mode-touch) .cockpit
     .main button.is-brake.is-on
         background #ff4d3a2e
 
-.trail .face svg .of-car
-    color #ffc48a
+// Roll, pitch, wheels and air. The car is the one that was chosen, a shape made from its model, and stands on ground that leans with it
+.trail.is-car .panel
+    --bone #f3ead9
+
+    .face
+        border 1.5px solid #ffffff2e
+        background #3f3d39
+        box-shadow none
+
+        &.is-danger
+            border-color #ff4d3a
+            background #6d2118
+
+    .print
+        position absolute
+        inset 0
+
+        &::before
+            content ''
+            position absolute
+            left -60%
+            right -60%
+            top 60%
+            height 160%
+            border-top 1.5px solid var(--bone)
+            background #67645e
+
+        &::after
+            content ''
+            position absolute
+            left 20%
+            top 1%
+            width 60%
+            height 60.5%
+            background var(--car) 0 0 / 200% 100% no-repeat
+
+        &.is-side::after
+            left 6%
+            top -3%
+            width 88%
+            height 88%
+            background-position 100% 0
+
+    // Two axles, the shaft and the gearbox between them, four tyres
+    .frame
+        position relative
+
+        &::before, &::after
+            display none
+
+        svg
+            position absolute
+            inset 0
+            width 100%
+            height 100%
+            fill #8d8a84
+            stroke #8d8a84
+            stroke-width 4
+
+            circle, rect
+                stroke none
+                transition fill 0.2s
+
+        &[data-locks="1"] rect, &[data-locks="2"] rect, &[data-locks="3"] rect,
+        &[data-locks="2"] circle:last-child, &[data-locks="3"] circle
+            fill var(--amber, #ffa02e)
+
+        i
+            --tone var(--bone)
+            top 0
+            right 0
+            width 21%
+            height 35%
+            border-radius 3px
+            background repeating-linear-gradient(transparent 0 12%, #2b292599 12% 17%), var(--tone)
+            box-shadow none
+            transition none
+
+            &:nth-of-type(odd)
+                left auto
+                right 0
+
+            &:nth-of-type(even)
+                right auto
+                left 0
+
+            &:nth-of-type(-n + 2)
+                top 0
+                bottom auto
+
+            &:nth-of-type(n + 3)
+                top auto
+                bottom 0
+
+            &::after
+                display none
+
+            &[data-state="slip"]
+                --tone #ffa02e
+
+            &[data-state="flat"]
+                --tone #ff4d3a
+
+            &[data-state="wet"]
+                --tone #58b8ff
+
+            &[data-state="air"]
+                --tone #ffffff33
+
+    .psi
+        display flex
+        align-items baseline
+        gap 3px
+        white-space nowrap
+        color var(--bone)
+
+        b
+            font-variant-numeric tabular-nums
+
+        small
+            color #a8a297
+
+        em
+            color #ffa02e
+            font-style normal
+            font-weight 900
+            font-size 0.72em
+
+    &[data-air="out"] .psi b
+        color #9fdcff
+
+    &[data-air="in"] .psi b
+        color #ffc06a
+
+    // Filled as far as there is air, the handle where it goes
+    .slider
+        &::before
+            background #1c1a18
+
+        em
+            left -5px
+            top 9px
+            height 4px
+            margin 0
+            padding-left 5px
+            border-radius 2px
+            background var(--bone)
+
+        i
+            background #ffa02e
+
+// On a phone: the same, small
+html.is-mode-touch .trail.is-car .panel
+    width 150px
+    padding 7px 9px 4px
+    background #262421d1
+
+    .dial
+        position relative
+        width 41px
+
+        > b
+            font-size 11px
+            line-height 13px
+
+        &:not(.down) > b
+            position absolute
+            left 0
+            right 0
+            bottom 3px
+
+    .face, .frame
+        width 40px
+        height 40px
+        margin 0 auto
+
+    .frame
+        width 32px
+        height 28px
+
+        i
+            border-radius 2px
+
+    .count
+        display flex
+        align-items center
+        justify-content center
+        gap 3px
+        margin-top 2px
+        font-size 9px
+
+        .drive
+            display block
+            padding 0 3px
+            border-radius 4px
+            background var(--bone)
+            color #2a2523
+            font-size 8px
+            font-style normal
+            font-weight 900
+            line-height 11px
+
+            &.is-on
+                background #ffa02e
+
+    border 0
+    box-shadow inset 0 0 0 1px #ffffff1f
+
+    .tyres
+        display grid
+        grid-template-columns 14px 1fr
+        align-items center
+        gap 0 5px
+
+    .tyre
+        display block
+        width 15px
+        height 15px
+        color var(--bone)
+
+    .names
+        flex-direction row-reverse
+        margin-top 2px
+
+    .part
+        text-align right
+        color #a8a297
+
+    .slider
+        grid-column 1 / -1
+
+    .psi
+        font-size 13px
+
+        small
+            font-size 8.5px
+
+html:not(.is-mode-touch) .trail.is-car .panel
+    background #2b2925e6
+    box-shadow inset 0 0 0 1px #ffffff17, 0 6px 22px #00000059
+
+    .dials
+        padding calc(var(--u) * 10) calc(var(--u) * 6) calc(var(--u) * 14)
+
+    .dial
+        & + .dial
+            border-left-color #ffffff1f
+
+        small
+            color #b9b2a5
+            letter-spacing 0.3px
+
+        > b
+            color var(--bone)
+            bottom calc(var(--u) * 5)
+
+    .face
+        width calc(var(--u) * 86)
+        height calc(var(--u) * 86)
+        border 1.5px solid #ffffff2e
+        background #3f3d39
+
+        &.is-danger
+            border-color #ff4d3a
+            background #6d2118
+
+    .down
+        flex 1.15
+
+    .frame
+        width calc(var(--u) * 70)
+        height calc(var(--u) * 60)
+        margin 0
+
+        i
+            border-radius calc(var(--u) * 4)
+            box-shadow none
+
+            &:nth-of-type(odd)
+                left auto
+                right 0
+
+            &:nth-of-type(-n + 2)
+                top 0
+                bottom auto
+
+            &:nth-of-type(n + 3)
+                top auto
+                bottom 0
+
+    .count
+        display flex
+        align-items center
+        gap calc(var(--u) * 7)
+        margin-top calc(var(--u) * 5)
+
+        b, .drive
+            position static
+
+        b
+            color var(--bone)
+            font-size calc(var(--u) * 17)
+
+        .drive
+            padding calc(var(--u) * 3) calc(var(--u) * 7)
+            background var(--bone)
+
+            &.is-on
+                background var(--amber)
+
+    // Between the two dials, on the line
+    .tilt
+        right auto
+        left calc(var(--u) * 77)
+        top calc(var(--u) * 121)
+        margin 0
+        background #2b2925
+        box-shadow inset 0 0 0 1px #ffffff3d
+        color #d8d0c2
+
+    &.is-folded .tilt
+        left auto
+        right calc(var(--u) * 8)
+        top calc(100% + var(--u) * 5)
+
+    .tyres
+        grid-template-columns calc(var(--u) * 26) calc(var(--u) * 86) 1fr
+        padding calc(var(--u) * 10) calc(var(--u) * 14) calc(var(--u) * 7) calc(var(--u) * 13)
+        border-top-color #ffffff1f
+
+    .tyre
+        color var(--bone)
+
+    .part
+        display none
+
+    .psi b
+        font-size calc(var(--u) * 22)
+
+    .psi small
+        font-size calc(var(--u) * 11)
+
+    .psi em
+        font-size calc(var(--u) * 13)
+
+    .slider
+        &::before, em
+            top calc(var(--u) * 8)
+            height calc(var(--u) * 7)
+
+        i
+            top calc(var(--u) * 1)
+            width calc(var(--u) * 9)
+            height calc(var(--u) * 21)
+            background var(--amber)
+
+        small
+            color #a8a297
+
+            &::before
+                content ''
+                position absolute
+                left 50%
+                bottom calc(100% + 1px)
+                width 1px
+                height calc(var(--u) * 5)
+                background #a8a297
+
+            &.is-on
+                color var(--amber)
 
 .trail .tyre
     color #ff9a3c

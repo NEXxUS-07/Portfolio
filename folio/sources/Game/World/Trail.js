@@ -13,6 +13,8 @@ import { SummitStation } from './SummitStation.js'
 import peakDetail from '../../data/peakDetail.json'
 import peakData from '../../data/trail.json'
 import { getExtras, withExtras } from './Obstacles.js'
+import { TrailBed } from './TrailBed.js'
+import { RoadFeel } from './RoadFeel.js'
 import { RutMarks } from './RutMarks.js'
 import { CARS, GROUNDS, KINDS, MAPS, MODES, PRESSURES, VEHICLES } from '../../data/offroad.js'
 import { Gearbox } from './Gearbox.js'
@@ -95,12 +97,14 @@ export class Trail
         this.setBoards()
         this.setRope()
         this.marks = new RutMarks()
+        this.bed = new TrailBed(this)
         this.truck = new Truck()
         this.kit = new CarKit(this)
         this.gates = new TrailGates(this)
         this.choice = new RideChoice(this)
         this.hazards = new Hazards(this)
         this.station = new SummitStation(this)
+        this.feel = new RoadFeel(this)
         this.setHud()
         this.setInputs()
         // Before the bike moves, then after it has moved
@@ -199,9 +203,9 @@ export class Trail
 
         // Hangs over the tree or rock the winch would take
         const ring = (r, thick, colour, y) => part(new THREE.TorusGeometry(r, thick, 5, 16), colour, [ 0, y, 0 ], [ 0, 0, 0 ])
-        // Lies on the ground, bright in every light
+        // Lies on the ground: only a hint, the ground shows through it
         const guide = new THREE.MeshBasicNodeMaterial({ transparent: true, depthWrite: false, side: THREE.DoubleSide })
-        guide.colorNode = vec4(1.5, 1.5, 1.4, 0.85)
+        guide.colorNode = vec4(1, 0.94, 0.86, 0.2)
         this.ring = new THREE.Mesh(new THREE.RingGeometry(1.45, 1.75, 40).rotateX(- Math.PI / 2), guide)
         this.ring.visible = false
         this.game.scene.add(this.ring)
@@ -219,7 +223,8 @@ export class Trail
         for(const child of element.querySelectorAll('[data-hud]'))
             hud[child.dataset.hud] = child
         hud.compass.innerHTML = [ ...DIRECTIONS, ...DIRECTIONS, ...DIRECTIONS ].map(name => `<b>${name}</b>`).join('')
-        hud.corners = [ ...hud.frame.children ]
+        hud.corners = [ ...hud.frame.querySelectorAll('i') ]
+        hud.marksOf = [ ...hud.slider.querySelectorAll('small') ]
         ;[ ...hud.slider.querySelectorAll('small') ].forEach((mark, i) => { mark.style.left = `${(Object.values(PRESSURES)[i] - LOW) / (HIGH - LOW) * 100}%` })
         hud.riders = Array.from({ length: 7 }, () => { const dot = document.createElement('i'); dot.hidden = true; hud.dots.append(dot); return dot })
 
@@ -360,6 +365,7 @@ export class Trail
     {
         const { player } = this.game, { kit, gear } = this
         this.box.raw = player.accelerating
+        player.boosting = 0         // Shift is for the gears here
         if(!kit.isRunning)
         {
             // Gas turns the key
@@ -509,14 +515,21 @@ export class Trail
         const kind = part ? KINDS[part[0]] : isOn && this.map.isRound && metres > this.length * 0.94 ? 'snow' : 'dirt'
         const surface = GROUNDS[kind], match = 1 - Math.min(1, Math.abs(this.psi - surface.psi) / 13)
         const wet = 1 - rain * (surface.deep ? 0.12 : 0.06)
+        // Mud fills the tread and is thrown out again by a wheel that turns fast. After a ford the rubber is wet for some seconds
+        const { delta } = this.now, isMuddy = kind === 'mud' || kind === 'swamp', turns = Math.min(8, Math.abs(wheel.spin))
+        wheel.clog = clamp((wheel.clog ?? 0) + (isMuddy ? 0.1 * Math.min(1, turns) : - 0.05 * turns) * delta - Math.max(0, turns - 3.5) * 0.09 * delta, 0, 1)
+        wheel.damp = clamp((wheel.damp ?? 0) + (kind === 'water' ? 1.5 : - 0.11) * delta, 0, 1)
+        const slick = run ? (1 - wheel.clog * (isMuddy ? 0.1 : 0.16)) * (1 - wheel.damp * (kind === 'rock' || kind === 'slope' || kind === 'wood' ? 0.13 : 0.04)) : 1
+        // No ground is the same everywhere: firm and greasy patches, so the four tyres never hold alike
+        const { x, z } = wheel.point, patch = run ? (Math.sin(x * 1.13 + Math.sin(z * 0.71) * 2) * Math.sin(z * 1.27 + Math.sin(x * 0.83) * 2)) * (0.05 + surface.deep * 0.11) : 0
         // Every stage is softer than the one before
         const level = run && !HARD_GROUND.has(kind) ? this.now.level : 0, deep = Math.min(1, surface.deep + level * (kind === 'dirt' || kind === 'gravel' || kind === 'leaves' ? 0.45 : 0.1))
         const ground = wheel.ground ?? {}, ease = wheel.ground ? Math.min(1, this.now.delta * 9) : 1
         const to = (name, value) => { ground[name] = (ground[name] ?? value) + (value - (ground[name] ?? value)) * ease }
         // Coulomb: a tyre holds a part of the weight on it. Wrong pressure is less rubber on the ground
-        to('grip', surface.grip * settings.grip * (run ? lerp(0.55, 1, match) * this.now.weakness.grip : isOn ? 1.1 : 1.35) * wet * (1 - level * 0.08))
+        to('grip', surface.grip * settings.grip * (run ? lerp(0.55, 1, match) * this.now.weakness.grip : isOn ? 1.1 : 1.35) * wet * (1 - level * 0.08) * slick * (1 + patch))
         // Soft ground is pushed away in front of the tyre, more the deeper it stands in it
-        to('resist', ((isOn ? surface.hold : 0.014) + level * 0.03) * (run ? lerp(1.6, 1, match) : 0.6) * (1 + rain * 0.25) * (0.8 + (wheel.sink ?? 0) * 2.2))
+        to('resist', ((isOn ? surface.hold : 0.014) + level * 0.03) * (run ? lerp(1.6, 1, match) : 0.6) * (1 + rain * 0.25) * (0.8 + (wheel.sink ?? 0) * 2.2) * (1 - patch * 1.6))
         to('deep', run ? deep : 0)
         to('drag', Math.max(0, deep - 0.1) * 0.35 + (kind === 'water' ? 0.45 : 0))
         to('fade', kind === 'ice' ? 0.3 : 0.2 + deep * 0.2)
@@ -1694,7 +1707,9 @@ export class Trail
             this.setMap(name)
             this.hazards.reset()
         }
+        this.feel.update(delta)
         this.truck.update(delta)
+        this.bed.update()
         this.dark = clamp(this.dark + (this.isDark ? delta : - delta * 0.6), 0, 1)
         this.kit.update(delta)
         this.gates.update(delta)
@@ -1755,6 +1770,8 @@ export class Trail
         const pitch = Math.asin(clamp(forward.y, - 1, 1)) * 57.3, roll = - Math.asin(clamp(sideward.y, - 1, 1)) * 57.3
         hud.pitchDial.style.transform = `rotate(${(- pitch).toFixed(1)}deg)`
         hud.rollDial.style.transform = `rotate(${roll.toFixed(1)}deg)`
+        hud.pitchPrint.style.transform = hud.pitchDial.style.transform
+        hud.rollPrint.style.transform = hud.rollDial.style.transform
         const angle = ((Math.atan2(forward.z, forward.x) / (Math.PI * 2)) % 1 + 1) % 1
         hud.compass.style.transform = `translateX(${(- (angle * 8 + 8.5) * 2.6).toFixed(2)}em)`
 
@@ -1817,9 +1834,23 @@ export class Trail
         }
         this.set('wheels', vehicle.isTruck ? `${down.filter(Boolean).length}/4` : `${(down[0] || down[1]) + (down[2] || down[3])}/2`)
         // A bike rides with less air than a car: the same scale, in its own numbers
-        this.set('psi', `${Math.round(vehicle.isTruck ? this.psi : this.psi * 0.55 + 3)} psi`)
+        const getAir = (psi) => vehicle.isTruck ? psi : psi * 0.55 + 3, isAiring = Math.abs(this.goal - this.psi) > 0.04, isOut = this.goal < this.psi
+        this.set('psi', isAiring ? getAir(this.psi).toFixed(1) : String(Math.round(getAir(this.psi))))
+        this.set('airGoal', isAiring ? `${isOut ? '▾' : '▴'}${Math.round(getAir(this.goal))}` : '')
+        hud.panel.dataset.air = isAiring ? isOut ? 'out' : 'in' : ''
+        const near = Object.values(PRESSURES).findIndex(mark => Math.abs(mark - this.goal) < 1.5)
+        if(near !== this.near)
+        {
+            this.near = near
+            hud.marksOf.forEach((mark, i) => { mark.classList.toggle('is-on', i === near) })
+        }
+        if(this.drawn !== this.truck.name)
+        {
+            this.drawn = this.truck.name
+            hud.panel.style.setProperty('--car', `url(/world/ui/cars/${this.drawn}-shape.webp?cb=1)`)
+        }
         hud.knob.style.left = `${((this.goal - LOW) / (HIGH - LOW) * 100).toFixed(1)}%`
-        hud.goal.style.left = `${((this.psi - LOW) / (HIGH - LOW) * 100).toFixed(1)}%`
+        hud.goal.style.width = `${((this.psi - LOW) / (HIGH - LOW) * 100).toFixed(1)}%`
         const match = Math.abs(this.psi - surface.psi)
         hud.psi.dataset.fit = match < 3.5 ? 'good' : match < 8 ? 'fair' : 'bad'
         hud.fuel.style.width = `${(this.fuel * 100).toFixed(0)}%`

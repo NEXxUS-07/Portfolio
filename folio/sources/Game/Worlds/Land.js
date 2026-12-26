@@ -1,10 +1,11 @@
 import * as THREE from 'three/webgpu'
-import { attribute, Fn, max, mix, positionWorld, texture, vec2 } from 'three/tsl'
+import { attribute, Fn, max, mix, normalWorldGeometry, positionWorld, texture, vec2, vec3 } from 'three/tsl'
 import { World } from './World.js'
 import { buildProp, props } from '../World/Props.js'
 import { MeshDefaultMaterial } from '../Materials/MeshDefaultMaterial.js'
 import { getExtras, withExtras } from '../World/Obstacles.js'
-import { getLeafMaterial, getRockMaterial, loadPictures, wildGround } from '../World/Wild.js'
+import { getLeafMaterial, getRockMaterial, loadPictures, pictures, wildGround } from '../World/Wild.js'
+import { buildScan, getScanMaterial, getWoodMaterial, isScanned } from '../World/Scans.js'
 import { loadCars } from '../World/Cars.js'
 import { JungleGrass } from './JungleGrass.js'
 import { clamp, lerp } from '../utilities/maths.js'
@@ -188,13 +189,14 @@ export class Land extends World
         this.land.needsUpdate = true
 
         const soil = attribute('soil', 'vec3'), p = positionWorld.xz
-        const colour = wildGround({ p, away: texture(this.trailTexture, vec2(ORIGIN[0], ORIGIN[2]).sub(p).add(HALF).div(HALF * 2)).r.mul(8), wet: soil.x, stone: soil.y, sand: soil.z, colours })
+        const colour = wildGround({ p, away: texture(this.trailTexture, vec2(ORIGIN[0], ORIGIN[2]).sub(p).add(HALF).div(HALF * 2)).r.mul(8), wet: soil.x, stone: soil.y, sand: soil.z, colours, side: normalWorldGeometry })
         // The sand of the island where they meet, and the colours of its sea below the water
         const { gradientTexture } = this.game.terrain, y = positionWorld.y
         const ground = Fn(() =>
         {
             const deep = y.remap(- 0.25, - 1.5, 0, 1).clamp(0, 1)
-            const beach = texture(gradientTexture, vec2(0, deep.oneMinus())).rgb
+            const grain = texture(pictures.detail, p.mul(0.23)).rgb
+            const beach = texture(gradientTexture, vec2(0, deep.oneMinus())).rgb.mul(mix(vec3(0.62, 0.68, 0.86).mul(grain.g.mul(0.7).add(grain.b.mul(0.35)).add(0.5)), vec3(1), deep)).toVar()
             return mix(colour, beach, max(attribute('beach', 'float'), y.smoothstep(- 0.1, - 0.4)))
         })()
         const material = new MeshDefaultMaterial({ colorNode: ground, hasWater: false, hasLightBounce: false, shadowNode: this.game.wind.cloudNode(p) })
@@ -276,13 +278,13 @@ export class Land extends World
         {
             if(type === 'puddle')
                 continue            // The ground draws its own water
-            const list = data.plants[type], prop = kinds[type], count = list.length
-            const geometry = buildProp(type, prop)
+            const list = data.plants[type], prop = { ...kinds[type], isWild: true }, count = list.length, isScan = isScanned(type)
+            const geometry = isScan ? buildScan(type, this.item.name === 'safari' ? 'savanna' : 'jungle') : buildProp(type, prop)
             const tint = new THREE.InstancedBufferAttribute(new Float32Array(count * 3), 3)
             geometry.setAttribute('tint', tint)
             geometry.computeBoundingSphere()
             let reach = geometry.boundingSphere.center.length() + geometry.boundingSphere.radius
-            const mesh = new THREE.InstancedMesh(geometry, prop.isStone ? getRockMaterial() : this.material, count)
+            const mesh = new THREE.InstancedMesh(geometry, isScan ? getScanMaterial() : prop.isStone ? getRockMaterial() : getWoodMaterial(), count)
             mesh.castShadow = !prop.flat && !small.includes(type)
             mesh.receiveShadow = true
             mesh.frustumCulled = false

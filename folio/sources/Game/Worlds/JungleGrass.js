@@ -33,7 +33,7 @@ export class JungleGrass
         const grows = away.add(random.sub(0.5).mul(1.4)).smoothstep(2.7, 4.6).mul(data.y.smoothstep(...shore)).mul(data.z.smoothstep(1.3, 0.8)).mul(cloud.smoothstep(...dense)).mul(data.x.smoothstep(3.9, 5.4)).mul(from ? place.sub(origin).length().smoothstep(from, from + 16) : data.w.smoothstep(0.35, 0.75)).toVar()
 
         const material = this.material = new MeshDefaultMaterial({
-            colorNode: mix(color(colours[0]), color(colours[1]), patch.smoothstep(0.35, 0.65).mul(0.8).add(varying(random).mul(0.3))).mul(varying(tip).mul(tint).add(0.34)),
+            colorNode: mix(color(colours[0]), color(colours[1]), patch.smoothstep(0.35, 0.65).mul(0.8).add(varying(random).mul(0.3))).mul(varying(random.mul(17).fract()).mul(0.45).add(0.78)).mul(varying(tip).mul(tint * 0.92).add(0.26)),
             normalNode: vec3(0, 1, 0), hasWater: false, hasLightBounce: false,
             shadowNode: max(varying(tip).oneMinus().mul(0.55), varying(wind.cloudNode(place)))
         })
@@ -41,8 +41,8 @@ export class JungleGrass
         {
             const height = random.mul(0.75).add(0.25).mul(cloud.mul(1.5).add(0.15)).mul(grows).mul(size)
             const angle = atan(place.y.sub(cameraPosition.z), place.x.sub(cameraPosition.x)).add(- Math.PI * 0.5)
-            const flat = rotateUV(vec2(across.mul(bladeWidth).mul(grows).mul(0.8), 0).add(place), angle, place).toVar()
-            const lean = vec2(random.mul(47).sin(), random.mul(91).cos()).mul(0.28).add(wind.offsetNode(place).mul(1.6)).mul(tip).mul(height)
+            const flat = rotateUV(vec2(across.mul(bladeWidth).mul(grows).mul(random.mul(0.22).add(0.26)), 0).add(place), angle, place).toVar()
+            const lean = vec2(random.mul(47).sin(), random.mul(91).cos()).mul(random.mul(43).fract().mul(0.55).add(0.18)).add(wind.offsetNode(place).mul(1.6)).mul(tip).mul(height)
             return vec3(flat.x.add(lean.x), data.x.add(level).add(height.mul(tip)).sub(0.04).add(grows.lessThan(0.05).select(- 60, 0)), flat.y.add(lean.y))
         })()
         this.mesh = new THREE.Mesh(grass.geometry, material)

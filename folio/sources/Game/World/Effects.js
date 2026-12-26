@@ -1,5 +1,5 @@
 import * as THREE from 'three/webgpu'
-import { abs, attribute, float, Fn, max, mod, positionGeometry, smoothstep, step, vec3 } from 'three/tsl'
+import { abs, attribute, float, Fn, max, mod, positionGeometry, smoothstep, step, uv, vec2, vec3, vec4 } from 'three/tsl'
 import { uniform } from '../utilities/uniform.js'
 import { Game } from '../Game.js'
 
@@ -17,7 +17,18 @@ const KINDS = {
     splash: { from: [ 1.1, 1.15, 1.2 ], to: [ 0.45, 0.8, 1.05 ], life: [ 0.35, 0.75 ], size: [ 0.07, 0.17 ], gravity: - 13, drag: 0.8 },
     dust: { from: [ 0.95, 0.42, 0.2 ], to: [ 0.7, 0.27, 0.14 ], life: [ 0.35, 0.75 ], size: [ 0.14, 0.34 ], gravity: - 1, drag: 2, grows: true },
     mud: { from: [ 0.16, 0.1, 0.06 ], to: [ 0.12, 0.08, 0.05 ], life: [ 0.45, 0.95 ], size: [ 0.07, 0.21 ], gravity: - 12, drag: 0.7 },
-    earth: { from: [ 0.36, 0.25, 0.15 ], to: [ 0.28, 0.2, 0.13 ], life: [ 0.35, 0.8 ], size: [ 0.08, 0.2 ], gravity: - 9, drag: 1.2 }
+    earth: { from: [ 0.36, 0.25, 0.15 ], to: [ 0.28, 0.2, 0.13 ], life: [ 0.35, 0.8 ], size: [ 0.08, 0.2 ], gravity: - 9, drag: 1.2 },
+    sand: { from: [ 0.78, 0.52, 0.3 ], to: [ 0.62, 0.4, 0.23 ], life: [ 0.3, 0.7 ], size: [ 0.05, 0.14 ], gravity: - 9, drag: 1.4 },
+    grit: { from: [ 0.4, 0.37, 0.34 ], to: [ 0.3, 0.27, 0.25 ], life: [ 0.35, 0.75 ], size: [ 0.03, 0.08 ], gravity: - 15, drag: 0.3 },
+    leaf: { from: [ 0.42, 0.24, 0.07 ], to: [ 0.24, 0.17, 0.05 ], life: [ 0.6, 1.3 ], size: [ 0.05, 0.1 ], gravity: - 4, drag: 2.2 },
+    haze: { from: [ 0.52, 0.4, 0.28 ], to: [ 0.66, 0.56, 0.46 ], life: [ 0.9, 2 ], size: [ 0.7, 1.3 ], gravity: 0.3, drag: 1.4, soft: 0.5 },
+    // Of the diesel
+    fume: { from: [ 0.5, 0.5, 0.53 ], to: [ 0.72, 0.73, 0.76 ], life: [ 0.8, 1.6 ], size: [ 0.34, 0.6 ], gravity: 1.1, drag: 1.8, soft: 0.62 },
+    soot: { from: [ 0.02, 0.02, 0.024 ], to: [ 0.12, 0.12, 0.13 ], life: [ 1, 2 ], size: [ 0.45, 0.8 ], gravity: 1.5, drag: 1.5, soft: 0.97 },
+    flash: { from: [ 5, 2.9, 0.9 ], to: [ 2.4, 0.4, 0.06 ], life: [ 0.07, 0.17 ], size: [ 0.16, 0.34 ], gravity: 1, drag: 1, soft: 1, glows: true },
+    // Water under a tyre: drops, and the white of it
+    drop: { from: [ 0.72, 0.8, 0.8 ], to: [ 0.5, 0.6, 0.6 ], life: [ 0.3, 0.7 ], size: [ 0.018, 0.05 ], gravity: - 13, drag: 0.5 },
+    foam: { from: [ 0.84, 0.88, 0.86 ], to: [ 0.7, 0.76, 0.75 ], life: [ 0.3, 0.75 ], size: [ 0.28, 0.6 ], gravity: - 5, drag: 1.6, soft: 0.6 }
 }
 
 /**
@@ -73,6 +84,63 @@ export class Effects
         this.object.scale.setScalar(0)
         this.object.updateMatrix()
         this.mesh.setMatrixAt(0, this.object.matrix)
+        this.setClouds()
+    }
+
+    // Smoke, flames and spray are soft and let the light through: flat puffs that look at the camera, the far ones first
+    setClouds()
+    {
+        const count = this.most = 160, geometry = new THREE.InstancedBufferGeometry().copy(new THREE.PlaneGeometry(2, 2))
+        const make = (name) => { const item = new THREE.InstancedBufferAttribute(new Float32Array(count * 4), 4); item.setUsage(THREE.DynamicDrawUsage); geometry.setAttribute(name, item); return item }
+        const place = make('place'), tone = make('tone')
+        const right = uniform(new THREE.Vector3()), up = uniform(new THREE.Vector3())
+        const material = new THREE.MeshBasicNodeMaterial({ transparent: true, depthWrite: false })
+        const seed = attribute('place', 'vec4').x.fract().mul(40)
+        material.positionNode = Fn(() =>
+        {
+            const at = attribute('place', 'vec4'), angle = seed, c = angle.cos(), s = angle.sin(), { x, y } = positionGeometry
+            return at.xyz.add(right.mul(x.mul(c).sub(y.mul(s)).mul(at.w))).add(up.mul(x.mul(s).add(y.mul(c)).mul(at.w)))
+        })()
+        // Billows: the edge is not a circle
+        material.outputNode = Fn(() =>
+        {
+            const p = uv().sub(0.5).mul(2), turn = p.y.atan(p.x), tone = attribute('tone', 'vec4')
+            const wave = turn.mul(3).sin().mul(0.1).add(turn.mul(5).add(1.7).sin().mul(0.07))
+            const lump = vec2(p.x.mul(4.2).sin(), p.y.mul(4.7).add(1).sin()).dot(vec2(0.09))
+            const body = smoothstep(1, 0.12, p.length().add(wave).add(lump).add(0.12))
+            return vec4(tone.rgb.mul(p.y.mul(0.1).add(1)), body.mul(tone.a))
+        })()
+        this.clouds = { mesh: new THREE.Mesh(geometry, material), place, tone, right, up, items: [] }
+        this.clouds.mesh.frustumCulled = false
+        this.clouds.mesh.visible = false
+        this.clouds.mesh.renderOrder = 6
+        this.game.scene.add(this.clouds.mesh)
+    }
+
+    drawClouds()
+    {
+        const { mesh, place, tone, right, up, items } = this.clouds, { camera } = this.game.view, count = Math.min(items.length, this.most)
+        const hadAny = mesh.visible
+        mesh.visible = count > 0
+        if(!count && !hadAny)
+            return
+        const { x, y, z } = camera.position, dark = this.game.dayCycles.intervalEvents.get('night').inInterval ? 0.3 : 1
+        right.value.setFromMatrixColumn(camera.matrixWorld, 0)
+        up.value.setFromMatrixColumn(camera.matrixWorld, 1)
+        for(const item of items)
+            item.far = (item.x - x) ** 2 + (item.y - y) ** 2 + (item.z - z) ** 2
+        items.sort((a, b) => b.far - a.far)
+        for(let i = 0; i < count; i++)
+        {
+            const item = items[items.length - count + i], { settings } = item, k = item.age / item.life, light = settings.glows ? 1 : dark
+            place.array.set([ item.x, item.y, item.z, item.size * (0.35 + 0.95 * Math.sqrt(k)) ], i * 4)
+            for(let c = 0; c < 3; c++)
+                tone.array[i * 4 + c] = (settings.from[c] + (settings.to[c] - settings.from[c]) * k) * light
+            // Never a wall in front of the lens
+            tone.array[i * 4 + 3] = settings.soft * Math.min(1, k * 9) * (1 - k) * Math.min(1, Math.max(0, item.far - 1) / 9)
+        }
+        mesh.geometry.instanceCount = Math.max(1, count)
+        place.needsUpdate = tone.needsUpdate = true
     }
 
     // Snow falls, embers rise
@@ -223,6 +291,9 @@ export class Effects
                 const [ x, z ] = back(1, side)
                 this.emit('boost', x, position.y - 0.45, z, 0, random(1, 3), 0, 0.6)
             }
+        // A car does it with every tyre, see RoadFeel.js
+        if(vehicle.isTruck)
+            return
         // Clods of earth from the rear wheel in turns, when braking and when pulling away
         // Roost: the spinning wheel throws the ground in a high arc behind it, away from the turn
         const { spin, slide, ground } = vehicle
@@ -309,7 +380,9 @@ export class Effects
 
         const { object, mesh } = this
         const colors = mesh.instanceColor.array
-        let count = 0
+        const { items: soft } = this.clouds
+        soft.length = 0
+        let count = 0, solid = 0
         for(const item of this.items)
         {
             const { settings } = item
@@ -325,22 +398,29 @@ export class Effects
             item.y += item.vy * delta
             item.z += item.vz * delta
 
+            this.items[count++] = item
+            if(settings.soft)
+            {
+                soft.push(item)
+                continue
+            }
             object.position.set(item.x, item.y, item.z)
             settings.gravity > 2 ? object.rotation.set(0, item.spin + item.age * 5, Math.sin(item.spin * 9) * 0.35) : object.rotation.set(item.spin + item.age * 3, item.spin * 2, item.age * 2)
             object.scale.setScalar(item.size * (settings.grows ? Math.sin(Math.PI * Math.min(1, 0.18 + k * 0.82)) : Math.min(1, k * 8) * (1 - k * k)))
             if(settings.gravity > 2)
                 object.scale.y *= 1.7
             object.updateMatrix()
-            object.matrix.toArray(mesh.instanceMatrix.array, count * 16)
+            object.matrix.toArray(mesh.instanceMatrix.array, solid * 16)
             for(let c = 0; c < 3; c++)
-                colors[count * 3 + c] = settings.from[c] + (settings.to[c] - settings.from[c]) * k
-            this.items[count++] = item
+                colors[solid * 3 + c] = settings.from[c] + (settings.to[c] - settings.from[c]) * k
+            solid++
         }
         const hadAny = mesh.visible
         this.items.length = count
-        mesh.visible = count > 0
-        mesh.count = Math.max(1, count)
-        if(count || hadAny)
+        mesh.visible = solid > 0
+        mesh.count = Math.max(1, solid)
+        this.drawClouds()
+        if(solid || hadAny)
         {
             mesh.instanceMatrix.needsUpdate = true
             mesh.instanceColor.needsUpdate = true

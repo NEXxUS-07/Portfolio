@@ -2,7 +2,9 @@
 
 **A portfolio you ride through on a dirt bike.**
 
-[![One film of everything: the island, two off-road maps, the games and the portfolio](docs/preview.webp)](https://kaushiknexx.vercel.app)
+[![One film of everything: the island, three off-road maps, the games and the portfolio](docs/preview.webp)](https://kaushiknexx.vercel.app)
+
+[Watch it in HD](docs/preview.mp4)
 
 ### [▶ Ride it live: kaushiknexx.vercel.app](https://kaushiknexx.vercel.app)
 
@@ -14,8 +16,9 @@
 
 - **Off-road:** drive one of four cars with real grip, tyre pressure, low gear, diff lock, fuel, damage and a winch. Three maps, four stages each, every stage steeper and muddier than the one before. Camps give half a tank, and a damaged car loses power, pulls to one side and grips less.
   - **Three ways to drive:** a race against rivals and the clock, an expedition without either, and a technical trail with points for clean driving.
-  - **Physics:** each wheel has its own load, grip, slip and ruts. The differentials lock in steps, soft tyres flatten and can puncture, and the ruts stay for everyone behind.
+  - **Physics:** each wheel has its own load, grip, slip and ruts. The differentials lock in steps, soft tyres flatten and can puncture, and the ruts stay for everyone behind. The road itself is a bed of stones, roots and ripples, and each tyre climbs over the very ones you see.
   - **Like a real car:** choose solo or together, the map and the car, then the engine starts. Handbrake, horn, fog lights and high beam, night drives, music, a view over the bonnet, and a camera that turns all the way around.
+  - **Sights and sounds:** scanned rocks, trunks and bark, exhaust puffs in the rhythm of the engine, flames on the overrun, spray, dust and clods for each kind of ground, and recordings of gravel, mud, water, springs and tyre valves.
   - **Ropes:** the winch hooks on to trees, rocks and the ground. Two spare fuel cans are offered when the tank is nearly empty.
   - **Rescue friends:** ask another player for a tow rope, a kinetic strap or the winch (`O`). They have 15 seconds to accept. Both cars stay on their own wheels, the rope only pulls, tears when it is too much, and turns a car on its side back on its wheels. The same panel has 18 short phrases, fuel cans and repair kits to give away, marks on the trail, who may ask for a rope, and a training car.
   - **Garage:** swipe between Ridge Crawler (crawler gear, long springs), S70 Expedition (tank, air pump, winch), Trail Runner (light and quick) and S79 Overland (strong lockers). Each one is tuned differently and wears differently.
@@ -36,10 +39,11 @@
 | Trick / bomb | `Q` / `X` | Garage / photo | `G` / `P` |
 | Interact / respawn | `Enter` / `R` | Music | `N` |
 | Car: handbrake / horn | `Space` / `H` | Car: lights / tow rope | `J` / `O` |
-| Off-road: winch / gear | `Z` / `U` | Off-road: diff lock / tyres | `X` / `,` `.` |
+| Off-road: winch / low range | `Z` / `U` | Off-road: diff lock / tyres | `X` / `,` `.` |
 | Off-road: spare fuel | `K` | Look around | Drag |
 | Car: engine / camera | `I` / `C` | Off-road: fold the tilt panel | `Y` |
 | Winch: next / front, rear | `G` / `F` | Winch on: in / out / unhook | `Z` / `X` / `C` |
+| Car: next / last gear | `Shift` + wheel, or left / right click | Map: closer / move | Wheel or two fingers / drag |
 
 Cars have a real gearbox. `A` is automatic, up to 66 km/h on a trail. `L+`, `L` and `L-` are low range, up to about 38, 23 and 9 km/h: more pull, and the engine holds the car downhill. `N` rolls freely, `R` goes back. The door icon leaves a trail for the landing or the lighthouse, or brings the car back to the last camp for one tow.
 
@@ -68,4 +72,4 @@ Riders in a room connect directly, so their devices can see each other's interne
 
 ## Credits
 
-The NEXXUS29 bike, the off-road cars, the fire canyon, NEXX Peak, the Amazon, the Safari, the games and the content are made for this portfolio by Kaushik. The home island and the engine are built on open source code under the [MIT license](folio/license.md). Music by Kounine, CC0, and Neon Rider, Full Throttle and Deep Packet, made for this site by `folio/scripts/music.py`. City signs drawn with Dela Gothic One and Reggae One (SIL Open Font License). Engine recordings by [martian](https://freesound.org/s/148868/), [craigsmith](https://freesound.org/s/675214/), [Alex_hears_things](https://freesound.org/s/379914/) and [Mihacappy](https://freesound.org/s/827860/), crowd recordings by [FoolBoyMedia](https://freesound.org/s/397434/), [benfree](https://freesound.org/s/130568/) and [itmightgetloud](https://freesound.org/s/829453/), all CC0. Icons on the dashboard from [Material Design Icons](https://pictogrammers.com/library/mdi/), Apache 2.0. Room codes are read with [jsQR](https://github.com/cozmo/jsQR), Apache 2.0.
+The NEXXUS29 bike, the off-road cars, the fire canyon, NEXX Peak, the Amazon, the Safari, the games and the content are made for this portfolio by Kaushik. The home island and the engine are built on open source code under the [MIT license](folio/license.md). Music by Kounine, CC0, and Neon Rider, Full Throttle and Deep Packet, made for this site by `folio/scripts/music.py`. City signs drawn with Dela Gothic One and Reggae One (SIL Open Font License). Engine recordings by [martian](https://freesound.org/s/148868/), [craigsmith](https://freesound.org/s/675214/), [Alex_hears_things](https://freesound.org/s/379914/) and [Mihacappy](https://freesound.org/s/827860/), road, tyre and winch recordings by [TRP](https://freesound.org/s/577504/), [walthamstow_walker](https://freesound.org/s/543930/), [macdaddyno1](https://freesound.org/s/321594/), [NeoSpica](https://freesound.org/s/426174/), [mpuffenbarger](https://freesound.org/s/683806/), [flumpytripod](https://freesound.org/s/828794/), [dilsun](https://freesound.org/s/508279/), [DeqstersLab](https://freesound.org/s/819656/), [jakubp.jp](https://freesound.org/s/560886/), [modusmogulus](https://freesound.org/s/797835/), [SamuelGremaud](https://freesound.org/s/457443/), [soneproject](https://freesound.org/s/185515/) and [lmbubec](https://freesound.org/s/118804/), crowd recordings by [FoolBoyMedia](https://freesound.org/s/397434/), [benfree](https://freesound.org/s/130568/) and [itmightgetloud](https://freesound.org/s/829453/), all CC0. Scanned stones, wood and ground from [Poly Haven](https://polyhaven.com), CC0. Icons on the dashboard from [Material Design Icons](https://pictogrammers.com/library/mdi/), Apache 2.0. Room codes are read with [jsQR](https://github.com/cozmo/jsQR), Apache 2.0.

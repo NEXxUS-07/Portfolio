@@ -117,6 +117,15 @@ export class OtherCar
         body.position.y = - middle / SIZE - RADIUS + shake
         body.rotation.set(this.lean, 0, this.dive)
 
+        // Its engine: a puff of the exhaust now and then, dark ones when it pulls away
+        this.puff = (this.puff ?? 0) - delta * (1 + Math.min(3, Math.abs(this.speed)))
+        if(this.puff <= 0 && away < 34 && group.visible)
+        {
+            this.puff = 0.34
+            this.point.copy(this.position).addScaledVector(forward, - this.long * 0.86).addScaledVector(side, 0.42).addScaledVector(up, - wheels[2].length + 0.08)
+            this.game.world.effects.emit(push > 1.2 ? 'soot' : 'fume', this.point.x, this.point.y, this.point.z, forward.x * (this.speed - 2), 0.2, forward.z * (this.speed - 2), 1)
+        }
+
         // Dust behind it
         this.dust = (this.dust ?? 0) - delta * Math.min(2, Math.abs(this.speed) / 4)
         if(this.dust <= 0 && isNear && group.visible && Math.abs(this.speed) > 2.5)

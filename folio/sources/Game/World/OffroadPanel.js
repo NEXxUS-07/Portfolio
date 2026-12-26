@@ -38,6 +38,11 @@ export class OffroadPanel
         element.innerHTML = /* html */`
             <div class="sheet" role="dialog" aria-label="Off-road">
                 <button class="close" aria-label="Close"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" aria-hidden="true"><path d="M5 5l14 14M19 5L5 19"/></svg></button>
+                <div class="intro" role="button" tabindex="0" aria-label="Skip the preview">
+                    <img alt=""><video muted playsinline preload="auto"></video>
+                    <div class="words"><strong></strong><span></span><ol></ol></div>
+                    <i class="bar"></i><em>Skip</em>
+                </div>
                 <div class="who">
                     <button data-who="solo">${icon('<circle cx="12" cy="8" r="4"/><path d="M4.500 20.500c0-4.500 3-7 7.500-7s7.500 2.500 7.500 7"/>')}<strong>Solo</strong><span>Against three rivals</span></button>
                     <button data-who="together">${icon('<circle cx="8.500" cy="8.500" r="3.500"/><circle cx="16.500" cy="8.500" r="3"/><path d="M2 20c0-4 2.500-6.500 6.500-6.500S15 16 15 20M16 13.700c3.500-.3 6 2 6 6.300"/>')}<strong>Together</strong><span>Up to 8 friends, with voice and tow ropes</span></button>
@@ -64,11 +69,13 @@ export class OffroadPanel
         for(const type of [ 'pointerdown', 'touchstart', 'wheel' ])
             element.addEventListener(type, (event) => { event.stopPropagation() }, { passive: true })
         for(const type of [ 'keydown', 'keyup' ])
-            element.addEventListener(type, (event) => { event.stopPropagation(); if(event.code === 'Escape') this.hide() })
+            element.addEventListener(type, (event) => { event.stopPropagation(); if(event.code === 'Escape') this.hide(); else if(type === 'keydown' && this.step === 'intro' && [ 'Enter', 'Space' ].includes(event.code)) { event.preventDefault(); this.endIntro() } })
         element.addEventListener('click', (event) =>
         {
             if(event.target === element || event.target.closest('.close'))
                 return this.hide()
+            if(event.target.closest('.intro'))
+                return this.endIntro()
             const { map, stage, who, invite, mode, ...rest } = event.target.closest('button')?.dataset ?? {}
             if(who)
                 return this.choose(who === 'together')
@@ -123,15 +130,51 @@ export class OffroadPanel
         this.isTogether = !!party?.isOn
         this.hasCar = false
         this.call = null
-        this.step = 'who'
         this.watch()
         if(map && map !== this.choice.map)
             Object.assign(this.choice, { map, stage: this.getNext(map) })
         if(!this.trail.isOpen(this.choice.map, this.choice.stage, this.choice.mode))
             this.choice.stage = this.getNext(this.choice.map)
-        this.fill()
         this.element.classList.add('is-open')
         this.game.isPanelOpen = true
+        this.startIntro()
+    }
+
+    // Five seconds of the trail that was chosen, before the first question. A tap goes on
+    startIntro()
+    {
+        const { map } = this.choice, { title, text, image, stages } = MAPS[map], intro = this.element.querySelector('.intro'), video = intro.querySelector('video')
+        this.step = 'intro'
+        this.fill()
+        intro.querySelector('img').src = image
+        intro.querySelector('strong').textContent = title
+        intro.querySelector('span').textContent = text
+        intro.querySelector('ol').innerHTML = stages.map(({ name }, i) => `<li style="--n:${i}">${name}</li>`).join('')
+        // From the beginning, also the second time
+        intro.classList.remove('is-playing', 'is-moving')
+        void intro.offsetWidth
+        intro.classList.add('is-playing')
+        const src = `/world/ui/map/intro-${map}.mp4?cb=1`
+        if(video.dataset.src !== src)
+        {
+            video.dataset.src = src
+            video.src = src
+        }
+        video.currentTime = 0
+        video.onplaying = () => { intro.classList.add('is-moving') }
+        video.play().catch(() => {})
+        clearTimeout(this.introTimer)
+        this.introTimer = setTimeout(() => { this.endIntro() }, 5200)
+    }
+
+    endIntro()
+    {
+        clearTimeout(this.introTimer)
+        this.element.querySelector('.intro video').pause()
+        if(this.step !== 'intro')
+            return
+        this.step = 'who'
+        this.fill()
     }
 
     // Alone, or in a room
@@ -139,6 +182,7 @@ export class OffroadPanel
     {
         this.game.audio.groups.get('click')?.play()
         this.isTogether = isTogether
+        this.game.turnPhone.play()
         if(!isTogether)
             return this.openGarage()
         this.step = 'lobby'
@@ -297,6 +341,7 @@ export class OffroadPanel
 
     hide()
     {
+        this.step === 'intro' && this.endIntro()
         this.element.classList.remove('is-open')
         this.game.isPanelOpen = false
         document.activeElement?.blur()
@@ -426,6 +471,7 @@ export class OffroadPanel
     go()
     {
         const { party } = this.game
+        this.game.turnPhone.play()
         this.hide()
         this.keep()
         const isOn = party && this.isTogether ? party.startTrail(this.choice) : this.trail.start(this.choice)

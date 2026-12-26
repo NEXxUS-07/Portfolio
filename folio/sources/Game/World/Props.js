@@ -4,6 +4,7 @@ import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'
 // Low poly objects for the desert, the snow land and the map editor.
 // Every object stands on y = 0. Forward is +x. Colors are stored in the vertices.
 import { crown, fronds, wildRock } from './Wild.js'
+import { addGrain } from './Scans.js'
 
 export const part = (geometry, color, position = [ 0, 0, 0 ], rotation = [ 0, 0, 0 ], scale = [ 1, 1, 1 ]) =>
 {
@@ -217,12 +218,16 @@ export const buildRival = (model, main, second) =>
 }
 
 // Of the mountain: no violet shade there
-const WILD = new Set([ 'fir', 'gum', 'pine', 'snag', 'stump', 'fallen', 'log', 'roots', 'fern', 'alpine', 'cabin', 'bridge', 'campfire', 'summit' ])
+const WILD = new Set([ 'bridge', 'fir', 'gum', 'pine', 'snag', 'stump', 'fallen', 'log', 'roots', 'fern', 'alpine', 'cabin', 'campfire', 'summit' ])
+
+// Of wood, in the off-road maps
+export const hasWood = (name, prop = props[name]) => !prop.isStone && (!!prop.isWild || WILD.has(name))
 
 // Lighter at the top, more purple at the bottom, like the models of the first island
 export const buildProp = (name, prop = props[name]) =>
 {
-    const geometry = mergeGeometries(prop.build())
+    const isWood = hasWood(name, prop), pieces = prop.build()
+    const geometry = mergeGeometries(isWood ? pieces.map(piece => addGrain(piece, prop.bark)) : pieces)
     const { position, color } = geometry.attributes
     geometry.computeBoundingBox()
     const { min, max } = geometry.boundingBox

@@ -67,7 +67,8 @@ export class TurnPhone
         }
         catch(error) { return }     // Not allowed now: the next touch tries again
 
-        if(!isTurning)
+        // Sideways it stays sideways: a ride leans the phone, and must not turn the picture
+        if(!isTurning && !this.sideways.matches)
             return
         try
         {
@@ -77,8 +78,22 @@ export class TurnPhone
         catch(error) {}             // The phone has to be turned by hand
     }
 
+    // A game begins, out of a tap: sideways, on the full screen and locked. Where the browser doesn't allow it the hint asks for it
+    async play()
+    {
+        if(!this.element)
+            return
+        if(this.canFill)
+            await this.fill(true)
+        else if(this.isApp)
+            await screen.orientation?.lock?.('landscape').catch(() => {})
+        if(!this.sideways.matches)
+            setTimeout(() => { this.sideways.matches || this.element.classList.add('is-visible') }, 400)
+    }
+
     leave()
     {
+        this.isLeaving = this.isFull
         if(this.isLocked)
             screen.orientation.unlock()
         this.isLocked = false
@@ -128,8 +143,12 @@ export class TurnPhone
         {
             this.trigger.classList.toggle('is-active', this.isFull)
             this.trigger.setAttribute('aria-pressed', this.isFull)
-            if(!this.isFull)
-                this.isLocked = this.isWanted = false
+            if(this.isFull)
+                return
+            this.isLocked = false
+            // Pushed out by a message or a gesture in the middle of a trail: the next touch brings it back
+            this.isWanted = !this.isLeaving && !!this.game.world?.trail?.run
+            this.isLeaving = false
         }
         document.addEventListener('fullscreenchange', changed)
         document.addEventListener('webkitfullscreenchange', changed)

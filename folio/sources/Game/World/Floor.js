@@ -115,7 +115,7 @@ export class Floor
             const p = positionWorld.xz
             const place = texture(pictures.peak, p.sub(vec2(99.75, - 240)).div(240)).rgb
             const steep = peak.y.mul(1.15)
-            const wild = wildGround({ p, away: place.r.mul(8), wet: max(place.g, smoothstep(0.1, 0.4, terrainData.b)), stone: max(place.b.mul(smoothstep(0.75, 0.5, place.r)), steep), snow: peak.z }).toVar()
+            const wild = wildGround({ p, away: place.r.mul(8), wet: max(place.g, smoothstep(0.1, 0.4, terrainData.b)), stone: max(place.b.mul(smoothstep(0.75, 0.5, place.r)), steep), snow: peak.z, side: varying(this.game.terrain.normalNode(p)) }).toVar()
             wild.mulAssign(mix(vec3(1), mix(vec3(0.5, 0.45, 0.42), vec3(0.7, 0.76, 0.9), peak.z), terrainData.a.mul(1.5).clamp(0, 1).mul(terrainData.b.mul(4).clamp(0, 1).oneMinus()).mul(0.8)))
             return mix(this.game.terrain.colorNode(terrainData, p), wild, peak.x)
         })()
