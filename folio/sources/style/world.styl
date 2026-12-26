@@ -171,6 +171,26 @@
             margin-left 10px
             color #ffffff
 
+        // The sums of a drive: tiles, so that the buttons stay in the picture
+        ul:has(li:nth-child(6))
+            display grid
+            grid-template-columns repeat(auto-fit, minmax(92px, 1fr))
+            gap 7px
+
+            li
+                padding 7px 10px 8px
+                border 1px solid #ff9a3c40
+                border-radius 10px
+                background #ff8a2c14
+                font-size 12px
+                line-height 1.2
+
+            strong
+                display block
+                margin 0
+                color #ffb066
+                font-size 17px
+
         &.is-gold
             background radial-gradient(ellipse at top left, #6b4a1c, #1d1721 75%)
 
