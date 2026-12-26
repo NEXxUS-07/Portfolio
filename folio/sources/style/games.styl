@@ -1,0 +1,545 @@
+@import './panels.styl'
+
+ORANGE = linear-gradient(#ff8f3a, #f0561f)
+
+// The banner of all games: small, but it moves. Only transform and opacity, the picture of the island doesn't wait for it
+.party-hint
+    position absolute
+    right calc(64px + env(safe-area-inset-right))
+    top calc(108px + env(safe-area-inset-top))
+    z-index 9
+    box-sizing border-box
+    width 318px
+    padding 9px 10px 10px
+    overflow hidden
+    border-radius 16px
+    background radial-gradient(120% 130% at 0 0, #ff9a3c66, transparent 60%), radial-gradient(90% 100% at 100% 100%, #ff5a2659, transparent 65%), #14100cd9
+    box-shadow inset 0 0 0 1px #ff9a3c99, 0 6px 26px #0000004d
+    color #ffffff
+    font-family "Nunito", sans-serif
+    visibility hidden
+    opacity 0
+    pointer-events none
+    transform translateX(40px) scale(0.92)
+    transform-origin 100% 40%
+    transition opacity 0.25s, transform 0.45s cubic-bezier(0.22, 1, 0.36, 1), visibility 0s 0.45s
+
+    &.is-visible
+        visibility visible
+        opacity 1
+        pointer-events auto
+        transform none
+        transition opacity 0.2s, transform 0.55s cubic-bezier(0.2, 1.6, 0.4, 1)
+
+    // Three stripes that rush through
+    &::before
+        content ''
+        position absolute
+        left 0
+        top 0
+        width 70px
+        height 100%
+        background linear-gradient(90deg, #ff9a3c00 0 6px, #ffb86652 6px 22px, #ff9a3c00 22px 32px, #ffb86640 32px 40px, #ff9a3c00 40px 50px, #ffb8662e 50px 54px, #ff9a3c00 54px)
+        transform translateX(-140px) skewX(-20deg)
+        pointer-events none
+
+    &.is-visible::before
+        animation games-rush 2.6s cubic-bezier(0.5, 0, 0.3, 1) 0.4s infinite
+
+    button
+        font inherit
+        cursor pointer
+        touch-action manipulation
+
+        &:focus-visible
+            outline 2px solid #ffffff
+
+    h2
+        position relative
+        margin 0 0 7px
+        padding-right 34px
+        font 800 13px / 1.2 "Nunito", sans-serif
+        letter-spacing 0.2px
+        white-space nowrap
+
+        span
+            margin-left 7px
+            color #ffb066
+            font-weight 700
+            font-size 11.5px
+
+    .hint-close
+        position absolute
+        right 5px
+        top 4px
+        z-index 2
+        width 28px
+        height 28px
+        padding 8px
+        border-radius 50%
+        background #ffffff1f
+        color #ffffff
+
+        &::after
+            content ''
+            position absolute
+            inset -8px
+
+        &:hover
+            background #ff6a26
+
+        svg
+            display block
+
+    .strip
+        display flex
+        width max-content
+        margin 0 -10px
+
+        > div
+            display flex
+            gap 6px
+            padding-left 6px
+
+        button
+            position relative
+            flex none
+            width 92px
+            height 58px
+            overflow hidden
+            border-radius 9px
+            box-shadow 0 0 0 1px #ffffff33
+
+        img
+            display block
+            width 100%
+            height 100%
+            object-fit cover
+
+        b
+            position absolute
+            left 0
+            right 0
+            bottom 0
+            padding 10px 5px 3px
+            background linear-gradient(transparent, #0d0a08d9)
+            font-size 10px
+            font-weight 800
+            line-height 1.1
+            text-align left
+            white-space nowrap
+
+    &.is-visible .strip
+        animation games-strip 26s linear infinite
+
+        &:hover
+            animation-play-state paused
+
+    .hint-open
+        position relative
+        display flex
+        align-items center
+        justify-content center
+        gap 7px
+        width 100%
+        height 36px
+        margin-top 8px
+        border-radius 11px
+        background ORANGE
+        box-shadow inset 0 1px 0 #ffd9b0b3, 0 2px 0 #a83410
+        color #ffffff
+        font-size 14px
+        font-weight 800
+
+        &:active
+            transform translateY(2px)
+
+        svg
+            width 19px
+            height 19px
+
+    &.is-visible .hint-open svg
+        animation games-shake 1.6s ease-in-out infinite
+
+    html.is-mode-touch &
+        right calc(108px + env(safe-area-inset-right))
+        top calc(70px + env(safe-area-inset-top))
+        width 272px
+        padding 7px 9px 8px
+
+        .strip button
+            width 80px
+            height 48px
+
+        .hint-open
+            height 32px
+            margin-top 6px
+            font-size 13px
+
+        @media (orientation: portrait)
+            // Below the goal
+            right 12px
+            top calc(210px + env(safe-area-inset-top))
+
+@keyframes games-rush
+    45%, 100%
+        transform translateX(400px) skewX(-20deg)
+
+@keyframes games-strip
+    to
+        transform translateX(-50%)
+
+@keyframes games-shake
+    0%, 60%, 100%
+        transform none
+
+    68%, 84%
+        transform rotate(-14deg) scale(1.15)
+
+    76%, 92%
+        transform rotate(14deg) scale(1.15)
+
+@media (prefers-reduced-motion: reduce)
+    .party-hint.is-visible
+        &::before, .strip, .hint-open svg
+            animation none
+
+        .strip
+            width auto
+            overflow-x auto
+
+// All games in one panel: shades of black, one tap on a picture
+// Below the cards of the riders: an invitation is seen while waiting in here
+.wall-panel.games-panel
+    z-index 13
+    background #050403b3
+
+    .sheet
+        max-width 640px
+        padding 12px 14px 14px
+        border-radius 18px
+        background linear-gradient(180deg, #15110e, #090706 55%, #040303)
+        box-shadow inset 0 0 0 1px #ff9a3c4d, 0 18px 60px #000000b3
+
+    &[data-step="all"] .room,
+    &[data-step="room"] .all
+        display none
+
+    &[data-step="room"] .sheet
+        max-width 400px
+
+    .close
+        right 9px
+        top 9px
+        width 34px
+        height 34px
+        padding 9px
+        background #000000
+
+    header
+        display flex
+        align-items center
+        gap 6px 14px
+        margin-bottom 10px
+        padding-right 44px
+
+        h2
+            padding 0
+            font-size 30px
+
+    nav
+        display flex
+        gap 2px
+        padding 3px
+        border-radius 17px
+        background #000000
+        box-shadow inset 0 0 0 1px #ffffff17
+
+        button
+            display flex
+            align-items center
+            gap 5px
+            height 28px
+            padding 0 12px
+            border-radius 14px
+            color #ffffffa6
+            font-size 12.5px
+            font-weight 800
+            white-space nowrap
+
+            &[aria-pressed="true"]
+                background ORANGE
+                color #ffffff
+
+        svg
+            width 14px
+            height 14px
+
+    .all ul
+        display grid
+        grid-template-columns repeat(4, 1fr)
+        gap 8px
+        margin 0
+        padding 0
+        list-style none
+
+    .all li button
+        position relative
+        display block
+        width 100%
+        height 92px
+        overflow hidden
+        border-radius 12px
+        background #0d0a09
+        color #ffffff
+        text-align left
+        transition transform 0.16s
+
+        // The picture goes into the black
+        &::before
+            content ''
+            position absolute
+            inset 0
+            z-index 1
+            border-radius 12px
+            background linear-gradient(180deg, #00000040, #0000001a 30%, #000000cc 72%, #000000f2)
+            box-shadow inset 0 0 0 1px #ffffff1f
+
+        &:hover
+            transform translateY(-2px)
+
+        &:active
+            transform scale(0.97)
+
+        &:hover::before,
+        &:focus-visible::before
+            box-shadow inset 0 0 0 1.5px #ff9a3c
+
+        img
+            width 100%
+            height 100%
+            object-fit cover
+
+        strong, span
+            position absolute
+            left 9px
+            right 6px
+            z-index 2
+            overflow hidden
+            text-overflow ellipsis
+            white-space nowrap
+            line-height 1.2
+
+        strong
+            bottom 20px
+            font-size 13.5px
+            font-weight 800
+
+        span
+            bottom 7px
+            color #ffffffa6
+            font-size 10.5px
+
+    &.is-open .all li
+        animation feel-in 0.3s cubic-bezier(0.22, 1, 0.36, 1) calc(var(--n) * 18ms) backwards
+
+    &[data-filter="team"] li[data-kind="solo"],
+    &[data-filter="solo"] li[data-kind="team"]
+        display none
+
+    // The room
+    .room
+        .back
+            flex none
+            width 34px
+            height 34px
+            padding 8px
+            border-radius 50%
+            background #ffffff1f
+
+        form
+            display flex
+            align-items flex-end
+            gap 8px
+            margin-bottom 10px
+
+        label
+            flex 1
+            min-width 0
+            color #ffc48a
+            font-size 12.5px
+            font-weight 700
+
+        input
+            display block
+            width 100%
+            height 42px
+            margin-top 3px
+            padding 0 11px
+            box-sizing border-box
+            border 0
+            border-radius 11px
+            background #00000059
+            box-shadow inset 0 0 0 1px #ffffff40
+            color #ffffff
+            font 700 16px "Nunito", sans-serif
+            -webkit-user-select text
+            user-select text
+
+            &:focus
+                outline 2px solid #ff9a3c
+
+        button
+            height 42px
+            padding 0 14px
+            border-radius 11px
+            background #ffffff1f
+            color #ffffff
+            font-size 14px
+            font-weight 800
+            white-space nowrap
+
+            &.is-main
+                background ORANGE
+
+            &:disabled
+                opacity 0.55
+
+    .here
+        display none
+        gap 14px
+        align-items center
+
+        .qr
+            flex none
+            width 116px
+            height 116px
+            border-radius 10px
+            image-rendering pixelated
+
+        div
+            display flex
+            flex-wrap wrap
+            align-items center
+            gap 6px 8px
+
+        small
+            color #ffc48a
+
+        .number
+            flex 1 1 60%
+            font 700 44px / 1 "Amatic SC", sans-serif
+            letter-spacing 2px
+            -webkit-user-select text
+            user-select text
+
+        button
+            height 36px
+            padding 0 12px
+            font-size 13px
+
+    &.is-in-room
+        .here
+            display flex
+
+        .enter
+            display none
+
+    &.is-busy .room
+        opacity 0.6
+        pointer-events none
+
+    .people
+        margin 10px 0 0
+        padding 0
+        list-style none
+
+        &:empty
+            display none
+
+        li
+            display flex
+            align-items center
+            gap 9px
+            min-height 42px
+            border-top 1px solid #ffffff1a
+
+        i
+            width 9px
+            height 9px
+            border-radius 50%
+            background #ffffff4d
+
+        .is-here i
+            background #8fd45c
+
+        strong
+            overflow hidden
+            text-overflow ellipsis
+            white-space nowrap
+
+        span
+            margin-left auto
+            color #ffffffa6
+            font-size 12.5px
+
+        button
+            height 34px
+            padding 0 12px
+            font-size 13px
+
+    .error
+        margin 8px 0 0
+        color #ff9d8a
+        font-weight 700
+
+        &:empty
+            display none
+
+    .room .go
+        width 100%
+        margin-top 12px
+
+    @media (max-height: 500px), (max-width: 560px)
+        padding 8px
+
+        .sheet
+            padding 9px 11px 11px
+
+        header
+            margin-bottom 7px
+
+            h2
+                font-size 25px
+
+        .all ul
+            gap 7px
+
+        .all li button
+            height 78px
+
+    @media (max-width: 560px)
+        .all ul
+            grid-template-columns repeat(2, 1fr)
+
+        header
+            gap 6px 9px
+
+        nav button
+            padding 0 9px
+
+.party .every
+    display block
+    width 100%
+    height 38px
+    margin-top 12px
+    border-radius 10px
+    background ORANGE
+    color #ffffff
+    font-size 14px
+    font-weight 800
+    cursor pointer
+
+    @media (max-height: 500px), (max-width: 520px)
+        grid-column 1 / -1
+        margin 0

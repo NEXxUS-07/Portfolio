@@ -2,7 +2,7 @@ import * as THREE from 'three/webgpu'
 import { CARS } from '../../data/offroad.js'
 import { clamp } from '../utilities/maths.js'
 import { getHook, HOOKS, FRONT, REAR } from './Recovery/hooks.js'
-import { EQUIPMENT, KN, Line, TYPES } from './Recovery/Line.js'
+import { EQUIPMENT, getLimit, KN, Line, TYPES } from './Recovery/Line.js'
 import { BYTES, Pull } from './Recovery/Pull.js'
 import { RopeView } from './Recovery/RopeView.js'
 import { creakSound, hookSound, Motor, snapSound } from './Recovery/sounds.js'
@@ -16,6 +16,7 @@ const WAIT = 15                 // Seconds for an answer
 const PAUSE = 3, SULK = 12      // Seconds until the next request, and after a no
 const MOST = 2                  // Ropes at one car
 const RATE = 1 / 30             // Seconds between two messages of a rope
+const TELL = 0.3, HEARD = 1.2   // Seconds between two words of a winch that turns, and until one that is not told any more stops
 const ALONE = 14                // Seconds a rival helps
 const STORAGE_KEY = 'ride-rescue'
 export const ALLOWED = { all: 'Everyone', convoy: 'My convoy', friends: 'Friends', none: 'Nobody' }
@@ -240,9 +241,10 @@ export class TowRope
             return 'This point is taken'
         if(type === 'winch' && from.hook !== FRONT && from.hook !== REAR)
             return 'The winch is in the middle, front or rear'
-        const away = a.distanceTo(b), { reach } = EQUIPMENT[type]
-        if(away > reach)
-            return `Too far: ${away.toFixed(1)} m of ${reach} m`
+        // Every rope begins slack: what is longer than it would pull at once
+        const away = a.distanceTo(b), limit = getLimit(type)
+        if(away > limit)
+            return `Move ${Math.max(0.1, away - limit).toFixed(1)} m closer`
         return null
     }
 
@@ -363,8 +365,15 @@ export class TowRope
             if(isMine ? this.asked?.key !== key || this.asked.to !== rider.id : !this.party.riders.has(to))
                 return
             isMine && (this.asked = null)
-            this.connect({ key, type: TYPES[message.t], a: { who: to, hook: message.f }, b: { who: rider.id, hook: message.h }, isSlow: message.s === 1 })
-            isMine && this.tell(`${rider.name} is on the rope`)
+            const ends = { a: { who: to, hook: message.f }, b: { who: rider.id, hook: message.h } }
+            // Somebody drove on while the answer was on its way
+            const problem = isMine && this.getProblem(ends.a, ends.b, TYPES[message.t])
+            if(problem)
+            {
+                this.party.link.say({ e: 'tow', a: 'off', k: key, to: rider.id, r: 2 })
+                return this.tell(problem)
+            }
+            this.connect({ key, type: TYPES[message.t], ...ends, isSlow: message.s === 1 }) && isMine && this.tell(`${rider.name} is on the rope`)
         }
         else if(a === 'off' && line && [ line.a.who, line.b.who ].includes(rider.id))
         {
@@ -376,7 +385,12 @@ export class TowRope
             this.connect({ key, type: TYPES[message.t], a: { who: rider.id, hook: message.f }, b: { who: message.b, hook: message.h } })
         else if(a === 'reel' && line?.pull?.isOwner && line.a.who === rider.id && [ - 1, 0, 1 ].includes(message.w))
         {
+            // An old word never starts it again
+            if(!(message.n > (line.heard ?? 0)))
+                return
+            line.heard = message.n
             line.line.reel = message.w
+            line.until = performance.now() + HEARD * (line.other.isSlow ? 6000 : 1000)
             if(line.other.isSlow && message.l >= 2 && message.l <= 22)
                 line.line.length = message.l
         }
@@ -393,8 +407,8 @@ export class TowRope
             this.tell(problem)
         this.party?.link.say(isYes && !problem ? { e: 'tow', a: 'yes', k: key, to: from, t: TYPES.indexOf(type), f: hook, h: mine, s: isSlow ? 1 : 0 } : { e: 'tow', a: 'no', k: key, to: from, r: problem ? 3 : 0 })
         this.closeRequest()
-        if(isYes && !problem)
-            this.connect({ key, type, a: { who: from, hook }, b: { who: this.me, hook: mine }, isSlow })
+        if(isYes && !problem && this.connect({ key, type, a: { who: from, hook }, b: { who: this.me, hook: mine }, isSlow }))
+            this.tell('Rope on. It hangs slack until one of you pulls', 'good')
     }
 
     closeRequest()
@@ -410,14 +424,16 @@ export class TowRope
     {
         const { me } = this
         if(this.lines.has(key))
-            return
+            return false
         const item = { key, type, a, b, line: null, pull: null, other: null, time: 0, warned: 0 }
+        const from = this.getPlace(a.who, a.hook, new THREE.Vector3()), to = this.getPlace(b.who, b.hook, new THREE.Vector3()), isA = a.who === me, isOwn = isA || b.who === me
+        // Nobody guesses how long it is
+        if(isOwn && !(from && to))
+            return false
         this.lines.set(key, item)
-        const from = this.getPlace(a.who, a.hook, new THREE.Vector3()), to = this.getPlace(b.who, b.hook, new THREE.Vector3())
         const line = item.line = new Line(type, from && to ? from.distanceTo(to) : 6)
-        const isA = a.who === me
-        if(!isA && b.who !== me)
-            return
+        if(!isOwn)
+            return true
         const end = this.getEnd(isA ? b.who : a.who), other = item.other = isSlow && end.rider ? this.getSlow(end) : end, { party } = this
         // Whose winch it is
         line.strength = CARS[isA ? this.car : other.car].rope ?? 1
@@ -430,6 +446,7 @@ export class TowRope
         this.game.haptics?.play('land', 0.4)
         this.kit.trail.run && (this.kit.trail.run.ropes = (this.kit.trail.run.ropes ?? 0) + 1)
         this.panel.close()
+        return true
     }
 
     drop(item)
@@ -475,13 +492,20 @@ export class TowRope
     reel(item, way)
     {
         // The one who brought the winch has the control
-        if(!item.pull || !EQUIPMENT[item.type].isWinch || item.a.who !== this.me || item.way === way)
+        if(!item.pull || !EQUIPMENT[item.type].isWinch || item.a.who !== this.me)
+            return
+        const now = performance.now(), { pull, other } = item
+        // Without news from the other car the motor stands
+        if(pull.silence > TELL * 2)
+            way = 0
+        if(pull.isOwner)
+            item.line.reel = way
+        if(way === (item.way ?? 0) && (!way || now < item.next))
             return
         item.way = way
-        if(item.pull.isOwner)
-            item.line.reel = way
-        if(!item.pull.isOwner || item.other.isSlow)
-            this.say('reel', item, { w: way, l: Math.round(item.line.length * 10) / 10 })
+        item.next = now + TELL * (other.isSlow ? 6000 : 1000)
+        if(!pull.isOwner || other.isSlow)
+            this.say('reel', item, { w: way, n: item.count = (item.count ?? 0) + 1, l: Math.round(item.line.length * 10) / 10 })
     }
 
     receive(id, view)
@@ -511,7 +535,7 @@ export class TowRope
     getFlags(item)
     {
         const { player, physicalVehicle: vehicle } = this.game
-        return (vehicle.handbrake || player.braking > 0.1 ? 1 : 0) | (player.accelerating > 0.1 ? 2 : 0) | (player.accelerating < - 0.1 ? 4 : 0) | (vehicle.car.slip > 0.4 ? 8 : 0) | (vehicle.upward.y < 0.35 ? 16 : 0) | (item.isBlocked ? 32 : 0) | (item.line.isOver ? 64 : 0) | (item.line.isIn ? 128 : 0)
+        return (vehicle.handbrake || player.braking > 0.1 || this.kit.trail.box.isHeld ? 1 : 0) | (player.accelerating > 0.1 ? 2 : 0) | (player.accelerating < - 0.1 ? 4 : 0) | (vehicle.car.slip > 0.4 ? 8 : 0) | (vehicle.upward.y < 0.35 ? 16 : 0) | (item.isBlocked ? 32 : 0) | (item.line.isOver ? 64 : 0) | (item.line.isIn ? 128 : 0)
     }
 
     // One word for what is going on, and how bad it is
@@ -527,7 +551,10 @@ export class TowRope
         if(item.isBlocked)
             return [ 'Something is in the way', 'orange' ]
         if(flags & 1)
-            return [ `${item.other.name} is braking`, 'orange' ]
+            return [ `${item.other.name}: brake is on`, 'orange' ]
+        // A rope opens no brake: that is for the driver
+        if(load > 0.1 && Math.abs(player.accelerating) < 0.1 && (this.kit.trail.box.isHeld || vehicle.handbrake))
+            return [ 'Your brake is on. N rolls free', 'orange' ]
         if(vehicle.car.slip > 0.55 && Math.abs(player.accelerating) > 0.2)
             return [ 'No traction', 'orange' ]
         if(load < 0.01)
@@ -593,6 +620,8 @@ export class TowRope
                 this.moveBot(item, delta)
             if(pull.isOwner)
             {
+                if(item.a.who !== this.me && line.reel && performance.now() > (item.until ?? 0))
+                    line.reel = 0
                 item.isBlocked || line.wind(delta)
                 if(line.isBroken)
                 {

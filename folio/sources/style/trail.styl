@@ -233,7 +233,7 @@ glass()
         text-shadow 0 1px 2px #000000cc
         white-space nowrap
         opacity 0
-        transform translateX(-50%)
+        transform translateX(var(--shift, -50%))
 
         &::before
             content ''
@@ -753,28 +753,28 @@ glass()
 @keyframes trail-warn
     0%
         opacity 0
-        transform translateX(-50%) translateY(6px)
+        transform translateX(var(--shift, -50%)) translateY(6px)
 
     6%, 24%, 48%, 72%, 94%
         opacity 1
-        transform translateX(-50%)
+        transform translateX(var(--shift, -50%))
 
     12%, 36%, 60%, 84%
         opacity 0.45
-        transform translateX(-50%)
+        transform translateX(var(--shift, -50%))
 
     100%
         opacity 0
-        transform translateX(-50%)
+        transform translateX(var(--shift, -50%))
 
 @keyframes trail-warn-calm
     0%, 100%
         opacity 0
-        transform translateX(-50%)
+        transform translateX(var(--shift, -50%))
 
     5%, 95%
         opacity 1
-        transform translateX(-50%)
+        transform translateX(var(--shift, -50%))
 
 @media (prefers-reduced-motion: reduce)
     .trail .warn.is-visible
@@ -787,6 +787,7 @@ glass()
 // What would be below it
 html.is-on-trail
     .party-hint,
+    .party-trigger.is-games,
     .js-mission,
     .minimap .garage-button,
     .minimap .photo-button,
@@ -1937,8 +1938,25 @@ html.input-filter-menu, html.input-filter-modal, html.is-on-trail
 .trail:has(.quest:not([hidden])) .warn
     top calc(134px + env(safe-area-inset-top))
 
-html:not(.is-mode-touch) .trail.is-car:has(.quest:not([hidden])) .warn
-    top unquote('max(calc(134px + env(safe-area-inset-top)), calc(12px + env(safe-area-inset-top) + var(--u) * 170))')
+// With a mouse there is room at the right: between the way out, beside the panel in the middle, and the round buttons. Below the panel
+// are the compass, the task and the lesson already
+html:not(.is-mode-touch) .trail.is-visible.is-visible .warn
+    top 14px
+    left auto
+    right 66px
+    max-width unquote('max(170px, calc(50vw - var(--u, 1px) * 245 - 96px))')
+    white-space normal
+    text-wrap balance
+    --shift 0
+
+// Who came and who is gone, below it
+html.is-on-trail:not(.is-mode-touch) .alerts
+    top 78px
+    left auto
+    right 66px
+    align-items flex-end
+    max-width 34vw
+    transform none
 
 // Nothing in front of the scene in the caves
 html.is-filming .trail, html.is-filming .cockpit
@@ -2148,3 +2166,15 @@ html.is-filming .arena
     from
         opacity 0
         transform translateY(-8px)
+
+// Small phones: a warning stays between the tyres at the left and the gears at the right, in two lines when it has to
+@media (max-width: 800px) and (orientation: landscape)
+    html.is-mode-touch .trail.is-visible.is-visible .warn
+        --shift 0
+        left calc(170px + env(safe-area-inset-left))
+        right calc(228px + env(safe-area-inset-right))
+        width fit-content
+        max-width none
+        margin 0 auto
+        white-space normal
+        text-wrap balance

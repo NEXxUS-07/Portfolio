@@ -22,19 +22,19 @@ export const PATIENCE = { over: 40, dry: 30, lost: 14 }
  */
 export const COURSES = {
     peak: {
-        version: 1, car: 'ridge', ration: 0.22, cans: 1, final: [ 1776, 1874 ],
+        version: 2, car: 'ridge', ration: 0.22, cans: 1, final: [ 1776, 1874 ],
         name: 'The last wall', words: 'Stop on the ledge, start again on the wall, then down between the posts',
         rows: [ { kind: 'step', metres: 1800, high: 0.2 }, { kind: 'step', metres: 1806.5, high: 0.22 }, { kind: 'step', metres: 1813, high: 0.24 } ],
         narrow: [ { from: 1836, to: 1872, half: 1.75 } ]
     },
     amazon: {
-        version: 1, car: 'runner', ration: 0.4, cans: 1, final: [ 3104, 3226 ],
+        version: 2, car: 'runner', ration: 0.4, cans: 1, final: [ 3104, 3226 ],
         name: 'River and bank', words: 'Through the river, then up the soaked bank. The gravel on the left is firm, at 14 psi or more',
         rows: [ { kind: 'root', metres: 3150, high: 0.1 }, { kind: 'log', metres: 3164, high: 0.17 }, { kind: 'root', metres: 3193, high: 0.11 }, { kind: 'log', metres: 3201, high: 0.16 } ],
         mud: [ { from: 3184, to: 3222, firm: { side: - 1.15, half: 1.1 } } ]
     },
     redrock: {
-        version: 1, car: 's79', ration: 0.36, cans: 1, final: [ 8586, 8794 ],
+        version: 2, car: 's79', ration: 0.36, cans: 1, final: [ 8586, 8794 ],
         name: 'Notch and shelf', words: 'One tyre on each side of the notch, then up the shelf. The winch reaches it',
         rows: [ { kind: 'notch', metres: 8592, high: 0.42, gap: 0.62 }, { kind: 'step', metres: 8603, high: 0.26 }, { kind: 'step', metres: 8615, high: 0.28 } ],
         narrow: [ { from: 8676, to: 8716, half: 1.85 } ]

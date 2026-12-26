@@ -10,8 +10,11 @@ import { COURSES, EXTREME_MAPS, isExtreme, judge, REASONS, START } from '../../d
 const STORAGE_KEY = 'ride-extreme-1', OPEN_KEY = 'ride-extreme-open', QUEUE_KEY = 'ride-extreme-queue'
 const RED = '#d8321f', WHITE = '#f4efe6', POST = '#3a3e44', ORANGE = '#ff7a2c'
 const FAR = 90, MOST = 20               // Results that wait for a network
+const OLD = 7 * 86400 * 1000            // Milliseconds it is tried. The server knows an attempt for longer, see api/extreme.js
 const WORDS = { left: 'You left the trail.', reset: 'A reset ends the attempt.', wrecked: 'The car is wrecked.', rolled: 'The car stayed on its roof.', fuel: 'Out of fuel.', lost: 'Too far off the trail.' }
 
+// Of the attempt, by chance: it says nothing about anybody
+const getId = () => Array.from(crypto.getRandomValues(new Uint8Array(16)), value => value.toString(16).padStart(2, '0')).join('')
 const read = (key, other) => { try { return JSON.parse(localStorage.getItem(key)) ?? other } catch(error) { return other } }
 const write = (key, value) => { try { value === null ? localStorage.removeItem(key) : localStorage.setItem(key, JSON.stringify(value)) } catch(error) { console.warn('Extreme: nothing can be saved here', error.name) } }
 
@@ -29,7 +32,7 @@ export class Extreme
         const saved = read(STORAGE_KEY, {})
         this.records = Object.fromEntries(EXTREME_MAPS.map((map) =>
         {
-            const { version } = COURSES[map], old = saved[map]?.version === version ? saved[map] : {}, number = (name) => Math.max(0, Number(old[name]) || 0)
+            const { version } = COURSES[map], old = saved[map] ?? {}, number = (name) => Math.max(0, Number(old[name]) || 0)
             return [ map, { version, tries: number('tries'), won: number('won'), best: number('best'), gates: number('gates') } ]
         }))
         this.queue = read(QUEUE_KEY, [])
@@ -230,6 +233,7 @@ export class Extreme
         if(this.isStrict && !run.isCounted && trail.metres > START)
         {
             run.isCounted = true
+            run.id = getId()
             const { records: { [run.map]: record } } = this
             run.isRetry = record.tries > 0
             record.tries++
@@ -251,7 +255,7 @@ export class Extreme
     getReport()
     {
         const { run, trail } = this
-        return { map: run.map, version: COURSES[run.map].version, gate: run.saved.length, seconds: Math.round(run.time), isRetry: !!run.isRetry, isConvoy: !!run.isTogether, car: trail.truck.name }
+        return { map: run.map, version: COURSES[run.map].version, gate: run.saved.length, seconds: Math.round(run.time), isRetry: !!run.isRetry, isConvoy: !!run.isTogether, car: trail.truck.name, id: run.id ??= getId() }
     }
 
     // Once for each drive. "reason" is one of data/extreme.js
@@ -321,7 +325,7 @@ export class Extreme
         if(this.game.quality?.isTest || !REASONS.includes(report.reason))
             return
         report.car = CARS[report.car] ? report.car : 'ridge'
-        this.queue.push(report)
+        this.queue.push({ ...report, date: Date.now() })
         this.queue.splice(0, this.queue.length - MOST)
         this.flush()
     }
@@ -332,6 +336,8 @@ export class Extreme
         if(this.isSending)
             return
         this.isSending = true
+        // Older versions kept no date
+        this.queue = this.queue.filter(({ date }) => !date || Date.now() - date < OLD)
         write(QUEUE_KEY, this.queue)
         try
         {

@@ -119,7 +119,7 @@ npm run test:game -- map car  # only sections with these words
 npm run bench -- redrock 10   # ten minutes of driving
 ```
 
-`test:game` builds into `dist-test/`, so the site is not touched. It covers the landing page, the reading, museum and admin pages, every menu tab, all graphics choices, the 3D map, every place of the island, the mini worlds and games, all four off-road maps by day and night on every kind of ground, all four cars (start, brake, reverse, neutral on a hill, engine braking, climb, one wheel on a stone, 30/60/120 images), the winch, repairs, the worker, F3, and memory over repeated map changes.
+`test:game` builds into `dist-test/`, so the site is not touched. It covers the landing page, the reading, museum and admin pages, every menu tab, the panel of all games, all graphics choices, the 3D map, every place of the island, the mini worlds and games, all four off-road maps by day and night on every kind of ground, all four cars (start, brake, reverse, neutral on a hill, engine braking, climb, one wheel on a stone, 30/60/120 images), the winch, repairs, the worker, F3, and memory over repeated map changes.
 
 ### Bugs it found
 

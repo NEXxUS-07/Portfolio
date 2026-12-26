@@ -1,7 +1,7 @@
 import * as THREE from 'three/webgpu'
 import { CARS } from '../../../data/offroad.js'
 import { FRONT, getHook, HOOKS, REAR } from './hooks.js'
-import { EQUIPMENT, TYPES } from './Line.js'
+import { EQUIPMENT, getLimit, SLACK, TYPES } from './Line.js'
 import { DEEDS, GOODS, MARKS, PHRASES } from './Convoy.js'
 import { ALLOWED } from '../TowRope.js'
 import { BLOCK, CLOSE, GIVE, MARK, NO, TALK, TEAM, TOW, YES } from './icons.js'
@@ -86,6 +86,7 @@ export class TowPanel
         }, true)
         addEventListener('keyup', ({ code }) => { if(this.held?.code === code) this.held = null }, true)
         addEventListener('blur', () => { this.held = null })
+        document.addEventListener('visibilitychange', () => { this.held = null })
 
         // Controller: L1 opens it, L1 and R1 go through the buttons, cross and circle press and close
         const { inputs } = this.game, categories = [ 'wandering', 'racing' ]
@@ -158,6 +159,8 @@ export class TowPanel
     {
         this.tab = tab
         this.key = null
+        if(!this.getChosen())
+            this.chosen = null
         this.ui.board.hidden = false
         this.ui.board.dataset.tab = tab
         for(const button of this.ui.board.querySelectorAll('nav [data-value]'))
@@ -181,7 +184,8 @@ export class TowPanel
     getChosen()
     {
         const { others = [] } = this.tow
-        return others.find(({ id }) => id === this.chosen) ?? others[0] ?? null
+        // Who was chosen stays it, also when somebody else comes closer
+        return this.chosen === null ? others[0] ?? null : others.find(({ id }) => id === this.chosen) ?? null
     }
 
     // The two ends that are closest to each other. A car that lies there is pulled at its side: at the upper one, or on its roof at the
@@ -191,6 +195,7 @@ export class TowPanel
         const { tow } = this, other = this.getChosen()
         if(!other)
             return
+        this.chosen = other.id
         const place = (who, hook) => tow.getPlace(who, hook, new THREE.Vector3())
         if(this.isOver(other))
         {
@@ -224,7 +229,11 @@ export class TowPanel
         if(!other || this.tow.lines.size)
             return null
         const from = this.tow.getPlace(this.tow.me, this.mine, this.from ??= new THREE.Vector3()), to = this.tow.getPlace(other.id, this.theirs, this.to ??= new THREE.Vector3())
-        return from && to && from.distanceTo(to) < EQUIPMENT[this.type].reach ? { key: 'preview', from, to, length: from.distanceTo(to) * 1.04, tension: 0, thick: 0.7 } : null
+        if(!from || !to)
+            return null
+        // As long as it will be
+        const away = from.distanceTo(to), { isWinch, length } = EQUIPMENT[this.type]
+        return away <= getLimit(this.type) ? { key: 'preview', from, to, length: isWinch ? away + SLACK : length, tension: 0, thick: 0.7 } : null
     }
 
     getBody()
@@ -248,6 +257,10 @@ export class TowPanel
         // Tow
         if(tow.asked)
             return `<p>Asked <b>${clean(tow.asked.name)}</b>. ${Math.ceil(tow.asked.left)} s left</p>${button('cancel', '', 'Cancel request', 'class="wide"')}`
+        if(!other && tow.others?.length)
+            return `<p>That car is gone or too far away. Choose one:</p><div class="switch">${tow.others.slice(0, 3).map(({ id, name }) => button('car', id, clean(name))).join('')}</div>`
+        if(other)
+            this.chosen ??= other.id
         if(!other)
             return `<p>No car within 24 m. Drive closer, or train with an empty car.</p><div class="switch">${button('train', 'stuck', 'Stuck in mud')}${button('train', 'over', 'On its side')}</div>`
         const problem = (mine, theirs) => tow.getProblem({ who: tow.me, hook: mine }, { who: other.id, hook: theirs }, this.type)
@@ -257,7 +270,7 @@ export class TowPanel
             <p><b>${clean(other.name)}</b> ${CARS[other.car].title} · ${Math.round(other.away)} m · ${tow.getState(other)}</p>
             <div class="switch">${TYPES.map(name => button('type', name, EQUIPMENT[name].title, `class="${name === this.type ? 'is-on' : ''}" title="${EQUIPMENT[name].text}"`)).join('')}</div>
             <div class="cars">${car('mine', this.mine, i => problem(i, this.theirs))}${car('theirs', this.theirs, i => problem(this.mine, i))}</div>
-            <p class="${wrong ? 'is-bad' : 'is-good'}">${wrong ?? `${this.getAway(other).toFixed(1)} m of ${EQUIPMENT[this.type].reach} m. ${EQUIPMENT[this.type].text}`}</p>
+            <p class="${wrong ? 'is-bad' : 'is-good'}">${wrong ?? `${this.getAway(other).toFixed(1)} m, up to ${getLimit(this.type).toFixed(1)} m. ${EQUIPMENT[this.type].text}`}</p>
             <div class="switch is-last">${other.yes ? button('ask', '', 'Hook on', wrong ? 'disabled' : 'class="is-main"') : `${button('help', '', 'Offer help', wrong ? 'disabled' : '')}${button('ask', '', 'Request tow', wrong ? 'disabled' : 'class="is-main"')}`}</div>`
     }
 

@@ -48,11 +48,26 @@ test('nothing in the physics knows about results', () =>
 
 test('the server counts, and refuses what is not an attempt', async () =>
 {
+    const seen = new Set()
+    // What the script on the server does. The other one only counts how often somebody asks
+    const count = ([ , script, keys, ...rest ]) =>
+    {
+        if(!script.includes('HINCRBY'))
+            return 1
+        const [ , counters, id ] = rest.slice(0, keys), [ course, field ] = rest.slice(keys)
+        if(id && seen.has(id))
+            return 0
+        id && seen.add(id)
+        sets.add(course)
+        const at = `${counters} ${field}`
+        store.set(at, (store.get(at) ?? 0) + 1)
+        return 1
+    }
     const store = new Map(), sets = new Set(), old = globalThis.fetch
     Object.assign(process.env, { KV_REST_API_URL: 'https://db.test', KV_REST_API_TOKEN: 'x' })
     globalThis.fetch = async (_, { body }) =>
     {
-        const [ name, key, a ] = JSON.parse(body), run = { SADD: () => sets.add(a) && 1, SMEMBERS: () => [ ...sets ], EVAL: () => 1, HINCRBY: () => { const at = `${key} ${a}`; store.set(at, (store.get(at) ?? 0) + 1); return store.get(at) }, HGETALL: () => [ ...store ].filter(([ at ]) => at.startsWith(`${key} `)).flatMap(([ at, n ]) => [ at.slice(key.length + 1), String(n) ]) }
+        const [ name, key, a ] = JSON.parse(body), run = { SADD: () => sets.add(a) && 1, SMEMBERS: () => [ ...sets ], EVAL: () => count(JSON.parse(body)), HGETALL: () => [ ...store ].filter(([ at ]) => at.startsWith(`${key} `)).flatMap(([ at, n ]) => [ at.slice(key.length + 1), String(n) ]) }
         return { ok: true, json: async () => ({ result: run[name]() }) }
     }
     const api = createRequire(import.meta.url)('../../api/extreme.js')
@@ -69,10 +84,15 @@ test('the server counts, and refuses what is not an attempt', async () =>
         assert.equal((await call('POST', { ...attempt, result: 'won', reason: 'finish', gate: 5, isRetry: true })).code, 200)
         assert.equal((await call('POST', { ...attempt, isConvoy: true })).code, 200)
         assert.equal((await call('POST', { ...attempt, result: 'out', reason: 'practice' })).code, 200)
-        for(const wrong of [ { map: 'safari' }, { version: 0 }, { reason: 'finish' }, { gate: 31 }, { gate: '3' }, { result: 'draw' } ])
+        // Its answer was lost, so it comes again, and twice at once: it is one. The next attempt is another one
+        const id = 'ab'.repeat(16), late = { ...attempt, map: 'redrock', id }
+        assert.deepEqual((await Promise.all([ call('POST', late), call('POST', late), call('POST', late) ])).map(({ data }) => data.isNew).sort(), [ false, false, true ])
+        assert.equal((await call('POST', { ...late, id: 'cd'.repeat(16) })).data.isNew, true)
+        for(const wrong of [ { id: 'x' }, { id: 5 }, { map: 'safari' }, { version: 0 }, { reason: 'finish' }, { gate: 31 }, { gate: '3' }, { result: 'draw' } ])
             assert.equal((await call('POST', { ...attempt, ...wrong })).code, 400)
         assert.equal((await call('POST', attempt, { origin: 'https://b.test' })).code, 403)
-        const { data: { courses: [ course ] } } = await call('GET')
+        const { data: { courses: [ course, red ] } } = await call('GET')
+        assert.equal(red.count, 2)
         assert.equal(course.count, 2)
         assert.equal(course.share, 0.5)
         assert.deepEqual([ course.solo.first.lost, course.solo.again.won, course.convoy.lost, course.out.practice, course.gates[3], course.review ], [ 1, 1, 1, 1, 1, 'collecting' ])

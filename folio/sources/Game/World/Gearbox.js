@@ -18,7 +18,9 @@ const SLOW = 5                      // The slowest of the walking speeds, km/h: 
 const HOLD = 0.14, LEAVE = 0.165      // The automatic brake holds up to 8 degrees, and lets go over 9.5
 const CARRIED = 0.5                 // Of its weight on the wheels, before the brake can hold it
 const CREEP = 0.055                 // What an idling engine pushes through the converter, in parts of the weight
-const PULL = { A: 1.3, R: 1.3, 'L+': 1, L: 1.25, 'L-': 1.5 }
+// One engine for all places of the lever: they differ in the gears they use, not in torque
+const HIGH_PULL = 1.3, LOW_PULL = 1.25
+const DRINK = 12                    // Of the fuel at full load in low range, for the tank
 
 /**
  * Engine, torque converter, automatic gearbox and transfer case of a car. The foot asks, the box gives what this gear can: a low
@@ -142,6 +144,8 @@ export class Gearbox
         this.engage(speed)
         // The gear says which way, never the foot
         const isBack = this.place === 'R', way = isBack ? - 1 : 1, foot = gas * way > 0 ? Math.abs(gas) : 0, kmh = Math.abs(speed) * KMH
+        // The way the gear goes. A car that rolls back on a hill has made none: the next gear would only let it go faster
+        const progress = Math.max(0, speed * way) * KMH
         this.kmh += (kmh - this.kmh) * Math.min(1, delta * 14)
         if(delta > 0)
             this.gained += (clamp((speed - this.last) * way / (delta * 2) / 9.81, - 1, 1) - this.gained) * Math.min(1, delta * 6)
@@ -154,15 +158,15 @@ export class Gearbox
         // A lower place of the lever takes the gears down one by one, and only where the engine can turn that fast
         if(this.gear > count - 1 && this.shifting === 0 && (turnsAt(this.gear - 1, kmh) < LIMIT || this.place === 'N'))
             this.change(- 1)
-        const strength = (isLow ? settings.low : settings.high) * (PULL[this.place] ?? 1)
+        const strength = isLow && !isBack ? settings.low * LOW_PULL : (isLow ? settings.low : settings.high) * HIGH_PULL
         if(this.rest <= 0 && vehicle.wheels.inContactCount > 1 && this.shifting === 0)
         {
             const { gear } = this
             // Later with the foot down. Not when the next gear would be too weak for this hill, and not because a wheel spins
             const next = strength * RATIOS[gear + 1] / RATIOS[0]
-            if(gear < count - 1 && turnsAt(gear, kmh) > lerp(this.train ? 1900 : 2000, 3600, foot) && (foot < 0.1 || next > load + 0.04))
+            if(gear < count - 1 && turnsAt(gear, progress) > lerp(this.train ? 1900 : 2000, 3600, foot) && (foot < 0.1 || next > load + 0.04))
                 this.change(1)
-            else if(gear > 0 && (turnsAt(gear, kmh) < lerp(950, 1500, foot) || foot > 0.7 && this.gained < - 0.01 && turnsAt(gear - 1, kmh) < 3400))
+            else if(gear > 0 && turnsAt(gear - 1, kmh) < LIMIT && (turnsAt(gear, progress) < lerp(950, 1500, foot) || foot > 0.7 && this.gained < - 0.01 && turnsAt(gear - 1, kmh) < 3400))
                 this.change(- 1)
         }
 
@@ -207,7 +211,7 @@ export class Gearbox
         {
             this.train.set({
                 foot: isGeared ? foot : isRunning ? Math.max(0, this.raw ?? 0) : 0, ratio, way, isCoupled: isGeared && !isOpen, isRunning, mass, weak, isTurbo: !!settings.turbo, isBraking,
-                pull: strength * (isBack ? REVERSE : RATIOS[this.gear]) / RATIOS[0], isShifting: this.shifting > 0, isStill: isWanted && this.idle > 4 && kmh < 8, end: isGeared ? top : Infinity, extra: isLow ? 0 : isFree ? 0.03 : 0.05
+                pull: strength * (isBack ? REVERSE : RATIOS[this.gear]) / RATIOS[0], isShifting: this.shifting > 0, isStill: isWanted && this.idle > 4 && kmh < 8, isLow, end: isGeared ? top : Infinity, extra: isLow ? 0 : isFree ? 0.03 : 0.05
             })
             return
         }
@@ -228,9 +232,11 @@ export class Gearbox
         if(!train)
             return
         train.warm(delta, wind)
+        if(!train.check())
+            this.trail.game.core?.errors.add('engine', 'Its numbers were none, started again')
         this.rpm = train.rpm
         this.pedal = train.gear.foot
-        this.flow = train.gear.isRunning ? 0.9 + train.rpm / FULL * (1 + (this.isCoupled ? this.pedal > 0.02 ? train.fuel * (this.place === 'L+' ? 16 : 11) : 0 : this.pedal * 3)) : 0
+        this.flow = train.gear.isRunning ? 0.9 + train.rpm / FULL * (1 + (this.isCoupled ? this.pedal > 0.02 ? train.fuel * (this.isLow ? DRINK : 11) : 0 : this.pedal * 3)) : 0
     }
 
     change(way)

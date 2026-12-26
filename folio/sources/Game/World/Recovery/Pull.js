@@ -4,6 +4,7 @@ import { BREAK } from './Line.js'
 
 const SPREAD = 0.07             // Seconds of the physics in which what the other device worked out is given to this car
 const CALM = 6                   // Seconds, see soften()
+const GAP = 0.25                // Seconds without news. What was missed for longer is not given to the car afterwards
 const SILENT = 0.7, LOST = 4    // Seconds without news: no more force, then no more rope
 export const BYTES = 38
 
@@ -79,7 +80,7 @@ export class Pull
         }
         if(!far.isKnown || this.silence > SILENT)
         {
-            line.tension *= 0.9
+            line.calm()
             return
         }
         far.age += h
@@ -160,6 +161,7 @@ export class Pull
         const place = [ 10, 14, 18 ].map(at => view.getFloat32(at))
         if(!place.every(Number.isFinite) || Math.hypot(place[0] - this.position.x, place[1] - this.position.y, place[2] - this.position.z) > 60)
             return
+        const isLate = this.silence > GAP
         this.last = sequence
         this.silence = 0
         far.stamp = view.getUint16(4)
@@ -185,7 +187,7 @@ export class Pull
             if(!this.isOwner)
             {
                 const all = this.todo[i] - (next - sums[i])
-                this.todo[i] = clamp(all, - 40, 40)
+                this.todo[i] = isLate ? 0 : clamp(all, - 14, 14)
                 // Too much at once is let go, and counts as done
                 this.done[i] += all - this.todo[i]
             }

@@ -17,9 +17,12 @@ const STATS = [ 'Power', 'Speed', 'Climbing', 'Strength', 'Fuel' ]
  */
 export class OffroadPanel
 {
-    static show(map = null)
+    // "isTogether" is said already in the panel of all games: then nobody is asked again
+    static show(map = null, isTogether = null)
     {
-        (OffroadPanel.instance ??= new OffroadPanel()).show(map)
+        const panel = OffroadPanel.instance ??= new OffroadPanel()
+        panel.show(map)
+        panel.wants = isTogether
     }
 
     // Asked by a friend: only the car is left to choose, the trail is theirs
@@ -161,6 +164,7 @@ export class OffroadPanel
     show(map)
     {
         this.isWaiting = false
+        this.wants = null
         this.choice = { ...this.trail.records.choice }
         const { party } = this.game
         this.isTogether = !!party?.isOn
@@ -215,6 +219,8 @@ export class OffroadPanel
         this.step = 'who'
         this.fill()
         this.trail.prepare(this.choice.map, this.choice.car)
+        if(this.wants !== null)
+            this.choose(this.wants)
     }
 
     // Alone, or in a room

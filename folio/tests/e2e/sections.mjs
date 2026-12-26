@@ -164,6 +164,33 @@ const games = async (names) =>
     return kit
 }
 
+// The banner after the landing, and the panel of all games with its two sides
+const allGames = async (isPhone) =>
+{
+    const kit = await open({ isPhone }), { page, run } = kit, isOpen = () => run(() => !!document.querySelector('.games-panel.is-open'))
+    await run(() => { game.climate.hint.time = 14.9 })
+    await page.waitForSelector('.party-hint.is-visible')
+    await run(() => { document.querySelector('.js-party-hint-close').click() })
+    assert.equal(await run(() => document.querySelector('.party-hint').classList.contains('is-visible')), false)
+    const press = (selector) => run((selector) => { document.querySelector(selector).click() }, selector)
+    await press('.js-games-trigger')
+    await page.waitForSelector('.games-panel.is-open')
+    for(const [ side, count ] of [ [ 'team', 8 ], [ 'solo', 12 ] ])
+    {
+        await press(`.games-panel [data-filter="${side}"]`)
+        const seen = await run(() => ({ tiles: [ ...document.querySelectorAll('.games-panel [data-game]') ].filter(tile => tile.offsetWidth).length, isWide: document.querySelector('.games-panel .sheet').getBoundingClientRect().right > innerWidth }))
+        assert.deepEqual(seen, { tiles: count, isWide: false }, side)
+    }
+    await press('.games-panel .close')
+    assert.equal(await isOpen(), false)
+    // Alone: straight into it
+    await press('.js-games-trigger')
+    await press('.games-panel [data-game="crown"]')
+    await page.waitForFunction(() => game.worlds.current?.item.name === 'crown')
+    assert.equal(await isOpen(), false)
+    return kit
+}
+
 /**
  * Off-road: every kind of ground of a map by day or by night
  */
@@ -708,7 +735,7 @@ const memory = async () =>
 export const SECTIONS = {
     'landing laptop': () => landing(false), 'landing phone': () => landing(true), documents,
     'menu laptop': () => menu(false), 'menu phone': () => menu(true), 'map laptop': () => map(false), 'map phone': () => map(true), places,
-    'worlds 1': () => worlds([ 'scanner', 'camera', 'vault' ]), 'worlds 2': () => worlds([ 'sea', 'rooftop' ]), 'games 1': () => games([ 'canyon', 'crown' ]), 'games 2': () => games([ 'moto' ]),
+    'worlds 1': () => worlds([ 'scanner', 'camera', 'vault' ]), 'worlds 2': () => worlds([ 'sea', 'rooftop' ]), 'games 1': () => games([ 'canyon', 'crown' ]), 'games 2': () => games([ 'moto' ]), 'all games laptop': () => allGames(false), 'all games phone': () => allGames(true),
     ...Object.fromEntries(MAPS.flatMap(name => [ [ `${name} day`, () => offroad(name, false) ], [ `${name} night`, () => offroad(name, true) ] ])),
     'cars 1': () => manoeuvres([ 'ridge' ]), 'cars 2': () => manoeuvres([ 's70' ]), 'cars 3': () => manoeuvres([ 'runner' ]), 'cars 4': () => manoeuvres([ 's79' ]),
     'extreme rules': extremeRules, 'extreme lost': extremeLost, 'extreme others': extremeOthers, 'full laptop': () => full(false), 'full phone': () => full(true), 'extreme peak': () => extremeEnd('peak'), 'extreme amazon': () => extremeEnd('amazon'), 'extreme redrock': () => extremeEnd('redrock'),

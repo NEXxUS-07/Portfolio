@@ -147,6 +147,7 @@ export class Party
                     <p class="error" role="alert"></p>
                     <ul class="list"></ul>
                     <div class="games">
+                        <button class="every">See all games</button>
                         <div class="play"><div><strong>Off-road</strong><span>Four maps, four cars</span></div><button data-game="trail">Drive</button></div>
                         <div class="play"><div><strong>Endless Canyon</strong><span>Beat the list of your friends</span></div><button data-world-game="canyon">Ride</button></div>
                         <div class="play"><div><strong>Motocross Championship</strong><span>Six tracks, five rivals, one cup</span></div><button data-game="moto">Race</button></div>
@@ -190,6 +191,7 @@ export class Party
         get('.private').addEventListener('click', () => { this.join({ isPrivate: true }) })
         get('.leave').addEventListener('click', () => { this.leave() })
         this.ui.copy.addEventListener('click', () => { this.share() })
+        get('.every').addEventListener('click', async () => { this.hide(); (await import('../GamesPanel.js')).GamesPanel.show() })
         for(const button of element.querySelectorAll('[data-game]'))
             button.addEventListener('click', () => { this.play(button.dataset.game) })
         this.ui.race.addEventListener('click', () => { this.callRace() })
@@ -347,16 +349,17 @@ export class Party
         this.look()
     }
 
-    getUrl(room)
+    // "game" begins as soon as they are in
+    getUrl(room, game = '')
     {
-        return `${location.origin}/#join=${room}`
+        return `${location.origin}/#join=${room}${game ? `&play=${game}` : ''}`
     }
 
-    async drawCode(room, qr = this.ui.qr)
+    async drawCode(room, qr = this.ui.qr, game = '')
     {
         const { default: qrcode } = await import('qrcode-generator')
         const code = qrcode(0, 'M')
-        code.addData(this.getUrl(room))
+        code.addData(this.getUrl(room, game))
         code.make()
         const count = code.getModuleCount(), unit = 8, border = 3
         qr.width = qr.height = (count + border * 2) * unit
@@ -370,9 +373,9 @@ export class Party
                     context.fillRect((x + border) * unit, (y + border) * unit, unit, unit)
     }
 
-    async share()
+    async share(game = '')
     {
-        const url = this.getUrl(this.link.me.room)
+        const url = this.getUrl(this.link.me.room, game)
         try
         {
             if(navigator.share && matchMedia('(pointer: coarse)').matches)
@@ -578,7 +581,7 @@ export class Party
         // At the start of a drive the last place still counts
         if(!me || run?.isTogether && run.state !== 'running')
             return
-        const drive = run?.isTogether && run.state === 'running' && { map: run.map, stage: run.stage, mode: run.mode, isNight: run.isNight, seed: run.seed, at: Math.round(Math.max(run.keep, trail.metres)), time: Math.round(run.time), fuel: +trail.fuel.toFixed(2), car: trail.records.choice.car }
+        const drive = run?.isTogether && run.state === 'running' && { map: run.map, stage: run.stage, mode: run.mode, isNight: run.isNight, seed: run.seed, at: Math.round(Math.max(run.keep, trail.metres)), time: Math.round(run.time), fuel: +trail.fuel.toFixed(2), car: trail.records.choice.car, was: trail.getStore() }
         keepSeat({ room: me.room, name: me.name, drive: drive || null })
     }
 
@@ -602,8 +605,8 @@ export class Party
         const { trail } = this.game.world
         if(!drive || !MAPS[drive.map] || trail.run)
             return
-        const { map, stage, mode, isNight, seed, car } = drive, last = MAPS[map].stages.at(- 1).to, at = clamp(+ drive.at || 0, 9, last - 30)
-        if(!trail.start({ map, stage, mode, isNight, seed, at, wait: READY, isTogether: true, time: Math.max(0, + drive.time || 0), fuel: clamp(+ drive.fuel || 0.5, 0.25, 1), ...CARS[car] && { car } }))
+        const { map, stage, mode, isNight, seed, car, was } = drive, last = MAPS[map].stages.at(- 1).to, at = clamp(+ drive.at || 0, 9, last - 30)
+        if(!trail.start({ map, stage, mode, isNight, seed, at, wait: READY, isTogether: true, time: Math.max(0, + drive.time || 0), fuel: clamp(+ drive.fuel || 0.5, 0.25, 1), was: was && typeof was === 'object' ? was : null, ...CARS[car] && { car } }))
             return
         this.link.say({ e: 'trail-join', r: seed })
     }
@@ -1179,7 +1182,8 @@ export class Party
         card.append(no)
         const close = () => { clearTimeout(timer); card.remove() }
         const timer = setTimeout(() => { close(); refuse?.() }, seconds * 1000)
-        yes.addEventListener('click', () => { close(); if(performance.now() < end) action() })
+        // Who waits in the panel of all games sees the card above it, and goes along from there
+        yes.addEventListener('click', () => { close(); this.game.gamesPanel?.isOpen && this.game.gamesPanel.hide(); if(performance.now() < end) action() })
         no.addEventListener('click', () => { close(); refuse?.() })
         this.element.querySelector('.invite')?.remove()
         this.element.append(card)

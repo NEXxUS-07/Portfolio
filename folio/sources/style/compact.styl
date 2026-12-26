@@ -42,8 +42,24 @@
     right calc(12px + env(safe-area-inset-right))
     top calc(108px + env(safe-area-inset-top))
 
-    &.is-emoji
+    // Below each other with a mouse. On a phone in the row at the top, where no thumb is
+    &.is-games
         top calc(156px + env(safe-area-inset-top))
+        color #ffb066
+        box-shadow inset 0 0 0 1px #ff9a3c80
+
+    &.is-emoji
+        top calc(204px + env(safe-area-inset-top))
+
+    html:not(.is-mode-touch) &.is-voice
+        top calc(252px + env(safe-area-inset-top))
+
+    html.is-mode-touch &.is-games
+        right calc(108px + env(safe-area-inset-right))
+        top calc(12px + env(safe-area-inset-top))
+
+        @media (orientation: portrait)
+            right calc(60px + env(safe-area-inset-right))
 
     html.is-mode-touch &
         right calc(60px + env(safe-area-inset-right))

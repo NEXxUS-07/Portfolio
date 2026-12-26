@@ -173,14 +173,16 @@ export class Climate
         notifications.show(`<div class="top"><div class="title">${text[0]}</div></div><div class="bottom"><div class="description">${text[1]}</div></div>`, 'achievement', 3, null, 'climate')
     }
 
-    // After ten seconds of riding, the button of the riders blinks and tells which games there are
+    // Some seconds after the landing: a small banner of all games, and their button blinks
     setHint()
     {
         const { domElement } = this.game
-        this.hint = { element: domElement.querySelector('.js-party-hint'), trigger: domElement.querySelector('.js-party-trigger'), time: 0, state: 'waiting' }
+        this.hint = { element: domElement.querySelector('.js-party-hint'), trigger: domElement.querySelector('.js-games-trigger'), time: 0, state: 'waiting' }
         domElement.querySelector('.js-party-hint-close').addEventListener('click', () => { this.endHint() })
-        for(const button of domElement.querySelectorAll('[data-party]'))
+        for(const button of domElement.querySelectorAll('[data-party], [data-games]'))
             button.addEventListener('click', () => { this.endHint() })
+        for(const button of domElement.querySelectorAll('[data-games]'))
+            button.addEventListener('click', async () => { button.blur(); this.game.menu.close(); (await import('./GamesPanel.js')).GamesPanel.show(button.dataset.games || null) })
     }
 
     endHint()
@@ -199,19 +201,20 @@ export class Climate
         if(game.party?.isOn || game.story?.isActive)
             return this.endHint()
         // Not in the middle of something else
-        const isFree = !game.guide.isActive && !game.daily.run && game.worlds.canMove && !game.worlds.current && (filters.has('wandering') || !filters.size)
+        const isFree = !game.daily.run && game.worlds.canMove && !game.worlds.current && (filters.has('wandering') || !filters.size)
         if(hint.state === 'waiting')
         {
             if(isFree)
                 hint.time += game.ticker.delta
-            if(hint.time < 10)
+            // On a phone the first ride explains the buttons meanwhile, at the bottom: a little later then
+            if(hint.time < (game.guide.isActive ? 15 : 12))
                 return
             hint.state = 'shown'
             hint.time = 0
             hint.element.classList.add('is-visible')
             hint.trigger.classList.add('is-calling')
         }
-        else if((hint.time += game.ticker.delta) > 12 || !isFree)
+        else if((hint.time += game.ticker.delta) > 30 || !isFree)
             this.endHint()
     }
 

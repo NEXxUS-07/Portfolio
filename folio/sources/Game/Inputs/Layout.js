@@ -50,25 +50,26 @@ export class Layout
     {
         const { width, height } = this.game.viewport, { gate, pedal } = this.items, { tools } = this
         const root = document.documentElement
-        if(root.classList.contains('is-mode-touch') === false || Object.values(this.game.stick.held).some(button => button.classList.contains('is-held')))
+        if(root.classList.contains('is-mode-touch') === false)
             return
         const measure = (element) => { const { left, top, right, bottom } = element.getBoundingClientRect(); return { left, top, right, bottom } }
         const isShown = (element) => element.offsetWidth > 0 && getComputedStyle(element).visibility !== 'hidden'
         const fixed = [ ...this.game.domElement.querySelectorAll(FIXED) ].filter(isShown).map(measure)
         const moving = [ gate, tools ].filter(isShown)
+        const isOver = (box) => fixed.some(other => box.left < other.right + GAP && box.right > other.left - GAP && box.top < other.bottom + GAP && box.bottom > other.top - GAP)
+        // Nothing moves under a thumb, but for the gears when they came down on a pedal: with the gas held for a whole climb they stayed there
+        const isPressed = Object.values(this.game.stick.held).some(button => button.classList.contains('is-held'))
+        if(isPressed && !(isShown(gate) && isOver({ ...measure(gate), top: measure(gate).top + GAP, bottom: measure(gate).bottom - GAP })))
+            return
         const key = JSON.stringify([ width, height, fixed, moving.map(measure) ].flat(3), (_, value) => typeof value === 'number' ? Math.round(value) : value)
         if(!pedal.offsetWidth || key === this.settled)
             return
-        const isOver = (box) => fixed.some(other => box.left < other.right + GAP && box.right > other.left - GAP && box.top < other.bottom + GAP && box.bottom > other.top - GAP)
         for(const element of moving)
         {
-            // Where the visitor put them they stay
-            if(element === gate && this.places.gate)
-            {
-                fixed.push(measure(gate))
-                continue
-            }
-            element.style.translate = ''
+            // Where the visitor put them they stay, or as close to it as the pedals let them
+            const isPlaced = element === gate && !!this.places.gate
+            isPlaced ? this.apply([ 'gate' ]) : element.style.translate = ''
+            const [ x = 0, y = 0 ] = element.style.translate.split(' ').map(parseFloat).filter(Number.isFinite)
             const box = measure(element), wide = box.right - box.left, high = box.bottom - box.top
             let best = null, least = Infinity
             if(isOver(box) || box.left < GAP || box.top < GAP || box.right > width - 2 || box.bottom > height - 2)
@@ -84,7 +85,7 @@ export class Layout
                         }
                     }
             if(best)
-                element.style.translate = `${best.left - box.left}px ${best.top - box.top}px`
+                element.style.translate = `${x + best.left - box.left}px ${y + best.top - box.top}px`
             fixed.push(measure(element))
         }
         this.settled = JSON.stringify([ width, height, [ ...this.game.domElement.querySelectorAll(FIXED) ].filter(isShown).map(measure), moving.map(measure) ].flat(3), (_, value) => typeof value === 'number' ? Math.round(value) : value)

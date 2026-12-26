@@ -6,13 +6,29 @@ export const KN = 21.6 / WEIGHT // To kilonewtons, for a car of 2.2 tonnes
 // "stiff" and "damp" of the material, "grow" makes it harder the longer it gets. "most" is where it breaks or, for the winch, where
 // the drum gives way. Lengths in metres
 export const EQUIPMENT = {
-    rope: { title: 'Tow rope', text: 'Hardly stretches', length: 5.5, stiff: 170, grow: 0, damp: 18, most: 2.7 * WEIGHT, reach: 11 },
-    strap: { title: 'Kinetic strap', text: 'Stretches and pulls with a swing', length: 6.5, stiff: 34, grow: 0.3, damp: 4.5, most: 2.4 * WEIGHT, reach: 12 },
+    rope: { title: 'Tow rope', text: 'Hardly stretches', length: 5.5, stiff: 170, grow: 0, damp: 18, most: 2.7 * WEIGHT },
+    strap: { title: 'Kinetic strap', text: 'Stretches and pulls with a swing', length: 6.5, stiff: 34, grow: 0.3, damp: 4.5, most: 2.4 * WEIGHT },
     winch: { title: 'Winch', text: 'Motor pulls, up to 20 m', length: 6, stiff: 170, grow: 0, damp: 20, most: 1.5 * WEIGHT, reach: 20, isWinch: true }
 }
 export const TYPES = Object.keys(EQUIPMENT)
 export const BREAK = 0.35              // Seconds of too much pull until a rope tears
 const SHORTEST = 2.2, LONGEST = 22
+export const SLACK = 0.3               // Metres a new rope hangs through: hooking on pulls nobody
+
+// How far apart the hooks may be: what is longer would begin with a jerk
+export const getLimit = (type) => (EQUIPMENT[type].isWinch ? EQUIPMENT[type].reach : EQUIPMENT[type].length) - SLACK
+
+// What a drum winds in, metres in a second at so many kilonewtons, by the table of a real 12 V winch. A drive has no two minutes for
+// two metres: the game winds HASTE times as fast, at every load and for everybody
+const DRUM = [ [ 0, 0.2032 ], [ 8.9, 0.0914 ], [ 17.79, 0.066 ], [ 26.69, 0.0457 ], [ 35.59, 0.0356 ], [ 44.48, 0.0254 ] ]
+export const HASTE = 6
+export const getDrumSpeed = (kn) =>
+{
+    for(let i = 1; i < DRUM.length; i++)
+        if(kn <= DRUM[i][0])
+            return HASTE * (DRUM[i - 1][1] + (DRUM[i][1] - DRUM[i - 1][1]) * (kn - DRUM[i - 1][0]) / (DRUM[i][0] - DRUM[i - 1][0]))
+    return 0
+}
 
 /**
  * What is between two hooks. Only one device works it out, for both cars: see TowRope.js. It pulls and never pushes, and what it
@@ -25,7 +41,7 @@ export class Line
         this.type = EQUIPMENT[type] ? type : 'rope'
         this.is = EQUIPMENT[this.type]
         // A winch pays out what is needed
-        this.length = this.is.isWinch ? clamp(distance + 0.3, SHORTEST, LONGEST) : this.is.length
+        this.length = this.is.isWinch ? clamp(distance + SLACK, SHORTEST, LONGEST) : this.is.length
         this.force = [ 0, 0, 0 ]
         this.impulse = [ 0, 0, 0 ]
         this.tension = this.stretch = this.distance = this.strain = this.heat = 0
@@ -45,6 +61,13 @@ export class Line
         this.isOver = this.isIn = false
         if(this.is.isWinch)
             this.length = clamp(this.distance, this.length, LONGEST)
+    }
+
+    // After a silence of the network: not all at once
+    calm()
+    {
+        this.tension *= 0.9
+        this.ease = 0
     }
 
     get most()
@@ -99,14 +122,14 @@ export class Line
     {
         if(!this.is.isWinch)
             return
-        const load = this.tension / this.most, isLoose = this.distance < this.length - 0.05
+        const load = this.tension / this.most
         const isIn = this.reel > 0 && this.battery > 0 && this.heat < 1 && this.length > SHORTEST
         if(this.reel < 0)
             this.length = Math.min(LONGEST, this.length + delta * 2.4)
         else if(isIn)
-            this.length = Math.max(SHORTEST, this.length - delta * (isLoose ? 5 : 1.5 * this.strength * clamp((1.02 - load) * 6, 0, 1)))
+            this.length = Math.max(SHORTEST, this.length - delta * getDrumSpeed(this.tension * KN / this.strength) * clamp((1.02 - load) * 6, 0, 1))
         this.battery = clamp(this.battery + delta * (isIn ? - 0.004 - load * 0.02 : 0.02), 0, 1)
-        this.heat = clamp(this.heat + delta * (isIn && !isLoose ? 0.012 + load * load * 0.075 : - 0.04), 0, 1)
+        this.heat = clamp(this.heat + delta * (isIn ? 0.004 + load * 0.008 + load * load * 0.075 : - 0.04), 0, 1)
         // Has to cool down first
         if(this.heat >= 1)
             this.reel = Math.min(0, this.reel)

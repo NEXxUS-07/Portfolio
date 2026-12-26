@@ -22,6 +22,8 @@ const CLUTCH = 1.5                                  // What the lock-up clutch h
 const CURVE = [ [ 0, 0.3 ], [ 700, 0.62 ], [ 1200, 0.86 ], [ 1700, 1 ], [ 2800, 1 ], [ 3500, 0.88 ], [ 4000, 0.72 ], [ 4500, 0.5 ] ]
 const FLAT = 0.8                                   // Of a turbo engine before its turbo turns
 
+const LIGHT = 0.2                                   // Of the pedal
+
 export const HOT = { coolant: { fan: 96, warn: 108, weak: 112, most: 124 }, fluid: { warn: 128, weak: 135, most: 155 } }
 
 export const getCurve = (rpm) =>
@@ -85,14 +87,14 @@ export class Drivetrain
      * Once for each step of the game. "ratio" is all of the gears together, "pull" the strength of the car in this gear in parts of its
      * weight, "mass" in units of the physics
      */
-    set({ foot, ratio, way, isCoupled, isRunning, pull, mass, weak = 1, isShifting = false, isTurbo = false, isStill = false, isBraking = false, end = Infinity, extra = 0 })
+    set({ foot, ratio, way, isCoupled, isRunning, pull, mass, weak = 1, isShifting = false, isTurbo = false, isStill = false, isBraking = false, isLow = false, end = Infinity, extra = 0 })
     {
         const { gear } = this
         // Another ratio: the clutch opens, and the turbine is taken along by the wheels
         if(ratio !== gear.ratio || way !== gear.way || isCoupled !== gear.isCoupled)
             this.isLocked = false
         const weight = mass * KILO * 9.81
-        Object.assign(gear, { foot, ratio, way, isCoupled: isCoupled && isRunning && ratio > 0, isRunning, weak, isShifting, isTurbo, isStill, end, extra, weight, lever: ratio / RADIUS / weight })
+        Object.assign(gear, { foot, ratio, way, isCoupled: isCoupled && isRunning && ratio > 0, isRunning, weak, isShifting, isTurbo, isStill, isLow, end, extra, weight, lever: ratio / RADIUS / weight })
         // N·m at the crank that give the pull of the car at its tyres
         gear.most = ratio > 0 ? pull * LOCKED / gear.lever : gear.most ?? 150
         gear.drag = DRAG * mass / 2.5
@@ -111,6 +113,22 @@ export class Drivetrain
         }
     }
 
+    // One number that is none spreads to all the others and to the car. False when there was one: then the shafts stand still again
+    check()
+    {
+        if([ this.rpm, this.boost, this.coolant, this.fluid, this.force, this.output ].every(Number.isFinite))
+            return true
+        const { coolant, fluid, isFan, air } = this
+        this.reset()
+        this.cool(Number.isFinite(air) ? air : 26)
+        // What is still known of the heat stays
+        if(Number.isFinite(coolant))
+            Object.assign(this, { coolant, isFan })
+        if(Number.isFinite(fluid))
+            this.fluid = fluid
+        return false
+    }
+
     getDrag(rpm)
     {
         return this.gear.drag * lerp(0.45, 1, clamp(rpm / 4000, 0, 1.1))
@@ -119,11 +137,12 @@ export class Drivetrain
     // "own": the part of the fuel that only keeps it turning. The foot is what comes on top
     getFuel(rpm, kmh, own)
     {
-        const { foot, isRunning, isShifting, end } = this.gear
+        const { foot, isRunning, isShifting, isLow, end } = this.gear
         if(!isRunning)
             return 0
         // The governor of a diesel: less fuel near the turns the foot stands for, none beyond them
-        const wanted = lerp(2200, 3950, foot), asked = foot > 0.02 ? lerp(own, 1, Math.min(1, foot * 1.15)) * clamp((wanted + 350 - rpm) / 700, 0, 1) * clamp((end + 1.5 - kmh) / 3, 0, 1) * (isShifting ? 0.4 : 1) : 0
+        // In low range the first fifth of the pedal is for walking: it begins at the turns of the idling engine
+        const wanted = isLow && foot < LIGHT ? lerp(IDLE, lerp(2200, 3950, LIGHT), (foot / LIGHT) ** 1.25) : lerp(2200, 3950, foot), asked = foot > 0.02 ? lerp(own, 1, Math.min(1, foot * 1.15)) * clamp((wanted + 350 - rpm) / 700, 0, 1) * clamp((end + 1.5 - kmh) / 3, 0, 1) * (isShifting ? 0.4 : 1) : 0
         return Math.max(asked, clamp((IDLE + 60 - rpm) / 100, 0, 1))
     }
 

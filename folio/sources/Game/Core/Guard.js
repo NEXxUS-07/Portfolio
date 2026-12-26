@@ -55,6 +55,7 @@ export class Guard
         const position = body.translation(), rotation = body.rotation(), speed = body.linvel(), turning = body.angvel()
         if(isFine(position, rotation, speed, turning))
         {
+            this.checkWheels()
             // Only places where it stands on its wheels
             if(++ this.count % EVERY === 0 && game.physicalVehicle.wheels.inContactCount >= 2)
             {
@@ -64,6 +65,18 @@ export class Guard
             return
         }
         this.repair(body)
+    }
+
+    // A wheel whose turning is no number any more takes the car with it one step later
+    checkWheels()
+    {
+        const { physicalVehicle: vehicle } = this.game
+        if(!vehicle.isTruck || !vehicle.car.items || vehicle.car.items.every(({ spin }) => Number.isFinite(spin)))
+            return
+        this.numbers.places++
+        this.core.errors.add('wheels', 'Their turning was not a number, stopped')
+        for(const wheel of vehicle.car.items)
+            wheel.spin = 0
     }
 
     repair(body)

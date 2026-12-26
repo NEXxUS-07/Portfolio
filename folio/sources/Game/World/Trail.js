@@ -708,11 +708,12 @@ export class Trail
         const way = Math.sign((b[0] - a[0]) * forward.x + (b[1] - a[1]) * forward.z) || 1
         const weakness = this.weakness
         this.now = { weakness, level: run ? this.getLevel() : 0, run, way, settings, delta, rain: this.hazards.rain, isOn: isOn || !!run }
-        // In a gear and without gas the car stands, also on a slope. Not on a rope, and not on the face of a rock
-        const isPulled = this.winch.isOn && this.winch.load > 0.02 || this.other.isOn && this.other.load > 0.02 || !!this.kit.rope.partner
+        // In a gear and without gas the car stands, also on a slope. Not at its own winch that pulls. The rope of a friend opens neither the
+        // box nor a brake: hooking on is no order to roll
+        const isPulled = this.winch.isOn && this.winch.load > 0.02 || this.other.isOn && this.other.load > 0.02
         const weak = weakness.power, resist = isOn ? surface.hold : 0.014
         const { train } = box
-        // On a rope without gas, and with the handbrake, the box opens
+        // At the own winch without gas, and with the handbrake, the box opens
         const isOpen = Math.abs(this.gas) < 0.03 && isPulled || vehicle.handbrake
         box.update(delta, { mass: car.mass, isOpen, gas: this.gas, wheel: car.mean, load: resist + forward.y * (Math.sign(this.gas) || 1), settings, weak, slope: this.getSlope(delta), support: this.support, isFree: !run, isRunning: this.kit.isRunning && !(run && this.fuel <= 0), share: car.share })
 
@@ -753,9 +754,43 @@ export class Trail
         }
     }
 
+    /**
+     * What a drive is, for the seat that is kept while the connection is gone. See Party/Seat.js
+     */
+    getStore()
+    {
+        const { run, taken, corners, box: { train } } = this, round = (value) => Math.round(value * 1000) / 1000
+        return { damage: round(this.damage), taken: [ taken.steer, taken.axle, taken.engine ].map(round), corners: corners.map(round), psi: Math.round(this.goal), kits: run.kits, patches: run.patches, cans: run.cans, repairs: run.repairs, heat: train ? [ Math.round(train.coolant), Math.round(train.fluid) ] : null, flat: this.repair.flat }
+    }
+
+    // Nothing is better than at a new start: whoever comes back has no new kit, no cool engine and no whole car. It comes from the
+    // storage of the browser, so every number is looked at
+    takeBack(was)
+    {
+        const { run, box: { train } } = this, get = (value, least, most, other) => Number.isFinite(value) ? clamp(value, least, most) : other
+        this.damage = get(was.damage, 0, 0.95, 0)
+        const parts = Array.isArray(was.taken) ? was.taken : [], corners = Array.isArray(was.corners) ? was.corners : []
+        this.taken = { steer: get(parts[0], 0, 9, 0), axle: get(parts[1], 0, 9, 0), engine: get(parts[2], 0, 9, 0) }
+        this.corners = this.corners.map((_, i) => get(corners[i], 0, 9, 0))
+        for(const name of [ 'kits', 'patches', 'cans' ])
+            run[name] = Math.floor(get(was[name], 0, run[name], run[name]))
+        run.repairs = Math.floor(get(was.repairs, 0, 99, 0))
+        this.psi = this.goal = get(was.psi, 6, 30, 21)
+        const flat = this.game.physicalVehicle.car.items[Math.floor(get(was.flat, - 1, 3, - 1))]
+        flat && (flat.isFlat = true)
+        if(train && Array.isArray(was.heat))
+        {
+            train.coolant = get(was.heat[0], train.coolant, 118, train.coolant)
+            train.fluid = get(was.heat[1], train.fluid, 145, train.fluid)
+        }
+    }
+
     // Too hot is told before anything happens. Then the engine gives less, and it comes back by itself
     feelHeat(train)
     {
+        // Rain cools the air, and it warms up again after it
+        const { delta, rain, run } = this.now
+        train.air += ((run ? MAPS[run.map].air : 26) - rain * 7 - train.air) * Math.min(1, delta / 40)
         const { coolant, fluid } = HOT, state = train.health < 0.97 ? 'weak' : train.coolant > coolant.warn || train.fluid > fluid.warn ? 'warm' : ''
         if(state === this.heat || state === 'warm' && this.heat === 'weak' || !state && this.heat && train.coolant > coolant.warn - 4 | train.fluid > fluid.warn - 6)
             return
@@ -1410,7 +1445,7 @@ export class Trail
     }
 
     // "wait" is in seconds, the same for everybody in the room. "stage" 4 is the whole trail
-    start({ map = 'peak', stage = 4, vehicle = 'truck', car = this.records.choice.car, paint = this.records.choice.paint, lane = 0, isNight = this.records.choice.isNight, mode = this.records.choice.mode, isPractice = this.records.choice.isPractice, isTogether = false, wait = 9, seed = Math.floor(Math.random() * 1e9), at = null, time = 0, fuel = 1 } = {})
+    start({ map = 'peak', stage = 4, vehicle = 'truck', car = this.records.choice.car, paint = this.records.choice.paint, was = null, lane = 0, isNight = this.records.choice.isNight, mode = this.records.choice.mode, isPractice = this.records.choice.isPractice, isTogether = false, wait = 9, seed = Math.floor(Math.random() * 1e9), at = null, time = 0, fuel = 1 } = {})
     {
         const { worlds, story, party, player } = this.game
         this.run && this.stop()
@@ -1440,6 +1475,7 @@ export class Trail
         this.gear = 'A'
         this.box.reset()
         this.box.train?.cool(MAPS[map].air)
+        was && this.takeBack(was)
         this.heat = ''
         this.isLocked = this.isTowing = false
         player.state = Player.STATE_LOCKED

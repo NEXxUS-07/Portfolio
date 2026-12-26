@@ -58,11 +58,11 @@
     <link rel="preload" href="/world/palette.ktx" as="fetch" crossorigin>
     
     <link rel="canonical" href="https://nexxus-expedition.vercel.app/">
-  <script type="module" crossorigin src="./assets/index-DfHLVVxg.js"></script>
+  <script type="module" crossorigin src="./assets/index-BcrboQEc.js"></script>
   <link rel="modulepreload" crossorigin href="./assets/rolldown-runtime-BWaJ3C7D.js">
   <link rel="modulepreload" crossorigin href="./assets/dist-_V75V5mz.js">
-  <link rel="modulepreload" crossorigin href="./assets/Game-CW6zqT2a.js">
-  <link rel="stylesheet" crossorigin href="./assets/index-ClmHgtEV.css">
+  <link rel="modulepreload" crossorigin href="./assets/Game-CxZCrcW1.js">
+  <link rel="stylesheet" crossorigin href="./assets/index-ClQW8uYD.css">
 </head>
 <body>
 
@@ -346,6 +346,9 @@
             <svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12,5.5A3.5,3.5 0 0,1 15.5,9A3.5,3.5 0 0,1 12,12.5A3.5,3.5 0 0,1 8.5,9A3.5,3.5 0 0,1 12,5.5M5,8C5.56,8 6.08,8.15 6.53,8.42C6.38,9.85 6.8,11.27 7.66,12.38C7.16,13.34 6.16,14 5,14A3,3 0 0,1 2,11A3,3 0 0,1 5,8M19,8A3,3 0 0,1 22,11A3,3 0 0,1 19,14C17.84,14 16.84,13.34 16.34,12.38C17.2,11.27 17.62,9.85 17.47,8.42C17.92,8.15 18.44,8 19,8M5.5,18.25C5.5,16.18 8.41,14.5 12,14.5C15.59,14.5 18.5,16.18 18.5,18.25V20H5.5V18.25M0,20V18.5C0,17.11 1.89,15.94 4.45,15.6C3.86,16.28 3.5,17.22 3.5,18.25V20H0M24,20H20.5V18.25C20.5,17.22 20.14,16.28 19.55,15.6C22.11,15.94 24,17.11 24,18.5V20Z"/></svg>
             <span class="count"></span>
         </button>
+        <button class="js-games-trigger party-trigger is-games" data-games aria-label="All games" title="All games">
+            <svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M17.5 5.500h-11A5.500 5.500 0 0 0 1 11v4.300C1 17.300 2.600 19 4.700 19c1 0 2-.4 2.700-1.100L9.300 16h5.400l1.900 1.900c.7.700 1.700 1.100 2.700 1.100 2.100 0 3.700-1.700 3.700-3.700V11a5.500 5.500 0 0 0-5.500-5.500ZM10 11.800H8.200v1.800H6.500v-1.800H4.700v-1.700h1.800V8.300h1.700v1.800H10v1.700Zm5 1.800a1.200 1.200 0 1 1 0-2.400 1.200 1.200 0 0 1 0 2.400Zm2.800-2.800a1.200 1.200 0 1 1 0-2.400 1.200 1.200 0 0 1 0 2.400Z"/></svg>
+        </button>
         <button class="js-emoji-trigger party-trigger is-emoji" aria-label="Send an emoji" title="Emoji (T)">
             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M8 14c1 1.700 2.400 2.500 4 2.500s3-.8 4-2.500M9 9.200v.1M15 9.200v.1"/></svg>
         </button>
@@ -354,12 +357,12 @@
             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="9" y="2.500" width="6" height="11.500" rx="3"/><path d="M5.500 11.500a6.500 6.500 0 0 0 13 0M12 18v3.500"/><path class="off" d="M4 4l16 16"/></svg>
         </button>
 
-        <!-- Games with others, shown after a while -->
-        <div class="js-party-hint party-hint" role="status">
-            <button class="js-party-hint-close hint-close" aria-label="Close"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" aria-hidden="true"><path d="M5 5l14 14M19 5L5 19"/></svg></button>
-            <h2>Play together</h2>
-            <ul><li><strong>Off-road</strong> NEXX Peak, the Amazon, the Safari and Red Rock in one of four cars</li><li><strong>Endless Canyon</strong> Faster and faster, one crash ends it</li><li><strong>Motocross Championship</strong> Six tracks, five rivals, one cup</li><li><strong>Crown Chase</strong> Take the crown and ride away</li><li><strong>Midnight drag race</strong> One button, 360 metres</li><li><strong>Canyon race</strong> Up to 8 riders</li><li><strong>Free ride</strong> Emojis, honks and friends by QR code</li></ul>
-            <button class="hint-open" data-party>See the games</button>
+        <!-- All games: their banner, some seconds after the landing -->
+        <div class="js-party-hint party-hint" role="region" aria-label="All games">
+            <button class="js-party-hint-close hint-close" aria-label="Close"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.8" stroke-linecap="round" aria-hidden="true"><path d="M5 5l14 14M19 5L5 19"/></svg></button>
+            <h2>Pick a game<span>Solo or with friends</span></h2>
+            <div class="strip"><div><button data-games="peak" tabindex="-1"><img src="ui/map/intro-peak.webp" alt="" loading="lazy" draggable="false"><b>NEXX Peak</b></button><button data-games="moto" tabindex="-1"><img src="ui/cards/moto.webp" alt="" loading="lazy" draggable="false"><b>Motocross</b></button><button data-games="redrock" tabindex="-1"><img src="ui/map/intro-redrock.webp" alt="" loading="lazy" draggable="false"><b>Red Rock</b></button><button data-games="crown" tabindex="-1"><img src="ui/cards/crown.webp" alt="" loading="lazy" draggable="false"><b>Crown Chase</b></button><button data-games="amazon" tabindex="-1"><img src="ui/map/intro-amazon.webp" alt="" loading="lazy" draggable="false"><b>Amazon</b></button><button data-games="drag" tabindex="-1"><img src="ui/cards/drag.webp" alt="" loading="lazy" draggable="false"><b>Midnight drag</b></button><button data-games="safari" tabindex="-1"><img src="ui/map/intro-safari.webp" alt="" loading="lazy" draggable="false"><b>Safari</b></button><button data-games="canyon" tabindex="-1"><img src="ui/cards/canyon.webp" alt="" loading="lazy" draggable="false"><b>Endless Canyon</b></button></div><div aria-hidden="true"><button data-games="peak" tabindex="-1"><img src="ui/map/intro-peak.webp" alt="" loading="lazy" draggable="false"><b>NEXX Peak</b></button><button data-games="moto" tabindex="-1"><img src="ui/cards/moto.webp" alt="" loading="lazy" draggable="false"><b>Motocross</b></button><button data-games="redrock" tabindex="-1"><img src="ui/map/intro-redrock.webp" alt="" loading="lazy" draggable="false"><b>Red Rock</b></button><button data-games="crown" tabindex="-1"><img src="ui/cards/crown.webp" alt="" loading="lazy" draggable="false"><b>Crown Chase</b></button><button data-games="amazon" tabindex="-1"><img src="ui/map/intro-amazon.webp" alt="" loading="lazy" draggable="false"><b>Amazon</b></button><button data-games="drag" tabindex="-1"><img src="ui/cards/drag.webp" alt="" loading="lazy" draggable="false"><b>Midnight drag</b></button><button data-games="safari" tabindex="-1"><img src="ui/map/intro-safari.webp" alt="" loading="lazy" draggable="false"><b>Safari</b></button><button data-games="canyon" tabindex="-1"><img src="ui/cards/canyon.webp" alt="" loading="lazy" draggable="false"><b>Endless Canyon</b></button></div></div>
+            <button class="hint-open" data-games><svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M17.5 5.500h-11A5.500 5.500 0 0 0 1 11v4.300C1 17.300 2.600 19 4.700 19c1 0 2-.4 2.700-1.100L9.300 16h5.400l1.900 1.900c.7.700 1.700 1.100 2.700 1.100 2.100 0 3.700-1.700 3.700-3.700V11a5.500 5.500 0 0 0-5.500-5.500ZM10 11.800H8.200v1.800H6.500v-1.800H4.700v-1.700h1.800V8.300h1.700v1.800H10v1.700Zm5 1.800a1.200 1.200 0 1 1 0-2.400 1.200 1.200 0 0 1 0 2.400Zm2.800-2.800a1.200 1.200 0 1 1 0-2.400 1.200 1.200 0 0 1 0 2.400Z"/></svg><span>Play now</span></button>
         </div>
 
         <!-- Turn the phone -->
@@ -543,7 +546,7 @@
                                     <button class="card" data-story><img src="ui/cards/story.webp" alt="" loading="lazy" draggable="false"><strong>Story mode</strong><span>Five chapters, one boss</span></button>
                                     <button class="card" data-plane><img src="ui/cards/plane.webp" alt="" loading="lazy" draggable="false"><strong>Fly</strong><span>See it all from above</span></button>
                                 </div>
-                                <div class="buttons"><button class="button is-small" data-tour>60-second tour</button> <button class="button is-small" data-wall>Visitor Wall</button> <button class="button is-small" data-party>Ride together</button></div>
+                                <div class="buttons"><button class="button is-small" data-tour>60-second tour</button> <button class="button is-small" data-wall>Visitor Wall</button> <button class="button is-small" data-party>Ride together</button> <button class="button is-small" data-games>All games</button></div>
                                 <p class="text">Welcome!</p>
                                 <p class="text">My name is <strong>Kaushik DB</strong>. I'm a final-year <strong>B.Tech Information Science</strong> student from Puttur, India, graduating in 2027.</p>
                                 <p class="text">I'm looking for an entry-level role in <strong>software, AI/ML or cybersecurity</strong>.</p>
